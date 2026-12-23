@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Minecraft Neon Edition</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "simplex-noise": "https://cdn.jsdelivr.net/npm/simplex-noise@4.0.3/+esm"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Title Screen -->
+  <div id="title-screen">
+    <div class="logo-wrap">
+      <h1 class="mc-logo">MINECRAFT</h1>
+      <div class="mc-edition">NEON EDITION</div>
+      <div class="splash-text">100% Voxel WebGL2 + Survival &amp; Crafting!</div>
+    </div>
+    <div class="title-menu">
+      <button id="btn-play-survival" class="mc-btn green">Quick Play Survival</button>
+      <button id="btn-play-creative" class="mc-btn cyan">Quick Play Creative</button>
+      <button id="btn-worlds-open" class="mc-btn">Singleplayer Worlds</button>
+      <button id="btn-title-settings" class="mc-btn">Controls &amp; Settings</button>
+    </div>
+    <div class="controls-hint">
+      Desktop: WASD Move • Mouse Look • LMB Mine/Attack • RMB Place/Use • E Inventory • T / Commands • F3 Debug • Esc Pause<br />
+      Mobile: Left Joystick • Drag Screen to Look • On-Screen Buttons &amp; Tap Hotbar
+    </div>
+  </div>
+
+  <!-- In-Game HUD -->
+  <div id="hud" class="hidden">
+    <div id="crosshair"></div>
+    <div id="damage-flash"></div>
+    <div id="underwater-overlay" class="hidden"></div>
+    <div id="lava-overlay" class="hidden"></div>
+    <div id="mine-bar-wrap" class="hidden"><div id="mine-bar-fill"></div></div>
+    <div id="debug-overlay" class="hidden"></div>
+    <div id="chat-log"></div>
+
+    <div id="hud-bottom">
+      <div id="item-toast"></div>
+      <div id="status-bars">
+        <div class="bar-col">
+          <div id="armor-bar" class="bar-row hidden"></div>
+          <div id="hearts-bar" class="bar-row"></div>
+        </div>
+        <div class="bar-col right">
+          <div id="air-bar" class="bar-row hidden"></div>
+          <div id="hunger-bar" class="bar-row"></div>
+        </div>
+      </div>
+      <div id="xp-wrap">
+        <div id="xp-fill"></div>
+        <div id="xp-level"></div>
+      </div>
+      <div id="hotbar"></div>
+    </div>
+  </div>
+
+  <!-- Touch Controls -->
+  <div id="touch-controls">
+    <div class="touch-top">
+      <button id="btn-inv" class="t-btn sm">INV</button>
+      <button id="btn-chat" class="t-btn sm">CMD</button>
+      <button id="btn-pause" class="t-btn sm">II</button>
+    </div>
+    <div id="joy-base"><div id="joy-knob"></div></div>
+    <div class="touch-right">
+      <button id="btn-mine" class="t-btn">MINE</button>
+      <button id="btn-use" class="t-btn">USE</button>
+      <button id="btn-sneak" class="t-btn">SNEAK</button>
+      <button id="btn-jump" class="t-btn">JUMP</button>
+    </div>
+  </div>
+
+  <!-- Chat Input -->
+  <div id="chat-input-wrap" class="hidden">
+    <input id="chat-input" type="text" placeholder="Type message or /command (/help)" autocomplete="off" />
+  </div>
+
+  <!-- Worlds Manager -->
+  <div id="worlds-modal" class="modal-backdrop hidden">
+    <div class="mc-panel" style="width:min(480px,94vw)">
+      <div class="panel-head">
+        <h2>Singleplayer Worlds</h2>
+        <button id="btn-worlds-back" class="mc-btn sm">Back</button>
+      </div>
+      <div id="world-list" class="world-list"></div>
+      <h3 style="margin:6px 0;font-size:13px;">Create New World</h3>
+      <div class="create-form">
+        <label>Name <input id="new-world-name" class="mc-input" type="text" value="My Neon World" /></label>
+        <label>Seed (optional) <input id="new-world-seed" class="mc-input" type="text" placeholder="Random" /></label>
+        <label>Mode
+          <select id="new-world-mode" class="mc-input">
+            <option value="survival">Survival</option>
+            <option value="creative">Creative</option>
+          </select>
+        </label>
+        <label>World Type
+          <select id="new-world-type" class="mc-input">
+            <option value="default">Default (Multi-Biome)</option>
+            <option value="superflat">Superflat</option>
+          </select>
+        </label>
+        <button id="btn-create-world" class="mc-btn green full">Create &amp; Play</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Inventory Modal (Survival + Creative) -->
+  <div id="inventory-modal" class="modal-backdrop hidden">
+    <div class="mc-panel">
+      <div class="panel-head">
+        <h2>Inventory</h2>
+        <button class="mc-btn sm" data-close-modal>Done</button>
+      </div>
+      <div id="creative-panel" class="hidden">
+        <input id="creative-search" type="text" placeholder="Search creative items & blocks..." />
+        <div id="creative-catalog" class="creative-grid"></div>
+      </div>
+      <div id="survival-panel" class="inv-layout">
+        <div class="recipe-book">
+          <div class="recipe-book-title">Recipe Book (tap to craft)</div>
+          <div id="inv-recipe-book"></div>
+        </div>
+        <div>
+          <div class="inv-top">
+            <div id="inv-armor-slots" class="slot-grid cols-1"></div>
+            <div>
+              <div style="font-size:11px;font-weight:800;margin-bottom:4px;">Crafting 2×2</div>
+              <div id="inv-craft-2" class="slot-grid cols-2"></div>
+            </div>
+            <div class="craft-arrow">➜</div>
+            <div id="inv-craft-2-out"></div>
+          </div>
+        </div>
+      </div>
+      <div id="inv-main-slots" class="slot-grid cols-9"></div>
+      <div id="inv-hotbar-slots" class="slot-grid cols-9 hotbar-gap"></div>
+    </div>
+  </div>
+
+  <!-- Crafting Table 3x3 -->
+  <div id="crafting-modal" class="modal-backdrop hidden">
+    <div class="mc-panel">
+      <div class="panel-head">
+        <h2>Crafting Table</h2>
+        <button class="mc-btn sm" data-close-modal>Done</button>
+      </div>
+      <div class="inv-layout" style="margin-bottom:10px;">
+        <div class="recipe-book">
+          <div class="recipe-book-title">Recipe Book (3×3)</div>
+          <div id="craft-3-recipes"></div>
+        </div>
+        <div class="inv-top">
+          <div id="craft-3-grid" class="slot-grid cols-3"></div>
+          <div class="craft-arrow">➜</div>
+          <div id="craft-3-out"></div>
+        </div>
+      </div>
+      <div id="craft-3-inv"></div>
+    </div>
+  </div>
+
+  <!-- Furnace -->
+  <div id="furnace-modal" class="modal-backdrop hidden">
+    <div class="mc-panel">
+      <div class="panel-head">
+        <h2>Furnace</h2>
+        <button class="mc-btn sm" data-close-modal>Done</button>
+      </div>
+      <div class="furnace-layout">
+        <div class="furnace-col">
+          <div style="font-size:10px;font-weight:800;">INPUT</div>
+          <div id="furnace-in"></div>
+          <div class="flame-box"><div id="furnace-flame"></div></div>
+          <div id="furnace-fuel"></div>
+          <div style="font-size:10px;font-weight:800;">FUEL</div>
+        </div>
+        <div class="arrow-box"><div id="furnace-arrow"></div></div>
+        <div class="furnace-col">
+          <div style="font-size:10px;font-weight:800;">OUTPUT</div>
+          <div id="furnace-out"></div>
+        </div>
+      </div>
+      <div id="furnace-inv"></div>
+    </div>
+  </div>
+
+  <!-- Chest -->
+  <div id="chest-modal" class="modal-backdrop hidden">
+    <div class="mc-panel">
+      <div class="panel-head">
+        <h2>Chest</h2>
+        <button class="mc-btn sm" data-close-modal>Done</button>
+      </div>
+      <div id="chest-grid" class="slot-grid cols-9" style="margin-bottom:12px;"></div>
+      <div id="chest-inv"></div>
+    </div>
+  </div>
+
+  <!-- Pause Menu -->
+  <div id="pause-modal" class="modal-backdrop hidden">
+    <div class="mc-panel" style="width:min(320px,90vw);display:flex;flex-direction:column;gap:8px;">
+      <div class="panel-head"><h2>Game Menu</h2></div>
+      <button id="btn-resume" class="mc-btn green">Back to Game</button>
+      <button id="btn-save-world" class="mc-btn">Save World</button>
+      <button id="btn-toggle-mode" class="mc-btn cyan">Toggle Survival / Creative</button>
+      <button id="btn-pause-settings" class="mc-btn">Settings</button>
+      <button id="btn-quit-title" class="mc-btn red">Save &amp; Quit to Title</button>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settings-modal" class="modal-backdrop hidden">
+    <div class="mc-panel">
+      <div class="panel-head">
+        <h2>Settings</h2>
+        <button class="mc-btn sm" data-close-modal>Done</button>
+      </div>
+      <div class="settings-list">
+        <div class="setting-row">
+          <label for="set-render-dist">Render Distance</label>
+          <input id="set-render-dist" type="range" min="3" max="8" step="1" />
+          <span id="val-render-dist">4 chunks</span>
+        </div>
+        <div class="setting-row">
+          <label for="set-fov">FOV</label>
+          <input id="set-fov" type="range" min="60" max="110" step="2" />
+          <span id="val-fov">74°</span>
+        </div>
+        <div class="setting-row">
+          <label for="set-sens">Sensitivity</label>
+          <input id="set-sens" type="range" min="0.4" max="2.5" step="0.1" />
+          <span id="val-sens">1.0x</span>
+        </div>
+        <div class="setting-row">
+          <label for="set-vol">Sound Volume</label>
+          <input id="set-vol" type="range" min="0" max="1" step="0.05" />
+          <span id="val-vol">60%</span>
+        </div>
+        <div class="setting-row">
+          <label for="set-touch">Touch Controls</label>
+          <select id="set-touch">
+            <option value="auto">Auto</option>
+            <option value="on">Always On</option>
+            <option value="off">Off</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <label for="set-ao">Smooth Ambient Occlusion</label>
+          <input id="set-ao" type="checkbox" checked />
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Death Screen -->
+  <div id="death-screen" class="modal-backdrop hidden">
+    <h1>You Died!</h1>
+    <div id="death-score" style="font-size:18px;font-weight:700;"></div>
+    <button id="btn-respawn" class="mc-btn green" style="min-width:220px;">Respawn</button>
+    <button id="btn-death-title" class="mc-btn" style="min-width:220px;">Title Screen</button>
+  </div>
+
+  <div id="cursor-item" class="hidden"></div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

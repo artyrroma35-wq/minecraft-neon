@@ -1,0 +1,335 @@
+import {
+  BLOCK,
+  CHUNK_HEIGHT,
+  FLY_SPEED,
+  GRAVITY,
+  JUMP_VELOCITY,
+  PLAYER_EYE_HEIGHT,
+  PLAYER_HEIGHT,
+  PLAYER_WIDTH,
+  REACH_DISTANCE,
+  SNEAK_SPEED,
+  SPRINT_SPEED,
+  SWIM_SPEED,
+  WALK_SPEED,
+} from './constants.js';
+import { isLiquid, isSolid } from './blocks.js';
+
+const HALF_W = PLAYER_WIDTH / 2;
+
+export function aabbIntersectsBlock(pos, bx, by, bz) {
+  const minX = pos.x - HALF_W;
+  const maxX = pos.x + HALF_W;
+  const minY = pos.y;
+  const maxY = pos.y + PLAYER_HEIGHT;
+  const minZ = pos.z - HALF_W;
+  const maxZ = pos.z + HALF_W;
+  return (
+    maxX > bx && minX < bx + 1 &&
+    maxY > by && minY < by + 1 &&
+    maxZ > bz && minZ < bz + 1
+  );
+}
+
+function collidesAt(world, x, y, z) {
+  const minX = Math.floor(x - HALF_W + 1e-4);
+  const maxX = Math.floor(x + HALF_W - 1e-4);
+  const minY = Math.floor(y + 1e-4);
+  const maxY = Math.floor(y + PLAYER_HEIGHT - 1e-4);
+  const minZ = Math.floor(z - HALF_W + 1e-4);
+  const maxZ = Math.floor(z + HALF_W - 1e-4);
+
+  for (let by = minY; by <= maxY; by++) {
+    if (by < 0 || by >= CHUNK_HEIGHT) continue;
+    for (let bz = minZ; bz <= maxZ; bz++) {
+      for (let bx = minX; bx <= maxX; bx++) {
+        if (isSolid(world.getBlock(bx, by, bz))) return true;
+      }
+    }
+  }
+  return false;
+}
+
+function isInLiquid(world, x, y, z, targetId = null) {
+  const bx = Math.floor(x);
+  const bz = Math.floor(z);
+  const foot = world.getBlock(bx, Math.floor(y + 0.25), bz);
+  const waist = world.getBlock(bx, Math.floor(y + 0.9), bz);
+  if (targetId != null) return foot === targetId || waist === targetId;
+  return isLiquid(foot) || isLiquid(waist);
+}
+
+export function stepPlayerPhysics(player, input, world, dt) {
+  const events = {
+    fallDamage: 0,
+    lavaDamage: 0,
+    drownDamage: 0,
+    jumped: false,
+    steppedBlock: 0,
+    enteredWater: false,
+    exitedWater: false,
+  };
+
+  const prevInWater = player.inWater;
+  const footBlock = world.getBlock(Math.floor(player.pos.x), Math.floor(player.pos.y + 0.2), Math.floor(player.pos.z));
+  const headBlock = world.getBlock(Math.floor(player.pos.x), Math.floor(player.pos.y + PLAYER_EYE_HEIGHT), Math.floor(player.pos.z));
+  const onLadder = footBlock === BLOCK.LADDER || headBlock === BLOCK.LADDER;
+
+  player.inWater = isInLiquid(world, player.pos.x, player.pos.y, player.pos.z, BLOCK.WATER);
+  player.inLava = isInLiquid(world, player.pos.x, player.pos.y, player.pos.z, BLOCK.LAVA);
+  player.headUnderwater = headBlock === BLOCK.WATER;
+  player.headInLava = headBlock === BLOCK.LAVA;
+
+  if (!prevInWater && player.inWater) events.enteredWater = true;
+  if (prevInWater && !player.inWater) events.exitedWater = true;
+
+  // Oxygen handling
+  if (player.headUnderwater && player.mode === 'survival') {
+    player.air = Math.max(0, player.air - dt * 0.85);
+    if (player.air <= 0) {
+      player.drownTimer = (player.drownTimer || 0) + dt;
+      if (player.drownTimer >= 1.0) {
+        player.drownTimer = 0;
+        events.drownDamage = 2;
+      }
+    }
+  } else {
+    player.air = Math.min(10, (player.air ?? 10) + dt * 4.0);
+    player.drownTimer = 0;
+  }
+
+  // Lava contact damage
+  if (player.inLava && player.mode === 'survival') {
+    player.lavaTimer = (player.lavaTimer || 0) + dt;
+    if (player.lavaTimer >= 0.5) {
+      player.lavaTimer = 0;
+      events.lavaDamage = 4;
+    }
+  } else {
+    player.lavaTimer = 0;
+  }
+
+  // Directional movement basis from yaw
+  const sinY = Math.sin(player.yaw);
+  const cosY = Math.cos(player.yaw);
+  let moveX = 0;
+  let moveZ = 0;
+  if (input.forward !== 0 || input.strafe !== 0) {
+    // Forward is (-sinY, -cosY), right is (cosY, -sinY)
+    moveX = -sinY * input.forward + cosY * input.strafe;
+    moveZ = -cosY * input.forward - sinY * input.strafe;
+    const len = Math.hypot(moveX, moveZ);
+    if (len > 1e-5) {
+      moveX /= len;
+      moveZ /= len;
+    }
+  }
+
+  const isSneaking = Boolean(input.sneak) && !player.flying;
+  const isSprinting = Boolean(input.sprint) && input.forward > 0 && !isSneaking && (player.hunger > 6 || player.mode === 'creative');
+  player.sneaking = isSneaking;
+  player.sprinting = isSprinting && (moveX !== 0 || moveZ !== 0);
+
+  let speed = WALK_SPEED;
+  if (player.flying) speed = isSprinting ? FLY_SPEED * 1.45 : FLY_SPEED;
+  else if (isSneaking) speed = SNEAK_SPEED;
+  else if (isSprinting) speed = SPRINT_SPEED;
+  if (player.inWater) speed *= 0.65;
+  if (player.inLava) speed *= 0.42;
+
+  const targetVx = moveX * speed;
+  const targetVz = moveZ * speed;
+  const accel = player.onGround || player.flying ? 18.0 : 6.0;
+  player.vel.x += (targetVx - player.vel.x) * Math.min(1, accel * dt);
+  player.vel.z += (targetVz - player.vel.z) * Math.min(1, accel * dt);
+
+  // Vertical motion
+  if (player.flying) {
+    let vy = 0;
+    if (input.jump) vy += FLY_SPEED * 0.8;
+    if (input.sneak) vy -= FLY_SPEED * 0.8;
+    player.vel.y = vy;
+    player.fallStartY = null;
+  } else if (onLadder) {
+    if (input.jump || input.forward > 0.25) player.vel.y = 3.2;
+    else if (input.sneak) player.vel.y = 0;
+    else player.vel.y = Math.max(-2.2, player.vel.y - GRAVITY * 0.4 * dt);
+    player.fallStartY = null;
+  } else if (player.inWater || player.inLava) {
+    player.vel.y -= GRAVITY * 0.25 * dt;
+    if (input.jump) {
+      player.vel.y = Math.min(SWIM_SPEED * 1.15, player.vel.y + 18 * dt);
+    }
+    player.vel.y *= Math.max(0, 1 - 3.0 * dt);
+    player.vel.y = Math.max(-3.6, Math.min(4.2, player.vel.y));
+    player.fallStartY = null;
+  } else {
+    if (input.jump && player.onGround) {
+      player.vel.y = JUMP_VELOCITY;
+      player.onGround = false;
+      events.jumped = true;
+    }
+    player.vel.y = Math.max(-42, player.vel.y - GRAVITY * dt);
+  }
+
+  // Axis-separated collision: Y first
+  const wasOnGround = player.onGround;
+  const dy = player.vel.y * dt;
+  const nextY = player.pos.y + dy;
+  if (!collidesAt(world, player.pos.x, nextY, player.pos.z)) {
+    player.pos.y = nextY;
+    player.onGround = false;
+    if (player.vel.y < 0 && player.fallStartY == null && !player.flying && !player.inWater) {
+      player.fallStartY = player.pos.y;
+    } else if (player.vel.y > 0 && player.fallStartY != null && player.pos.y > player.fallStartY) {
+      player.fallStartY = player.pos.y;
+    }
+  } else {
+    if (dy < 0) {
+      player.pos.y = Math.floor(player.pos.y) + 0.0;
+      // Nudge accurately to block top
+      const hitY = Math.floor(nextY + 1e-4) + 1;
+      if (!collidesAt(world, player.pos.x, hitY, player.pos.z)) {
+        player.pos.y = hitY;
+      }
+      if (!wasOnGround && player.fallStartY != null && player.mode === 'survival' && !player.inWater) {
+        const fallDist = player.fallStartY - player.pos.y;
+        if (fallDist > 3.2) {
+          events.fallDamage = Math.floor(fallDist - 3.0);
+        }
+      }
+      player.onGround = true;
+      player.fallStartY = null;
+    } else if (dy > 0) {
+      player.pos.y = Math.floor(nextY + PLAYER_HEIGHT - 1e-4) - PLAYER_HEIGHT - 0.001;
+    }
+    player.vel.y = 0;
+  }
+
+  // Sneak edge prevention on X and Z
+  const hasGroundSupport = (cx, cz) => {
+    const checkY = Math.floor(player.pos.y - 0.05);
+    const minX = Math.floor(cx - HALF_W + 0.02);
+    const maxX = Math.floor(cx + HALF_W - 0.02);
+    const minZ = Math.floor(cz - HALF_W + 0.02);
+    const maxZ = Math.floor(cz + HALF_W - 0.02);
+    for (let bz = minZ; bz <= maxZ; bz++) {
+      for (let bx = minX; bx <= maxX; bx++) {
+        if (isSolid(world.getBlock(bx, checkY, bz))) return true;
+      }
+    }
+    return false;
+  };
+
+  // Axis X
+  const dx = player.vel.x * dt;
+  const nextX = player.pos.x + dx;
+  if (!collidesAt(world, nextX, player.pos.y, player.pos.z)) {
+    if (isSneaking && player.onGround && !hasGroundSupport(nextX, player.pos.z)) {
+      player.vel.x = 0;
+    } else {
+      player.pos.x = nextX;
+    }
+  } else {
+    player.vel.x = 0;
+  }
+
+  // Axis Z
+  const dz = player.vel.z * dt;
+  const nextZ = player.pos.z + dz;
+  if (!collidesAt(world, player.pos.x, player.pos.y, nextZ)) {
+    if (isSneaking && player.onGround && !hasGroundSupport(player.pos.x, nextZ)) {
+      player.vel.z = 0;
+    } else {
+      player.pos.z = nextZ;
+    }
+  } else {
+    player.vel.z = 0;
+  }
+
+  // Clamp world bottom
+  if (player.pos.y < -6) {
+    player.pos.y = -6;
+    if (player.mode === 'survival') events.lavaDamage = 20;
+  }
+
+  // Footstep block reporting
+  const horizDist = Math.hypot(dx, dz);
+  if (player.onGround && horizDist > 0.001) {
+    player.stepDist = (player.stepDist || 0) + horizDist;
+    if (player.stepDist >= (isSprinting ? 1.9 : 1.7)) {
+      player.stepDist = 0;
+      events.steppedBlock = world.getBlock(
+        Math.floor(player.pos.x),
+        Math.floor(player.pos.y - 0.1),
+        Math.floor(player.pos.z)
+      );
+    }
+  }
+
+  return events;
+}
+
+// Fast Amanatides-Woo 3D DDA voxel raycast
+export function raycastVoxel(world, origin, dir, maxDist = REACH_DISTANCE) {
+  let x = Math.floor(origin.x);
+  let y = Math.floor(origin.y);
+  let z = Math.floor(origin.z);
+
+  const len = Math.hypot(dir.x, dir.y, dir.z);
+  if (len < 1e-8) return { hit: false };
+  const dx = dir.x / len;
+  const dy = dir.y / len;
+  const dz = dir.z / len;
+
+  const stepX = dx > 0 ? 1 : dx < 0 ? -1 : 0;
+  const stepY = dy > 0 ? 1 : dy < 0 ? -1 : 0;
+  const stepZ = dz > 0 ? 1 : dz < 0 ? -1 : 0;
+
+  const tDeltaX = stepX !== 0 ? Math.abs(1 / dx) : Infinity;
+  const tDeltaY = stepY !== 0 ? Math.abs(1 / dy) : Infinity;
+  const tDeltaZ = stepZ !== 0 ? Math.abs(1 / dz) : Infinity;
+
+  let tMaxX = stepX > 0 ? (x + 1 - origin.x) * tDeltaX : stepX < 0 ? (origin.x - x) * tDeltaX : Infinity;
+  let tMaxY = stepY > 0 ? (y + 1 - origin.y) * tDeltaY : stepY < 0 ? (origin.y - y) * tDeltaY : Infinity;
+  let tMaxZ = stepZ > 0 ? (z + 1 - origin.z) * tDeltaZ : stepZ < 0 ? (origin.z - z) * tDeltaZ : Infinity;
+
+  let nx = 0;
+  let ny = 0;
+  let nz = 0;
+  let dist = 0;
+
+  for (let i = 0; i < 64 && dist <= maxDist; i++) {
+    if (y >= 0 && y < CHUNK_HEIGHT) {
+      const id = world.getBlock(x, y, z);
+      if (id !== BLOCK.AIR && !isLiquid(id)) {
+        return { hit: true, x, y, z, nx, ny, nz, blockId: id, dist };
+      }
+    }
+
+    if (tMaxX < tMaxY && tMaxX < tMaxZ) {
+      x += stepX;
+      dist = tMaxX;
+      tMaxX += tDeltaX;
+      nx = -stepX;
+      ny = 0;
+      nz = 0;
+    } else if (tMaxY < tMaxZ) {
+      y += stepY;
+      dist = tMaxY;
+      tMaxY += tDeltaY;
+      nx = 0;
+      ny = -stepY;
+      nz = 0;
+    } else {
+      z += stepZ;
+      dist = tMaxZ;
+      tMaxZ += tDeltaZ;
+      nx = 0;
+      ny = 0;
+      nz = -stepZ;
+    }
+  }
+
+  return { hit: false };
+}
