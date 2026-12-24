@@ -1,0 +1,180 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const MODELS_DIR = path.resolve('assets/models');
+
+const EXPECTED = {
+  pig: {
+    pivots: ['Body', 'HeadPivot', 'LegFLPivot', 'LegFRPivot', 'LegBLPivot', 'LegBRPivot'],
+    minH: 0.78, maxH: 1.15, images: 1,
+  },
+  cow: {
+    pivots: ['Body', 'HeadPivot', 'LegFLPivot', 'LegFRPivot', 'LegBLPivot', 'LegBRPivot'],
+    minH: 1.25, maxH: 1.65, images: 1,
+  },
+  sheep: {
+    pivots: ['Body', 'HeadPivot', 'LegFLPivot', 'LegFRPivot', 'LegBLPivot', 'LegBRPivot'],
+    minH: 1.15, maxH: 1.55, images: 1,
+  },
+  chicken: {
+    pivots: ['Body', 'HeadPivot', 'WingLPivot', 'WingRPivot', 'LegLPivot', 'LegRPivot'],
+    minH: 0.65, maxH: 1.05, images: 1,
+  },
+  zombie: {
+    pivots: ['Torso', 'HeadPivot', 'ArmLPivot', 'ArmRPivot', 'LegLPivot', 'LegRPivot'],
+    minH: 1.85, maxH: 2.15, images: 1,
+  },
+  skeleton: {
+    pivots: ['Torso', 'HeadPivot', 'ArmLPivot', 'ArmRPivot', 'Bow', 'LegLPivot', 'LegRPivot'],
+    minH: 1.85, maxH: 2.15, images: 1,
+  },
+  creeper: {
+    pivots: ['Torso', 'HeadPivot', 'LegFLPivot', 'LegFRPivot', 'LegBLPivot', 'LegBRPivot'],
+    minH: 1.55, maxH: 1.80, images: 1,
+  },
+  spider: {
+    pivots: [
+      'Body', 'HeadPivot',
+      'LegL0Pivot', 'LegL1Pivot', 'LegL2Pivot', 'LegL3Pivot',
+      'LegR0Pivot', 'LegR1Pivot', 'LegR2Pivot', 'LegR3Pivot',
+    ],
+    minH: 0.65, maxH: 1.00, images: 2, requireEmissive: true,
+  },
+  player: {
+    pivots: ['BodyRoot', 'Torso', 'HeadPivot', 'ArmLPivot', 'ArmRPivot', 'HeldAnchor', 'LegLPivot', 'LegRPivot'],
+    minH: 1.90, maxH: 2.15, images: 1,
+  },
+};
+
+function quatToRotMat(q) {
+  const [x, y, z, w] = q || [0, 0, 0, 1];
+  return [
+    [1 - 2 * (y * y + z * z), 2 * (x * y - z * w),     2 * (x * z + y * w)],
+    [2 * (x * y + z * w),     1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+    [2 * (x * z - y * w),     2 * (y * z + x * w),     1 - 2 * (x * x + y * y)],
+  ];
+}
+
+function matMul(a, b) {
+  const o = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+  for (let i = 0; i < 3; i++) {
+    for (let j = 0; j < 3; j++) {
+      o[i][j] = a[i][0] * b[0][j] + a[i][1] * b[1][j] + a[i][2] * b[2][j];
+    }
+  }
+  return o;
+}
+
+function applyTransform(m, t, v) {
+  return [
+    m[0][0] * v[0] + m[0][1] * v[1] + m[0][2] * v[2] + t[0],
+    m[1][0] * v[0] + m[1][1] * v[1] + m[1][2] * v[2] + t[1],
+    m[2][0] * v[0] + m[2][1] * v[1] + m[2][2] * v[2] + t[2],
+  ];
+}
+
+function parseGlb(filePath) {
+  const buf = fs.readFileSync(filePath);
+  assert.ok(buf.length > 28, `${filePath} too small`);
+  const magic = buf.readUInt32LE(0);
+  const version = buf.readUInt32LE(4);
+  const totalLen = buf.readUInt32LE(8);
+  assert.equal(magic, 0x46546C67, 'Invalid glTF magic');
+  assert.equal(version, 2, 'Expected glTF version 2');
+  assert.equal(totalLen, buf.length, 'GLB total length mismatch');
+
+  const jsonLen = buf.readUInt32LE(12);
+  const jsonType = buf.readUInt32LE(16);
+  assert.equal(jsonType, 0x4E4F534A, 'Expected JSON chunk');
+  const jsonStr = buf.subarray(20, 20 + jsonLen).toString('utf8');
+  const gltf = JSON.parse(jsonStr);
+
+  const binHdrOff = 20 + jsonLen;
+  const binLen = buf.readUInt32LE(binHdrOff);
+  const binType = buf.readUInt32LE(binHdrOff + 4);
+  assert.equal(binType, 0x004E4942, 'Expected BIN chunk');
+  const bin = buf.subarray(binHdrOff + 8, binHdrOff + 8 + binLen);
+  return { gltf, bin };
+}
+
+let passed = 0;
+console.log('=== Minecraft Neon GLB Model Asset Tests ===');
+
+for (const [name, spec] of Object.entries(EXPECTED)) {
+  const filePath = path.join(MODELS_DIR, `${name}.glb`);
+  assert.ok(fs.existsSync(filePath), `Missing ${filePath}`);
+  const { gltf, bin } = parseGlb(filePath);
+
+  assert.equal(gltf.asset?.version, '2.0');
+  assert.ok(Array.isArray(gltf.nodes) && gltf.nodes.length > 0);
+  assert.ok(Array.isArray(gltf.images) && gltf.images.length === spec.images, `${name}: expected ${spec.images} images, got ${gltf.images?.length}`);
+
+  // Verify embedded PNG signatures and non-zero dimensions
+  const pngMagic = Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
+  for (const img of gltf.images) {
+    assert.equal(img.mimeType, 'image/png');
+    const bv = gltf.bufferViews[img.bufferView];
+    const data = bin.subarray(bv.byteOffset || 0, (bv.byteOffset || 0) + bv.byteLength);
+    assert.ok(data.subarray(0, 8).equals(pngMagic), `${name}: embedded image is not valid PNG`);
+    const pw = data.readUInt32BE(16);
+    const ph = data.readUInt32BE(20);
+    assert.ok(pw >= 32 && ph >= 32, `${name}: bad PNG size ${pw}x${ph}`);
+  }
+
+  // Verify emissive texture when required (spider eyes)
+  if (spec.requireEmissive) {
+    assert.ok(gltf.materials.some((m) => m.emissiveTexture != null), `${name}: missing emissiveTexture`);
+  }
+
+  // Verify NEAREST sampler filter
+  assert.equal(gltf.samplers?.[0]?.magFilter, 9728, `${name}: magFilter must be NEAREST (9728)`);
+  assert.equal(gltf.samplers?.[0]?.minFilter, 9728, `${name}: minFilter must be NEAREST (9728)`);
+
+  // Verify all required articulation pivot nodes exist
+  const nodeNames = new Set(gltf.nodes.map((n) => n.name));
+  for (const p of spec.pivots) {
+    assert.ok(nodeNames.has(p), `${name}: missing pivot node "${p}"`);
+  }
+
+  // Compute world-space Y bounds across all meshes
+  let minY = Infinity;
+  let maxY = -Infinity;
+  const walk = (nodeIdx, parentM, parentT) => {
+    const node = gltf.nodes[nodeIdx];
+    const lm = quatToRotMat(node.rotation);
+    const lt = node.translation || [0, 0, 0];
+    const wm = matMul(parentM, lm);
+    const wt = applyTransform(parentM, parentT, lt);
+    if (node.mesh != null) {
+      const mesh = gltf.meshes[node.mesh];
+      for (const prim of mesh.primitives) {
+        const posAcc = gltf.accessors[prim.attributes.POSITION];
+        const bv = gltf.bufferViews[posAcc.bufferView];
+        const base = (bv.byteOffset || 0) + (posAcc.byteOffset || 0);
+        for (let i = 0; i < posAcc.count; i++) {
+          const x = bin.readFloatLE(base + i * 12);
+          const y = bin.readFloatLE(base + i * 12 + 4);
+          const z = bin.readFloatLE(base + i * 12 + 8);
+          assert.ok(Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z), `${name}: non-finite vertex`);
+          const wy = applyTransform(wm, wt, [x, y, z])[1];
+          if (wy < minY) minY = wy;
+          if (wy > maxY) maxY = wy;
+        }
+      }
+    }
+    for (const ci of node.children || []) walk(ci, wm, wt);
+  };
+  for (const ri of gltf.scenes[gltf.scene || 0].nodes) {
+    walk(ri, [[1, 0, 0], [0, 1, 0], [0, 0, 1]], [0, 0, 0]);
+  }
+
+  assert.ok(minY >= -0.06 && minY <= 0.06, `${name}: expected grounded minY ~0, got ${minY.toFixed(3)}`);
+  const h = maxY - minY;
+  assert.ok(h >= spec.minH && h <= spec.maxH, `${name}: height ${h.toFixed(3)} out of [${spec.minH}, ${spec.maxH}]`);
+
+  passed++;
+  console.log(`  PASS: ${name}.glb (${fs.statSync(filePath).size} B, minY=${minY.toFixed(3)}, maxY=${maxY.toFixed(3)}, images=${gltf.images.length})`);
+}
+
+console.log(`ALL_MODELS_TESTS_PASSED: ${passed}/${Object.keys(EXPECTED).length}`);

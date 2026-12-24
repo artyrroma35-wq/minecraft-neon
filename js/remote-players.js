@@ -1,66 +1,222 @@
 import * as THREE from 'three';
 import { getDef, isBlock } from './blocks.js';
 import { decodeArmorMask, getSkinPreset, lerpAngle } from './net-protocol.js';
+import { instantiatePlayerRig, preloadAllModels } from './mob-assets.js';
 
-function makeSkinCanvas(preset) {
+function paintBoxNet(ctx, u, v, w, h, d, fillFn) {
+  const faces = {
+    top:    [u + d,         v,     w, d],
+    bottom: [u + d + w,     v,     w, d],
+    right:  [u,             v + d, d, h],
+    front:  [u + d,         v + d, w, h],
+    left:   [u + d + w,     v + d, d, h],
+    back:   [u + d + w + d, v + d, w, h],
+  };
+  for (const [name, [rx, ry, rw, rh]] of Object.entries(faces)) {
+    fillFn(name, rx, ry, rw, rh);
+  }
+  return faces;
+}
+
+function makeRng(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+function jitterColor(hex, amp, rng) {
+  const c = new THREE.Color(hex);
+  const d = (rng() - 0.5) * 2 * (amp / 255);
+  const r = Math.max(0, Math.min(255, Math.round((c.r + d) * 255)));
+  const g = Math.max(0, Math.min(255, Math.round((c.g + d) * 255)));
+  const b = Math.max(0, Math.min(255, Math.round((c.b + d) * 255)));
+  return `rgb(${r},${g},${b})`;
+}
+
+function fillNoise(ctx, x, y, w, h, hex, amp, rng) {
+  for (let yy = 0; yy < h; yy++) {
+    for (let xx = 0; xx < w; xx++) {
+      ctx.fillStyle = jitterColor(hex, amp, rng);
+      ctx.fillRect(x + xx, y + yy, 1, 1);
+    }
+  }
+}
+
+function makeSkinSheetCanvas(preset) {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const ctx = c.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  ctx.clearRect(0, 0, 64, 64);
+
+  const seed = preset.id.split('').reduce((a, ch) => a * 31 + ch.charCodeAt(0), 77);
+  const rng = makeRng(seed);
+
+  // 1. Head base (0, 0) 8x8x8
+  const hr = paintBoxNet(ctx, 0, 0, 8, 8, 8, (name, x, y, w, h) => {
+    fillNoise(ctx, x, y, w, h, preset.skin, 10, rng);
+    if (name === 'top') fillNoise(ctx, x, y, w, h, preset.hair, 10, rng);
+    if (name === 'back') fillNoise(ctx, x, y, w, 6, preset.hair, 10, rng);
+    if (name === 'left' || name === 'right') {
+      fillNoise(ctx, x, y, w, 3, preset.hair, 10, rng);
+      fillNoise(ctx, x + (name === 'left' ? 0 : 5), y + 3, 3, 2, preset.hair, 10, rng);
+    }
+  });
+
+  // Paint head front face matching classic MC skins (Steve, Alex, Knight, Neon, Creeper, Enderman, Lava, Astro)
+  const [fx, fy] = hr.front;
+  if (preset.id === 'astro') {
+    fillNoise(ctx, fx, fy, 8, 8, preset.hair, 8, rng);
+    ctx.fillStyle = '#182436';
+    ctx.fillRect(fx + 1, fy + 2, 6, 4);
+    ctx.fillStyle = preset.eyes;
+    ctx.fillRect(fx + 2, fy + 3, 2, 1);
+    ctx.fillStyle = '#d8f4ff';
+    ctx.fillRect(fx + 2, fy + 2, 2, 1);
+    ctx.fillStyle = preset.accent;
+    ctx.fillRect(fx, fy + 6, 8, 1);
+  } else if (preset.id === 'creeper') {
+    fillNoise(ctx, fx, fy, 8, 8, preset.skin, 22, rng);
+    ctx.fillStyle = '#0c100b';
+    ctx.fillRect(fx + 1, fy + 2, 2, 2);
+    ctx.fillRect(fx + 5, fy + 2, 2, 2);
+    ctx.fillRect(fx + 3, fy + 4, 2, 1);
+    ctx.fillRect(fx + 2, fy + 5, 4, 2);
+    ctx.fillRect(fx + 2, fy + 7, 1, 1);
+    ctx.fillRect(fx + 5, fy + 7, 1, 1);
+  } else {
+    fillNoise(ctx, fx, fy, 8, 2, preset.hair, 8, rng);
+    ctx.fillStyle = preset.hair;
+    ctx.fillRect(fx, fy + 2, 1, 1);
+    ctx.fillRect(fx + 7, fy + 2, 1, 1);
+    // Eyes
+    const eyeSclera = preset.id === 'enderman' || preset.id === 'lava' || preset.id === 'neon' ? '#12121a' : '#f4f4f2';
+    ctx.fillStyle = eyeSclera;
+    ctx.fillRect(fx + 1, fy + 4, 2, 1);
+    ctx.fillRect(fx + 5, fy + 4, 2, 1);
+    ctx.fillStyle = preset.eyes;
+    ctx.fillRect(fx + 2, fy + 4, 1, 1);
+    ctx.fillRect(fx + 5, fy + 4, 1, 1);
+    if (preset.id === 'alex') {
+      // Longer ginger side bangs on Alex
+      fillNoise(ctx, fx, fy + 2, 1, 3, preset.hair, 8, rng);
+      fillNoise(ctx, fx + 7, fy + 2, 1, 2, preset.hair, 8, rng);
+      ctx.fillStyle = '#be9076';
+      ctx.fillRect(fx + 3, fy + 5, 2, 1);
+      ctx.fillStyle = '#cc8a7a';
+      ctx.fillRect(fx + 3, fy + 6, 2, 1);
+    } else if (preset.id === 'steve') {
+      ctx.fillStyle = '#9a664a';
+      ctx.fillRect(fx + 3, fy + 5, 2, 1);
+      ctx.fillStyle = '#4c2e1c';
+      ctx.fillRect(fx + 2, fy + 6, 4, 1);
+      ctx.fillRect(fx + 2, fy + 7, 1, 1);
+      ctx.fillRect(fx + 5, fy + 7, 1, 1);
+      ctx.fillStyle = '#8a5840';
+      ctx.fillRect(fx + 3, fy + 7, 2, 1);
+    } else if (preset.id === 'neon') {
+      ctx.fillStyle = preset.accent;
+      ctx.fillRect(fx, fy + 0, 8, 1);
+      ctx.fillRect(fx + 1, fy + 3, 2, 1);
+      ctx.fillRect(fx + 5, fy + 3, 2, 1);
+      ctx.fillRect(fx + 2, fy + 6, 4, 1);
+    } else if (preset.id === 'knight') {
+    // Clean medieval knight visor/beard trim (no clown lips!)
+    ctx.fillStyle = '#3a3028';
+    ctx.fillRect(fx + 2, fy + 6, 4, 1);
+    ctx.fillStyle = '#8d96a0';
+    ctx.fillRect(fx, fy, 8, 2);
+    ctx.fillRect(fx, fy + 2, 1, 2);
+    ctx.fillRect(fx + 7, fy + 2, 1, 2);
+    ctx.fillStyle = '#b4bec8';
+    ctx.fillRect(fx + 2, fy + 0, 4, 1);
+  }
+  }
+
+  // 2. Torso (16, 16) 8x12x4
+  const tr = paintBoxNet(ctx, 16, 16, 8, 12, 4, (_, x, y, w, h) => {
+    fillNoise(ctx, x, y, w, h, preset.shirt, 10, rng);
+  });
+  const [tfx, tfy] = tr.front;
+  if (preset.id !== 'creeper' && preset.id !== 'astro') {
+    ctx.fillStyle = preset.skin;
+    ctx.fillRect(tfx + 2, tfy, 4, 1);
+    ctx.fillRect(tfx + 3, tfy + 1, 2, 1);
+  }
+  ctx.fillStyle = preset.accent;
+  if (preset.id === 'knight') {
+    // Subtle knight cross emblem on chest + belt
+    ctx.fillStyle = '#5a626b';
+    ctx.fillRect(tfx, tfy + 8, 8, 1);
+    ctx.fillStyle = preset.accent;
+    ctx.fillRect(tfx + 3, tfy + 3, 2, 5);
+    ctx.fillRect(tfx + 2, tfy + 4, 4, 1);
+  } else if (preset.id === 'alex') {
+    ctx.fillRect(tfx, tfy + 8, 8, 1);
+  } else if (preset.id === 'neon' || preset.id === 'astro') {
+    ctx.fillRect(tfx, tfy + 4, 8, 2);
+    ctx.fillRect(tfx + 3, tfy + 6, 2, 4);
+  }
+
+  // 3. Arms (right 40,16; left 32,48) 4x12x4
+  for (const [u, v] of [[40, 16], [32, 48]]) {
+    paintBoxNet(ctx, u, v, 4, 12, 4, (name, x, y, w, h) => {
+      fillNoise(ctx, x, y, w, h, preset.skin, 10, rng);
+      if (name === 'top') {
+        fillNoise(ctx, x, y, w, h, preset.shirt, 10, rng);
+      } else {
+        fillNoise(ctx, x, y, w, 4, preset.shirt, 10, rng);
+        ctx.fillStyle = preset.accent;
+        if (preset.id === 'neon' || preset.id === 'astro') ctx.fillRect(x, y + 3, w, 1);
+      }
+    });
+  }
+
+  // 4. Legs (right 0,16; left 16,48) 4x12x4
+  for (const [u, v] of [[0, 16], [16, 48]]) {
+    paintBoxNet(ctx, u, v, 4, 12, 4, (name, x, y, w, h) => {
+      fillNoise(ctx, x, y, w, h, preset.pants, 10, rng);
+      if (name !== 'top') {
+        fillNoise(ctx, x, y + h - 2, w, 2, '#4a4a4e', 10, rng);
+      }
+    });
+  }
+
+  // Subtle hat/helmet rim on outer head overlay (32, 0) for Knight / Astro / Neon
+  if (preset.id === 'knight' || preset.id === 'astro' || preset.id === 'neon') {
+    paintBoxNet(ctx, 32, 0, 8, 8, 8, (name, x, y, w, h) => {
+      if (name === 'top') fillNoise(ctx, x, y, w, h, preset.id === 'neon' ? preset.accent : preset.hair, 6, rng);
+      if (name === 'front') {
+        ctx.fillStyle = preset.id === 'knight' ? '#9ba4ae' : preset.accent;
+        ctx.fillRect(x, y, 8, 1);
+      }
+      if (name === 'back' || name === 'left' || name === 'right') {
+        ctx.fillStyle = preset.id === 'knight' ? '#7d8690' : preset.hair;
+        ctx.fillRect(x, y, w, 1);
+      }
+    });
+  }
+
+  return c;
+}
+
+function makeHeadPreviewCanvas(preset) {
+  const sheet = makeSkinSheetCanvas(preset);
   const c = document.createElement('canvas');
   c.width = 16;
   c.height = 16;
   const ctx = c.getContext('2d');
-  // Head front face (16x16 crisp pixel art)
-  ctx.fillStyle = preset.skin;
-  ctx.fillRect(0, 0, 16, 16);
-  // Hair band / hood
-  ctx.fillStyle = preset.hair;
-  ctx.fillRect(0, 0, 16, 5);
-  ctx.fillRect(0, 4, 2, 3);
-  ctx.fillRect(14, 4, 2, 3);
-  if (preset.id === 'astro') {
-    // Helmet visor frame
-    ctx.fillStyle = preset.hair;
-    ctx.fillRect(0, 0, 16, 16);
-    ctx.fillStyle = '#182436';
-    ctx.fillRect(2, 4, 12, 8);
-    ctx.fillStyle = preset.eyes;
-    ctx.fillRect(3, 5, 4, 2);
-    ctx.fillStyle = 'rgba(255,255,255,0.45)';
-    ctx.fillRect(4, 5, 2, 1);
-    ctx.fillStyle = preset.accent;
-    ctx.fillRect(0, 12, 16, 2);
-  } else if (preset.id === 'creeper') {
-    ctx.fillStyle = preset.accent;
-    ctx.fillRect(3, 5, 3, 3);
-    ctx.fillRect(10, 5, 3, 3);
-    ctx.fillRect(6, 8, 4, 3);
-    ctx.fillRect(5, 10, 2, 4);
-    ctx.fillRect(9, 10, 2, 4);
-  } else {
-    // Eyes
-    ctx.fillStyle = preset.id === 'enderman' || preset.id === 'lava' || preset.id === 'neon' ? '#101018' : '#f2f2f2';
-    ctx.fillRect(2, 7, 4, 2);
-    ctx.fillRect(10, 7, 4, 2);
-    ctx.fillStyle = preset.eyes;
-    ctx.fillRect(4, 7, 2, 2);
-    ctx.fillRect(10, 7, 2, 2);
-    if (preset.id === 'neon') {
-      ctx.fillStyle = preset.accent;
-      ctx.fillRect(0, 0, 16, 1);
-      ctx.fillRect(0, 6, 16, 1);
-      ctx.fillRect(0, 9, 16, 1);
-    } else if (preset.id === 'steve' || preset.id === 'alex' || preset.id === 'knight') {
-      // Subtle nose / mouth
-      ctx.fillStyle = preset.accent;
-      ctx.fillRect(6, 12, 4, 1);
-      ctx.fillStyle = '#9c6e4e';
-      ctx.fillRect(7, 9, 2, 2);
-    }
-  }
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(sheet, 8, 8, 8, 8, 0, 0, 16, 16);
   return c;
 }
 
 export function renderSkinPreviewDataUrl(skinId) {
   const preset = getSkinPreset(skinId);
-  return makeSkinCanvas(preset).toDataURL();
+  return makeHeadPreviewCanvas(preset).toDataURL();
 }
 
 function makeNameSprite(name, isHost, hp = 20) {
@@ -115,8 +271,8 @@ function makeNameSprite(name, isHost, hp = 20) {
 }
 
 function buildArmorOverlays() {
-  const matIron = new THREE.MeshLambertMaterial({ color: 0xcbd2d8 });
-  const matDia = new THREE.MeshLambertMaterial({ color: 0x4ee8e0 });
+  const matIron = new THREE.MeshStandardMaterial({ color: 0xcbd2d8, roughness: 0.45, metalness: 0.45 });
+  const matDia = new THREE.MeshStandardMaterial({ color: 0x4ee8e0, roughness: 0.32, metalness: 0.35 });
   const makeShell = (w, h, d, y, parent) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), matIron);
     m.position.y = y;
@@ -125,6 +281,21 @@ function buildArmorOverlays() {
     return m;
   };
   return { matIron, matDia, makeShell };
+}
+
+function buildSkinTexture(skinId) {
+  const preset = getSkinPreset(skinId);
+  const canvas = makeSkinSheetCanvas(preset);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.flipY = false; // glTF 2.0 top-left UV convention!
+  tex.magFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.needsUpdate = true;
+  return tex;
 }
 
 export class RemotePlayerManager {
@@ -136,14 +307,21 @@ export class RemotePlayerManager {
     this.texLoader = new THREE.TextureLoader();
     this.iconMatCache = new Map();
     this.lightLevel = 1.0;
+
+    // Hot-swap any preview/remote avatar created before player.glb finishes preloading
+    preloadAllModels().then(() => {
+      for (const p of this.players.values()) {
+        if (!p.isGlb) this._attachGlbRig(p);
+      }
+    });
   }
 
   setLightLevel(skyIntensity) {
     this.lightLevel = Math.max(0.35, Math.min(1.0, skyIntensity));
     for (const p of this.players.values()) {
-      if (p.hitFlash > 0) continue;
-      for (const entry of p.tintMats) {
-        entry.mat.color.copy(entry.base).multiplyScalar(this.lightLevel);
+      if (p.hitFlash > 0 || !p.skinMats) continue;
+      for (const mat of p.skinMats) {
+        mat.color.setScalar(this.lightLevel);
       }
     }
   }
@@ -179,110 +357,80 @@ export class RemotePlayerManager {
     }
     if (nextSkin !== p.skin) {
       p.skin = nextSkin;
-      this._applySkinColors(p, nextSkin);
+      this._applySkinTexture(p, nextSkin);
     }
     if (info.mode) p.mode = info.mode;
     if (info.transport) p.transport = info.transport;
     if (info.ping != null) p.ping = info.ping;
+    if (typeof info.x === 'number' && typeof info.y === 'number' && typeof info.z === 'number') {
+      p.pos.set(info.x, info.y, info.z);
+      p.targetPos.set(info.x, info.y, info.z);
+      p.group.position.copy(p.pos);
+      p.initializedPos = true;
+    }
+    if (typeof info.yaw === 'number') {
+      p.yaw = info.yaw;
+      p.targetYaw = info.yaw;
+      p.group.rotation.y = p.yaw;
+    }
+    if (info.heldId != null && info.heldId !== p.heldId) {
+      p.heldId = info.heldId;
+      this._updateHeld(p, info.heldId);
+    }
     return p;
+  }
+
+  _attachGlbRig(p) {
+    const rig = instantiatePlayerRig();
+    if (!rig) return false;
+    if (p.modelRoot) p.group.remove(p.modelRoot);
+    p.modelRoot = rig.modelRoot;
+    p.bodyRoot = rig.bodyRoot;
+    p.torso = rig.torso;
+    p.headPivot = rig.headPivot;
+    p.armLPivot = rig.armLPivot;
+    p.armRPivot = rig.armRPivot;
+    p.legLPivot = rig.legLPivot;
+    p.legRPivot = rig.legRPivot;
+    p.skinMats = rig.allMats;
+    p.isGlb = true;
+    p.group.add(rig.modelRoot);
+
+    // Attach held item group to right arm anchor
+    p.heldGroup = new THREE.Group();
+    if (rig.heldAnchor) {
+      rig.heldAnchor.add(p.heldGroup);
+    } else if (rig.armRPivot) {
+      p.heldGroup.position.set(0, -0.58, 0.20);
+      rig.armRPivot.add(p.heldGroup);
+    }
+
+    // Armor shells scaled precisely to player.glb (1 px = 0.0625)
+    const armor = buildArmorOverlays();
+    const helmetShell = armor.makeShell(0.56, 0.56, 0.56, 0.25, p.headPivot);
+    const chestShell = armor.makeShell(0.54, 0.72, 0.30, 1.12, p.bodyRoot);
+    const legLShell = armor.makeShell(0.28, 0.44, 0.28, -0.20, p.legLPivot);
+    const legRShell = armor.makeShell(0.28, 0.44, 0.28, -0.20, p.legRPivot);
+    const bootLShell = armor.makeShell(0.29, 0.24, 0.29, -0.63, p.legLPivot);
+    const bootRShell = armor.makeShell(0.29, 0.24, 0.29, -0.63, p.legRPivot);
+    p.armorParts = {
+      helmetShell, chestShell, legLShell, legRShell, bootLShell, bootRShell,
+      matIron: armor.matIron, matDia: armor.matDia,
+    };
+
+    this._applySkinTexture(p, p.skin);
+    if (p.heldId) this._updateHeld(p, p.heldId);
+    if (p.armorMask) this._updateArmor(p, p.armorMask);
+    return true;
   }
 
   _createAvatar(peerId, info) {
     const preset = getSkinPreset(info.skin);
     const group = new THREE.Group();
-    const bodyRoot = new THREE.Group();
-    group.add(bodyRoot);
-
-    const headCanvas = makeSkinCanvas(preset);
-    const headFrontTex = new THREE.CanvasTexture(headCanvas);
-    headFrontTex.magFilter = THREE.NearestFilter;
-    headFrontTex.minFilter = THREE.NearestFilter;
-    headFrontTex.colorSpace = THREE.SRGBColorSpace;
-
-    const skinMat = new THREE.MeshLambertMaterial({ color: preset.skin });
-    const hairMat = new THREE.MeshLambertMaterial({ color: preset.hair });
-    const frontMat = new THREE.MeshLambertMaterial({ map: headFrontTex });
-    const shirtMat = new THREE.MeshLambertMaterial({ color: preset.shirt });
-    const pantsMat = new THREE.MeshLambertMaterial({ color: preset.pants });
-    const accentMat = new THREE.MeshLambertMaterial({ color: preset.accent });
-    const tintMats = [
-      { mat: skinMat, base: new THREE.Color(preset.skin) },
-      { mat: hairMat, base: new THREE.Color(preset.hair) },
-      { mat: frontMat, base: new THREE.Color(0xffffff) },
-      { mat: shirtMat, base: new THREE.Color(preset.shirt) },
-      { mat: pantsMat, base: new THREE.Color(preset.pants) },
-      { mat: accentMat, base: new THREE.Color(preset.accent) },
-    ];
-
-    // Head pivot at neck (y=1.42)
-    const headPivot = new THREE.Group();
-    headPivot.position.set(0, 1.42, 0);
-    const headMesh = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.46, 0.46), [
-      skinMat, skinMat, hairMat, skinMat, frontMat, hairMat,
-    ]);
-    headMesh.position.set(0, 0.23, 0);
-    headPivot.add(headMesh);
-    bodyRoot.add(headPivot);
-
-    // Torso
-    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.70, 0.25), shirtMat);
-    torso.position.set(0, 1.07, 0);
-    bodyRoot.add(torso);
-
-    // Subtle chest stripe accent
-    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.47, 0.14, 0.26), accentMat);
-    stripe.position.set(0, 1.18, 0);
-    bodyRoot.add(stripe);
-
-    // Arms pivoted at shoulders
-    const armGeom = new THREE.BoxGeometry(0.20, 0.68, 0.20);
-    const armLPivot = new THREE.Group();
-    armLPivot.position.set(-0.33, 1.38, 0);
-    const armL = new THREE.Mesh(armGeom, shirtMat);
-    armL.position.set(0, -0.32, 0);
-    armLPivot.add(armL);
-    bodyRoot.add(armLPivot);
-
-    const armRPivot = new THREE.Group();
-    armRPivot.position.set(0.33, 1.38, 0);
-    const armR = new THREE.Mesh(armGeom, shirtMat);
-    armR.position.set(0, -0.32, 0);
-    armRPivot.add(armR);
-
-    const heldGroup = new THREE.Group();
-    heldGroup.position.set(0, -0.58, 0.22);
-    armRPivot.add(heldGroup);
-    bodyRoot.add(armRPivot);
-
-    // Legs pivoted at hip
-    const legGeom = new THREE.BoxGeometry(0.21, 0.72, 0.22);
-    const legLPivot = new THREE.Group();
-    legLPivot.position.set(-0.12, 0.72, 0);
-    const legL = new THREE.Mesh(legGeom, pantsMat);
-    legL.position.set(0, -0.36, 0);
-    legLPivot.add(legL);
-    bodyRoot.add(legLPivot);
-
-    const legRPivot = new THREE.Group();
-    legRPivot.position.set(0.12, 0.72, 0);
-    const legR = new THREE.Mesh(legGeom, pantsMat);
-    legR.position.set(0, -0.36, 0);
-    legRPivot.add(legR);
-    bodyRoot.add(legRPivot);
-
-    // Armor shells (iron / diamond)
-    const armor = buildArmorOverlays();
-    const helmetShell = armor.makeShell(0.51, 0.51, 0.51, 0.24, headPivot);
-    const chestShell = armor.makeShell(0.51, 0.66, 0.30, 1.09, bodyRoot);
-    const legLShell = armor.makeShell(0.24, 0.42, 0.25, -0.18, legLPivot);
-    const legRShell = armor.makeShell(0.24, 0.42, 0.25, -0.18, legRPivot);
-    const bootLShell = armor.makeShell(0.25, 0.22, 0.26, -0.60, legLPivot);
-    const bootRShell = armor.makeShell(0.25, 0.22, 0.26, -0.60, legRPivot);
-
     const tag = makeNameSprite(info.name || 'Player', Boolean(info.isHost), info.health ?? 20);
     group.add(tag.sprite);
 
-    return {
+    const p = {
       peerId,
       name: info.name || 'Player',
       skin: preset.id,
@@ -292,22 +440,21 @@ export class RemotePlayerManager {
       ping: info.ping ?? null,
       health: info.health ?? 20,
       group,
-      bodyRoot,
-      headPivot,
-      torso,
-      armLPivot,
-      armRPivot,
-      legLPivot,
-      legRPivot,
-      heldGroup,
+      modelRoot: null,
+      bodyRoot: null,
+      headPivot: null,
+      torso: null,
+      armLPivot: null,
+      armRPivot: null,
+      legLPivot: null,
+      legRPivot: null,
+      heldGroup: null,
       heldId: 0,
       armorMask: 0,
-      armorParts: {
-        helmetShell, chestShell, legLShell, legRShell, bootLShell, bootRShell,
-        matIron: armor.matIron, matDia: armor.matDia,
-      },
-      skinMat, hairMat, frontMat, headFrontTex, shirtMat, pantsMat, accentMat,
-      tintMats,
+      armorParts: null,
+      skinMats: [],
+      skinTex: null,
+      isGlb: false,
       tag,
       pos: new THREE.Vector3(info.x || 0, info.y || 40, info.z || 0),
       targetPos: new THREE.Vector3(info.x || 0, info.y || 40, info.z || 0),
@@ -324,29 +471,28 @@ export class RemotePlayerManager {
       lastSeen: performance.now(),
       initializedPos: false,
     };
+
+    group.position.copy(p.pos);
+    this._attachGlbRig(p);
+    return p;
   }
 
-  _applySkinColors(p, skinId) {
-    const preset = getSkinPreset(skinId);
-    const bases = [preset.skin, preset.hair, 0xffffff, preset.shirt, preset.pants, preset.accent];
-    p.tintMats.forEach((entry, i) => {
-      entry.base.set(bases[i]);
-      entry.mat.color.copy(entry.base).multiplyScalar(this.lightLevel);
-    });
-    const nextTex = new THREE.CanvasTexture(makeSkinCanvas(preset));
-    nextTex.magFilter = THREE.NearestFilter;
-    nextTex.minFilter = THREE.NearestFilter;
-    nextTex.colorSpace = THREE.SRGBColorSpace;
-    p.frontMat.map = nextTex;
-    p.headFrontTex.dispose();
-    p.headFrontTex = nextTex;
+  _applySkinTexture(p, skinId) {
+    if (!p.skinMats || p.skinMats.length === 0) return;
+    const nextTex = buildSkinTexture(skinId);
+    for (const mat of p.skinMats) {
+      mat.map = nextTex;
+      mat.color.setScalar(this.lightLevel);
+      mat.needsUpdate = true;
+    }
+    if (p.skinTex) p.skinTex.dispose();
+    p.skinTex = nextTex;
   }
 
   applyMove(peerId, mv) {
     const p = this.players.get(peerId);
     if (!p || !mv) return;
     p.targetPos.set(mv.x, mv.y, mv.z);
-    // Game camera looks along -Z at yaw=0, avatar face is on +Z so add PI
     p.targetYaw = mv.yaw + Math.PI;
     p.targetPitch = mv.pitch;
     p.sneaking = mv.sneaking;
@@ -381,12 +527,14 @@ export class RemotePlayerManager {
 
   flashHurt(peerId) {
     const p = this.players.get(peerId);
-    if (!p) return;
+    if (!p || !p.skinMats) return;
     p.hitFlash = 0.26;
-    p.tintMats.forEach((e) => e.mat.emissive?.setHex(0xaa1111));
+    p.skinMats.forEach((m) => m.emissive?.setHex(0xaa1111));
   }
 
+  // Held item rotation: stand swords/pickaxes up diagonally in front of right hand (never edge-on!)
   _updateHeld(p, id) {
+    if (!p.heldGroup) return;
     while (p.heldGroup.children.length > 0) {
       const c = p.heldGroup.children.pop();
       c.geometry?.dispose();
@@ -400,13 +548,16 @@ export class RemotePlayerManager {
       p.heldGroup.add(mesh);
     } else {
       const mat = this._getItemMat(id);
-      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.42), mat);
-      mesh.rotation.set(0.1, Math.PI / 2, 0.15);
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.48, 0.48), mat);
+      // Place slightly out to the right/front and rotate minimally around Y so blade silhouette faces camera!
+      mesh.position.set(-0.08, 0.04, 0.16);
+      mesh.rotation.set(-0.18, 0.35, -0.32);
       p.heldGroup.add(mesh);
     }
   }
 
   _updateArmor(p, mask) {
+    if (!p.armorParts) return;
     const a = decodeArmorMask(mask);
     const ap = p.armorParts;
     const setPart = (mesh, tier) => {
@@ -445,11 +596,15 @@ export class RemotePlayerManager {
     this.scene.remove(p.group);
     p.tag.tex.dispose();
     p.tag.mat.dispose();
-    p.headFrontTex.dispose();
-    p.tintMats.forEach((e) => e.mat.dispose());
-    p.armorParts.matIron.dispose();
-    p.armorParts.matDia.dispose();
-    p.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+    if (p.skinTex) p.skinTex.dispose();
+    if (p.skinMats) p.skinMats.forEach((m) => m.dispose());
+    if (p.armorParts) {
+      p.armorParts.matIron.dispose();
+      p.armorParts.matDia.dispose();
+      for (const key of ['helmetShell', 'chestShell', 'legLShell', 'legRShell', 'bootLShell', 'bootRShell']) {
+        p.armorParts[key]?.geometry?.dispose();
+      }
+    }
     this.players.delete(peerId);
   }
 
@@ -472,40 +627,40 @@ export class RemotePlayerManager {
 
       p.group.position.copy(p.pos);
       p.group.rotation.y = p.yaw;
-      p.headPivot.rotation.x = -p.pitch * 0.85;
 
-      // Crouch/sneak pose
-      p.bodyRoot.position.y = p.sneaking ? -0.14 : 0;
-      p.torso.rotation.x = p.sneaking ? 0.28 : 0;
+      if (p.headPivot) p.headPivot.rotation.x = -p.pitch * 0.85;
+      if (p.bodyRoot) p.bodyRoot.position.y = p.sneaking ? -0.14 : 0;
+      if (p.torso) p.torso.rotation.x = p.sneaking ? 0.28 : 0;
 
-      // Limb swing driven by real horizontal velocity
       const spd = Math.hypot(p.pos.x - prevX, p.pos.z - prevZ) / Math.max(0.001, dt);
       if (spd > 0.25 && !p.flying) {
         p.walkPhase += dt * Math.min(12, spd * 2.1);
         const amp = Math.min(0.75, spd * 0.14);
-        p.legLPivot.rotation.x = Math.sin(p.walkPhase) * amp;
-        p.legRPivot.rotation.x = -Math.sin(p.walkPhase) * amp;
-        p.armLPivot.rotation.x = -Math.sin(p.walkPhase) * amp * 0.85;
+        if (p.legLPivot) p.legLPivot.rotation.x = Math.sin(p.walkPhase) * amp;
+        if (p.legRPivot) p.legRPivot.rotation.x = -Math.sin(p.walkPhase) * amp;
+        if (p.armLPivot) p.armLPivot.rotation.x = -Math.sin(p.walkPhase) * amp * 0.85;
       } else {
-        p.legLPivot.rotation.x *= 0.82;
-        p.legRPivot.rotation.x *= 0.82;
-        p.armLPivot.rotation.x *= 0.82;
+        if (p.legLPivot) p.legLPivot.rotation.x *= 0.82;
+        if (p.legRPivot) p.legRPivot.rotation.x *= 0.82;
+        if (p.armLPivot) p.armLPivot.rotation.x *= 0.82;
       }
 
-      if (p.swingTimer > 0) {
-        p.swingTimer = Math.max(0, p.swingTimer - dt);
-        const s = Math.sin((p.swingTimer / 0.24) * Math.PI);
-        p.armRPivot.rotation.x = -1.35 * s;
-        p.armRPivot.rotation.z = -0.25 * s;
-      } else {
-        p.armRPivot.rotation.x = spd > 0.25 && !p.flying ? Math.sin(p.walkPhase) * 0.45 : -0.05;
-        p.armRPivot.rotation.z = 0;
+      if (p.armRPivot) {
+        if (p.swingTimer > 0) {
+          p.swingTimer = Math.max(0, p.swingTimer - dt);
+          const s = Math.sin((p.swingTimer / 0.24) * Math.PI);
+          p.armRPivot.rotation.x = -1.35 * s;
+          p.armRPivot.rotation.z = -0.25 * s;
+        } else {
+          p.armRPivot.rotation.x = spd > 0.25 && !p.flying ? Math.sin(p.walkPhase) * 0.45 : -0.05;
+          p.armRPivot.rotation.z = 0;
+        }
       }
 
       if (p.hitFlash > 0) {
         p.hitFlash = Math.max(0, p.hitFlash - dt);
-        if (p.hitFlash <= 0) {
-          p.tintMats.forEach((e) => e.mat.emissive?.setHex(0x000000));
+        if (p.hitFlash <= 0 && p.skinMats) {
+          p.skinMats.forEach((m) => m.emissive?.setHex(0x000000));
         }
       }
     }

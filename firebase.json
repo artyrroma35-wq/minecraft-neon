@@ -11,6 +11,7 @@
       "database.rules.json",
       "README.md",
       "tests/**",
+      "tools/**",
       ".git/**",
       ".github/**",
       "**/.*",
@@ -18,7 +19,7 @@
     ],
     "headers": [
       {
-        "source": "**/*.@(html|js|css)",
+        "source": "**/*.@(html|js|css|glb)",
         "headers": [
           {
             "key": "Cache-Control",

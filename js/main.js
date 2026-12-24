@@ -23,6 +23,7 @@ import { buildChunkMeshes, createChunkMaterials } from './mesher.js';
 import { aabbIntersectsBlock, raycastVoxel, stepPlayerPhysics } from './physics.js';
 import { SkySystem } from './sky.js';
 import { DropManager, MobManager, ParticleManager } from './entities.js';
+import { whenModelsReady } from './mob-assets.js';
 import { SoundEngine } from './audio.js';
 import { loadWorld, saveWorld } from './storage.js';
 import { GameControls } from './controls.js';
@@ -216,9 +217,15 @@ class MinecraftNeonApp {
         this.player.pos.x = x; this.player.pos.y = y; this.player.pos.z = z;
         this.player.vel.x = 0; this.player.vel.y = 0; this.player.vel.z = 0;
       },
-      spawnMob: (type, x, y, z) => Boolean(this.mobs.spawnMob(type, x, y, z)),
+      spawnMob: (type, x, y, z, opts = null) => Boolean(this.mobs.spawnMob(type, x, y, z, null, opts)),
+      clearMobs: () => this.mobs.clearAll(),
+      freezeMobs: (val) => this.mobs.setFrozen(val),
+      modelsReady: () => whenModelsReady(),
+      spawnRemotePreview: (id, info) => Boolean(this.remotePlayers.upsert(id, info)),
+      clearRemotePreviews: () => this.remotePlayers.clearAll(),
       selectSlot: (slot) => this.inventory.setSelectedSlot(slot),
       setHotbarItem: (slot, id, count = 1) => { this.inventory.slots[slot] = id ? { id, count } : null; },
+      setHandVisible: (val) => { this.handGroup.visible = Boolean(val); },
       setCameraMode: (pos) => { this.player.flying = Boolean(pos); },
       hostOnline: (opts) => this.hostNewOnlineWorld(opts),
       joinOnline: (code, pass = '') => this.joinOnlineRoom(code, pass),
@@ -1298,7 +1305,7 @@ class MinecraftNeonApp {
     // Sky & lighting
     const biome = this.world.getBiome(Math.floor(this.player.pos.x), Math.floor(this.player.pos.z));
     this.sky.update(dt, this.player.pos, this.chunkMats.uniforms, this.settings.renderDistance, biome === BIOME.TAIGA);
-    this.mobs.setLightLevel(this.sky.skyIntensity);
+    this.mobs.updateLighting(this.sky);
 
     // Block target raycast
     this.targetHit = raycastVoxel(this.world, { x: this.player.pos.x, y: eyeY, z: this.player.pos.z }, this._lookDir(), REACH_DISTANCE);
