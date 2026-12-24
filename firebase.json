@@ -12,6 +12,7 @@
       "README.md",
       "tests/**",
       "tools/**",
+      "archives-vault/**",
       ".git/**",
       ".github/**",
       "**/.*",
