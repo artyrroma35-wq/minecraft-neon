@@ -157,53 +157,57 @@ export class WorldNoise {
 
   getHeight(x, z, biome = this.getBiome(x, z)) {
     const c = this.getContinentalness(x, z);
+    const t = this.fbm2D(this.temp, x * 0.0038, z * 0.0038, 2, 2.0, 0.5);
+    const h = this.fbm2D(this.humid, x * 0.0038, z * 0.0038, 2, 2.0, 0.5);
     const base = this.fbm2D(this.terrain, x * 0.0085, z * 0.0085, 4, 2.0, 0.5);
     const fine = this.detail(x * 0.035, z * 0.035);
 
-    let target;
-    switch (biome) {
-      case BIOME.OCEAN:
-        target = SEA_LEVEL - 10 + base * 6 + fine * 1.5;
-        break;
-      case BIOME.BEACH:
-        target = SEA_LEVEL + 0.5 + base * 2.4 + fine * 0.8;
-        break;
-      case BIOME.SWAMP:
-        target = SEA_LEVEL + 1.2 + base * 3.0 + fine * 0.7;
-        break;
-      case BIOME.DESERT:
-        target = SEA_LEVEL + 5 + Math.abs(base) * 8 + fine * 1.2;
-        break;
-      case BIOME.MOUNTAINS:
-        target = SEA_LEVEL + 16 + Math.pow(Math.max(0, base * 0.5 + 0.5), 1.45) * 34 + fine * 3.0;
-        break;
-      case BIOME.TAIGA:
-        target = SEA_LEVEL + 7 + base * 10 + fine * 1.8;
-        break;
-      case BIOME.FOREST:
-      case BIOME.BIRCH_FOREST:
-        target = SEA_LEVEL + 6 + base * 9 + fine * 1.6;
-        break;
-      case BIOME.PLAINS:
-      default:
-        target = SEA_LEVEL + 4.5 + base * 5.5 + fine * 1.0;
-        break;
-    }
+    const sstep = (edge0, edge1, val) => {
+      const k = Math.max(0, Math.min(1, (val - edge0) / (edge1 - edge0)));
+      return k * k * (3 - 2 * k);
+    };
+    const lerp = (a, b, k) => a + (b - a) * k;
 
-    // Smooth coastal transition near continental threshold
-    const hillBoost = Math.max(0, c - 0.15) * 10;
+    // Continuous per-biome heights (zero discrete step cliffs anywhere!)
+    const oceanH = SEA_LEVEL - 9.5 + base * 5.0 + fine * 1.2;
+    const beachH = SEA_LEVEL + 0.6 + base * 2.0 + fine * 0.7;
+    const plainsH = SEA_LEVEL + 4.5 + base * 5.2 + fine * 1.0;
+    const forestH = SEA_LEVEL + 6.0 + base * 7.8 + fine * 1.4;
+    const desertH = SEA_LEVEL + 4.8 + Math.sqrt(base * base + 0.08) * 6.2 + fine * 1.0;
+    const swampH = SEA_LEVEL + 1.4 + base * 2.6 + fine * 0.6;
+    const taigaH = SEA_LEVEL + 6.5 + base * 8.5 + fine * 1.5;
+    const mountH = SEA_LEVEL + 15.0 + Math.pow(Math.max(0, base * 0.5 + 0.5), 1.38) * 30.0 + fine * 2.5;
+
+    // Smoothly blend interior land biomes using the same temp/humidity fields as getBiome()
+    let landH = plainsH;
+    const wForest = sstep(-0.08, 0.22, h) * sstep(-0.18, 0.16, t);
+    landH = lerp(landH, forestH, wForest * 0.85);
+    const wDesert = sstep(0.16, 0.42, t) * (1 - sstep(-0.20, 0.10, h));
+    landH = lerp(landH, desertH, wDesert);
+    const wTaiga = 1 - sstep(-0.40, -0.10, t);
+    landH = lerp(landH, taigaH, wTaiga);
+    const wSwamp = sstep(0.12, 0.36, h) * (1 - sstep(-0.14, 0.10, c));
+    landH = lerp(landH, swampH, wSwamp * 0.75);
+
+    // Smoothly blend ocean -> beach -> land -> mountains along continentalness
+    let target = lerp(oceanH, beachH, sstep(-0.42, -0.26, c));
+    target = lerp(target, landH, sstep(-0.26, -0.10, c));
+    target = lerp(target, mountH, sstep(0.28, 0.54, c));
+
+    const hillBoost = Math.max(0, c - 0.15) * 6.5;
     return Math.max(10, Math.min(82, Math.round(target + hillBoost)));
   }
 
   isCave(x, y, z, surfaceY) {
-    if (y <= 2 || y >= surfaceY - 2) return false;
-    // Worm-style intersecting 3D noise tunnels
+    if (y <= 2 || y >= surfaceY - 4) return false;
+    // Worm-style intersecting 3D noise tunnels (tapered near surface to avoid sharp flat slab cutouts)
+    const depthFade = Math.min(1, (surfaceY - 4 - y) / 4);
     const a = this.caveA(x * 0.048, y * 0.068, z * 0.048);
     const b = this.caveB(x * 0.048, y * 0.068, z * 0.048);
     const worm = a * a + b * b;
-    if (worm < 0.0155) return true;
-    // Occasional wider underground caverns
-    if (y < 26 && a > 0.62 && b > -0.2) return true;
+    if (worm < 0.015 * depthFade) return true;
+    // Occasional wider underground caverns well below the surface
+    if (y < 24 && a > 0.62 && b > -0.2) return true;
     return false;
   }
 }

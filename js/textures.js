@@ -144,37 +144,27 @@ function quantizeStep(v, steps = 5) {
 
 // ---------- SHARED HIGH-CRAFT PROCEDURAL TILE HELPERS ----------
 
-function drawStoneBase(s, seed, palette = null, rough = 212) {
-  // Seamless Jappa-inspired stone (softer border contrast so large cliffs & ore walls blend cleanly)
+function drawStoneBase(s, seed, palette = null, rough = 216) {
+  // Clean seamless Minecraft stone (pure integer-period tileable noise, gentle height so normal map never draws horizontal brick slots!)
   const pal = palette || [
-    [112, 113, 116],
-    [120, 121, 124],
-    [128, 129, 132],
-    [136, 137, 140],
-    [144, 145, 148],
+    [118, 119, 121],
+    [125, 126, 128],
+    [131, 132, 134],
+    [137, 138, 140],
+    [144, 145, 147],
   ];
   for (let y = 0; y < 16; y++) {
     for (let x = 0; x < 16; x++) {
-      const strata = valueNoiseTile(x * 0.55, y * 1.4, seed, 4) * 0.50;
-      const patch = valueNoiseTile(x, y, seed + 17, 4) * 0.36;
-      const grain = hash2(x, y, seed + 53, 16) * 0.14;
-      const n = clamp(strata + patch + grain, 0, 1);
+      const macro = valueNoiseTile(x, y, seed, 2) * 0.44;
+      const mid = valueNoiseTile(x, y, seed + 17, 4) * 0.34;
+      const grain = hash2(x, y, seed + 53, 16) * 0.22;
+      const n = clamp(macro + mid + grain, 0, 1);
       const idx = Math.min(pal.length - 1, Math.floor(n * pal.length));
       const c = pal[idx];
-      const h = 0.40 + n * 0.26;
-      const ao = idx === 0 ? 236 : 255;
-      s.px(x, y, c[0], c[1], c[2], 255, h, rough - (idx === 4 ? 10 : 0), 0, 0, ao);
-    }
-  }
-  const rng = seededRand(seed + 109);
-  for (let i = 0; i < 2; i++) {
-    let cx = 2 + Math.floor(rng() * 10);
-    let cy = 2 + Math.floor(rng() * 11);
-    const len = 2 + Math.floor(rng() * 3);
-    for (let k = 0; k < len; k++) {
-      const px = clamp(cx + k, 1, 14);
-      const py = clamp(cy + (rng() > 0.72 ? 1 : 0), 1, 14);
-      s.blend(px, py, pal[0][0] - 10, pal[0][1] - 10, pal[0][2] - 10, 0.45, 0.32, 0.92);
+      // Subtle height variation prevents artificial horizontal normal-map grooves on flat cliff walls
+      const h = 0.46 + n * 0.08;
+      const ao = idx === 0 ? 242 : 255;
+      s.px(x, y, c[0], c[1], c[2], 255, h, rough - (idx === 4 ? 6 : 0), 0, 0, ao);
     }
   }
 }
@@ -398,46 +388,81 @@ function drawLeavesClustered(s, seed, style = 'oak') {
 
 function drawOre(s, oreType, seed) {
   drawStoneBase(s, seed);
-  // Bold recognizable 1.17+ ore veins (larger clusters for crisp readability at distance)
+  // Natural asymmetric diagonal Minecraft ore clusters (no repetitive horizontal rows!)
   const specs = {
     coal: {
-      c: [34, 34, 38], hi: [74, 76, 82], lo: [16, 16, 20], rough: 215, em: 0, spec: 0,
-      blobs: [[[2, 2], [3, 2], [4, 2], [2, 3], [3, 3], [4, 3], [5, 3], [3, 4]], [[9, 2], [10, 2], [11, 2], [10, 3], [11, 3]], [[5, 8], [6, 8], [7, 8], [8, 8], [6, 9], [7, 9], [8, 9]], [[10, 11], [11, 11], [12, 11], [13, 11], [11, 12], [12, 12], [13, 12]]],
+      c: [34, 34, 38], hi: [72, 74, 80], lo: [18, 18, 22], rough: 218, em: 0, spec: 0,
+      blobs: [
+        [[2, 1], [3, 1], [3, 2], [4, 2], [5, 2], [4, 3]],
+        [[11, 3], [12, 3], [11, 4], [12, 4], [13, 4]],
+        [[2, 7], [3, 7], [2, 8], [3, 8], [4, 8], [3, 9]],
+        [[7, 10], [8, 10], [9, 10], [8, 11], [9, 11], [10, 12], [11, 12]],
+      ],
     },
     iron: {
-      c: [216, 178, 144], hi: [248, 220, 192], lo: [148, 108, 80], rough: 140, em: 0, spec: 118,
-      blobs: [[[2, 2], [3, 2], [4, 2], [5, 2], [4, 3], [5, 3]], [[9, 2], [10, 2], [11, 2], [12, 2], [10, 3], [11, 3]], [[2, 7], [3, 7], [4, 7], [5, 7], [4, 8], [5, 8], [6, 8]], [[9, 10], [10, 10], [11, 10], [12, 10], [11, 11], [12, 11], [13, 11]], [[4, 13], [5, 13], [6, 13], [7, 13]]],
+      c: [212, 174, 142], hi: [242, 212, 184], lo: [148, 108, 80], rough: 148, em: 0, spec: 112,
+      blobs: [
+        [[3, 2], [4, 2], [4, 3], [5, 3]],
+        [[10, 3], [11, 3], [12, 3], [11, 4]],
+        [[2, 8], [3, 8], [3, 9], [4, 9], [5, 9]],
+        [[8, 6], [9, 6], [8, 7], [9, 7]],
+        [[10, 11], [11, 11], [12, 12], [11, 12]],
+        [[4, 13], [5, 13], [6, 13]],
+      ],
     },
     gold: {
-      c: [248, 204, 48], hi: [255, 246, 156], lo: [184, 128, 20], rough: 82, em: 26, spec: 172,
-      blobs: [[[2, 2], [3, 2], [4, 2], [3, 3], [4, 3], [5, 3]], [[9, 3], [10, 3], [11, 3], [12, 3], [11, 4], [12, 4], [10, 5]], [[2, 8], [3, 8], [4, 8], [3, 9], [4, 9], [5, 9]], [[8, 11], [9, 11], [10, 11], [11, 11], [9, 12], [10, 12], [11, 12]]],
+      c: [244, 200, 48], hi: [255, 244, 152], lo: [182, 126, 20], rough: 86, em: 24, spec: 170,
+      blobs: [
+        [[2, 2], [3, 2], [3, 3], [4, 3]],
+        [[10, 2], [11, 2], [11, 3], [12, 3], [12, 4]],
+        [[5, 7], [6, 7], [6, 8], [7, 8], [6, 9]],
+        [[10, 10], [11, 10], [12, 11], [11, 11]],
+        [[2, 12], [3, 12], [3, 13], [4, 13]],
+      ],
     },
     diamond: {
-      c: [68, 228, 230], hi: [212, 255, 255], lo: [28, 152, 168], rough: 38, em: 52, spec: 175,
-      blobs: [[[2, 2], [3, 2], [4, 2], [2, 3], [3, 3], [4, 3]], [[9, 2], [10, 2], [11, 2], [12, 2], [10, 3], [11, 3], [12, 3]], [[5, 7], [6, 7], [7, 7], [6, 8], [7, 8], [8, 8], [7, 9]], [[10, 11], [11, 11], [12, 11], [13, 11], [11, 12], [12, 12]], [[2, 12], [3, 12], [4, 12], [3, 13]]],
+      c: [68, 224, 226], hi: [204, 255, 255], lo: [28, 148, 166], rough: 40, em: 48, spec: 174,
+      blobs: [
+        [[2, 2], [3, 2], [3, 3]],
+        [[10, 2], [11, 2], [12, 3], [11, 3]],
+        [[5, 7], [6, 7], [6, 8], [7, 8]],
+        [[11, 10], [12, 10], [12, 11], [11, 12]],
+        [[3, 11], [4, 11], [4, 12], [3, 12]],
+      ],
     },
     redstone: {
-      c: [222, 30, 26], hi: [255, 128, 98], lo: [130, 14, 12], rough: 108, em: 152, spec: 95,
-      blobs: [[[2, 2], [3, 2], [4, 2], [3, 3], [4, 3], [2, 3]], [[9, 2], [10, 2], [11, 2], [10, 3], [11, 3], [12, 3]], [[5, 7], [6, 7], [7, 7], [6, 8], [7, 8], [5, 8]], [[11, 9], [12, 9], [13, 9], [12, 10], [13, 10]], [[2, 12], [3, 12], [4, 12], [3, 13]], [[9, 12], [10, 12], [11, 12], [10, 13]]],
+      c: [218, 32, 28], hi: [255, 124, 96], lo: [130, 14, 12], rough: 112, em: 144, spec: 92,
+      blobs: [
+        [[2, 2], [3, 2], [3, 3]],
+        [[9, 2], [10, 2], [10, 3], [11, 3]],
+        [[5, 6], [6, 6], [6, 7], [7, 7]],
+        [[12, 8], [13, 8], [12, 9], [13, 9]],
+        [[2, 11], [3, 11], [3, 12], [4, 12]],
+        [[8, 12], [9, 12], [10, 12], [9, 13]],
+      ],
     },
     emerald: {
-      c: [34, 218, 94], hi: [184, 255, 206], lo: [14, 124, 52], rough: 38, em: 46, spec: 170,
-      blobs: [[[3, 2], [4, 2], [2, 3], [3, 3], [4, 3], [3, 4], [4, 4]], [[10, 2], [11, 2], [11, 3], [12, 3], [11, 4], [12, 4]], [[6, 7], [7, 7], [6, 8], [7, 8], [8, 8], [7, 9], [7, 10]], [[11, 11], [12, 11], [13, 11], [11, 12], [12, 12]], [[2, 11], [3, 11], [4, 11], [3, 12], [4, 12]]],
+      c: [34, 214, 92], hi: [178, 255, 200], lo: [14, 122, 52], rough: 40, em: 44, spec: 168,
+      blobs: [
+        [[3, 2], [4, 2], [3, 3], [4, 3], [4, 4]],
+        [[11, 3], [12, 3], [11, 4], [12, 4]],
+        [[6, 7], [7, 7], [7, 8], [8, 8], [7, 9]],
+        [[11, 11], [12, 11], [12, 12]],
+        [[2, 11], [3, 11], [3, 12]],
+      ],
     },
   };
   const sp = specs[oreType];
   for (const blob of sp.blobs) {
-    // Recess shadow beneath each cluster
     for (const [x, y] of blob) {
-      if (y + 1 < 16) s.blend(x, y + 1, 56, 56, 62, 0.55, 0.25, 0.78);
-      if (x + 1 < 16) s.blend(x + 1, y, 64, 64, 70, 0.35, 0.30, 0.84);
+      if (y + 1 < 16) s.blend(x, y + 1, 78, 79, 82, 0.35, 0.42, 0.88);
     }
     blob.forEach(([x, y], idx) => {
-      const isHi = idx === 0 || (blob.length > 3 && idx === 1 && blob[1][1] <= blob[0][1]);
+      const isHi = idx === 0;
       const isLo = idx === blob.length - 1;
       const col = isHi ? sp.hi : isLo ? sp.lo : sp.c;
-      const h = oreType === 'coal' ? (isHi ? 0.48 : 0.28) : (isHi ? 0.98 : isLo ? 0.66 : 0.84);
-      s.px(x, y, col[0], col[1], col[2], 255, h, isHi ? Math.max(18, sp.rough - 28) : sp.rough, isHi ? Math.min(255, sp.em + 25) : sp.em, sp.spec, isLo ? 215 : 255);
+      const h = oreType === 'coal' ? (isHi ? 0.50 : 0.40) : (isHi ? 0.72 : isLo ? 0.54 : 0.64);
+      s.px(x, y, col[0], col[1], col[2], 255, h, isHi ? Math.max(20, sp.rough - 24) : sp.rough, isHi ? Math.min(255, sp.em + 20) : sp.em, sp.spec, isLo ? 228 : 255);
     });
   }
 }
@@ -542,16 +567,17 @@ function drawTile(s, ox, oy, name) {
       break;
     }
     case 'sand': {
-      // Soft crisp golden-cream desert sand matching 1.21.5_desert-village-chicken.png
-      const pal = [[214, 198, 146], [222, 208, 158], [228, 216, 168], [234, 224, 178], [240, 232, 188]];
+      // Soft natural golden-cream sand (seamless tileable grain, ZERO corrugated sine waves!)
+      const pal = [[218, 203, 152], [223, 210, 160], [228, 216, 168], [233, 222, 176], [237, 228, 184]];
       for (let y = 0; y < 16; y++) {
         for (let x = 0; x < 16; x++) {
-          const ripple = Math.sin((y * 0.9 + Math.sin(x * 0.4) * 1.0) * 1.2) * 0.5 + 0.5;
-          const fine = valueNoiseTile(x, y, 17, 6) * 0.42 + hash2(x, y, 171, 16) * 0.24;
-          const n = clamp(ripple * 0.34 + fine, 0, 1);
+          const macro = valueNoiseTile(x, y, 17, 2) * 0.42;
+          const mid = valueNoiseTile(x, y, 173, 4) * 0.32;
+          const grain = hash2(x, y, 171, 16) * 0.26;
+          const n = clamp(macro + mid + grain, 0, 1);
           const idx = Math.min(4, Math.floor(n * 5));
           const c = pal[idx];
-          s.px(x, y, c[0], c[1], c[2], 255, 0.42 + n * 0.30, 228, 0, 0, 244 + idx * 2);
+          s.px(x, y, c[0], c[1], c[2], 255, 0.47 + n * 0.06, 232, 0, 0, 248 + Math.round(idx * 1.5));
         }
       }
       break;
@@ -569,15 +595,15 @@ function drawTile(s, ox, oy, name) {
       break;
     }
     case 'sandstone_side': {
-      // Soft creamy desert sandstone matching 1.21.5_desert-village-chicken.png
+      // Soft creamy desert sandstone matching 1.21.5_desert-village-chicken.png (integer-period seamless!)
       for (let y = 0; y < 16; y++) {
         for (let x = 0; x < 16; x++) {
-          const n = valueNoiseTile(x * 0.55, y * 1.4, 19, 4) * 0.55 + hash2(x, y, 191, 16) * 0.45;
-          const band = y === 3 ? -12 : y === 2 ? 6 : y === 11 ? -8 : (y < 2 ? 5 : y > 12 ? -5 : 0);
-          const base = 216 + band + (n - 0.5) * 14;
-          const h = y === 3 || y === 11 ? 0.40 : y === 2 ? 0.68 : 0.56 + (n - 0.5) * 0.10;
-          const ao = y === 3 ? 226 : 252;
-          s.px(x, y, base + 8, base - 1, base - 42, 255, h, 224, 0, 0, ao);
+          const n = valueNoiseTile(x, y, 19, 4) * 0.55 + hash2(x, y, 191, 16) * 0.45;
+          const band = y === 3 ? -8 : y === 2 ? 4 : y === 12 ? -6 : (y < 2 ? 4 : y > 13 ? -4 : 0);
+          const base = 216 + band + (n - 0.5) * 12;
+          const h = y === 3 || y === 12 ? 0.46 : y === 2 ? 0.54 : 0.50 + (n - 0.5) * 0.04;
+          const ao = y === 3 ? 236 : 254;
+          s.px(x, y, base + 8, base - 1, base - 42, 255, h, 226, 0, 0, ao);
         }
       }
       break;

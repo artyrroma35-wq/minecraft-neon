@@ -201,6 +201,20 @@ html, body {
   flex-direction: column;
   gap: 3px;
 }
+/* Keep chat log completely clear of left touch joystick & right action pad on mobile */
+#hud:has(~ #touch-controls.touch-enabled) #chat-log {
+  bottom: 222px;
+  max-width: min(360px, calc(100vw - 24px));
+}
+@media (pointer: coarse), (max-width: 640px) {
+  #chat-log {
+    bottom: 222px;
+    max-width: min(360px, calc(100vw - 24px));
+  }
+  #chat-input-wrap {
+    bottom: 222px;
+  }
+}
 .chat-line {
   font-size: 12px;
   padding: 3px 7px;
