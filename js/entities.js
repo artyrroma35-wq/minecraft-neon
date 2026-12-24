@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BLOCK, CHUNK_HEIGHT, ITEM } from './constants.js';
+import { BIOME, BLOCK, CHUNK_HEIGHT, ITEM } from './constants.js';
 import { getDef, isLiquid, isSolid } from './blocks.js';
 import { instantiateMobRig, preloadAllModels } from './mob-assets.js';
 
@@ -35,6 +35,30 @@ const MOB_SPECS = {
   spider: {
     hostile: true, hp: 16, speed: 3.1, dmg: 2, width: 1.35, height: 0.88, shadowScale: 1.28,
     drops: [{ id: ITEM.STRING, min: 1, max: 2 }], xp: 4,
+  },
+  wolf: {
+    hostile: false, neutral: true, tameable: true, hp: 14, speed: 3.0, dmg: 4, width: 0.68, height: 0.90, shadowScale: 1.18,
+    drops: [{ id: ITEM.BONE, min: 0, max: 1 }], xp: 2,
+  },
+  villager: {
+    hostile: false, trader: true, hp: 20, speed: 1.4, dmg: 0, width: 0.65, height: 2.0, shadowScale: 1.18,
+    drops: [{ id: ITEM.EMERALD, min: 0, max: 1 }], xp: 2,
+  },
+  enderman: {
+    hostile: false, neutral: true, isEnderman: true, hp: 36, speed: 3.1, dmg: 5, width: 0.62, height: 2.9, shadowScale: 1.15,
+    drops: [{ id: ITEM.ENDER_PEARL, min: 1, max: 2 }], xp: 7,
+  },
+  slime: {
+    hostile: true, isSlime: true, hp: 12, speed: 2.1, dmg: 2, width: 0.85, height: 0.85, shadowScale: 1.24,
+    drops: [{ id: ITEM.SLIME_BALL, min: 1, max: 3 }], xp: 3,
+  },
+  fox: {
+    hostile: false, hp: 10, speed: 3.2, dmg: 0, width: 0.65, height: 0.72, shadowScale: 1.15,
+    drops: [{ id: ITEM.FEATHER, min: 0, max: 1 }], xp: 2,
+  },
+  iron_golem: {
+    hostile: false, guardian: true, hp: 60, speed: 1.6, dmg: 10, width: 1.2, height: 2.7, shadowScale: 1.32,
+    drops: [{ id: ITEM.IRON_INGOT, min: 2, max: 4 }], xp: 8,
   },
 };
 
@@ -120,13 +144,21 @@ function animateMobRig(m, dt, spd, inAir = false) {
     node.rotation.y = (base ? base.y : 0) + offset;
   };
 
-  // Subtle living head motion
+  // Subtle living head motion + optional head tracking toward player
   if (rig.head) {
     const breath = Math.sin(m.idlePhase * 1.9 + m.id * 1.3);
-    const lookYaw = Math.sin(m.idlePhase * 0.65 + m.id * 2.1) * (moving ? 0.08 : 0.14);
+    const lookYaw = m.headLookYaw != null
+      ? m.headLookYaw
+      : Math.sin(m.idlePhase * 0.65 + m.id * 2.1) * (moving ? 0.08 : 0.14);
     const nod = breath * 0.03 + (moving && m.type === 'chicken' ? Math.abs(Math.sin(m.walkPhase)) * 0.12 : 0);
     setRotX(rig.head, nod);
     setRotY(rig.head, lookYaw);
+  }
+  if (rig.tail) {
+    setRotY(rig.tail, Math.sin(m.idlePhase * (m.tamed ? 6.5 : 2.2) + m.id) * (m.tamed ? 0.35 : 0.16));
+  }
+  if (rig.collar) {
+    rig.collar.visible = Boolean(m.tamed);
   }
 
   if (m.type === 'spider') {
@@ -155,22 +187,32 @@ function animateMobRig(m, dt, spd, inAir = false) {
       setRotZ(rig.wings[0], -flap);
       setRotZ(rig.wings[1], flap);
     }
-  } else if (m.type === 'zombie' || m.type === 'skeleton') {
-    const legAmp = moving ? 0.62 : 0;
+  } else if (m.type === 'zombie' || m.type === 'skeleton' || m.type === 'enderman' || m.type === 'iron_golem') {
+    const legAmp = moving ? (m.type === 'iron_golem' ? 0.38 : 0.62) : 0;
     rig.legs.forEach((leg, idx) => {
       setRotX(leg, Math.sin(m.walkPhase + idx * Math.PI) * legAmp);
     });
     if (rig.arms.length === 2) {
       const sway = Math.sin(m.idlePhase * 2.1 + m.id) * 0.06;
+      const swing = moving && (m.type === 'enderman' || m.type === 'iron_golem') ? Math.sin(m.walkPhase) * 0.5 : 0;
       const attackKick = m.attackCooldown > 0.72 ? Math.sin(((m.attackCooldown - 0.72) / 0.33) * Math.PI) * 0.55 : 0;
-      setRotX(rig.arms[0], sway - attackKick);
-      setRotX(rig.arms[1], -sway - attackKick);
+      setRotX(rig.arms[0], sway + swing - attackKick);
+      setRotX(rig.arms[1], -sway - swing - attackKick);
+    }
+  } else if (m.type === 'villager') {
+    const legAmp = moving ? 0.45 : 0;
+    rig.legs.forEach((leg, idx) => {
+      setRotX(leg, Math.sin(m.walkPhase + idx * Math.PI) * legAmp);
+    });
+  } else if (m.type === 'slime') {
+    const squash = inAir ? 0.86 : 1.0 + Math.sin(m.idlePhase * 4.5 + m.id) * 0.06;
+    if (rig.body) {
+      rig.body.scale.set(1 / squash, squash, 1 / squash);
     }
   } else {
-    // Diagonal hip-pivoted gait for quadrupeds (pig, cow, sheep) and creeper
+    // Diagonal hip-pivoted gait for quadrupeds (pig, cow, sheep, wolf, fox) and creeper
     const legAmp = moving ? (m.type === 'creeper' ? 0.56 : 0.48) : 0;
     rig.legs.forEach((leg, idx) => {
-      // rig.legs ordered [FL, BR, FR, BL] so diagonal pairs stay synchronized
       const phase = idx < 2 ? 0 : Math.PI;
       setRotX(leg, Math.sin(m.walkPhase + phase) * legAmp);
     });
@@ -185,7 +227,7 @@ export class MobManager {
     this.mobs = [];
     this.nextMobId = 1;
     this.spawnTimer = 1.5;
-    this.maxMobs = 22;
+    this.maxMobs = 26;
     this.remoteMode = false;
     this.frozen = false;
 
@@ -274,6 +316,13 @@ export class MobManager {
       hissed: false,
       onGround: true,
       moving: false,
+      tamed: false,
+      sitting: false,
+      angry: false,
+      strafeDir: Math.random() < 0.5 ? 1 : -1,
+      strafeTimer: 2.0,
+      hopTimer: 0.8 + Math.random() * 1.2,
+      headLookYaw: null,
     };
 
     attachRigToMob(mob);
@@ -374,7 +423,11 @@ export class MobManager {
     if (!mob || mob.hp <= 0) return;
     mob.hp -= amount;
     mob.hitFlash = 0.25;
-    if (!mob.spec.hostile) mob.fleeTimer = 4.5;
+    if (mob.spec.neutral && !mob.tamed) mob.angry = true;
+    if (!mob.spec.hostile && !mob.spec.neutral && !mob.spec.guardian) mob.fleeTimer = 4.5;
+    if (mob.spec.isEnderman && Math.random() < 0.55) {
+      this._teleportEnderman(mob);
+    }
     if (knockDir) {
       mob.vel.x = knockDir.x * 6.5;
       mob.vel.z = knockDir.z * 6.5;
@@ -390,6 +443,22 @@ export class MobManager {
       this.callbacks.onXP?.(mob.spec.xp);
       this._removeMob(mob);
     }
+  }
+
+  _teleportEnderman(mob) {
+    for (let tries = 0; tries < 8; tries++) {
+      const tx = Math.floor(mob.pos.x + (Math.random() - 0.5) * 14);
+      const tz = Math.floor(mob.pos.z + (Math.random() - 0.5) * 14);
+      if (!this.world.getChunk(Math.floor(tx / 16), Math.floor(tz / 16))) continue;
+      const ty = this.world.getSurfaceY(tx, tz);
+      if (ty > 2 && ty < CHUNK_HEIGHT - 4) {
+        mob.pos.set(tx + 0.5, ty, tz + 0.5);
+        mob.group.position.copy(mob.pos);
+        this.callbacks.onTeleportBurst?.(mob.pos.x, mob.pos.y + 1.2, mob.pos.z);
+        return true;
+      }
+    }
+    return false;
   }
 
   _removeMob(mob) {
@@ -433,13 +502,20 @@ export class MobManager {
       if (this.world.getChunk(Math.floor(sx / 16), Math.floor(sz / 16))) {
         const sy = this.world.getSurfaceY(sx, sz);
         const ground = this.world.getBlock(sx, sy - 1, sz);
+        const biome = this.world.getBiome(sx, sz);
         if (sy > 2 && sy < CHUNK_HEIGHT - 3 && isSolid(ground) && !isLiquid(this.world.getBlock(sx, sy, sz))) {
           const light = this.world.getLight(sx, sy, sz);
           if (isNight || (light.sky <= 7 && light.block <= 7)) {
-            const types = ['zombie', 'skeleton', 'creeper', 'spider'];
+            const types = biome === BIOME.SWAMP
+              ? ['slime', 'slime', 'zombie', 'skeleton']
+              : ['zombie', 'skeleton', 'creeper', 'spider', 'enderman', 'slime'];
             this.spawnMob(types[Math.floor(Math.random() * types.length)], sx + 0.5, sy, sz + 0.5);
           } else if (ground === BLOCK.GRASS) {
-            const types = ['pig', 'cow', 'sheep', 'chicken'];
+            let types = ['pig', 'cow', 'sheep', 'chicken'];
+            if (biome === BIOME.TAIGA || biome === BIOME.FOREST) types = ['wolf', 'fox', 'sheep', 'pig', 'chicken'];
+            else if (biome === BIOME.SWAMP) types = ['slime', 'pig', 'chicken'];
+            else if (biome === BIOME.PLAINS && Math.random() < 0.08) types = ['villager'];
+            else if (biome === BIOME.PLAINS && Math.random() < 0.04) types = ['iron_golem'];
             this.spawnMob(types[Math.floor(Math.random() * types.length)], sx + 0.5, sy, sz + 0.5);
           }
         }
@@ -470,11 +546,71 @@ export class MobManager {
         }
       }
 
+      // Smooth head look-at when player is close (< 8 blocks)
+      if (dist < 8.0) {
+        const toPlayerYaw = Math.atan2(dxp, dzp);
+        let diff = ((toPlayerYaw - m.yaw + Math.PI) % (Math.PI * 2)) - Math.PI;
+        if (diff < -Math.PI) diff += Math.PI * 2;
+        m.headLookYaw = Math.max(-0.85, Math.min(0.85, diff));
+      } else {
+        m.headLookYaw = null;
+      }
+
+      // Soft herd separation to avoid overlapping stacks of mobs
+      let sepX = 0;
+      let sepZ = 0;
+      for (let j = 0; j < this.mobs.length; j++) {
+        if (j === i) continue;
+        const o = this.mobs[j];
+        const sx = m.pos.x - o.pos.x;
+        const sz = m.pos.z - o.pos.z;
+        const d2 = sx * sx + sz * sz;
+        if (d2 > 0.0001 && d2 < 0.85) {
+          const inv = (1 - Math.sqrt(d2)) / Math.sqrt(d2);
+          sepX += sx * inv * 1.4;
+          sepZ += sz * inv * 1.4;
+        }
+      }
+
       // AI target velocity
       let moveSpeed = 0;
-      if (m.spec.hostile && player.mode === 'survival' && dist < 18) {
+      let moveAngle = m.yaw;
+      m.attackCooldown = Math.max(0, m.attackCooldown - dt);
+
+      // Guardian / Tamed Wolf hunting nearest hostile mob
+      if ((m.spec.guardian || (m.tamed && !m.sitting)) && this.mobs.length > 1) {
+        let tgt = null;
+        let tgtD = 12;
+        for (const o of this.mobs) {
+          if (!o.spec.hostile) continue;
+          const od = Math.hypot(o.pos.x - m.pos.x, o.pos.z - m.pos.z);
+          if (od < tgtD) { tgtD = od; tgt = o; }
+        }
+        if (tgt) {
+          m.yaw = Math.atan2(tgt.pos.x - m.pos.x, tgt.pos.z - m.pos.z);
+          moveAngle = m.yaw;
+          moveSpeed = m.spec.speed;
+          if (tgtD < 1.8 && m.attackCooldown <= 0) {
+            m.attackCooldown = 0.9;
+            this.damageMob(tgt, m.spec.dmg, new THREE.Vector3(Math.sin(m.yaw), 0.2, Math.cos(m.yaw)));
+          }
+        } else if (m.tamed && !m.sitting && dist > 3.2) {
+          m.yaw = Math.atan2(dxp, dzp);
+          moveAngle = m.yaw;
+          moveSpeed = dist > 10 ? m.spec.speed * 1.35 : m.spec.speed * 0.95;
+        }
+      } else if (m.sitting) {
+        moveSpeed = 0;
+      } else if ((m.spec.hostile || m.angry) && player.mode === 'survival' && dist < 18) {
         m.yaw = Math.atan2(dxp, dzp);
+        moveAngle = m.yaw;
         moveSpeed = m.spec.speed;
+
+        if (m.type === 'skeleton' && dist > 3.5 && dist < 12) {
+          m.strafeTimer -= dt;
+          if (m.strafeTimer <= 0) { m.strafeTimer = 1.6 + Math.random(); m.strafeDir *= -1; }
+          moveAngle = m.yaw + m.strafeDir * 1.05;
+        }
 
         if (m.spec.isCreeper) {
           if (dist < 3.4) {
@@ -497,12 +633,9 @@ export class MobManager {
             m.hissed = false;
             m.group.scale.set(1, 1, 1);
           }
-        } else {
-          m.attackCooldown = Math.max(0, m.attackCooldown - dt);
-          if (dist < 1.55 && Math.abs(dyp) < 1.8 && m.attackCooldown <= 0) {
-            m.attackCooldown = 1.05;
-            this.callbacks.onPlayerDamage?.(m.spec.dmg, m.pos.x, m.pos.z);
-          }
+        } else if (dist < 1.55 && Math.abs(dyp) < 1.8 && m.attackCooldown <= 0) {
+          m.attackCooldown = 1.05;
+          this.callbacks.onPlayerDamage?.(m.spec.dmg, m.pos.x, m.pos.z);
         }
       } else {
         m.wanderTimer -= dt;
@@ -523,8 +656,34 @@ export class MobManager {
         }
       }
 
-      const desiredVx = Math.sin(m.yaw) * moveSpeed;
-      const desiredVz = Math.cos(m.yaw) * moveSpeed;
+      // Cliff & Lava avoidance (check 1.2 blocks ahead)
+      const checkX = Math.floor(m.pos.x + Math.sin(moveAngle) * 1.2);
+      const checkZ = Math.floor(m.pos.z + Math.cos(moveAngle) * 1.2);
+      const fy0 = Math.floor(m.pos.y);
+      if (moveSpeed > 0.1 && this.world.getChunk(Math.floor(checkX / 16), Math.floor(checkZ / 16))) {
+        const aheadFoot = this.world.getBlock(checkX, fy0, checkZ);
+        const drop1 = !isSolid(this.world.getBlock(checkX, fy0 - 1, checkZ));
+        const drop2 = !isSolid(this.world.getBlock(checkX, fy0 - 2, checkZ));
+        const drop3 = !isSolid(this.world.getBlock(checkX, fy0 - 3, checkZ));
+        if (aheadFoot === BLOCK.LAVA || this.world.getBlock(checkX, fy0 - 1, checkZ) === BLOCK.LAVA || (drop1 && drop2 && drop3)) {
+          m.yaw += 1.5;
+          moveAngle = m.yaw;
+          moveSpeed *= 0.4;
+        }
+      }
+
+      // Slime rhythmic hop
+      if (m.spec.isSlime && m.onGround) {
+        m.hopTimer -= dt;
+        if (m.hopTimer <= 0) {
+          m.hopTimer = 0.9 + Math.random() * 0.7;
+          m.vel.y = 6.6;
+          m.onGround = false;
+        }
+      }
+
+      const desiredVx = Math.sin(moveAngle) * moveSpeed + sepX;
+      const desiredVz = Math.cos(moveAngle) * moveSpeed + sepZ;
       m.vel.x += (desiredVx - m.vel.x) * Math.min(1, 7 * dt);
       m.vel.z += (desiredVz - m.vel.z) * Math.min(1, 7 * dt);
 

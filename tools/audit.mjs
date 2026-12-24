@@ -100,6 +100,18 @@ record(
     : `${glbFiles.length} models, ${(glbBytes / 1024).toFixed(1)} KB total`
 );
 
+// 3b. Audio assets sanity & size budget
+const audioDir = path.join(ROOT, 'assets', 'audio');
+const mp3Files = fs.existsSync(audioDir)
+  ? fs.readdirSync(audioDir).filter((f) => f.endsWith('.mp3')).sort()
+  : [];
+const mp3Bytes = mp3Files.reduce((acc, f) => acc + fs.statSync(path.join(audioDir, f)).size, 0);
+record(
+  'Audio assets (assets/audio/*.mp3)',
+  mp3Files.length >= 44 && mp3Bytes < 2.2 * 1024 * 1024,
+  `${mp3Files.length} clips, ${(mp3Bytes / 1024).toFixed(1)} KB total`
+);
+
 // 4. Deploy & Git hygiene
 const fbPath = path.join(ROOT, 'firebase.json');
 const fb = JSON.parse(fs.readFileSync(fbPath, 'utf8'));

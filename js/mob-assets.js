@@ -10,6 +10,12 @@ export const MOB_MODEL_TYPES = [
   'skeleton',
   'creeper',
   'spider',
+  'wolf',
+  'villager',
+  'enderman',
+  'slime',
+  'fox',
+  'iron_golem',
 ];
 
 const MODEL_BASE_URL = './assets/models';
@@ -129,6 +135,8 @@ export function instantiateMobRig(type) {
 
   const head = findNode(clone, 'HeadPivot');
   const body = findNode(clone, 'Body') || findNode(clone, 'Torso');
+  const tail = findNode(clone, 'TailPivot');
+  const collar = findNode(clone, 'Collar');
   const wings = [findNode(clone, 'WingLPivot'), findNode(clone, 'WingRPivot')].filter(Boolean);
   const arms = [findNode(clone, 'ArmLPivot'), findNode(clone, 'ArmRPivot')].filter(Boolean);
 
@@ -139,7 +147,7 @@ export function instantiateMobRig(type) {
     spiderLeftLegs = [0, 1, 2, 3].map((i) => findNode(clone, `LegL${i}Pivot`)).filter(Boolean);
     spiderRightLegs = [0, 1, 2, 3].map((i) => findNode(clone, `LegR${i}Pivot`)).filter(Boolean);
     legs = [...spiderLeftLegs, ...spiderRightLegs];
-  } else if (type === 'pig' || type === 'cow' || type === 'sheep' || type === 'creeper') {
+  } else if (type === 'pig' || type === 'cow' || type === 'sheep' || type === 'creeper' || type === 'wolf' || type === 'fox') {
     legs = [
       findNode(clone, 'LegFLPivot'),
       findNode(clone, 'LegBRPivot'),
@@ -157,6 +165,7 @@ export function instantiateMobRig(type) {
   };
   track(head);
   track(body);
+  track(tail);
   legs.forEach(track);
   arms.forEach(track);
   wings.forEach(track);
@@ -182,6 +191,8 @@ export function instantiateMobRig(type) {
     matStates,
     head,
     body,
+    tail,
+    collar,
     legs,
     arms,
     wings,

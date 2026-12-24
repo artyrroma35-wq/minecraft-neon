@@ -13,6 +13,7 @@ import {
   getBreakTime,
   getDef,
   getFoodInfo,
+  getLightRGB,
   isBlock,
   isInteractive,
 } from './blocks.js';
@@ -22,6 +23,9 @@ import { createTextureAtlas } from './textures.js';
 import { buildChunkMeshes, createChunkMaterials } from './mesher.js';
 import { aabbIntersectsBlock, raycastVoxel, stepPlayerPhysics } from './physics.js';
 import { SkySystem } from './sky.js';
+import { DistantHorizons } from './distant-horizons.js';
+import { WorldMapSystem } from './worldmap.js';
+import { BuilderTools } from './builder.js';
 import { DropManager, MobManager, ParticleManager } from './entities.js';
 import { whenModelsReady } from './mob-assets.js';
 import { SoundEngine } from './audio.js';
@@ -51,7 +55,7 @@ class MinecraftNeonApp {
     this.renderer.autoClear = false;
 
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(this.settings.fov, window.innerWidth / window.innerHeight, 0.08, 220);
+    this.camera = new THREE.PerspectiveCamera(this.settings.fov, window.innerWidth / window.innerHeight, 0.08, 340);
     this.camera.rotation.order = 'YXZ';
 
     // Held item / hand overlay scene (never clips through world walls)
@@ -92,8 +96,27 @@ class MinecraftNeonApp {
 
     // Core systems
     this.sky = new SkySystem(this.scene);
+    this.distantHorizons = new DistantHorizons(this.scene);
+    this.distantHorizons.enabled = this.settings.distantHorizons;
+    this.worldMap = new WorldMapSystem();
+    this.builder = new BuilderTools();
     this.sound = new SoundEngine();
     this.sound.setVolume(this.settings.volume);
+    this.sound.setMusicEnabled(this.settings.musicEnabled);
+    this.camPolish = {
+      crouchOff: 0,
+      stepOff: 0,
+      landingDip: 0,
+      landingVel: 0,
+      strafeRoll: 0,
+      damageTilt: 0,
+      swayX: 0,
+      swayY: 0,
+      equipDip: 0,
+      fovOffset: 0,
+    };
+    this.activeTradeVillager = null;
+    this.targetedMob = null;
     this.inventory = new Inventory();
     this.world = new World({ seed: 1337, worldType: 'default', createNoise2D, createNoise3D });
     this.worldMeta = { id: 'quick-survival', name: 'Survival World', seed: 1337, mode: 'survival', worldType: 'default' };
@@ -127,17 +150,22 @@ class MinecraftNeonApp {
     this.controls = new GameControls(this.canvas, {
       onUserGesture: () => this.sound.unlock(),
       onLook: (dx, dy) => {
-        this.player.yaw -= dx;
-        this.player.pitch = Math.max(-Math.PI / 2 + 0.02, Math.min(Math.PI / 2 - 0.02, this.player.pitch - dy));
+        const mult = this._isSpyglassZoom() ? 0.32 : 1.0;
+        this.player.yaw -= dx * mult;
+        this.player.pitch = Math.max(-Math.PI / 2 + 0.02, Math.min(Math.PI / 2 - 0.02, this.player.pitch - dy * mult));
+        this.camPolish.swayX = Math.max(-0.08, Math.min(0.08, this.camPolish.swayX - dx * 0.45));
+        this.camPolish.swayY = Math.max(-0.08, Math.min(0.08, this.camPolish.swayY + dy * 0.45));
       },
       onHotbarSelect: (slot) => {
         this.inventory.setSelectedSlot(slot);
+        this.camPolish.equipDip = 0.22;
         const s = this.inventory.getSelected();
         this.ui.showItemToast(s ? getDef(s.id)?.name : '');
       },
       onHotbarScroll: (delta) => {
         const next = (this.inventory.selectedSlot + delta + 9) % 9;
         this.inventory.setSelectedSlot(next);
+        this.camPolish.equipDip = 0.22;
         const s = this.inventory.getSelected();
         this.ui.showItemToast(s ? getDef(s.id)?.name : '');
       },
@@ -189,6 +217,8 @@ class MinecraftNeonApp {
         onGround: this.player.onGround,
         flying: this.player.flying,
         biome: this.world.getBiome(Math.floor(this.player.pos.x), Math.floor(this.player.pos.z)),
+        acousticZone: this.sound.currentZone,
+        worldType: this.worldMeta.worldType,
         chunksLoaded: this.world.chunks.size,
         chunksMeshed: this.chunkMeshes.size,
         mobs: this.mobs.mobs.length,
@@ -199,6 +229,7 @@ class MinecraftNeonApp {
         seed: this.worldMeta.seed,
         selectedSlot: this.inventory.selectedSlot,
         hotbar: this.inventory.slots.slice(0, 9),
+        rgbLight: this.world.getLightRGB(Math.floor(this.player.pos.x), Math.floor(this.player.pos.y + 1), Math.floor(this.player.pos.z)),
         mpActive: this.mp.isActive(),
         mpRole: this.mp.role,
         mpRoomCode: this.mp.roomCode,
@@ -207,6 +238,8 @@ class MinecraftNeonApp {
         mpPing: this.mp.localPing,
         remoteAvatars: this.remotePlayers.players.size,
       }),
+      openMap: () => this.ui.openModal('map'),
+      openPalette: () => this.ui.openModal('palette'),
       startQuickWorld: (mode) => this.startQuickWorld(mode),
       openInventory: () => this.ui.openModal('inventory'),
       closeModals: () => this.ui.closeAllModals(),
@@ -265,6 +298,10 @@ class MinecraftNeonApp {
       onSound: (s) => {
         if (s === 'attack') this.sound.playAttack();
         else if (s === 'hiss') this.sound.playHiss();
+      },
+      onTeleportBurst: (x, y, z) => {
+        this.particles.burst(x, y, z, 0xb842ff, 14, 4.0);
+        this.sound.playPortal();
       },
       onXP: (xp) => this.awardXP(xp),
     };
@@ -599,7 +636,17 @@ class MinecraftNeonApp {
   }
 
   _loadSettings() {
-    const defaults = { renderDistance: 4, fov: 74, sensitivity: 1.0, volume: 0.6, touchMode: 'auto', smoothAO: true };
+    const defaults = {
+      renderDistance: 4,
+      fov: 74,
+      sensitivity: 1.0,
+      volume: 0.6,
+      touchMode: 'auto',
+      smoothAO: true,
+      distantHorizons: true,
+      musicEnabled: true,
+      rgbLighting: true,
+    };
     try {
       const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
       return { ...defaults, ...saved };
@@ -676,11 +723,22 @@ class MinecraftNeonApp {
     }
     if (!this.running) return;
     if (action === 'inventory') {
-      if (this.ui.activeModal === 'inventory' || this.ui.activeModal === 'crafting' || this.ui.activeModal === 'furnace' || this.ui.activeModal === 'chest') {
+      if (this.ui.activeModal === 'inventory' || this.ui.activeModal === 'crafting' || this.ui.activeModal === 'furnace' || this.ui.activeModal === 'chest' || this.ui.activeModal === 'trade') {
         this.ui.closeAllModals(true);
       } else if (!this.ui.activeModal) {
         this.ui.openModal('inventory');
       }
+    } else if (action === 'map') {
+      if (this.ui.activeModal === 'map') this.ui.closeAllModals(true);
+      else if (!this.ui.activeModal) this.ui.openModal('map');
+    } else if (action === 'palette') {
+      if (this.ui.activeModal === 'palette') this.ui.closeAllModals(true);
+      else if (!this.ui.activeModal) this.ui.openModal('palette');
+    } else if (action === 'pickblock') {
+      this._handlePickBlock();
+    } else if (action === 'undo') {
+      const res = this.builder.undo(this.world);
+      this.ui.addChat(res.ok ? `Undid ${res.count} blocks.` : 'Nothing to undo.', 'sys');
     } else if (action === 'chat') {
       this.ui.openChat('');
     } else if (action === 'command') {
@@ -827,6 +885,8 @@ class MinecraftNeonApp {
     this.world = new World({ seed, worldType, createNoise2D, createNoise3D });
     this.mobs.world = this.world;
     this.drops.world = this.world;
+    this.distantHorizons.dispose();
+    this.worldMap.setWorld(this.worldMeta?.id || `${seed}-${worldType}`);
     this._bindWorldNetHooks();
     this.remotePlayers.clearAll();
 
@@ -925,6 +985,7 @@ class MinecraftNeonApp {
     const mitigated = Math.max(1, Math.round(rawDmg * (1 - defense * 0.032)));
     this.player.health = Math.max(0, this.player.health - mitigated);
     this.player.damageFlash = 0.5;
+    this.camPolish.damageTilt = (Math.random() < 0.5 ? -1 : 1) * 0.095;
     if (defense > 0) this.inventory.damageArmor(1);
     this.sound.playHurt();
 
@@ -976,6 +1037,36 @@ class MinecraftNeonApp {
     };
   }
 
+  _isSpyglassZoom() {
+    const sel = this.inventory.getSelected();
+    return Boolean(sel?.id === ITEM.SPYGLASS && this.controls.getInput().use && !this.ui.activeModal);
+  }
+
+  _handlePickBlock() {
+    if (!this.targetHit.hit) return;
+    const bid = this.targetHit.blockId;
+    if (this.player.mode === 'creative') {
+      this.inventory.slots[this.inventory.selectedSlot] = { id: bid, count: 64 };
+      this.ui.lastHotbarHash = '';
+      this.ui.showItemToast(getDef(bid)?.name || '');
+      this.sound.playClick();
+      return;
+    }
+    const existing = this.inventory.slots.findIndex((s) => s && s.id === bid);
+    if (existing !== -1) {
+      if (existing < 9) {
+        this.inventory.setSelectedSlot(existing);
+      } else {
+        const tmp = this.inventory.slots[this.inventory.selectedSlot];
+        this.inventory.slots[this.inventory.selectedSlot] = this.inventory.slots[existing];
+        this.inventory.slots[existing] = tmp;
+      }
+      this.ui.lastHotbarHash = '';
+      this.ui.showItemToast(getDef(bid)?.name || '');
+      this.sound.playClick();
+    }
+  }
+
   _tryAttackMob() {
     if (this.attackCooldown > 0) return false;
     this.mp.sendSwing();
@@ -983,7 +1074,19 @@ class MinecraftNeonApp {
     const d = this._lookDir();
     const dir = new THREE.Vector3(d.x, d.y, d.z);
     const sel = this.inventory.getSelected();
-    const dmg = getAttackDamage(sel?.id);
+    let dmg = getAttackDamage(sel?.id);
+
+    // Mace smash bonus damage + shockwave when falling!
+    let maceSmash = false;
+    if (sel?.id === ITEM.MACE && !this.player.onGround && this.player.vel.y < -1.8 && this.player.fallStartY != null) {
+      const fallDist = Math.max(0, this.player.fallStartY - this.player.pos.y);
+      if (fallDist > 1.5) {
+        dmg += Math.floor(fallDist * 2.5);
+        this.player.fallStartY = this.player.pos.y;
+        this.player.vel.y = 4.6;
+        maceSmash = true;
+      }
+    }
 
     // 1. Check PvP player hit first if multiplayer PvP enabled
     if (this.mp.isActive() && this.mp.roomMeta?.pvp) {
@@ -1002,6 +1105,11 @@ class MinecraftNeonApp {
     // 2. Check mob hit
     const mob = this.mobs.raycastHitMob(origin, dir, 4.2);
     if (mob) {
+      if (maceSmash) {
+        this.sound.playAnvil();
+        this.particles.burst(mob.pos.x, mob.pos.y + 0.5, mob.pos.z, 0x56f2ee, 18, 5.5);
+        this.ui.addChat(`Mace Smash! ${dmg} dmg`, 'sys');
+      }
       if (this.mp.isClient()) {
         mob.hitFlash = 0.25;
         this.sound.playAttack();
@@ -1021,13 +1129,68 @@ class MinecraftNeonApp {
     this.useCooldown = 0.22;
     const sel = this.inventory.getSelected();
 
-    // 1. Eating food if hungry (or always allowed in survival when hunger < 20)
+    // 0. Spyglass zooms while held (no right-click consume)
+    if (sel?.id === ITEM.SPYGLASS) return;
+
+    // 0.5. Mob interaction: tame/sit Wolf or trade with Villager
+    const origin = new THREE.Vector3(this.player.pos.x, this.player.pos.y + PLAYER_EYE_HEIGHT, this.player.pos.z);
+    const look = this._lookDir();
+    const hitMob = this.mobs.raycastHitMob(origin, new THREE.Vector3(look.x, look.y, look.z), 4.0);
+    if (hitMob) {
+      if (hitMob.spec.trader) {
+        this.activeTradeVillager = hitMob;
+        this.ui.openModal('trade', hitMob);
+        return;
+      }
+      if (hitMob.spec.tameable) {
+        if (!hitMob.tamed && sel?.id === ITEM.BONE) {
+          if (this.player.mode === 'survival') this.inventory.consumeSelected(1);
+          hitMob.tamed = true;
+          this.particles.burst(hitMob.pos.x, hitMob.pos.y + 0.8, hitMob.pos.z, 0xff4455, 10, 3.0);
+          this.sound.playLevelUp();
+          this.ui.addChat('Wolf tamed! Right-click to toggle Sit/Follow.', 'sys');
+          return;
+        }
+        if (hitMob.tamed) {
+          hitMob.sitting = !hitMob.sitting;
+          this.ui.addChat(hitMob.sitting ? 'Wolf is now sitting.' : 'Wolf is following you.', 'sys');
+          return;
+        }
+      }
+    }
+
+    // 0.8. Ender Pearl teleport
+    if (sel?.id === ITEM.ENDER_PEARL) {
+      const hit = raycastVoxel(this.world, { x: origin.x, y: origin.y, z: origin.z }, look, 26);
+      const tx = hit.hit ? hit.x + hit.nx + 0.5 : origin.x + look.x * 16;
+      const ty = hit.hit ? hit.y + hit.ny + 0.1 : Math.max(this.world.getSurfaceY(Math.floor(tx), Math.floor(origin.z + look.z * 16)), origin.y);
+      const tz = hit.hit ? hit.z + hit.nz + 0.5 : origin.z + look.z * 16;
+      this.particles.burst(this.player.pos.x, this.player.pos.y + 1, this.player.pos.z, 0x26a89a, 14, 3.8);
+      this.player.pos.x = tx;
+      this.player.pos.y = ty;
+      this.player.pos.z = tz;
+      this.player.vel.x = 0; this.player.vel.y = 0; this.player.vel.z = 0;
+      this.particles.burst(tx, ty + 1, tz, 0x7af5e4, 16, 4.2);
+      this.sound.playPortal();
+      if (this.player.mode === 'survival') {
+        this.inventory.consumeSelected(1);
+        this.damagePlayer(2);
+      }
+      this.useCooldown = 0.45;
+      return;
+    }
+
+    // 1. Eating food (Golden Apple also heals +6 HP!)
     if (sel) {
       const food = getFoodInfo(sel.id);
-      if (food && (this.player.hunger < 20 || this.player.mode === 'creative')) {
+      if (food && (this.player.hunger < 20 || food.heal || this.player.mode === 'creative')) {
         if (this.player.mode === 'survival') {
           this.inventory.consumeSelected(1);
           this.player.hunger = Math.min(20, this.player.hunger + food.food);
+          if (sel.id === ITEM.GOLDEN_APPLE) {
+            this.player.health = Math.min(20, this.player.health + 6);
+            this.particles.burst(this.player.pos.x, this.player.pos.y + 1.2, this.player.pos.z, 0xffe052, 12, 3.2);
+          }
         }
         this.sound.playEat();
         this.swingTime = 0.2;
@@ -1035,9 +1198,16 @@ class MinecraftNeonApp {
       }
     }
 
-    // 2. Interactive blocks (Crafting Table, Furnace, Chest, TNT)
+    // 2. Interactive blocks (Crafting Table, Furnace, Chest, Doors, TNT)
     if (this.targetHit.hit) {
       const { x, y, z, nx, ny, nz, blockId } = this.targetHit;
+      if (blockId === BLOCK.OAK_DOOR_CLOSED || blockId === BLOCK.OAK_DOOR_OPEN) {
+        const nextId = blockId === BLOCK.OAK_DOOR_CLOSED ? BLOCK.OAK_DOOR_OPEN : BLOCK.OAK_DOOR_CLOSED;
+        this.world.setBlock(x, y, z, nextId, true);
+        if (this.mp.isClient()) this.mp.sendBlockEdit(x, y, z, nextId);
+        this.sound.playDoor(nextId === BLOCK.OAK_DOOR_OPEN);
+        return;
+      }
       if (blockId === BLOCK.TNT && sel?.id === ITEM.FLINT_AND_STEEL) {
         this.world.setBlock(x, y, z, BLOCK.AIR, true);
         this.triggerExplosion(x + 0.5, y + 0.5, z + 0.5, 3.6);
@@ -1051,6 +1221,7 @@ class MinecraftNeonApp {
           return;
         }
         if (blockId === BLOCK.CHEST) {
+          this.sound.playChest(true);
           this.ui.openModal('chest', { slots: this.world.getOrCreateChest(x, y, z), pos: { x, y, z } });
           return;
         }
@@ -1106,7 +1277,16 @@ class MinecraftNeonApp {
         }
       }
 
-      // 4. Place block
+      // 4. Slab double-stacking OR standard block placement
+      if (sel && (sel.id === BLOCK.OAK_SLAB || sel.id === BLOCK.STONE_SLAB) && blockId === sel.id) {
+        const fullId = sel.id === BLOCK.OAK_SLAB ? BLOCK.OAK_PLANKS : BLOCK.STONE;
+        this.world.setBlock(x, y, z, fullId, true);
+        if (this.mp.isClient()) this.mp.sendBlockEdit(x, y, z, fullId);
+        this.sound.playPlace(getDef(fullId)?.sound || 'stone');
+        if (this.player.mode === 'survival') this.inventory.consumeSelected(1);
+        return;
+      }
+
       if (sel && isBlock(sel.id)) {
         const existing = this.world.getBlock(px, py, pz);
         if (existing === BLOCK.AIR || existing === BLOCK.WATER || existing === BLOCK.TALL_GRASS) {
@@ -1265,8 +1445,15 @@ class MinecraftNeonApp {
     const physEv = stepPlayerPhysics(this.player, input, this.world, dt);
     if (physEv.fallDamage > 0) this.damagePlayer(physEv.fallDamage);
     if (physEv.lavaDamage > 0) this.damagePlayer(physEv.lavaDamage);
+    if (physEv.magmaDamage > 0) this.damagePlayer(physEv.magmaDamage);
     if (physEv.drownDamage > 0) this.damagePlayer(physEv.drownDamage);
     if (physEv.enteredWater || physEv.exitedWater) this.sound.playSplash();
+    if (physEv.bounced) this.sound.playFallLand(0.8);
+    if (physEv.landedSpeed > 4.2) {
+      this.camPolish.landingVel -= Math.min(2.6, physEv.landedSpeed * 0.16);
+      this.sound.playFallLand(Math.min(1, physEv.landedSpeed / 18));
+    }
+    if (physEv.steppedUp > 0) this.camPolish.stepOff -= physEv.steppedUp;
     if (physEv.steppedBlock) this.sound.playStep(getDef(physEv.steppedBlock)?.sound || 'grass');
 
     // Hunger drain & natural healing in Survival
@@ -1296,19 +1483,69 @@ class MinecraftNeonApp {
     this.world.tick(dt);
     this._updateChunksBudgeted();
 
-    // Update camera
-    const eyeY = this.player.pos.y + PLAYER_EYE_HEIGHT - (this.player.sneaking ? 0.22 : 0);
+    // Smooth Camera Polish (crouch ease, step-up ease, landing spring, strafe roll, damage tilt, FOV zoom)
+    const cp = this.camPolish;
+    const targetCrouch = this.player.sneaking ? -0.24 : 0;
+    cp.crouchOff += (targetCrouch - cp.crouchOff) * Math.min(1, dt * 14);
+    cp.stepOff *= Math.max(0, 1 - dt * 16);
+    cp.landingVel += (-cp.landingDip * 95 - cp.landingVel * 13) * dt;
+    cp.landingDip += cp.landingVel * dt;
+    const targetRoll = -input.strafe * 0.016;
+    cp.strafeRoll += (targetRoll - cp.strafeRoll) * Math.min(1, dt * 10);
+    cp.damageTilt *= Math.max(0, 1 - dt * 8);
+    cp.swayX *= Math.max(0, 1 - dt * 10);
+    cp.swayY *= Math.max(0, 1 - dt * 10);
+    cp.equipDip *= Math.max(0, 1 - dt * 12);
+
+    const zooming = this._isSpyglassZoom();
+    const targetFov = zooming
+      ? 22
+      : (this.settings.fov + (this.player.sprinting ? 6 : 0) + (this.player.headUnderwater ? -5 : 0));
+    if (Math.abs(this.camera.fov - targetFov) > 0.05) {
+      this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 12);
+      this.camera.updateProjectionMatrix();
+    }
+    this.ui.setSpyglassActive?.(zooming);
+
+    const eyeY = this.player.pos.y + PLAYER_EYE_HEIGHT + cp.crouchOff + cp.stepOff + cp.landingDip;
     this.camera.position.set(this.player.pos.x, eyeY, this.player.pos.z);
     this.camera.rotation.y = this.player.yaw;
     this.camera.rotation.x = this.player.pitch;
+    this.camera.rotation.z = cp.strafeRoll + cp.damageTilt;
 
-    // Sky & lighting
+    // Dynamic held light point source (torch, lantern, glowstone, sea lantern, campfire, lava bucket)
+    const selNow = this.inventory.getSelected();
+    let heldRgb = selNow ? getLightRGB(selNow.id) : null;
+    if (selNow?.id === ITEM.LAVA_BUCKET) heldRgb = [15, 6, 1];
+    if (heldRgb && this.chunkMats.uniforms.uHeldLightPos) {
+      this.chunkMats.uniforms.uHeldLightPos.value.set(this.player.pos.x, eyeY - 0.25, this.player.pos.z);
+      this.chunkMats.uniforms.uHeldLightColor.value.set(heldRgb[0] / 15, heldRgb[1] / 15, heldRgb[2] / 15);
+    } else if (this.chunkMats.uniforms.uHeldLightColor) {
+      this.chunkMats.uniforms.uHeldLightColor.value.set(0, 0, 0);
+    }
+    if (this.chunkMats.uniforms.uUseRGB) {
+      this.chunkMats.uniforms.uUseRGB.value = this.settings.rgbLighting ? 1.0 : 0.0;
+    }
+
+    // Sky, water optics, roof-aware weather & Distant Horizons
     const biome = this.world.getBiome(Math.floor(this.player.pos.x), Math.floor(this.player.pos.z));
-    this.sky.update(dt, this.player.pos, this.chunkMats.uniforms, this.settings.renderDistance, biome === BIOME.TAIGA);
+    this.sky.update(dt, this.player.pos, this.chunkMats.uniforms, this.settings.renderDistance, biome === BIOME.TAIGA, {
+      isDesert: biome === BIOME.DESERT,
+      isUnderwater: this.player.headUnderwater,
+      world: this.world,
+    });
+    this.distantHorizons.update(this.world, this.player.pos, this.settings.renderDistance, this.sky);
+    this.sound.updateAcoustics(this.world, this.player.pos, this.player.headUnderwater, this.sky.weather, biome, dt, this.sky.isNight());
     this.mobs.updateLighting(this.sky);
 
-    // Block target raycast
-    this.targetHit = raycastVoxel(this.world, { x: this.player.pos.x, y: eyeY, z: this.player.pos.z }, this._lookDir(), REACH_DISTANCE);
+    // Block + Mob target raycast (powers WAILA pill!)
+    const lookNow = this._lookDir();
+    this.targetHit = raycastVoxel(this.world, { x: this.player.pos.x, y: eyeY, z: this.player.pos.z }, lookNow, REACH_DISTANCE);
+    this.targetedMob = this.mobs.raycastHitMob(
+      new THREE.Vector3(this.player.pos.x, eyeY, this.player.pos.z),
+      new THREE.Vector3(lookNow.x, lookNow.y, lookNow.z),
+      4.5
+    );
     if (this.targetHit.hit) {
       this.highlightBox.visible = true;
       this.highlightBox.position.set(this.targetHit.x + 0.5, this.targetHit.y + 0.5, this.targetHit.z + 0.5);
@@ -1379,7 +1616,7 @@ class MinecraftNeonApp {
       this.player,
       (id, count) => {
         const rem = this.inventory.addItem(id, count);
-        if (rem < count) this.sound.playClick();
+        if (rem < count) this.sound.playPickup();
         return rem;
       },
       (dropId) => this.mp.sendDropPickupRequest(dropId)
@@ -1436,14 +1673,20 @@ class MinecraftNeonApp {
       this.swingTime = Math.max(0, this.swingTime - dt);
       swingRot = Math.sin((this.swingTime / 0.22) * Math.PI) * 0.9;
     }
-    this.handGroup.position.set(0.46 + bobX, -0.36 - bobY + swingRot * 0.12, -0.92 - swingRot * 0.14);
+    this.handGroup.position.set(
+      0.46 + bobX + cp.swayX,
+      -0.36 - bobY + swingRot * 0.12 - cp.equipDip + cp.swayY,
+      -0.92 - swingRot * 0.14
+    );
     this.handGroup.rotation.set(-swingRot * 0.7, swingRot * 0.3, swingRot * 0.25);
 
-    // Render world + hand overlay
+    // Render world + hand overlay (hide hand inside Spyglass lens)
     this.renderer.clear();
     this.renderer.render(this.scene, this.camera);
-    this.renderer.clearDepth();
-    this.renderer.render(this.handScene, this.handCam);
+    if (!zooming) {
+      this.renderer.clearDepth();
+      this.renderer.render(this.handScene, this.handCam);
+    }
 
     // HUD refresh
     this.ui.updateHUD(dt);
@@ -1460,3 +1703,9 @@ class MinecraftNeonApp {
 }
 
 new MinecraftNeonApp();
+
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}

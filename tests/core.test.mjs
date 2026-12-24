@@ -245,4 +245,101 @@ test('Physics gravity, wall collision, fall damage, sneak edge stop, and raycast
   assert.equal(aabbIntersectsBlock({ x: 4.5, y: 5, z: 4.5 }, 8, 5, 8), false);
 });
 
+const { BuilderTools } = await import('../js/builder.js');
+
+test('v3.0 RGB colored lighting propagation (amber vs cyan vs violet)', () => {
+  const w = new World({ seed: 300, worldType: 'superflat' });
+  w.ensureChunk(0, 0);
+  w.setBlock(2, 6, 2, BLOCK.SEA_LANTERN, true);
+  w.setBlock(12, 6, 12, BLOCK.AMETHYST_BLOCK, true);
+  const cyan = w.getLightRGB(2, 6, 2);
+  const cyanN = w.getLightRGB(3, 6, 2);
+  const violet = w.getLightRGB(12, 6, 12);
+  assert.ok(cyan[2] === 15 && cyan[1] === 15 && cyan[0] < 10, `Expected cyan Sea Lantern RGB, got ${cyan}`);
+  assert.ok(cyanN[2] === 14 && cyanN[1] === 14, `Expected propagated cyan RGB, got ${cyanN}`);
+  assert.ok(violet[2] === 15 && violet[0] >= 10 && violet[1] < 8, `Expected violet Amethyst RGB, got ${violet}`);
+});
+
+test('v3.0 Block physics: slab collision, hay cushion, slime bounce, cobweb MLG', () => {
+  const w = new World({ seed: 301, worldType: 'superflat' });
+  w.ensureChunk(0, 0);
+
+  // Hay Bale reduces fall damage by 80%
+  w.setBlock(4, 4, 4, BLOCK.HAY_BALE, true);
+  const pHay = {
+    pos: { x: 4.5, y: 14, z: 4.5 }, vel: { x: 0, y: 0, z: 0 }, yaw: 0, pitch: 0,
+    onGround: false, flying: false, mode: 'survival', health: 20, hunger: 20, air: 10, fallStartY: null,
+  };
+  let hayDmg = 0;
+  for (let i = 0; i < 80; i++) hayDmg += stepPlayerPhysics(pHay, { forward: 0, strafe: 0, jump: false, sneak: false, sprint: false }, w, 1 / 60).fallDamage;
+  assert.ok(hayDmg <= 2, `Expected hay bale fall damage <=2 from 9-block drop, got ${hayDmg}`);
+
+  // Slime Block bounces player upward with 0 fall damage
+  w.setBlock(6, 4, 4, BLOCK.SLIME_BLOCK, true);
+  const pSlime = {
+    pos: { x: 6.5, y: 12, z: 4.5 }, vel: { x: 0, y: 0, z: 0 }, yaw: 0, pitch: 0,
+    onGround: false, flying: false, mode: 'survival', health: 20, hunger: 20, air: 10, fallStartY: null,
+  };
+  let bounced = false;
+  let slimeDmg = 0;
+  for (let i = 0; i < 70; i++) {
+    const ev = stepPlayerPhysics(pSlime, { forward: 0, strafe: 0, jump: false, sneak: false, sprint: false }, w, 1 / 60);
+    if (ev.bounced) bounced = true;
+    slimeDmg += ev.fallDamage;
+  }
+  assert.equal(bounced, true, 'Slime block must bounce player');
+  assert.equal(slimeDmg, 0, 'Slime block must prevent fall damage');
+
+  // Cobweb cancels fall damage
+  w.setBlock(8, 5, 4, BLOCK.COBWEB, true);
+  const pWeb = {
+    pos: { x: 8.5, y: 12, z: 4.5 }, vel: { x: 0, y: 0, z: 0 }, yaw: 0, pitch: 0,
+    onGround: false, flying: false, mode: 'survival', health: 20, hunger: 20, air: 10, fallStartY: null,
+  };
+  let webDmg = 0;
+  for (let i = 0; i < 120; i++) webDmg += stepPlayerPhysics(pWeb, { forward: 0, strafe: 0, jump: false, sneak: false, sprint: false }, w, 1 / 60).fallDamage;
+  assert.equal(webDmg, 0, 'Cobweb must cancel fall damage');
+});
+
+test('v3.0 World presets (skyblock, amplified, islands) & Builder undo', () => {
+  const sky = new World({ seed: 77, worldType: 'skyblock' });
+  sky.ensureChunk(0, 0);
+  sky.ensureChunk(2, 2);
+  assert.equal(sky.getBlock(3, 46, 3), BLOCK.BEDROCK);
+  assert.equal(sky.getBlock(3, 48, 3), BLOCK.GRASS);
+  assert.equal(sky.getBlock(2, 49, 2), BLOCK.CHEST);
+  assert.equal(sky.getBlock(35, 48, 35), BLOCK.AIR, 'Outside skyblock island must be void');
+
+  const amp = new World({ seed: 42, worldType: 'amplified' });
+  const def = new World({ seed: 42, worldType: 'default' });
+  let maxAmp = 0, maxDef = 0;
+  for (let x = -120; x <= 120; x += 24) {
+    maxAmp = Math.max(maxAmp, amp.noise.getHeight(x, 0));
+    maxDef = Math.max(maxDef, def.noise.getHeight(x, 0));
+  }
+  assert.ok(maxAmp >= maxDef, `Expected amplified max ${maxAmp} >= default ${maxDef}`);
+
+  const w = new World({ seed: 5, worldType: 'superflat' });
+  w.ensureChunk(0, 0);
+  const b = new BuilderTools();
+  const res = b.fillBox(w, 2, 5, 2, 4, 6, 4, BLOCK.AMETHYST_BLOCK);
+  assert.equal(res.ok, true);
+  assert.equal(res.count, 18);
+  assert.equal(w.getBlock(3, 5, 3), BLOCK.AMETHYST_BLOCK);
+  const u = b.undo(w);
+  assert.equal(u.ok, true);
+  assert.equal(u.count, 18);
+  assert.equal(w.getBlock(3, 5, 3), BLOCK.AIR);
+});
+
+test('v3.0 New crafting recipes (mace, spyglass, sea lantern, campfire, oak door)', () => {
+  assert.ok(RECIPES.some((r) => r.id === 'mace'));
+  assert.ok(RECIPES.some((r) => r.id === 'spyglass'));
+  assert.ok(RECIPES.some((r) => r.id === 'sea_lantern'));
+  assert.ok(RECIPES.some((r) => r.id === 'campfire'));
+  assert.ok(RECIPES.some((r) => r.id === 'oak_door'));
+  assert.ok(RECIPES.some((r) => r.id === 'golden_apple'));
+  assert.ok(RECIPES.length >= 60, `Expected >=60 recipes, got ${RECIPES.length}`);
+});
+
 console.log(`ALL_TESTS_PASSED: ${passed}/${passed}`);

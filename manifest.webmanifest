@@ -1,0 +1,10 @@
+{
+  "name": "Minecraft Neon Edition v3.0",
+  "short_name": "MC Neon",
+  "description": "3D WebGL2 voxel sandbox with colored RGB lighting, water optics, 15 GLB mobs, room acoustics, and P2P multiplayer.",
+  "start_url": "./",
+  "display": "fullscreen",
+  "background_color": "#0d1b2a",
+  "theme_color": "#0d1b2a",
+  "orientation": "any"
+}

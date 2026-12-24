@@ -66,6 +66,26 @@ export class GameControls {
         this.cb.onKeyAction?.('drop');
         return;
       }
+      if (e.key === 'm' || e.key === 'M' || e.key === 'ь' || e.key === 'Ь') {
+        e.preventDefault();
+        this.cb.onKeyAction?.('map');
+        return;
+      }
+      if (e.key === 'x' || e.key === 'X' || e.key === 'ч' || e.key === 'Ч') {
+        e.preventDefault();
+        this.cb.onKeyAction?.('pickblock');
+        return;
+      }
+      if (e.key === 'k' || e.key === 'K' || e.key === 'л' || e.key === 'Л') {
+        e.preventDefault();
+        this.cb.onKeyAction?.('palette');
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z' || e.key === 'я' || e.key === 'Я')) {
+        e.preventDefault();
+        this.cb.onKeyAction?.('undo');
+        return;
+      }
       if (e.key >= '1' && e.key <= '9') {
         this.cb.onHotbarSelect?.(parseInt(e.key, 10) - 1);
         return;
@@ -117,6 +137,9 @@ export class GameControls {
       if (e.button === 0) {
         this.mouseDownLeft = true;
         this.cb.onAttackOrMineStart?.();
+      } else if (e.button === 1) {
+        e.preventDefault();
+        this.cb.onKeyAction?.('pickblock');
       } else if (e.button === 2) {
         this.mouseDownRight = true;
         this.cb.onUse?.();
@@ -275,6 +298,8 @@ export class GameControls {
     }
     const invBtn = document.getElementById('btn-inv');
     if (invBtn) invBtn.addEventListener('click', () => this.cb.onKeyAction?.('inventory'));
+    const mapBtn = document.getElementById('btn-map');
+    if (mapBtn) mapBtn.addEventListener('click', () => this.cb.onKeyAction?.('map'));
     const chatBtn = document.getElementById('btn-chat');
     if (chatBtn) chatBtn.addEventListener('click', () => this.cb.onKeyAction?.('chat'));
     const pauseBtn = document.getElementById('btn-pause');

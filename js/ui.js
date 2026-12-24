@@ -1,4 +1,4 @@
-import { BIOME_LABELS, BLOCK, DAY_TICKS, NAME_TO_ID } from './constants.js';
+import { BIOME_LABELS, BLOCK, DAY_TICKS, ITEM, NAME_TO_ID } from './constants.js';
 import { getAllPlaceableAndItems, getArmorInfo, getDef, getMaxStack } from './blocks.js';
 import { craftFromInventory, getCraftableRecipes, matchRecipe } from './crafting.js';
 import { deleteWorld, listWorlds } from './storage.js';
@@ -22,6 +22,8 @@ export class UIManager {
     this.lastHotbarHash = '';
     this.lastStatsHash = '';
     this.lastMpBadgeHash = '';
+    this.lastCompassHash = '';
+    this.lastWailaHash = '';
     this.toastTimer = 0;
 
     this._cacheEls();
@@ -50,6 +52,17 @@ export class UIManager {
       damageFlash: document.getElementById('damage-flash'),
       underwaterOverlay: document.getElementById('underwater-overlay'),
       lavaOverlay: document.getElementById('lava-overlay'),
+      spyglassOverlay: document.getElementById('spyglass-overlay'),
+      compassBar: document.getElementById('compass-bar'),
+      wailaPill: document.getElementById('waila-pill'),
+      mapModal: document.getElementById('map-modal'),
+      worldMapCanvas: document.getElementById('world-map-canvas'),
+      mapWaypointList: document.getElementById('map-waypoint-list'),
+      tradeModal: document.getElementById('trade-modal'),
+      tradeList: document.getElementById('trade-list'),
+      paletteModal: document.getElementById('palette-modal'),
+      paletteSearch: document.getElementById('palette-search'),
+      paletteList: document.getElementById('palette-list'),
       debugOverlay: document.getElementById('debug-overlay'),
       chatLog: document.getElementById('chat-log'),
       chatInputWrap: document.getElementById('chat-input-wrap'),
@@ -273,6 +286,61 @@ export class UIManager {
         this.app.saveSettings();
       });
     }
+    const dhToggle = document.getElementById('set-dh');
+    if (dhToggle) {
+      dhToggle.checked = this.app.settings.distantHorizons;
+      dhToggle.addEventListener('change', () => {
+        this.app.settings.distantHorizons = dhToggle.checked;
+        this.app.distantHorizons.enabled = dhToggle.checked;
+        this.app.distantHorizons.lastCx = 1e9;
+        this.app.saveSettings();
+      });
+    }
+    const rgbToggle = document.getElementById('set-rgb');
+    if (rgbToggle) {
+      rgbToggle.checked = this.app.settings.rgbLighting;
+      rgbToggle.addEventListener('change', () => {
+        this.app.settings.rgbLighting = rgbToggle.checked;
+        this.app.saveSettings();
+      });
+    }
+    const musicToggle = document.getElementById('set-music');
+    if (musicToggle) {
+      musicToggle.checked = this.app.settings.musicEnabled;
+      musicToggle.addEventListener('change', () => {
+        this.app.settings.musicEnabled = musicToggle.checked;
+        this.app.sound.setMusicEnabled(musicToggle.checked);
+        this.app.saveSettings();
+      });
+    }
+
+    // World Map events
+    this.els.worldMapCanvas?.addEventListener('click', (e) => {
+      const pt = this.app.worldMap.screenToWorld(this.els.worldMapCanvas, e.clientX, e.clientY, this.app.player);
+      this.app.worldMap.addWaypoint(`Pin ${this.app.worldMap.waypoints.length + 1}`, pt.x, pt.z, '#ffe873');
+      this.renderMapModal();
+    });
+    document.getElementById('btn-map-zoom-in')?.addEventListener('click', () => {
+      this.app.worldMap.zoom = Math.max(1, this.app.worldMap.zoom / 2);
+      this.renderMapModal();
+    });
+    document.getElementById('btn-map-zoom-out')?.addEventListener('click', () => {
+      this.app.worldMap.zoom = Math.min(4, this.app.worldMap.zoom * 2);
+      this.renderMapModal();
+    });
+    document.getElementById('btn-map-pin')?.addEventListener('click', () => {
+      this.app.worldMap.addWaypoint(`Home ${this.app.worldMap.waypoints.length + 1}`, this.app.player.pos.x, this.app.player.pos.z, '#4be6df');
+      this.renderMapModal();
+    });
+    document.getElementById('btn-map-clear')?.addEventListener('click', () => {
+      this.app.worldMap.clearWaypoints();
+      this.renderMapModal();
+    });
+
+    // Command Palette search
+    this.els.paletteSearch?.addEventListener('input', () => {
+      this.renderPaletteModal(this.els.paletteSearch.value.trim().toLowerCase());
+    });
 
     // Creative search
     this.els.creativeSearch?.addEventListener('input', () => {
@@ -401,6 +469,22 @@ export class UIManager {
         this.els.chestModal.classList.remove('hidden');
         this.renderChestModal();
         break;
+      case 'map':
+        this.els.mapModal.classList.remove('hidden');
+        this.renderMapModal();
+        break;
+      case 'trade':
+        this.els.tradeModal.classList.remove('hidden');
+        this.renderTradeModal();
+        break;
+      case 'palette':
+        this.els.paletteModal.classList.remove('hidden');
+        if (this.els.paletteSearch) {
+          this.els.paletteSearch.value = '';
+          setTimeout(() => this.els.paletteSearch.focus(), 20);
+        }
+        this.renderPaletteModal('');
+        break;
     }
   }
 
@@ -414,6 +498,9 @@ export class UIManager {
     this.els.craftingModal.classList.add('hidden');
     this.els.furnaceModal.classList.add('hidden');
     this.els.chestModal.classList.add('hidden');
+    this.els.mapModal?.classList.add('hidden');
+    this.els.tradeModal?.classList.add('hidden');
+    this.els.paletteModal?.classList.add('hidden');
   }
 
   closeAllModals(resumeGame = true) {
@@ -487,8 +574,72 @@ export class UIManager {
 
     switch (cmd) {
       case 'help':
-        this.addChat('/list, /msg <name> <text>, /tpa <name>, /tpaccept, /kick <name>, /pvp <on|off>, /gamemode, /time set, /weather, /tp, /give, /seed, /heal, /kill', 'sys');
+        this.addChat('/kit, /summon <mob>, /fill, /sphere <r> <blk>, /pyramid <r> <blk>, /undo, /waypoint <name>, /time, /weather, /gamemode, /tp, /give, /seed, /heal', 'sys');
         break;
+      case 'kit': {
+        const items = [
+          [ITEM.MACE, 1], [ITEM.SPYGLASS, 1], [ITEM.ENDER_PEARL, 8], [ITEM.GOLDEN_APPLE, 4],
+          [BLOCK.SEA_LANTERN, 16], [BLOCK.AMETHYST_BLOCK, 16], [BLOCK.CAMPFIRE, 4],
+          [BLOCK.OAK_DOOR_CLOSED, 4], [BLOCK.SLIME_BLOCK, 8], [ITEM.BONE, 8],
+        ];
+        for (const [id, cnt] of items) this.app.inventory.addItem(id, cnt);
+        this.lastHotbarHash = '';
+        this.addChat('Granted v3.0 Showcase Kit!', 'sys');
+        break;
+      }
+      case 'summon': {
+        const mobType = (args[0] || '').toLowerCase();
+        const px = Math.floor(this.app.player.pos.x) + 3;
+        const pz = Math.floor(this.app.player.pos.z);
+        const py = this.app.world.getSurfaceY(px, pz);
+        const ok = this.app.mobs.spawnMob(mobType, px + 0.5, py, pz + 0.5);
+        this.addChat(ok ? `Summoned ${mobType}.` : `Unknown mob: ${mobType}. Try: wolf, villager, enderman, slime, fox, iron_golem, pig, creeper.`, ok ? 'sys' : 'err');
+        break;
+      }
+      case 'waypoint': {
+        const name = args.join(' ') || `Pin ${this.app.worldMap.waypoints.length + 1}`;
+        this.app.worldMap.addWaypoint(name, this.app.player.pos.x, this.app.player.pos.z, '#4be6df');
+        this.addChat(`Pinned waypoint "${name}".`, 'sys');
+        break;
+      }
+      case 'undo': {
+        const res = this.app.builder.undo(this.app.world);
+        this.addChat(res.ok ? `Undid ${res.count} blocks.` : 'Nothing to undo.', 'sys');
+        break;
+      }
+      case 'fill': {
+        if (isClient) { this.addChat('Only host can run /fill.', 'err'); break; }
+        const nums = args.slice(0, 6).map(Number);
+        const bKey = (args[6] || '').toLowerCase();
+        const bid = NAME_TO_ID[bKey] ?? (Number.isInteger(Number(bKey)) ? Number(bKey) : null);
+        if (nums.length < 6 || nums.some(Number.isNaN) || bid == null || bid > 199) {
+          this.addChat('Usage: /fill <x1> <y1> <z1> <x2> <y2> <z2> <block>', 'err');
+          break;
+        }
+        const res = this.app.builder.fillBox(this.app.world, nums[0], nums[1], nums[2], nums[3], nums[4], nums[5], bid);
+        this.addChat(res.ok ? `Filled ${res.count} blocks. (/undo to revert)` : res.error, res.ok ? 'sys' : 'err');
+        break;
+      }
+      case 'sphere': {
+        if (isClient) { this.addChat('Only host can run /sphere.', 'err'); break; }
+        const r = Number(args[0] || 3);
+        const bKey = (args[1] || 'glass').toLowerCase();
+        const bid = NAME_TO_ID[bKey] ?? BLOCK.GLASS;
+        const p = this.app.player.pos;
+        const res = this.app.builder.fillSphere(this.app.world, p.x, p.y + 3, p.z + 6, r, bid);
+        this.addChat(`Built sphere (${res.count} blocks). Ctrl+Z or /undo to revert.`, 'sys');
+        break;
+      }
+      case 'pyramid': {
+        if (isClient) { this.addChat('Only host can run /pyramid.', 'err'); break; }
+        const r = Number(args[0] || 4);
+        const bKey = (args[1] || 'sandstone').toLowerCase();
+        const bid = NAME_TO_ID[bKey] ?? BLOCK.SANDSTONE;
+        const p = this.app.player.pos;
+        const res = this.app.builder.fillPyramid(this.app.world, p.x, p.y, p.z + r + 3, r, bid);
+        this.addChat(`Built pyramid (${res.count} blocks). Ctrl+Z or /undo to revert.`, 'sys');
+        break;
+      }
       case 'list': {
         if (!this.app.mp.isActive()) {
           this.addChat(`Players online (1): ${this.app.mp.playerName}`, 'sys');
@@ -686,7 +837,32 @@ export class UIManager {
     return el;
   }
 
-  _handleSlotClick(arr, idx, rerender, filterFn = null) {
+  _tryShiftTransfer(arr, idx, e) {
+    if (!e?.shiftKey || !arr[idx]) return false;
+    const item = arr[idx];
+    const inv = this.app.inventory.slots;
+    if (arr === inv) {
+      const targetStart = idx < 9 ? 9 : 0;
+      const targetEnd = idx < 9 ? 36 : 9;
+      for (let i = targetStart; i < targetEnd; i++) {
+        const dst = inv[i];
+        if (!dst) { inv[i] = item; arr[idx] = null; return true; }
+        if (dst.id === item.id && getMaxStack(dst.id) > 1 && dst.count < getMaxStack(dst.id)) {
+          const mv = Math.min(getMaxStack(dst.id) - dst.count, item.count);
+          dst.count += mv; item.count -= mv;
+          if (item.count <= 0) { arr[idx] = null; return true; }
+        }
+      }
+    }
+    return false;
+  }
+
+  _handleSlotClick(arr, idx, rerender, filterFn = null, ev = null) {
+    if (ev?.shiftKey && !filterFn && this._tryShiftTransfer(arr, idx, ev)) {
+      this.lastHotbarHash = '';
+      rerender();
+      return;
+    }
     const cur = arr[idx];
     if (!this.cursorItem) {
       if (cur) {
@@ -741,7 +917,7 @@ export class UIManager {
     for (let i = 9; i < 36; i++) {
       mainContainer.append(this._makeSlotEl(
         this.app.inventory.slots[i],
-        () => this._handleSlotClick(this.app.inventory.slots, i, rerender),
+        (e) => this._handleSlotClick(this.app.inventory.slots, i, rerender, null, e),
         () => this._handleSlotRightClick(this.app.inventory.slots, i, rerender)
       ));
     }
@@ -750,7 +926,7 @@ export class UIManager {
       for (let i = 0; i < 9; i++) {
         hotbarContainer.append(this._makeSlotEl(
           this.app.inventory.slots[i],
-          () => this._handleSlotClick(this.app.inventory.slots, i, rerender),
+          (e) => this._handleSlotClick(this.app.inventory.slots, i, rerender, null, e),
           () => this._handleSlotRightClick(this.app.inventory.slots, i, rerender)
         ));
       }
@@ -951,6 +1127,125 @@ export class UIManager {
     this.toastTimer = 2.0;
   }
 
+  setSpyglassActive(active) {
+    this.els.spyglassOverlay?.classList.toggle('hidden', !active);
+  }
+
+  renderMapModal() {
+    if (!this.els.worldMapCanvas) return;
+    if (!this.els.worldMapCanvas.getContext('2d')) {
+      const fresh = document.createElement('canvas');
+      fresh.id = 'world-map-canvas';
+      fresh.width = 240;
+      fresh.height = 240;
+      fresh.title = 'Click anywhere to pin a Waypoint';
+      fresh.addEventListener('click', (e) => {
+        const pt = this.app.worldMap.screenToWorld(fresh, e.clientX, e.clientY, this.app.player);
+        this.app.worldMap.addWaypoint(`Pin ${this.app.worldMap.waypoints.length + 1}`, pt.x, pt.z, '#ffe873');
+        this.renderMapModal();
+      });
+      this.els.worldMapCanvas.replaceWith(fresh);
+      this.els.worldMapCanvas = fresh;
+    }
+    this.app.worldMap.render(
+      this.els.worldMapCanvas,
+      this.app.world,
+      this.app.player,
+      this.app.remotePlayers.list()
+    );
+    if (!this.els.mapWaypointList) return;
+    this.els.mapWaypointList.innerHTML = '';
+    if (this.app.worldMap.waypoints.length === 0) {
+      this.els.mapWaypointList.innerHTML = '<div class="empty-msg">Tap anywhere on map to pin a waypoint.</div>';
+      return;
+    }
+    this.app.worldMap.waypoints.forEach((wp, idx) => {
+      const dist = Math.round(Math.hypot(wp.x - this.app.player.pos.x, wp.z - this.app.player.pos.z));
+      const row = document.createElement('div');
+      row.className = 'wp-row';
+      row.innerHTML = `<span>${this._escape(wp.name)} (${wp.x}, ${wp.z}) • ${dist}m</span>`;
+      const del = document.createElement('button');
+      del.className = 'mc-btn sm red';
+      del.textContent = 'X';
+      del.onclick = () => { this.app.worldMap.removeWaypoint(idx); this.renderMapModal(); };
+      row.append(del);
+      this.els.mapWaypointList.append(row);
+    });
+  }
+
+  renderTradeModal() {
+    if (!this.els.tradeList) return;
+    const trades = [
+      { give: [ITEM.WHEAT, 4], get: [ITEM.EMERALD, 1] },
+      { give: [ITEM.COAL, 6], get: [ITEM.EMERALD, 1] },
+      { give: [ITEM.EMERALD, 2], get: [ITEM.GOLDEN_APPLE, 1] },
+      { give: [ITEM.EMERALD, 3], get: [ITEM.ENDER_PEARL, 2] },
+      { give: [ITEM.EMERALD, 4], get: [ITEM.SPYGLASS, 1] },
+      { give: [ITEM.EMERALD, 8], get: [ITEM.MACE, 1] },
+    ];
+    this.els.tradeList.innerHTML = '';
+    for (const tr of trades) {
+      const gName = getDef(tr.give[0])?.name || 'Item';
+      const rName = getDef(tr.get[0])?.name || 'Item';
+      const has = this.app.inventory.countItem(tr.give[0]) >= tr.give[1];
+      const row = document.createElement('div');
+      row.className = 'trade-row';
+      row.innerHTML = `<span>${tr.give[1]}× ${this._escape(gName)} → ${tr.get[1]}× ${this._escape(rName)}</span>`;
+      const btn = document.createElement('button');
+      btn.className = `mc-btn sm ${has ? 'green' : ''}`;
+      btn.textContent = 'Trade';
+      btn.disabled = !has;
+      btn.onclick = () => {
+        if (this.app.inventory.countItem(tr.give[0]) < tr.give[1]) return;
+        this.app.inventory.removeItem(tr.give[0], tr.give[1]);
+        const rDef = getDef(tr.get[0]);
+        this.app.inventory.addItem(tr.get[0], tr.get[1], rDef?.maxDurability ?? null);
+        this.app.sound.playXp();
+        this.lastHotbarHash = '';
+        this.renderTradeModal();
+      };
+      row.append(btn);
+      this.els.tradeList.append(row);
+    }
+  }
+
+  renderPaletteModal(filter = '') {
+    if (!this.els.paletteList) return;
+    const actions = [
+      { label: 'Give v3.0 Showcase Kit (Mace, Spyglass, Pearl, Lights)', run: () => this.handleChatSubmit('/kit') },
+      { label: 'Open World Map (M)', run: () => this.openModal('map') },
+      { label: 'Time: Day', run: () => this.handleChatSubmit('/time set day') },
+      { label: 'Time: Sunset', run: () => this.handleChatSubmit('/time set sunset') },
+      { label: 'Time: Night (RGB lights showcase)', run: () => this.handleChatSubmit('/time set night') },
+      { label: 'Weather: Clear', run: () => this.handleChatSubmit('/weather clear') },
+      { label: 'Weather: Rain (Roof-aware)', run: () => this.handleChatSubmit('/weather rain') },
+      { label: 'Gamemode: Creative', run: () => this.handleChatSubmit('/gamemode creative') },
+      { label: 'Gamemode: Survival', run: () => this.handleChatSubmit('/gamemode survival') },
+      { label: 'Summon: Wolf (Tame with Bone)', run: () => this.handleChatSubmit('/summon wolf') },
+      { label: 'Summon: Villager (Trade)', run: () => this.handleChatSubmit('/summon villager') },
+      { label: 'Summon: Enderman', run: () => this.handleChatSubmit('/summon enderman') },
+      { label: 'Summon: Slime', run: () => this.handleChatSubmit('/summon slime') },
+      { label: 'Summon: Fox', run: () => this.handleChatSubmit('/summon fox') },
+      { label: 'Summon: Iron Golem', run: () => this.handleChatSubmit('/summon iron_golem') },
+      { label: 'Builder: Glass Sphere (r=3)', run: () => this.handleChatSubmit('/sphere 3 glass') },
+      { label: 'Builder: Sandstone Pyramid (r=4)', run: () => this.handleChatSubmit('/pyramid 4 sandstone') },
+      { label: 'Builder: Undo Last Build', run: () => this.handleChatSubmit('/undo') },
+      { label: 'Heal & Refill Hunger', run: () => this.handleChatSubmit('/heal') },
+    ];
+    this.els.paletteList.innerHTML = '';
+    for (const act of actions) {
+      if (filter && !act.label.toLowerCase().includes(filter)) continue;
+      const b = document.createElement('button');
+      b.className = 'palette-btn';
+      b.textContent = act.label;
+      b.onclick = () => {
+        this.closeAllModals(true);
+        act.run();
+      };
+      this.els.paletteList.append(b);
+    }
+  }
+
   updateHUD(dt) {
     const { player, inventory, world, sky, fps, miningProgress } = this.app;
 
@@ -1046,6 +1341,32 @@ export class UIManager {
       this.els.xpLevel.textContent = player.level > 0 ? String(player.level) : '';
     }
 
+    // Compact Compass + Nearest Waypoint bar
+    const degC = (((player.yaw * 180 / Math.PI) % 360) + 360) % 360;
+    const card = degC < 22.5 || degC >= 337.5 ? 'N' : degC < 67.5 ? 'NW' : degC < 112.5 ? 'W' : degC < 157.5 ? 'SW' : degC < 202.5 ? 'S' : degC < 247.5 ? 'SE' : degC < 292.5 ? 'E' : 'NE';
+    const nearWp = this.app.worldMap.getNearestWaypoint(player.pos.x, player.pos.z);
+    const wpTxt = nearWp ? ` • ${nearWp.name} ${Math.round(nearWp.dist)}m` : '';
+    const cHash = `${card}|${wpTxt}`;
+    if (this.els.compassBar && cHash !== this.lastCompassHash) {
+      this.lastCompassHash = cHash;
+      this.els.compassBar.textContent = `${card} • ${Math.floor(player.pos.x)}, ${Math.floor(player.pos.z)}${wpTxt}`;
+    }
+
+    // WAILA targeted block / mob pill
+    let wHtml = '';
+    if (this.app.targetedMob) {
+      const tm = this.app.targetedMob;
+      wHtml = `${this._escape(tm.type.replace('_', ' '))}<span>${Math.ceil(tm.hp)}/${tm.spec.hp} HP</span>`;
+    } else if (this.app.targetHit?.hit) {
+      const def = getDef(this.app.targetHit.blockId);
+      if (def) wHtml = `${this._escape(def.name)}${def.tool && def.tool !== 'none' ? `<span>${def.tool}</span>` : ''}`;
+    }
+    if (this.els.wailaPill && wHtml !== this.lastWailaHash) {
+      this.lastWailaHash = wHtml;
+      this.els.wailaPill.classList.toggle('hidden', !wHtml);
+      this.els.wailaPill.innerHTML = wHtml;
+    }
+
     // F3 Debug overlay
     this.els.debugOverlay.classList.toggle('hidden', !this.debugVisible);
     if (this.debugVisible) {
@@ -1054,14 +1375,16 @@ export class UIManager {
       const bz = Math.floor(player.pos.z);
       const biome = world.getBiome(bx, bz);
       const lt = world.getLight(bx, by + 1, bz);
+      const rgb = world.getLightRGB(bx, by + 1, bz);
       const deg = (((player.yaw * 180 / Math.PI) % 360) + 360) % 360;
       const facing = deg < 45 || deg >= 315 ? 'North (-Z)' : deg < 135 ? 'West (-X)' : deg < 225 ? 'South (+Z)' : 'East (+X)';
       this.els.debugOverlay.innerHTML = [
-        `Minecraft Neon Edition • ${fps} FPS`,
+        `Minecraft Neon v3.0 • ${fps} FPS • Preset: ${this.app.worldMeta.worldType}`,
         `XYZ: ${player.pos.x.toFixed(1)} / ${player.pos.y.toFixed(1)} / ${player.pos.z.toFixed(1)}`,
         `Chunk: ${Math.floor(bx / 16)}, ${Math.floor(bz / 16)} (${((bx % 16) + 16) % 16}, ${by}, ${((bz % 16) + 16) % 16})`,
         `Facing: ${facing} (yaw ${deg.toFixed(0)}° pitch ${(player.pitch * 180 / Math.PI).toFixed(0)}°)`,
-        `Biome: ${BIOME_LABELS[biome] || biome} | Light: sky ${lt.sky} / blk ${lt.block}`,
+        `Biome: ${BIOME_LABELS[biome] || biome} | Acoustic: ${this.app.sound.currentZone}`,
+        `Light: sky ${lt.sky} / blk ${lt.block} | RGB: ${rgb[0]},${rgb[1]},${rgb[2]}`,
         `Chunks: ${world.chunks.size} | Mobs: ${this.app.mobs.mobs.length} | Drops: ${this.app.drops.drops.length}`,
         `Mode: ${player.mode}${player.flying ? ' (flying)' : ''} | Time: ${Math.round(sky.dayTime)} | Seed: ${this.app.worldMeta.seed}`,
       ].join('<br/>');

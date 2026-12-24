@@ -377,6 +377,126 @@ export const RECIPES = [
     output: { id: BLOCK.DIAMOND_BLOCK, count: 1 },
   },
   { id: 'diamond_unblock', shapeless: [BLOCK.DIAMOND_BLOCK], output: { id: ITEM.DIAMOND, count: 9 } },
+
+  // v3.0 Overworld Evolved recipes
+  {
+    id: 'sea_lantern',
+    pattern: [
+      [BLOCK.GLASS, ITEM.GLOWSTONE_DUST, BLOCK.GLASS],
+      [ITEM.GLOWSTONE_DUST, ITEM.DIAMOND, ITEM.GLOWSTONE_DUST],
+      [BLOCK.GLASS, ITEM.GLOWSTONE_DUST, BLOCK.GLASS],
+    ],
+    output: { id: BLOCK.SEA_LANTERN, count: 4 },
+  },
+  {
+    id: 'amethyst_block',
+    pattern: [
+      [ITEM.REDSTONE, BLOCK.GLASS],
+      [BLOCK.GLASS, ITEM.DYE_BLUE],
+    ],
+    output: { id: BLOCK.AMETHYST_BLOCK, count: 2 },
+  },
+  {
+    id: 'hay_bale',
+    pattern: [
+      [ITEM.WHEAT, ITEM.WHEAT, ITEM.WHEAT],
+      [ITEM.WHEAT, ITEM.WHEAT, ITEM.WHEAT],
+      [ITEM.WHEAT, ITEM.WHEAT, ITEM.WHEAT],
+    ],
+    output: { id: BLOCK.HAY_BALE, count: 1 },
+  },
+  { id: 'wheat_from_hay', shapeless: [BLOCK.HAY_BALE], output: { id: ITEM.WHEAT, count: 9 } },
+  {
+    id: 'cobweb',
+    pattern: [
+      [ITEM.STRING, null, ITEM.STRING],
+      [null, ITEM.STRING, null],
+      [ITEM.STRING, null, ITEM.STRING],
+    ],
+    output: { id: BLOCK.COBWEB, count: 2 },
+  },
+  {
+    id: 'campfire',
+    pattern: [
+      [null, ITEM.STICK, null],
+      [ITEM.STICK, ANY_FUEL_COAL, ITEM.STICK],
+      [BLOCK.OAK_LOG, BLOCK.OAK_LOG, BLOCK.OAK_LOG],
+    ],
+    output: { id: BLOCK.CAMPFIRE, count: 1 },
+  },
+  {
+    id: 'oak_slab',
+    pattern: [[ANY_PLANKS, ANY_PLANKS, ANY_PLANKS]],
+    output: { id: BLOCK.OAK_SLAB, count: 6 },
+  },
+  {
+    id: 'stone_slab',
+    pattern: [[BLOCK.STONE, BLOCK.STONE, BLOCK.STONE]],
+    output: { id: BLOCK.STONE_SLAB, count: 6 },
+  },
+  {
+    id: 'oak_door',
+    pattern: [
+      [ANY_PLANKS, ANY_PLANKS],
+      [ANY_PLANKS, ANY_PLANKS],
+      [ANY_PLANKS, ANY_PLANKS],
+    ],
+    output: { id: BLOCK.OAK_DOOR_CLOSED, count: 3 },
+  },
+  {
+    id: 'oak_fence',
+    pattern: [
+      [ANY_PLANKS, ITEM.STICK, ANY_PLANKS],
+      [ANY_PLANKS, ITEM.STICK, ANY_PLANKS],
+    ],
+    output: { id: BLOCK.OAK_FENCE, count: 3 },
+  },
+  {
+    id: 'lantern',
+    pattern: [
+      [ITEM.IRON_INGOT, ITEM.IRON_INGOT, ITEM.IRON_INGOT],
+      [ITEM.IRON_INGOT, BLOCK.TORCH, ITEM.IRON_INGOT],
+      [ITEM.IRON_INGOT, ITEM.IRON_INGOT, ITEM.IRON_INGOT],
+    ],
+    output: { id: BLOCK.LANTERN, count: 2 },
+  },
+  {
+    id: 'slime_block',
+    pattern: [
+      [ITEM.SLIME_BALL, ITEM.SLIME_BALL, ITEM.SLIME_BALL],
+      [ITEM.SLIME_BALL, ITEM.SLIME_BALL, ITEM.SLIME_BALL],
+      [ITEM.SLIME_BALL, ITEM.SLIME_BALL, ITEM.SLIME_BALL],
+    ],
+    output: { id: BLOCK.SLIME_BLOCK, count: 1 },
+  },
+  { id: 'slime_balls_from_block', shapeless: [BLOCK.SLIME_BLOCK], output: { id: ITEM.SLIME_BALL, count: 9 } },
+  {
+    id: 'golden_apple',
+    pattern: [
+      [ITEM.GOLD_INGOT, ITEM.GOLD_INGOT, ITEM.GOLD_INGOT],
+      [ITEM.GOLD_INGOT, ITEM.APPLE, ITEM.GOLD_INGOT],
+      [ITEM.GOLD_INGOT, ITEM.GOLD_INGOT, ITEM.GOLD_INGOT],
+    ],
+    output: { id: ITEM.GOLDEN_APPLE, count: 1 },
+  },
+  {
+    id: 'spyglass',
+    pattern: [
+      [BLOCK.GLASS],
+      [ITEM.GOLD_INGOT],
+      [ITEM.GOLD_INGOT],
+    ],
+    output: { id: ITEM.SPYGLASS, count: 1 },
+  },
+  {
+    id: 'mace',
+    pattern: [
+      [BLOCK.IRON_BLOCK],
+      [ITEM.DIAMOND],
+      [ITEM.STICK],
+    ],
+    output: { id: ITEM.MACE, count: 1 },
+  },
 ];
 
 function trimGrid(grid, size) {

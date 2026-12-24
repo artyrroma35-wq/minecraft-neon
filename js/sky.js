@@ -88,13 +88,14 @@ export class SkySystem {
     this.skyColor = new THREE.Color(0.62, 0.80, 0.98);
     this.skyIntensity = 1.0;
 
-    // Gradient GLSL Sky Dome with atmospheric Mie glow around sun
+    // Gradient GLSL Sky Dome with atmospheric Mie glow, Snell's Window underwater & anti-banding dither
     this.domeUniforms = {
       uZenithColor: { value: this.zenithColor.clone() },
       uHorizonColor: { value: this.horizonColor.clone() },
       uSunDir: { value: this.sunDir.clone() },
       uSunColor: { value: this.sunColor.clone() },
       uGlowStrength: { value: 0.45 },
+      uUnderwater: { value: 0.0 },
     };
     const domeMat = new THREE.ShaderMaterial({
       uniforms: this.domeUniforms,
@@ -114,20 +115,34 @@ export class SkySystem {
         uniform vec3 uSunDir;
         uniform vec3 uSunColor;
         uniform float uGlowStrength;
+        uniform float uUnderwater;
         varying vec3 vDir;
+        float hash12(vec2 p) {
+          vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+          p3 += dot(p3, p3.yzx + 33.33);
+          return fract((p3.x + p3.y) * p3.z);
+        }
         void main() {
           vec3 d = normalize(vDir);
           float h = clamp(d.y * 0.95 + 0.05, 0.0, 1.0);
           float curve = pow(h, 0.58);
           vec3 sky = mix(uHorizonColor, uZenithColor, curve);
-          // Warm horizon scattering band
           float band = exp(-abs(d.y) * 5.2);
           float sunAmt = max(dot(d, normalize(uSunDir)), 0.0);
           sky += uSunColor * (pow(sunAmt, 7.0) * 0.28 + pow(sunAmt, 42.0) * 0.45) * uGlowStrength;
           sky = mix(sky, mix(uHorizonColor, uSunColor, 0.35), band * sunAmt * 0.35 * uGlowStrength);
-          // Match chunk shader ACES + sRGB pipeline so horizon and fog blend seamlessly!
+          // Snell's Window (48.6° critical cone) when submerged underwater
+          if (uUnderwater > 0.5) {
+            float cone = smoothstep(0.60, 0.72, d.y);
+            float rim = exp(-pow((d.y - 0.661) * 14.0, 2.0));
+            vec3 deepSea = vec3(0.012, 0.095, 0.21);
+            vec3 refractedSky = sky * vec3(0.55, 0.88, 1.0) + uSunColor * pow(sunAmt, 16.0) * 0.35;
+            sky = mix(deepSea, refractedSky, cone) + vec3(0.14, 0.52, 0.66) * rim * 0.65;
+          }
           sky = clamp((sky * 1.12 * (2.51 * sky * 1.12 + 0.03)) / (sky * 1.12 * (2.43 * sky * 1.12 + 0.59) + 0.14), 0.0, 1.0);
           sky = pow(max(sky, 0.0), vec3(1.0 / 2.2));
+          // Triangular anti-banding dither (eliminates OLED twilight stripes)
+          sky += (hash12(gl_FragCoord.xy) - 0.5) / 255.0;
           gl_FragColor = vec4(sky, 1.0);
         }
       `,
@@ -210,20 +225,33 @@ export class SkySystem {
     }
     this.group.add(this.cloudGroup);
 
-    // Rain / Snow streaks
-    const rainCount = 360;
+    // Roof-aware Rain / Snow streaks (32x32 height cache centered on player)
+    const rainCount = 480;
     this.rainPositions = new Float32Array(rainCount * 3);
+    this.rainOffsets = new Float32Array(rainCount * 3);
     for (let i = 0; i < rainCount; i++) {
-      this.rainPositions[i * 3] = (Math.random() - 0.5) * 32;
-      this.rainPositions[i * 3 + 1] = Math.random() * 24 - 6;
-      this.rainPositions[i * 3 + 2] = (Math.random() - 0.5) * 32;
+      const rx = (Math.random() - 0.5) * 30;
+      const ry = Math.random() * 24 - 6;
+      const rz = (Math.random() - 0.5) * 30;
+      this.rainOffsets[i * 3] = rx;
+      this.rainOffsets[i * 3 + 1] = ry;
+      this.rainOffsets[i * 3 + 2] = rz;
+      this.rainPositions[i * 3] = rx;
+      this.rainPositions[i * 3 + 1] = ry;
+      this.rainPositions[i * 3 + 2] = rz;
     }
     const rainGeom = new THREE.BufferGeometry();
     rainGeom.setAttribute('position', new THREE.BufferAttribute(this.rainPositions, 3));
-    this.rainMat = new THREE.PointsMaterial({ color: 0x99ccff, size: 2.5, sizeAttenuation: false, transparent: true, opacity: 0.7 });
+    this.rainMat = new THREE.PointsMaterial({ color: 0x99ccff, size: 2.5, sizeAttenuation: false, transparent: true, opacity: 0.72 });
     this.rainPoints = new THREE.Points(rainGeom, this.rainMat);
     this.rainPoints.visible = false;
     scene.add(this.rainPoints);
+
+    this.roofCache = new Int16Array(32 * 32);
+    this.roofOriginX = 1e9;
+    this.roofOriginZ = 1e9;
+    this.roofRefreshAccum = 0;
+    this.wetness = 0;
 
     this.fog = new THREE.Fog(0xa6d2fa, 48, 108);
     scene.fog = this.fog;
@@ -239,8 +267,13 @@ export class SkySystem {
     return this.getDayFactor() < -0.1;
   }
 
-  update(dt, playerPos, chunkUniforms, renderDistanceChunks, isSnowBiome = false) {
+  update(dt, playerPos, chunkUniforms, renderDistanceChunks, isSnowBiome = false, opts = null) {
     this._elapsed += dt;
+    const isDesert = Boolean(opts?.isDesert);
+    const isUnderwater = Boolean(opts?.isUnderwater);
+    const world = opts?.world || null;
+    const targetWet = this.weather === 'rain' && !isDesert && !isSnowBiome ? 1.0 : 0.0;
+    this.wetness += (targetWet - this.wetness) * Math.min(1, dt * 0.45);
     this.dayTime = (this.dayTime + dt * 40) % DAY_TICKS;
     const angle = (this.dayTime / DAY_TICKS) * Math.PI * 2;
     const sinA = Math.sin(angle);
@@ -349,18 +382,56 @@ export class SkySystem {
       if (chunkUniforms.uZenithColor) chunkUniforms.uZenithColor.value.copy(this.zenithColor);
       if (chunkUniforms.uHorizonColor) chunkUniforms.uHorizonColor.value.copy(this.horizonColor);
       if (chunkUniforms.uSunColor) chunkUniforms.uSunColor.value.copy(this.sunColor);
+      if (chunkUniforms.uWetness) chunkUniforms.uWetness.value = this.wetness;
+      if (chunkUniforms.uUnderwater) chunkUniforms.uUnderwater.value = isUnderwater ? 1.0 : 0.0;
+    }
+    if (this.domeUniforms.uUnderwater) {
+      this.domeUniforms.uUnderwater.value = isUnderwater ? 1.0 : 0.0;
     }
 
-    // Weather particles
-    if (this.weather === 'rain') {
+    // Roof-aware Weather particles (suppressed in dry deserts, snow in Taiga/high mountains)
+    if (this.weather === 'rain' && !isDesert && !isUnderwater) {
+      const snowNow = isSnowBiome || playerPos.y > 55;
       this.rainPoints.visible = true;
-      this.rainMat.color.setHex(isSnowBiome ? 0xffffff : 0x8cc2ff);
-      this.rainPoints.position.set(playerPos.x, playerPos.y, playerPos.z);
-      const fallSpeed = isSnowBiome ? 3.5 : 18.0;
+      this.rainMat.color.setHex(snowNow ? 0xffffff : 0x8cc2ff);
+      this.rainPoints.position.set(0, 0, 0);
+
+      const bx = Math.floor(playerPos.x);
+      const bz = Math.floor(playerPos.z);
+      this.roofRefreshAccum += dt;
+      if (world && (Math.abs(bx - this.roofOriginX) >= 1 || Math.abs(bz - this.roofOriginZ) >= 1 || this.roofRefreshAccum > 0.5)) {
+        this.roofOriginX = bx - 16;
+        this.roofOriginZ = bz - 16;
+        this.roofRefreshAccum = 0;
+        for (let gz = 0; gz < 32; gz++) {
+          for (let gx = 0; gx < 32; gx++) {
+            this.roofCache[gz * 32 + gx] = world.getHighestOpaqueY
+              ? world.getHighestOpaqueY(this.roofOriginX + gx, this.roofOriginZ + gz)
+              : -1;
+          }
+        }
+      }
+
+      const fallSpeed = snowNow ? 3.5 : 19.0;
       const arr = this.rainPositions;
+      const off = this.rainOffsets;
       for (let i = 0; i < arr.length; i += 3) {
-        arr[i + 1] -= fallSpeed * dt;
-        if (arr[i + 1] < -6) arr[i + 1] = 18;
+        off[i + 1] -= fallSpeed * dt;
+        const wx = playerPos.x + off[i];
+        const wz = playerPos.z + off[i + 2];
+        const rx = Math.floor(wx) - this.roofOriginX;
+        const rz = Math.floor(wz) - this.roofOriginZ;
+        let roofY = -1;
+        if (rx >= 0 && rx < 32 && rz >= 0 && rz < 32) {
+          roofY = this.roofCache[rz * 32 + rx];
+        }
+        const wy = playerPos.y + off[i + 1];
+        if (off[i + 1] < -6 || (roofY > 0 && wy < roofY)) {
+          off[i + 1] = 16 + Math.random() * 6;
+        }
+        arr[i] = wx;
+        arr[i + 1] = Math.max(playerPos.y + off[i + 1], roofY > 0 ? roofY + 0.15 : -999);
+        arr[i + 2] = wz;
       }
       this.rainPoints.geometry.attributes.position.needsUpdate = true;
     } else {

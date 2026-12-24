@@ -45,6 +45,30 @@ const EXPECTED = {
     pivots: ['BodyRoot', 'Torso', 'HeadPivot', 'ArmLPivot', 'ArmRPivot', 'HeldAnchor', 'LegLPivot', 'LegRPivot'],
     minH: 1.90, maxH: 2.15, images: 1,
   },
+  wolf: {
+    pivots: ['Body', 'HeadPivot', 'TailPivot', 'LegFLPivot', 'LegFRPivot', 'LegBLPivot', 'LegBRPivot'],
+    minH: 0.72, maxH: 1.00, images: 1,
+  },
+  villager: {
+    pivots: ['Torso', 'HeadPivot', 'ArmLPivot', 'ArmRPivot', 'LegLPivot', 'LegRPivot'],
+    minH: 1.85, maxH: 2.15, images: 1,
+  },
+  enderman: {
+    pivots: ['Torso', 'HeadPivot', 'ArmLPivot', 'ArmRPivot', 'LegLPivot', 'LegRPivot'],
+    minH: 2.65, maxH: 3.10, images: 2, requireEmissive: true,
+  },
+  slime: {
+    pivots: ['Body', 'HeadPivot'],
+    minH: 0.70, maxH: 1.05, images: 1,
+  },
+  fox: {
+    pivots: ['Body', 'HeadPivot', 'TailPivot', 'LegFLPivot', 'LegFRPivot', 'LegBLPivot', 'LegBRPivot'],
+    minH: 0.52, maxH: 0.85, images: 1,
+  },
+  iron_golem: {
+    pivots: ['Torso', 'HeadPivot', 'ArmLPivot', 'ArmRPivot', 'LegLPivot', 'LegRPivot'],
+    minH: 2.50, maxH: 2.95, images: 2, requireEmissive: true,
+  },
 };
 
 function quatToRotMat(q) {

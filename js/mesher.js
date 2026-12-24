@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { BIOME_COLORS, BLOCK, CHUNK_HEIGHT, CHUNK_SIZE } from './constants.js';
-import { BLOCK_DEFS, isLiquid, isTransparent } from './blocks.js';
+import { BLOCK_DEFS, getLightRGB, isLiquid, isSolid, isTransparent } from './blocks.js';
 
 // 6 faces with CCW winding order matching exact outward normals
 const FACES = [
@@ -138,7 +138,7 @@ function faceTileName(def, faceName) {
 
 function createBufferAccumulator() {
   // flags: 0=solid, 1=water, 2=lava, 3=plant sway, 4=leaf sway, 5=grass_side with overlay, 6=torch/emissive
-  return { pos: [], norm: [], uv: [], ovUv: [], tint: [], col: [], light: [], flags: [], idx: [] };
+  return { pos: [], norm: [], uv: [], ovUv: [], tint: [], col: [], light: [], lightRgb: [], waterDepth: [], flags: [], idx: [] };
 }
 
 function pushQuad(acc, verts, normal, uvs, colors, lights, flipDiag = false, extra = null) {
@@ -146,6 +146,8 @@ function pushQuad(acc, verts, normal, uvs, colors, lights, flipDiag = false, ext
   const ovUvs = extra?.ovUvs || null;
   const ovTint = extra?.ovTint || [1, 1, 1];
   const flag = extra?.flag || 0;
+  const rgb = extra?.rgb || [0, 0, 0];
+  const wDepth = extra?.waterDepth || 0;
   for (let i = 0; i < 4; i++) {
     acc.pos.push(verts[i][0], verts[i][1], verts[i][2]);
     acc.norm.push(normal[0], normal[1], normal[2]);
@@ -155,6 +157,8 @@ function pushQuad(acc, verts, normal, uvs, colors, lights, flipDiag = false, ext
     acc.tint.push(ovTint[0], ovTint[1], ovTint[2]);
     acc.col.push(colors[i][0], colors[i][1], colors[i][2]);
     acc.light.push(lights[i][0], lights[i][1]);
+    acc.lightRgb.push(rgb[0], rgb[1], rgb[2]);
+    acc.waterDepth.push(wDepth);
     acc.flags.push(flag);
   }
   if (flipDiag) {
@@ -162,6 +166,38 @@ function pushQuad(acc, verts, normal, uvs, colors, lights, flipDiag = false, ext
   } else {
     acc.idx.push(base + 1, base + 2, base + 3, base + 1, base + 3, base);
   }
+}
+
+function getWorldLightRGBNorm(world, wx, wy, wz, def = null) {
+  let rgb = world.getLightRGB ? world.getLightRGB(wx, wy, wz) : null;
+  if (!rgb) {
+    const bl = world.getBlockLight(wx, wy, wz);
+    rgb = bl > 0 ? [bl, Math.max(0, bl - 3), Math.max(0, bl - 8)] : [0, 0, 0];
+  }
+  if (def) {
+    const em = getLightRGB(def._id);
+    if (em) {
+      rgb = [Math.max(rgb[0], em[0]), Math.max(rgb[1], em[1]), Math.max(rgb[2], em[2])];
+    }
+  }
+  return [rgb[0] / 15, rgb[1] / 15, rgb[2] / 15];
+}
+
+function pushSubBox(acc, wx, y, wz, x0, y0, z0, x1, y1, z1, uv, cols, lt, rgb, flag = 0, uvScaleV = 1.0) {
+  const bx0 = wx + x0; const bx1 = wx + x1;
+  const by0 = y + y0;  const by1 = y + y1;
+  const bz0 = wz + z0; const bz1 = wz + z1;
+  const dv = (uv.v1 - uv.v0) * uvScaleV;
+  const topUvs = [[uv.u0, uv.v0], [uv.u1, uv.v0], [uv.u1, uv.v1], [uv.u0, uv.v1]];
+  const sideUvs = [[uv.u0, uv.v0], [uv.u1, uv.v0], [uv.u1, uv.v0 + dv], [uv.u0, uv.v0 + dv]];
+  const lts = [lt, lt, lt, lt];
+  const ex = { flag, rgb };
+  pushQuad(acc, [[bx0, by1, bz1], [bx1, by1, bz1], [bx1, by1, bz0], [bx0, by1, bz0]], [0, 1, 0], topUvs, cols, lts, true, ex);
+  pushQuad(acc, [[bx0, by0, bz0], [bx1, by0, bz0], [bx1, by0, bz1], [bx0, by0, bz1]], [0, -1, 0], topUvs, cols, lts, true, ex);
+  pushQuad(acc, [[bx1, by0, bz1], [bx1, by0, bz0], [bx1, by1, bz0], [bx1, by1, bz1]], [1, 0, 0], sideUvs, cols, lts, true, ex);
+  pushQuad(acc, [[bx0, by0, bz0], [bx0, by0, bz1], [bx0, by1, bz1], [bx0, by1, bz0]], [-1, 0, 0], sideUvs, cols, lts, true, ex);
+  pushQuad(acc, [[bx0, by0, bz1], [bx1, by0, bz1], [bx1, by1, bz1], [bx0, by1, bz1]], [0, 0, 1], sideUvs, cols, lts, true, ex);
+  pushQuad(acc, [[bx1, by0, bz0], [bx0, by0, bz0], [bx0, by1, bz0], [bx1, by1, bz0]], [0, 0, -1], sideUvs, cols, lts, true, ex);
 }
 
 export function buildChunkMeshData(world, cx, cz, tileUV, { smoothAO = true } = {}) {
@@ -199,7 +235,8 @@ export function buildChunkMeshData(world, cx, cz, tileUV, { smoothAO = true } = 
           const qUvs = [[uv.u0, uv.v0], [uv.u1, uv.v0], [uv.u1, uv.v1], [uv.u0, uv.v1]];
           const cols = [cBot, cBot, cTop, cTop];
           const lts = [[sl, bl], [sl, bl], [sl, bl], [sl, bl]];
-          const extra = { flag: 3.0 };
+          const rgb = getWorldLightRGBNorm(world, wx, y, wz);
+          const extra = { flag: 3.0, rgb };
 
           const a0 = [wx + 0.14, y, wz + 0.14];
           const a1 = [wx + 0.86, y, wz + 0.86];
@@ -243,7 +280,105 @@ export function buildChunkMeshData(world, cx, cz, tileUV, { smoothAO = true } = 
           pushQuad(trans, [[x1, y, z1], [x1, y, z0], [x1, yt, z0], [x1, yt, z1]], [1, 0, 0], qUvs, cols, lts, true, { flag: 6.0 });
           pushQuad(trans, [[x0, y, z0], [x0, y, z1], [x0, yt, z1], [x0, yt, z0]], [-1, 0, 0], qUvs, cols, lts, true, { flag: 6.0 });
           const topCol = [[1.0, 0.96, 0.68], [1.0, 0.96, 0.68], [1.0, 0.96, 0.68], [1.0, 0.96, 0.68]];
-          pushQuad(trans, [[x0, yt, z1], [x1, yt, z1], [x1, yt, z0], [x0, yt, z0]], [0, 1, 0], topUvs, topCol, lts, true, { flag: 6.0 });
+          pushQuad(trans, [[x0, yt, z1], [x1, yt, z1], [x1, yt, z0], [x0, yt, z0]], [0, 1, 0], topUvs, topCol, lts, true, { flag: 6.0, rgb: [1.0, 0.73, 0.33] });
+          continue;
+        }
+
+        // Half-height Slabs
+        if (def.model === 'slab') {
+          const sl = chunk.getSkyLight(lx, y, lz) / 15;
+          const bl = chunk.getBlockLight(lx, y, lz) / 15;
+          const rgb = getWorldLightRGBNorm(world, wx, y, wz);
+          const uvTop = tileUV(def.textures.top || def.textures.all);
+          const uvSide = tileUV(def.textures.side || def.textures.all);
+          const cols = [[0.92, 0.92, 0.92], [0.92, 0.92, 0.92], [0.92, 0.92, 0.92], [0.92, 0.92, 0.92]];
+          const lts = [[sl, bl], [sl, bl], [sl, bl], [sl, bl]];
+          const topUvs = [[uvTop.u0, uvTop.v0], [uvTop.u1, uvTop.v0], [uvTop.u1, uvTop.v1], [uvTop.u0, uvTop.v1]];
+          const sdv = (uvSide.v1 - uvSide.v0) * 0.5;
+          const sideUvs = [[uvSide.u0, uvSide.v0], [uvSide.u1, uvSide.v0], [uvSide.u1, uvSide.v0 + sdv], [uvSide.u0, uvSide.v0 + sdv]];
+          const ex = { flag: 0.0, rgb };
+          pushQuad(trans, [[wx, y + 0.5, wz + 1], [wx + 1, y + 0.5, wz + 1], [wx + 1, y + 0.5, wz], [wx, y + 0.5, wz]], [0, 1, 0], topUvs, cols, lts, true, ex);
+          pushQuad(trans, [[wx, y, wz], [wx + 1, y, wz], [wx + 1, y, wz + 1], [wx, y, wz + 1]], [0, -1, 0], topUvs, cols, lts, true, ex);
+          pushQuad(trans, [[wx + 1, y, wz + 1], [wx + 1, y, wz], [wx + 1, y + 0.5, wz], [wx + 1, y + 0.5, wz + 1]], [1, 0, 0], sideUvs, cols, lts, true, ex);
+          pushQuad(trans, [[wx, y, wz], [wx, y, wz + 1], [wx, y + 0.5, wz + 1], [wx, y + 0.5, wz]], [-1, 0, 0], sideUvs, cols, lts, true, ex);
+          pushQuad(trans, [[wx, y, wz + 1], [wx + 1, y, wz + 1], [wx + 1, y + 0.5, wz + 1], [wx, y + 0.5, wz + 1]], [0, 0, 1], sideUvs, cols, lts, true, ex);
+          pushQuad(trans, [[wx + 1, y, wz], [wx, y, wz], [wx, y + 0.5, wz], [wx + 1, y + 0.5, wz]], [0, 0, -1], sideUvs, cols, lts, true, ex);
+          continue;
+        }
+
+        // Doors (closed along Z=0..0.1875, open rotated along X=0..0.1875)
+        if (def.model === 'door_closed' || def.model === 'door_open') {
+          const sl = chunk.getSkyLight(lx, y, lz) / 15;
+          const bl = chunk.getBlockLight(lx, y, lz) / 15;
+          const rgb = getWorldLightRGBNorm(world, wx, y, wz);
+          const uv = tileUV('oak_door');
+          const cols = [[0.92, 0.92, 0.92], [0.92, 0.92, 0.92], [0.92, 0.92, 0.92], [0.92, 0.92, 0.92]];
+          if (def.model === 'door_closed') {
+            pushSubBox(trans, wx, y, wz, 0, 0, 0, 1, 1, 0.1875, uv, cols, [sl, bl], rgb);
+          } else {
+            pushSubBox(trans, wx, y, wz, 0, 0, 0, 0.1875, 1, 1, uv, cols, [sl, bl], rgb);
+          }
+          continue;
+        }
+
+        // Auto-connecting Fence
+        if (def.model === 'fence') {
+          const sl = chunk.getSkyLight(lx, y, lz) / 15;
+          const bl = chunk.getBlockLight(lx, y, lz) / 15;
+          const rgb = getWorldLightRGBNorm(world, wx, y, wz);
+          const uv = tileUV('oak_planks');
+          const cols = [[0.9, 0.9, 0.9], [0.9, 0.9, 0.9], [0.9, 0.9, 0.9], [0.9, 0.9, 0.9]];
+          pushSubBox(trans, wx, y, wz, 0.375, 0, 0.375, 0.625, 1, 0.625, uv, cols, [sl, bl], rgb);
+          const conn = (dx, dz) => {
+            const nb = world.getBlock(wx + dx, y, wz + dz);
+            return nb === BLOCK.OAK_FENCE || (isSolid(nb) && !BLOCK_DEFS[nb]?.halfHeight);
+          };
+          if (conn(1, 0)) {
+            pushSubBox(trans, wx, y, wz, 0.625, 0.72, 0.4375, 1, 0.9, 0.5625, uv, cols, [sl, bl], rgb);
+            pushSubBox(trans, wx, y, wz, 0.625, 0.35, 0.4375, 1, 0.52, 0.5625, uv, cols, [sl, bl], rgb);
+          }
+          if (conn(-1, 0)) {
+            pushSubBox(trans, wx, y, wz, 0, 0.72, 0.4375, 0.375, 0.9, 0.5625, uv, cols, [sl, bl], rgb);
+            pushSubBox(trans, wx, y, wz, 0, 0.35, 0.4375, 0.375, 0.52, 0.5625, uv, cols, [sl, bl], rgb);
+          }
+          if (conn(0, 1)) {
+            pushSubBox(trans, wx, y, wz, 0.4375, 0.72, 0.625, 0.5625, 0.9, 1, uv, cols, [sl, bl], rgb);
+            pushSubBox(trans, wx, y, wz, 0.4375, 0.35, 0.625, 0.5625, 0.52, 1, uv, cols, [sl, bl], rgb);
+          }
+          if (conn(0, -1)) {
+            pushSubBox(trans, wx, y, wz, 0.4375, 0.72, 0, 0.5625, 0.9, 0.375, uv, cols, [sl, bl], rgb);
+            pushSubBox(trans, wx, y, wz, 0.4375, 0.35, 0, 0.5625, 0.52, 0.375, uv, cols, [sl, bl], rgb);
+          }
+          continue;
+        }
+
+        // Campfire (crossed logs + glowing fire planes)
+        if (def.model === 'campfire') {
+          const sl = Math.max(0.8, chunk.getSkyLight(lx, y, lz) / 15);
+          const logUv = tileUV('campfire_log');
+          const fireUv = tileUV('campfire_fire');
+          const logCols = [[0.85, 0.78, 0.72], [0.85, 0.78, 0.72], [0.85, 0.78, 0.72], [0.85, 0.78, 0.72]];
+          pushSubBox(trans, wx, y, wz, 0.08, 0.0, 0.14, 0.92, 0.24, 0.36, logUv, logCols, [sl, 1.0], [1.0, 0.6, 0.2]);
+          pushSubBox(trans, wx, y, wz, 0.08, 0.0, 0.64, 0.92, 0.24, 0.86, logUv, logCols, [sl, 1.0], [1.0, 0.6, 0.2]);
+          pushSubBox(trans, wx, y, wz, 0.14, 0.18, 0.08, 0.36, 0.42, 0.92, logUv, logCols, [sl, 1.0], [1.0, 0.6, 0.2]);
+          pushSubBox(trans, wx, y, wz, 0.64, 0.18, 0.08, 0.86, 0.42, 0.92, logUv, logCols, [sl, 1.0], [1.0, 0.6, 0.2]);
+          const fUvs = [[fireUv.u0, fireUv.v0], [fireUv.u1, fireUv.v0], [fireUv.u1, fireUv.v1], [fireUv.u0, fireUv.v1]];
+          const fCols = [[1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1]];
+          const fLts = [[1, 1], [1, 1], [1, 1], [1, 1]];
+          const fEx = { flag: 6.0, rgb: [1, 0.6, 0.2] };
+          pushQuad(trans, [[wx + 0.18, y + 0.24, wz + 0.18], [wx + 0.82, y + 0.24, wz + 0.82], [wx + 0.82, y + 0.98, wz + 0.82], [wx + 0.18, y + 0.98, wz + 0.18]], [0, 1, 0], fUvs, fCols, fLts, true, fEx);
+          pushQuad(trans, [[wx + 0.82, y + 0.24, wz + 0.82], [wx + 0.18, y + 0.24, wz + 0.18], [wx + 0.18, y + 0.98, wz + 0.18], [wx + 0.82, y + 0.98, wz + 0.82]], [0, 1, 0], fUvs, fCols, fLts, true, fEx);
+          pushQuad(trans, [[wx + 0.82, y + 0.24, wz + 0.18], [wx + 0.18, y + 0.24, wz + 0.82], [wx + 0.18, y + 0.98, wz + 0.82], [wx + 0.82, y + 0.98, wz + 0.18]], [0, 1, 0], fUvs, fCols, fLts, true, fEx);
+          pushQuad(trans, [[wx + 0.18, y + 0.24, wz + 0.82], [wx + 0.82, y + 0.24, wz + 0.18], [wx + 0.82, y + 0.98, wz + 0.18], [wx + 0.18, y + 0.98, wz + 0.82]], [0, 1, 0], fUvs, fCols, fLts, true, fEx);
+          continue;
+        }
+
+        // Hanging/Standing Iron Lantern
+        if (def.model === 'lantern') {
+          const sl = Math.max(0.85, chunk.getSkyLight(lx, y, lz) / 15);
+          const uv = tileUV('lantern');
+          const cols = [[1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1]];
+          pushSubBox(trans, wx, y, wz, 0.3125, 0.0, 0.3125, 0.6875, 0.50, 0.6875, uv, cols, [sl, 1.0], [1.0, 0.8, 0.4], 6.0);
           continue;
         }
 
@@ -264,7 +399,18 @@ export function buildChunkMeshData(world, cx, cz, tileUV, { smoothAO = true } = 
         const isWaterOrLava = isLiquid(id);
         const topLiquidAir = isWaterOrLava && world.getBlock(wx, y + 1, wz) === BLOCK.AIR;
         const acc = def.transparent ? trans : opaque;
-        const isLeaves = id === BLOCK.OAK_LEAVES || id === BLOCK.BIRCH_LEAVES || id === BLOCK.SPRUCE_LEAVES;
+        const isLeaves = id === BLOCK.OAK_LEAVES || id === BLOCK.BIRCH_LEAVES || id === BLOCK.SPRUCE_LEAVES || id === BLOCK.PALE_OAK_LEAVES;
+
+        // Precompute water column depth for Beer-Lambert absorption
+        let waterDepthNorm = 0;
+        if (id === BLOCK.WATER) {
+          let depth = 1;
+          for (let dy = 1; dy <= 7; dy++) {
+            if (world.getBlock(wx, y - dy, wz) === BLOCK.WATER) depth++;
+            else break;
+          }
+          waterDepthNorm = depth / 8.0;
+        }
 
         for (let f = 0; f < 6; f++) {
           const face = FACES[f];
@@ -306,6 +452,12 @@ export function buildChunkMeshData(world, cx, cz, tileUV, { smoothAO = true } = 
 
           const nSky = world.getSkyLight(nx, ny, nz) / 15;
           const nBlk = Math.max(world.getBlockLight(nx, ny, nz), def.light || 0) / 15;
+          const emitRgb = getLightRGB(id);
+          let nRgb = world.getLightRGB ? world.getLightRGB(nx, ny, nz) : [0, 0, 0];
+          if (emitRgb) {
+            nRgb = [Math.max(nRgb[0], emitRgb[0]), Math.max(nRgb[1], emitRgb[1]), Math.max(nRgb[2], emitRgb[2])];
+          }
+          const rgbNorm = [nRgb[0] / 15, nRgb[1] / 15, nRgb[2] / 15];
 
           const verts = [];
           const uvs = [];
@@ -347,7 +499,7 @@ export function buildChunkMeshData(world, cx, cz, tileUV, { smoothAO = true } = 
           }
 
           const flipDiag = aos[0] + aos[2] > aos[1] + aos[3];
-          pushQuad(acc, verts, face.dir, uvs, cols, lts, flipDiag, { flag, ovUvs, ovTint });
+          pushQuad(acc, verts, face.dir, uvs, cols, lts, flipDiag, { flag, ovUvs, ovTint, rgb: rgbNorm, waterDepth: waterDepthNorm });
         }
       }
     }
@@ -359,6 +511,8 @@ export function buildChunkMeshData(world, cx, cz, tileUV, { smoothAO = true } = 
 export function createChunkMaterials(atlasTexture, normalTexture = null, pbrTexture = null) {
   const vertexShader = `
     attribute vec2 aLight;
+    attribute vec3 aLightRGB;
+    attribute float aWaterDepth;
     attribute vec2 aOverlayUv;
     attribute vec3 aOvTint;
     attribute float aFlag;
@@ -368,6 +522,8 @@ export function createChunkMaterials(atlasTexture, normalTexture = null, pbrText
     varying vec3 vOvTint;
     varying vec3 vColor;
     varying vec2 vLight;
+    varying vec3 vLightRGB;
+    varying float vWaterDepth;
     varying vec3 vNormal;
     varying vec3 vWorldPos;
     varying float vFogDist;
@@ -396,6 +552,8 @@ export function createChunkMaterials(atlasTexture, normalTexture = null, pbrText
       vOvTint = aOvTint;
       vColor = color;
       vLight = aLight;
+      vLightRGB = aLightRGB;
+      vWaterDepth = aWaterDepth;
       vNormal = normal;
       vWorldPos = p;
       vFlag = aFlag;
@@ -420,12 +578,19 @@ export function createChunkMaterials(atlasTexture, normalTexture = null, pbrText
     uniform float uFogNear;
     uniform float uFogFar;
     uniform float uSkyIntensity;
+    uniform vec3 uHeldLightPos;
+    uniform vec3 uHeldLightColor;
+    uniform float uWetness;
+    uniform float uUnderwater;
+    uniform float uUseRGB;
 
     varying vec2 vUv;
     varying vec2 vOvUv;
     varying vec3 vOvTint;
     varying vec3 vColor;
     varying vec2 vLight;
+    varying vec3 vLightRGB;
+    varying float vWaterDepth;
     varying vec3 vNormal;
     varying vec3 vWorldPos;
     varying float vFogDist;
@@ -532,8 +697,31 @@ export function createChunkMaterials(atlasTexture, normalTexture = null, pbrText
       vec3 sunTerm = uSunColor * mix(wrapNdotL * 0.52, ndotl * 1.05, 0.58) * daySun;
       vec3 hemiTerm = mix(coolShadow, vec3(0.68, 0.74, 0.84), 0.5 + 0.5 * worldN.y) * (0.58 * sky + 0.14);
 
-      // Subtle torch/blocklight warm orange pool
-      vec3 blkTerm = vec3(1.0, 0.74, 0.38) * pow(blk, 1.32) * 1.42;
+      // True 3-channel colored RGB blocklight + dynamic held torch/lantern point glow
+      float rgbPeak = max(max(vLightRGB.r, vLightRGB.g), vLightRGB.b);
+      vec3 blkWarm = vec3(1.0, 0.74, 0.38) * pow(blk, 1.32) * 1.42;
+      vec3 blkCol = rgbPeak > 0.001 ? vLightRGB * pow(rgbPeak, 0.32) * 1.52 : vec3(0.0);
+      vec3 blkTerm = mix(blkWarm, max(blkCol, blkWarm * 0.25), uUseRGB);
+
+      float heldDist = length(vWorldPos - uHeldLightPos);
+      float heldAtten = (1.0 - smoothstep(0.0, 9.5, heldDist));
+      blkTerm += uHeldLightColor * (heldAtten * heldAtten) * 1.15;
+
+      // Wet rain darkening & glossy sheen under open sky
+      if (uWetness > 0.01 && !isWater && !isLava && !isTorch && vLight.x > 0.72) {
+        albedo *= (1.0 - 0.14 * uWetness);
+        rough *= (1.0 - 0.55 * uWetness);
+      }
+
+      // Underwater pixel caustics on upward-facing submerged terrain
+      if (uUnderwater > 0.5 && !isWater && worldN.y > 0.5 && vLight.x > 0.3) {
+        vec2 cp = floor((vWorldPos.xz + uSunDir.xz * 0.6) * 6.0) / 6.0;
+        float c1 = sin(cp.x * 2.1 + uTime * 1.9 + cp.y * 0.7);
+        float c2 = cos(cp.y * 2.4 - uTime * 1.6 + cp.x * 0.9);
+        float cVal = smoothstep(0.45, 0.95, (c1 * 0.5 + 0.5) * (c2 * 0.5 + 0.5));
+        albedo += vec3(0.08, 0.24, 0.30) * cVal * vLight.x * 0.55;
+      }
+
       // Night/cave floor so silhouettes stay readable
       vec3 ambientFloor = vec3(0.055, 0.072, 0.11);
 
@@ -554,25 +742,30 @@ export function createChunkMaterials(atlasTexture, normalTexture = null, pbrText
       vec3 col = albedo * vColLin * finalLight * microAO + sssCol + specCol + emitCol;
       float alpha = ${isTransparentPass ? 'tex.a' : '1.0'};
 
-      // Animated Vibrant Visuals Water (rich sapphire/turquoise, true night darkening, crisp pixel ripples)
+      // Animated Water Optics: Beer-Lambert depth absorption + Schlick Fresnel + pixel ripples
       if (isWater) {
         vec2 wp = floor(vWorldPos.xz * 8.0) / 8.0;
         float w1 = sin(wp.x * 1.9 + uTime * 2.1 + wp.y * 0.8);
         float w2 = cos(wp.y * 2.3 - uTime * 1.7 + wp.x * 1.1);
         float w3 = sin((wp.x - wp.y) * 3.1 + uTime * 2.6);
         vec3 waterN = normalize(vec3((w1 + w3 * 0.5) * 0.14, 1.0, (w2 - w3 * 0.5) * 0.14));
-        float fresnel = pow(1.0 - max(dot(waterN, viewDir), 0.0), 3.4);
+        float ndotv = max(dot(waterN, viewDir), 0.0);
+        float fresnel = 0.02 + 0.98 * pow(1.0 - ndotv, 5.0);
         vec3 reflDir = reflect(-viewDir, waterN);
         float skyGrad = clamp(reflDir.y * 1.2 + 0.1, 0.0, 1.0);
-        vec3 skyRefl = mix(uHorizonColor, uZenithColor, skyGrad) * vec3(0.62, 0.78, 1.0);
-        float glint = pow(max(dot(waterN, normalize(sunDir + viewDir)), 0.0), 72.0) * daySun * 1.9;
-        float caustic = smoothstep(0.54, 0.94, (w1 * 0.5 + 0.5) * (w2 * 0.5 + 0.5)) * 0.34 * sky;
+        vec3 skyRefl = mix(uHorizonColor, uZenithColor, skyGrad) * vec3(0.66, 0.82, 1.0);
+        float glint = pow(max(dot(waterN, normalize(sunDir + viewDir)), 0.0), 82.0) * daySun * 2.1;
+        float caustic = smoothstep(0.54, 0.94, (w1 * 0.5 + 0.5) * (w2 * 0.5 + 0.5)) * 0.36 * sky;
         vec3 biomeWater = pow(vec3(vCol), vec3(2.2));
-        vec3 deepWater = mix(vec3(0.015, 0.16, 0.52), biomeWater, 0.45) * (0.08 + 0.92 * sky) + vec3(0.08, 0.36, 0.68) * caustic;
-        vec3 crest = vec3(0.32, 0.68, 0.98) * smoothstep(0.80, 0.96, (w1 + w2) * 0.5) * 0.24 * sky;
-        float reflMix = clamp(0.08 + fresnel * 0.28, 0.0, 0.38) * (0.25 + 0.75 * uSkyIntensity);
-        col = mix(deepWater, skyRefl * (0.22 + 0.78 * uSkyIntensity), reflMix) + uSunColor * glint + crest;
-        alpha = clamp(0.68 + fresnel * 0.22, 0.64, 0.90);
+        float depthBlocks = max(0.8, vWaterDepth * 8.0);
+        vec3 beer = exp(-depthBlocks * vec3(0.46, 0.18, 0.08));
+        vec3 shallow = mix(vec3(0.06, 0.44, 0.56), biomeWater, 0.42);
+        vec3 deep = vec3(0.012, 0.11, 0.36);
+        vec3 waterBody = mix(deep, shallow, beer) * (0.08 + 0.92 * sky) + vec3(0.09, 0.38, 0.70) * caustic;
+        vec3 crest = vec3(0.36, 0.72, 0.99) * smoothstep(0.80, 0.96, (w1 + w2) * 0.5) * 0.25 * sky;
+        float reflMix = clamp(0.06 + fresnel * 0.42, 0.0, 0.46) * (0.25 + 0.75 * uSkyIntensity);
+        col = mix(waterBody, skyRefl * (0.22 + 0.78 * uSkyIntensity), reflMix) + uSunColor * glint + crest;
+        alpha = clamp(mix(0.48, 0.88, clamp(vWaterDepth * 1.15, 0.0, 1.0)) + fresnel * 0.18, 0.46, 0.92);
       }
 
       // Animated Glowing Lava
@@ -584,17 +777,22 @@ export function createChunkMaterials(atlasTexture, normalTexture = null, pbrText
         alpha = 1.0;
       }
 
-      // Bright flame glow for torches
+      // Bright flame glow for torches/campfires/lanterns
       if (isTorch && tex.r > 0.85 && tex.g > 0.55) {
         float flicker = 0.92 + sin(uTime * 14.0 + vWorldPos.x * 7.0) * 0.08;
-        col = albedo * 1.7 * flicker;
+        col = albedo * 1.75 * flicker;
       }
 
-      // Soft Aerial Perspective + horizon sun haze (matches skyDome scattering)
-      float fogFactor = smoothstep(uFogNear, uFogFar, vFogDist);
-      float sunHaze = pow(max(dot(-viewDir, sunDir), 0.0), 7.0) * daySun * 0.28;
-      vec3 fogTint = mix(uFogColor, uSunColor, sunHaze);
-      col = mix(col, fogTint, fogFactor);
+      // Underwater Beer-Lambert distance fog OR standard Aerial Perspective
+      if (uUnderwater > 0.5) {
+        float uwFog = smoothstep(2.0, 26.0, vFogDist);
+        col = mix(col, vec3(0.03, 0.19, 0.34), uwFog);
+      } else {
+        float fogFactor = smoothstep(uFogNear, uFogFar, vFogDist);
+        float sunHaze = pow(max(dot(-viewDir, sunDir), 0.0), 7.0) * daySun * 0.28;
+        vec3 fogTint = mix(uFogColor, uSunColor, sunHaze);
+        col = mix(col, fogTint, fogFactor);
+      }
 
       // Gentle saturation + ACES filmic tone map -> crisp sRGB output
       col = acesFilm(col * 1.12);
@@ -618,6 +816,11 @@ export function createChunkMaterials(atlasTexture, normalTexture = null, pbrText
     uFogNear: { value: 48.0 },
     uFogFar: { value: 108.0 },
     uSkyIntensity: { value: 1.0 },
+    uHeldLightPos: { value: new THREE.Vector3(0, -999, 0) },
+    uHeldLightColor: { value: new THREE.Vector3(0, 0, 0) },
+    uWetness: { value: 0.0 },
+    uUnderwater: { value: 0.0 },
+    uUseRGB: { value: 1.0 },
   };
 
   const opaqueMat = new THREE.ShaderMaterial({
@@ -651,6 +854,8 @@ function accToGeometry(acc) {
   geom.setAttribute('aOvTint', new THREE.Float32BufferAttribute(acc.tint, 3));
   geom.setAttribute('color', new THREE.Float32BufferAttribute(acc.col, 3));
   geom.setAttribute('aLight', new THREE.Float32BufferAttribute(acc.light, 2));
+  geom.setAttribute('aLightRGB', new THREE.Float32BufferAttribute(acc.lightRgb, 3));
+  geom.setAttribute('aWaterDepth', new THREE.Float32BufferAttribute(acc.waterDepth, 1));
   geom.setAttribute('aFlag', new THREE.Float32BufferAttribute(acc.flags, 1));
   geom.setIndex(acc.idx);
   geom.computeBoundingSphere();

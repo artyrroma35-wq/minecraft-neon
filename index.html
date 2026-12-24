@@ -2,8 +2,11 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Minecraft Neon Edition</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
+  <meta name="description" content="Minecraft Neon Edition v3.0 — 3D WebGL2 voxel sandbox with colored RGB lighting, water optics, Distant Horizons, 15 articulated GLB mobs, room acoustics, world map, and P2P multiplayer." />
+  <meta name="theme-color" content="#0d1b2a" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <title>Minecraft Neon Edition v3.0</title>
   <link rel="stylesheet" href="css/style.css" />
   <script type="importmap">
     {
@@ -22,8 +25,8 @@
   <div id="title-screen">
     <div class="logo-wrap">
       <h1 class="mc-logo">MINECRAFT</h1>
-      <div class="mc-edition">NEON EDITION</div>
-      <div class="splash-text">WebGL2 + Real P2P Multiplayer &amp; Survival!</div>
+      <div class="mc-edition">NEON EDITION v3.0</div>
+      <div class="splash-text">Overworld Evolved • RGB Light • 15 GLB Mobs • Audio 2.0!</div>
     </div>
     <div class="title-menu">
       <button id="btn-play-survival" class="mc-btn green">Quick Play Survival</button>
@@ -33,7 +36,7 @@
       <button id="btn-title-settings" class="mc-btn">Controls &amp; Settings</button>
     </div>
     <div class="controls-hint">
-      Desktop: WASD Move • Mouse Look • LMB Mine/Attack • RMB Place/Use • E Inventory • T Chat • TAB Players • F3 Debug • Esc Pause<br />
+      Desktop: WASD Move • Mouse Look • LMB Mine • RMB Place/Use • X/MMB Pick • E Inv • M Map • K Palette • Ctrl+Z Undo • F3 Debug<br />
       Mobile: Left Joystick • Drag Screen to Look • On-Screen Buttons &amp; Tap Hotbar
     </div>
   </div>
@@ -44,6 +47,9 @@
     <div id="damage-flash"></div>
     <div id="underwater-overlay" class="hidden"></div>
     <div id="lava-overlay" class="hidden"></div>
+    <div id="spyglass-overlay" class="hidden"></div>
+    <div id="compass-bar"></div>
+    <div id="waila-pill" class="hidden"></div>
     <div id="mine-bar-wrap" class="hidden"><div id="mine-bar-fill"></div></div>
     <div id="debug-overlay" class="hidden"></div>
     <button id="mp-hud-badge" class="hidden" title="Show player list (TAB)"></button>
@@ -73,6 +79,7 @@
   <!-- Touch Controls -->
   <div id="touch-controls">
     <div class="touch-top">
+      <button id="btn-map" class="t-btn sm">MAP</button>
       <button id="btn-inv" class="t-btn sm">INV</button>
       <button id="btn-chat" class="t-btn sm">CMD</button>
       <button id="btn-pause" class="t-btn sm">II</button>
@@ -158,6 +165,9 @@
           <label>World Type
             <select id="mp-host-type" class="mc-input">
               <option value="default">Default (Multi-Biome)</option>
+              <option value="amplified">Amplified (Tall Peaks)</option>
+              <option value="islands">Neon Islands</option>
+              <option value="skyblock">Skyblock Island</option>
               <option value="superflat">Superflat</option>
             </select>
           </label>
@@ -202,6 +212,9 @@
         <label>World Type
           <select id="new-world-type" class="mc-input">
             <option value="default">Default (Multi-Biome)</option>
+            <option value="amplified">Amplified (Tall Peaks)</option>
+            <option value="islands">Neon Islands</option>
+            <option value="skyblock">Skyblock Island</option>
             <option value="superflat">Superflat</option>
           </select>
         </label>
@@ -358,7 +371,62 @@
           <label for="set-ao">Smooth Ambient Occlusion</label>
           <input id="set-ao" type="checkbox" checked />
         </div>
+        <div class="setting-row">
+          <label for="set-dh">Distant Horizons (LOD)</label>
+          <input id="set-dh" type="checkbox" checked />
+        </div>
+        <div class="setting-row">
+          <label for="set-rgb">RGB Colored Lighting</label>
+          <input id="set-rgb" type="checkbox" checked />
+        </div>
+        <div class="setting-row">
+          <label for="set-music">Ambient Music</label>
+          <input id="set-music" type="checkbox" checked />
+        </div>
       </div>
+    </div>
+  </div>
+
+  <!-- Interactive World Map & Waypoints Modal -->
+  <div id="map-modal" class="modal-backdrop hidden">
+    <div class="mc-panel" style="width:min(440px,94vw);">
+      <div class="panel-head">
+        <h2>World Map &amp; Waypoints</h2>
+        <button class="mc-btn sm" data-close-modal>Done</button>
+      </div>
+      <div class="map-wrap">
+        <canvas id="world-map-canvas" width="240" height="240" title="Click anywhere to pin a Waypoint"></canvas>
+      </div>
+      <div class="map-toolbar">
+        <button id="btn-map-zoom-in" class="mc-btn sm">Zoom +</button>
+        <button id="btn-map-zoom-out" class="mc-btn sm">Zoom -</button>
+        <button id="btn-map-pin" class="mc-btn sm cyan">Pin Here</button>
+        <button id="btn-map-clear" class="mc-btn sm red">Clear Pins</button>
+      </div>
+      <div id="map-waypoint-list" class="wp-list"></div>
+    </div>
+  </div>
+
+  <!-- Villager Trading Modal -->
+  <div id="trade-modal" class="modal-backdrop hidden">
+    <div class="mc-panel" style="width:min(400px,94vw);">
+      <div class="panel-head">
+        <h2>Villager Trader</h2>
+        <button class="mc-btn sm" data-close-modal>Done</button>
+      </div>
+      <div id="trade-list" class="trade-list"></div>
+    </div>
+  </div>
+
+  <!-- Command Palette (K) -->
+  <div id="palette-modal" class="modal-backdrop hidden">
+    <div class="mc-panel" style="width:min(420px,94vw);">
+      <div class="panel-head">
+        <h2>Command Palette (K)</h2>
+        <button class="mc-btn sm" data-close-modal>Done</button>
+      </div>
+      <input id="palette-search" class="mc-input" type="text" placeholder="Search actions, mobs, presets, tools..." autocomplete="off" />
+      <div id="palette-list" class="palette-list"></div>
     </div>
   </div>
 

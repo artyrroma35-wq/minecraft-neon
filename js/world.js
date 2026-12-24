@@ -16,6 +16,7 @@ import {
   isTransparent,
 } from './blocks.js';
 import { WorldNoise, hashSeed, mulberry32 } from './noise.js';
+import { computeChunkLighting as runChunkLighting } from './lighting.js';
 
 export function chunkCoord(v) {
   return Math.floor(v / CHUNK_SIZE);
@@ -43,6 +44,7 @@ export class Chunk {
     this.cz = cz;
     this.blocks = new Uint8Array(CHUNK_SIZE * CHUNK_HEIGHT * CHUNK_SIZE);
     this.light = new Uint8Array(CHUNK_SIZE * CHUNK_HEIGHT * CHUNK_SIZE);
+    this.lightRGB = new Uint8Array(CHUNK_SIZE * CHUNK_HEIGHT * CHUNK_SIZE * 3);
     this.biomes = new Array(CHUNK_SIZE * CHUNK_SIZE).fill(BIOME.PLAINS);
     this.dirty = true;
     this.generated = false;
@@ -88,6 +90,20 @@ export class Chunk {
     this.light[idx] = (this.light[idx] & 0xf0) | (val & 0xf);
   }
 
+  getLightRGB(lx, y, lz) {
+    if (y < 0 || y >= CHUNK_HEIGHT) return [0, 0, 0];
+    const base = blockIndex(lx, y, lz) * 3;
+    return [this.lightRGB[base], this.lightRGB[base + 1], this.lightRGB[base + 2]];
+  }
+
+  setLightRGB(lx, y, lz, r, g, b) {
+    if (y < 0 || y >= CHUNK_HEIGHT) return;
+    const base = blockIndex(lx, y, lz) * 3;
+    this.lightRGB[base] = r & 0xf;
+    this.lightRGB[base + 1] = g & 0xf;
+    this.lightRGB[base + 2] = b & 0xf;
+  }
+
   getBiomeAt(lx, lz) {
     return this.biomes[lz * CHUNK_SIZE + lx] || BIOME.PLAINS;
   }
@@ -97,8 +113,8 @@ export class World {
   constructor({ seed = 1337, worldType = 'default', createNoise2D = null, createNoise3D = null } = {}) {
     this.seed = hashSeed(seed);
     this.seedInput = seed;
-    this.worldType = worldType; // 'default' | 'superflat'
-    this.noise = new WorldNoise(this.seed, createNoise2D, createNoise3D);
+    this.worldType = worldType; // 'default' | 'amplified' | 'islands' | 'skyblock' | 'superflat'
+    this.noise = new WorldNoise(this.seed, createNoise2D, createNoise3D, worldType);
     this.chunks = new Map();
     this.savedDeltas = new Map(); // chunkKey -> Map<idx, blockId>
     this.furnaces = new Map(); // "x,y,z" -> { input, fuel, output, burnTime, burnTotal, cookTime }
@@ -157,6 +173,27 @@ export class World {
     return { sky: this.getSkyLight(wx, wy, wz), block: this.getBlockLight(wx, wy, wz) };
   }
 
+  getLightRGB(wx, wy, wz) {
+    if (wy < 0 || wy >= CHUNK_HEIGHT) return [0, 0, 0];
+    const chunk = this.chunks.get(chunkKey(chunkCoord(wx), chunkCoord(wz)));
+    if (!chunk || !chunk.lightRGB) return [0, 0, 0];
+    return chunk.getLightRGB(localCoord(wx), wy, localCoord(wz));
+  }
+
+  getHighestOpaqueY(wx, wz) {
+    const chunk = this.chunks.get(chunkKey(chunkCoord(wx), chunkCoord(wz)));
+    if (!chunk) return -1;
+    const lx = localCoord(wx);
+    const lz = localCoord(wz);
+    for (let y = CHUNK_HEIGHT - 1; y >= 0; y--) {
+      const b = chunk.getBlock(lx, y, lz);
+      if (b !== BLOCK.AIR && b !== BLOCK.TALL_GRASS && b !== BLOCK.POPPY && b !== BLOCK.DANDELION && b !== BLOCK.TORCH) {
+        return y + 1;
+      }
+    }
+    return -1;
+  }
+
   getSurfaceY(wx, wz) {
     if (this.worldType === 'superflat') return 5;
     const chunk = this.chunks.get(chunkKey(chunkCoord(wx), chunkCoord(wz)));
@@ -176,6 +213,9 @@ export class World {
   findSpawnPoint() {
     if (this.worldType === 'superflat') {
       return { x: 0.5, y: 6, z: 0.5 };
+    }
+    if (this.worldType === 'skyblock') {
+      return { x: 3.5, y: 50, z: 3.5 };
     }
     // Search outward for dry land above sea level
     for (let r = 0; r <= 96; r += 4) {
@@ -324,6 +364,28 @@ export class World {
           chunk.setBlock(lx, 4, lz, BLOCK.GRASS);
         }
       }
+    } else if (this.worldType === 'skyblock') {
+      // Void skyblock with rich starter floating island in chunk (0, 0)
+      if (cx === 0 && cz === 0) {
+        for (let lz = 1; lz <= 6; lz++) {
+          for (let lx = 1; lx <= 6; lx++) {
+            chunk.setBlock(lx, 46, lz, BLOCK.STONE);
+            chunk.setBlock(lx, 47, lz, BLOCK.DIRT);
+            chunk.setBlock(lx, 48, lz, BLOCK.GRASS);
+          }
+        }
+        chunk.setBlock(3, 46, 3, BLOCK.BEDROCK);
+        this._placeOakTree(chunk, 5, 49, 5, rng);
+        chunk.setBlock(2, 49, 2, BLOCK.CHEST);
+        chunk.setBlock(2, 49, 3, BLOCK.LANTERN);
+        const chest = this.getOrCreateChest(2, 49, 2);
+        chest[0] = { id: BLOCK.ICE, count: 2 };
+        chest[1] = { id: 228, count: 1 }; // Lava bucket
+        chest[2] = { id: 211, count: 6 }; // Bread
+        chest[3] = { id: 221, count: 4 }; // Bones
+        chest[4] = { id: 236, count: 1 }; // Golden Apple
+        chest[5] = { id: BLOCK.OAK_LOG, count: 8 };
+      }
     } else {
       const heights = new Int16Array(CHUNK_SIZE * CHUNK_SIZE);
       for (let lz = 0; lz < CHUNK_SIZE; lz++) {
@@ -422,6 +484,8 @@ export class World {
                 this._placeBirchTree(chunk, lx, h + 1, lz, rng);
               } else if (biome === BIOME.TAIGA) {
                 this._placeSpruceTree(chunk, lx, h + 1, lz, rng);
+              } else if (biome === BIOME.PALE_GARDEN) {
+                this._placePaleOakTree(chunk, lx, h + 1, lz, rng);
               } else {
                 this._placeOakTree(chunk, lx, h + 1, lz, rng);
               }
@@ -465,6 +529,22 @@ export class World {
         if (groundY >= SEA_LEVEL + 2 && groundY <= 48 && biome !== BIOME.OCEAN && biome !== BIOME.MOUNTAINS) {
           this._placeStarterHut(chunk, wx0, wz0, hx, groundY, hz, rng);
         }
+      }
+
+      // Cozy campsites with Campfire, Log seats, Lantern & loot Chest
+      if (Math.abs(cx) >= 1 && Math.abs(cz) >= 1 && rng() < 0.03) {
+        const hx = 7;
+        const hz = 7;
+        const gy = heights[hz * CHUNK_SIZE + hx];
+        const biome = chunk.getBiomeAt(hx, hz);
+        if (gy >= SEA_LEVEL + 2 && gy <= 46 && biome !== BIOME.OCEAN && biome !== BIOME.DESERT) {
+          this._placeCampsite(chunk, wx0, wz0, hx, gy, hz, rng);
+        }
+      }
+
+      // Underground glowing Amethyst Geode
+      if (rng() < 0.045) {
+        this._placeAmethystGeode(chunk, 8, 13 + Math.floor(rng() * 8), 8, rng);
       }
     }
 
@@ -594,89 +674,61 @@ export class World {
     chest[2] = { id: 203, count: 3 + Math.floor(rng() * 4) }; // Iron ingots
   }
 
+  _placePaleOakTree(chunk, lx, y0, lz, rng) {
+    const trunkH = 5 + Math.floor(rng() * 2);
+    if (y0 + trunkH + 2 >= CHUNK_HEIGHT) return;
+    for (let y = 0; y < trunkH; y++) chunk.setBlock(lx, y0 + y, lz, BLOCK.PALE_OAK_LOG);
+    for (let dy = -1; dy <= 2; dy++) {
+      const r = dy >= 1 ? 1 : 2;
+      for (let dz = -r; dz <= r; dz++) {
+        for (let dx = -r; dx <= r; dx++) {
+          if (Math.abs(dx) === r && Math.abs(dz) === r && rng() < 0.4) continue;
+          const nx = lx + dx;
+          const nz = lz + dz;
+          const ny = y0 + trunkH - 1 + dy;
+          if (nx < 0 || nx >= CHUNK_SIZE || nz < 0 || nz >= CHUNK_SIZE || ny >= CHUNK_HEIGHT) continue;
+          if (chunk.getBlock(nx, ny, nz) === BLOCK.AIR) chunk.setBlock(nx, ny, nz, BLOCK.PALE_OAK_LEAVES);
+        }
+      }
+    }
+  }
+
+  _placeCampsite(chunk, wx0, wz0, hx, y0, hz, rng) {
+    if (y0 + 3 >= CHUNK_HEIGHT) return;
+    chunk.setBlock(hx, y0 + 1, hz, BLOCK.CAMPFIRE);
+    chunk.setBlock(hx - 2, y0 + 1, hz, BLOCK.OAK_LOG);
+    chunk.setBlock(hx + 2, y0 + 1, hz, BLOCK.OAK_LOG);
+    chunk.setBlock(hx, y0 + 1, hz + 2, BLOCK.HAY_BALE);
+    chunk.setBlock(hx + 1, y0 + 1, hz - 2, BLOCK.LANTERN);
+    chunk.setBlock(hx - 1, y0 + 1, hz - 2, BLOCK.CHEST);
+    const chest = this.getOrCreateChest(wx0 + hx - 1, y0 + 1, wz0 + hz - 2);
+    chest[0] = { id: 236, count: 1 }; // Golden apple
+    chest[1] = { id: 235, count: 1 }; // Spyglass
+    chest[2] = { id: 206, count: 2 + Math.floor(rng() * 3) }; // Emeralds
+    chest[3] = { id: 221, count: 4 }; // Bones
+    chest[4] = { id: BLOCK.SEA_LANTERN, count: 2 };
+  }
+
+  _placeAmethystGeode(chunk, cx0, cy0, cz0, rng) {
+    const r = 3;
+    for (let dy = -r; dy <= r; dy++) {
+      for (let dz = -r; dz <= r; dz++) {
+        for (let dx = -r; dx <= r; dx++) {
+          const d = Math.hypot(dx, dy, dz);
+          const lx = cx0 + dx;
+          const ly = cy0 + dy;
+          const lz = cz0 + dz;
+          if (lx < 1 || lx >= CHUNK_SIZE - 1 || lz < 1 || lz >= CHUNK_SIZE - 1 || ly < 2 || ly >= CHUNK_HEIGHT - 4) continue;
+          if (d <= 1.75) chunk.setBlock(lx, ly, lz, BLOCK.AIR);
+          else if (d <= 2.55) chunk.setBlock(lx, ly, lz, rng() < 0.78 ? BLOCK.AMETHYST_BLOCK : BLOCK.OBSIDIAN);
+          else if (d <= 3.15) chunk.setBlock(lx, ly, lz, BLOCK.OBSIDIAN);
+        }
+      }
+    }
+  }
+
   computeChunkLighting(chunk) {
-    chunk.light.fill(0);
-    const skyQ = [];
-    const blockQ = [];
-    const wx0 = chunk.cx * CHUNK_SIZE;
-    const wz0 = chunk.cz * CHUNK_SIZE;
-
-    // 1. Vertical skylight column seed
-    for (let lz = 0; lz < CHUNK_SIZE; lz++) {
-      for (let lx = 0; lx < CHUNK_SIZE; lx++) {
-        let sky = MAX_LIGHT;
-        for (let y = CHUNK_HEIGHT - 1; y >= 0; y--) {
-          const b = chunk.getBlock(lx, y, lz);
-          if (b === BLOCK.WATER || b === BLOCK.ICE || b === BLOCK.OAK_LEAVES || b === BLOCK.BIRCH_LEAVES || b === BLOCK.SPRUCE_LEAVES) {
-            sky = Math.max(0, sky - 2);
-          } else if (!isTransparent(b)) {
-            sky = 0;
-          }
-          chunk.setSkyLight(lx, y, lz, sky);
-          if (sky > 1) skyQ.push(lx, y, lz, sky);
-
-          const em = BLOCK_DEFS[b]?.light || 0;
-          if (em > 0) {
-            chunk.setBlockLight(lx, y, lz, em);
-            blockQ.push(lx, y, lz, em);
-          }
-        }
-      }
-    }
-
-    // 2. Horizontal BFS skylight fill inside chunk
-    let head = 0;
-    const dirs = [
-      [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1],
-    ];
-    while (head < skyQ.length) {
-      const lx = skyQ[head++];
-      const y = skyQ[head++];
-      const lz = skyQ[head++];
-      const level = skyQ[head++];
-      if (level <= 1) continue;
-      const next = level - 1;
-      for (let d = 0; d < 6; d++) {
-        const nx = lx + dirs[d][0];
-        const ny = y + dirs[d][1];
-        const nz = lz + dirs[d][2];
-        if (nx < 0 || nx >= CHUNK_SIZE || nz < 0 || nz >= CHUNK_SIZE || ny < 0 || ny >= CHUNK_HEIGHT) continue;
-        const nb = chunk.getBlock(nx, ny, nz);
-        if (!isTransparent(nb)) continue;
-        if (chunk.getSkyLight(nx, ny, nz) < next) {
-          chunk.setSkyLight(nx, ny, nz, next);
-          skyQ.push(nx, ny, nz, next);
-        }
-      }
-    }
-
-    // 3. Blocklight BFS
-    head = 0;
-    while (head < blockQ.length) {
-      const lx = blockQ[head++];
-      const y = blockQ[head++];
-      const lz = blockQ[head++];
-      const level = blockQ[head++];
-      if (level <= 1) continue;
-      const next = level - 1;
-      for (let d = 0; d < 6; d++) {
-        const nx = lx + dirs[d][0];
-        const ny = y + dirs[d][1];
-        const nz = lz + dirs[d][2];
-        if (nx < 0 || nx >= CHUNK_SIZE || nz < 0 || nz >= CHUNK_SIZE || ny < 0 || ny >= CHUNK_HEIGHT) continue;
-        const nb = chunk.getBlock(nx, ny, nz);
-        if (!isTransparent(nb)) continue;
-        if (chunk.getBlockLight(nx, ny, nz) < next) {
-          chunk.setBlockLight(nx, ny, nz, next);
-          blockQ.push(nx, ny, nz, next);
-        }
-      }
-    }
-
-    // Re-run neighbor touch if neighbor already emitted light across border
-    if (wx0 !== undefined && wz0 !== undefined) {
-      chunk.lightReady = true;
-    }
+    runChunkLighting(this, chunk);
   }
 
   recomputeLocalLight(wx, wy, wz) {

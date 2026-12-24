@@ -75,6 +75,22 @@ export const BLOCK = Object.freeze({
   WOOL_BLUE: 52,
   FARMLAND: 53,
   LADDER: 54,
+  SEA_LANTERN: 55,
+  AMETHYST_BLOCK: 56,
+  HAY_BALE: 57,
+  COBWEB: 58,
+  SOUL_SAND: 59,
+  MAGMA_BLOCK: 60,
+  CAMPFIRE: 61,
+  OAK_SLAB: 62,
+  STONE_SLAB: 63,
+  OAK_DOOR_CLOSED: 64,
+  OAK_DOOR_OPEN: 65,
+  OAK_FENCE: 66,
+  LANTERN: 67,
+  PALE_OAK_LOG: 68,
+  PALE_OAK_LEAVES: 69,
+  SLIME_BLOCK: 70,
 });
 
 export const ITEM = Object.freeze({
@@ -112,6 +128,11 @@ export const ITEM = Object.freeze({
   PAPER: 231,
   DYE_RED: 232,
   DYE_BLUE: 233,
+  MACE: 234,
+  SPYGLASS: 235,
+  GOLDEN_APPLE: 236,
+  ENDER_PEARL: 237,
+  SLIME_BALL: 238,
 
   // Wooden tools
   WOOD_PICKAXE: 240,
@@ -160,6 +181,7 @@ export const BIOME = Object.freeze({
   SWAMP: 'swamp',
   OCEAN: 'ocean',
   BEACH: 'beach',
+  PALE_GARDEN: 'pale_garden',
 });
 
 export const BIOME_COLORS = Object.freeze({
@@ -172,6 +194,7 @@ export const BIOME_COLORS = Object.freeze({
   [BIOME.SWAMP]: { grass: [0.41, 0.50, 0.25], foliage: [0.34, 0.44, 0.19], water: [0.28, 0.44, 0.38] },
   [BIOME.OCEAN]: { grass: [0.52, 0.74, 0.35], foliage: [0.42, 0.66, 0.24], water: [0.18, 0.42, 0.86] },
   [BIOME.BEACH]: { grass: [0.58, 0.78, 0.36], foliage: [0.46, 0.70, 0.26], water: [0.22, 0.54, 0.90] },
+  [BIOME.PALE_GARDEN]: { grass: [0.47, 0.50, 0.46], foliage: [0.42, 0.45, 0.43], water: [0.30, 0.39, 0.45] },
 });
 
 export const BIOME_LABELS = Object.freeze({
@@ -184,7 +207,10 @@ export const BIOME_LABELS = Object.freeze({
   [BIOME.SWAMP]: 'Swamp',
   [BIOME.OCEAN]: 'Ocean',
   [BIOME.BEACH]: 'Beach',
+  [BIOME.PALE_GARDEN]: 'Pale Garden',
 });
+
+export const WORLD_PRESETS = Object.freeze(['default', 'amplified', 'islands', 'skyblock', 'superflat']);
 
 export const TOOL_TIER = Object.freeze({
   NONE: 0,

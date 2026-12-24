@@ -83,8 +83,9 @@ function fallbackNoise3D(seed) {
 }
 
 export class WorldNoise {
-  constructor(seed, createNoise2D = null, createNoise3D = null) {
+  constructor(seed, createNoise2D = null, createNoise3D = null, worldType = 'default') {
     this.seed = hashSeed(seed);
+    this.worldType = worldType;
     const make2D = (offset) =>
       createNoise2D ? createNoise2D(mulberry32(this.seed + offset)) : fallbackNoise2D(this.seed + offset);
     const make3D = (offset) =>
@@ -115,7 +116,8 @@ export class WorldNoise {
   }
 
   getContinentalness(x, z) {
-    return this.fbm2D(this.continental, x * 0.0028, z * 0.0028, 3, 2.0, 0.5);
+    const raw = this.fbm2D(this.continental, x * 0.0028, z * 0.0028, 3, 2.0, 0.5);
+    return this.worldType === 'islands' ? raw - 0.24 : raw;
   }
 
   getBiome(x, z) {
@@ -138,6 +140,8 @@ export class WorldNoise {
       biome = BIOME.DESERT;
     } else if (t < -0.25) {
       biome = BIOME.TAIGA;
+    } else if (h > 0.36 && t <= -0.04 && t >= -0.25) {
+      biome = BIOME.PALE_GARDEN;
     } else if (h > 0.32 && t > -0.1) {
       biome = t > 0.12 ? BIOME.FOREST : BIOME.BIRCH_FOREST;
     } else if (h > 0.14 && t < 0.1) {
@@ -195,7 +199,13 @@ export class WorldNoise {
     target = lerp(target, mountH, sstep(0.28, 0.54, c));
 
     const hillBoost = Math.max(0, c - 0.15) * 6.5;
-    return Math.max(10, Math.min(82, Math.round(target + hillBoost)));
+    let finalH = target + hillBoost;
+    if (this.worldType === 'amplified') {
+      finalH = SEA_LEVEL + (finalH - SEA_LEVEL) * 1.72;
+    } else if (this.worldType === 'islands') {
+      finalH = SEA_LEVEL + (finalH - SEA_LEVEL) * 1.18;
+    }
+    return Math.max(10, Math.min(this.worldType === 'amplified' ? 86 : 82, Math.round(finalH)));
   }
 
   isCave(x, y, z, surfaceY) {

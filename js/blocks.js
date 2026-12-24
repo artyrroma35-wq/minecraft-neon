@@ -57,7 +57,7 @@ export const BLOCK_DEFS = {
   },
   [BLOCK.LAVA]: {
     name: 'Lava', solid: false, transparent: true, liquid: true, cross: false,
-    hardness: Infinity, tool: 'none', minTier: 99, drop: null, light: 15,
+    hardness: Infinity, tool: 'none', minTier: 99, drop: null, light: 15, lightRGB: [15, 6, 1],
     flammable: false, gravity: false, interactive: false, textures: { all: 'lava' }, sound: 'water',
   },
   [BLOCK.OAK_LOG]: {
@@ -143,7 +143,7 @@ export const BLOCK_DEFS = {
   },
   [BLOCK.REDSTONE_ORE]: {
     name: 'Redstone Ore', solid: true, transparent: false, liquid: false, cross: false,
-    hardness: 3.0, tool: 'pickaxe', minTier: TOOL_TIER.IRON, drop: { id: ITEM.REDSTONE, min: 3, max: 5 }, xp: 2, light: 4,
+    hardness: 3.0, tool: 'pickaxe', minTier: TOOL_TIER.IRON, drop: { id: ITEM.REDSTONE, min: 3, max: 5 }, xp: 2, light: 4, lightRGB: [10, 2, 2],
     flammable: false, gravity: false, interactive: false, textures: { all: 'redstone_ore' }, sound: 'stone',
   },
   [BLOCK.EMERALD_ORE]: {
@@ -185,7 +185,7 @@ export const BLOCK_DEFS = {
   },
   [BLOCK.FURNACE_LIT]: {
     name: 'Lit Furnace', solid: true, transparent: false, liquid: false, cross: false,
-    hardness: 2.8, tool: 'pickaxe', minTier: TOOL_TIER.WOOD, drop: BLOCK.FURNACE, light: 13,
+    hardness: 2.8, tool: 'pickaxe', minTier: TOOL_TIER.WOOD, drop: BLOCK.FURNACE, light: 13, lightRGB: [14, 9, 4],
     flammable: false, gravity: false, interactive: true,
     textures: { top: 'furnace_top', bottom: 'furnace_top', side: 'furnace_side', front: 'furnace_front_lit' }, sound: 'stone',
   },
@@ -197,7 +197,7 @@ export const BLOCK_DEFS = {
   },
   [BLOCK.TORCH]: {
     name: 'Torch', solid: false, transparent: true, liquid: false, cross: false, model: 'torch',
-    hardness: 0.05, tool: 'none', minTier: 0, drop: BLOCK.TORCH, light: 14,
+    hardness: 0.05, tool: 'none', minTier: 0, drop: BLOCK.TORCH, light: 14, lightRGB: [15, 11, 5],
     flammable: false, gravity: false, interactive: false, textures: { all: 'torch' }, sound: 'wood',
   },
   [BLOCK.TNT]: {
@@ -218,16 +218,16 @@ export const BLOCK_DEFS = {
   },
   [BLOCK.GLOWSTONE]: {
     name: 'Glowstone', solid: true, transparent: false, liquid: false, cross: false,
-    hardness: 0.5, tool: 'none', minTier: 0, drop: { id: ITEM.GLOWSTONE_DUST, min: 2, max: 4 }, light: 15,
+    hardness: 0.5, tool: 'none', minTier: 0, drop: { id: ITEM.GLOWSTONE_DUST, min: 2, max: 4 }, light: 15, lightRGB: [15, 13, 8],
     flammable: false, gravity: false, interactive: false, textures: { all: 'glowstone' }, sound: 'glass',
   },
   [BLOCK.SNOW_BLOCK]: {
     name: 'Snow Block', solid: true, transparent: false, liquid: false, cross: false,
     hardness: 0.4, tool: 'shovel', minTier: 0, drop: BLOCK.SNOW_BLOCK, light: 0,
-    flammable: false, gravity: false, interactive: false, textures: { all: 'snow' }, sound: 'grass',
+    flammable: false, gravity: false, interactive: false, textures: { all: 'snow' }, sound: 'snow',
   },
   [BLOCK.ICE]: {
-    name: 'Ice', solid: true, transparent: true, liquid: false, cross: false,
+    name: 'Ice', solid: true, transparent: true, liquid: false, cross: false, friction: 0.14,
     hardness: 0.5, tool: 'pickaxe', minTier: 0, drop: null, light: 0,
     flammable: false, gravity: false, interactive: false, textures: { all: 'ice' }, sound: 'glass',
   },
@@ -295,6 +295,91 @@ export const BLOCK_DEFS = {
     hardness: 0.4, tool: 'axe', minTier: 0, drop: BLOCK.LADDER, light: 0,
     flammable: true, gravity: false, interactive: false, textures: { all: 'ladder' }, sound: 'wood',
   },
+  [BLOCK.SEA_LANTERN]: {
+    name: 'Sea Lantern', solid: true, transparent: false, liquid: false, cross: false,
+    hardness: 0.6, tool: 'pickaxe', minTier: 0, drop: BLOCK.SEA_LANTERN, light: 15, lightRGB: [7, 15, 15],
+    flammable: false, gravity: false, interactive: false, textures: { all: 'sea_lantern' }, sound: 'glass',
+  },
+  [BLOCK.AMETHYST_BLOCK]: {
+    name: 'Amethyst Block', solid: true, transparent: false, liquid: false, cross: false,
+    hardness: 1.5, tool: 'pickaxe', minTier: TOOL_TIER.WOOD, drop: BLOCK.AMETHYST_BLOCK, light: 11, lightRGB: [11, 4, 15],
+    flammable: false, gravity: false, interactive: false, textures: { all: 'amethyst_block' }, sound: 'glass',
+  },
+  [BLOCK.HAY_BALE]: {
+    name: 'Hay Bale', solid: true, transparent: false, liquid: false, cross: false, fallMult: 0.2,
+    hardness: 0.6, tool: 'none', minTier: 0, drop: BLOCK.HAY_BALE, light: 0,
+    flammable: true, gravity: false, interactive: false,
+    textures: { top: 'hay_top', bottom: 'hay_top', side: 'hay_side' }, sound: 'grass',
+  },
+  [BLOCK.COBWEB]: {
+    name: 'Cobweb', solid: false, transparent: true, liquid: false, cross: true, cobweb: true,
+    hardness: 2.0, tool: 'sword', minTier: 0, drop: ITEM.STRING, light: 0,
+    flammable: true, gravity: false, interactive: false, textures: { all: 'cobweb' }, sound: 'grass',
+  },
+  [BLOCK.SOUL_SAND]: {
+    name: 'Soul Sand', solid: true, transparent: false, liquid: false, cross: false, walkMult: 0.55,
+    hardness: 0.6, tool: 'shovel', minTier: 0, drop: BLOCK.SOUL_SAND, light: 0,
+    flammable: false, gravity: false, interactive: false, textures: { all: 'soul_sand' }, sound: 'sand',
+  },
+  [BLOCK.MAGMA_BLOCK]: {
+    name: 'Magma Block', solid: true, transparent: false, liquid: false, cross: false, hotFloor: true,
+    hardness: 1.2, tool: 'pickaxe', minTier: TOOL_TIER.WOOD, drop: BLOCK.MAGMA_BLOCK, light: 9, lightRGB: [12, 4, 1],
+    flammable: false, gravity: false, interactive: false, textures: { all: 'magma_block' }, sound: 'stone',
+  },
+  [BLOCK.CAMPFIRE]: {
+    name: 'Campfire', solid: true, transparent: true, liquid: false, cross: false, model: 'campfire',
+    hardness: 1.5, tool: 'axe', minTier: 0, drop: BLOCK.CAMPFIRE, light: 15, lightRGB: [15, 9, 3],
+    flammable: false, gravity: false, interactive: false,
+    textures: { all: 'campfire_log', side: 'campfire_log', top: 'campfire_fire' }, sound: 'wood',
+  },
+  [BLOCK.OAK_SLAB]: {
+    name: 'Oak Slab', solid: true, transparent: true, liquid: false, cross: false, model: 'slab', halfHeight: 0.5,
+    hardness: 1.4, tool: 'axe', minTier: 0, drop: BLOCK.OAK_SLAB, light: 0,
+    flammable: true, gravity: false, interactive: false, textures: { all: 'oak_planks' }, sound: 'wood',
+  },
+  [BLOCK.STONE_SLAB]: {
+    name: 'Stone Slab', solid: true, transparent: true, liquid: false, cross: false, model: 'slab', halfHeight: 0.5,
+    hardness: 1.8, tool: 'pickaxe', minTier: TOOL_TIER.WOOD, drop: BLOCK.STONE_SLAB, light: 0,
+    flammable: false, gravity: false, interactive: false,
+    textures: { top: 'stone_slab_top', bottom: 'stone_slab_top', side: 'stone_slab_side' }, sound: 'stone',
+  },
+  [BLOCK.OAK_DOOR_CLOSED]: {
+    name: 'Oak Door', solid: true, transparent: true, liquid: false, cross: false, model: 'door_closed',
+    hardness: 1.8, tool: 'axe', minTier: 0, drop: BLOCK.OAK_DOOR_CLOSED, light: 0,
+    flammable: true, gravity: false, interactive: true, textures: { all: 'oak_door' }, sound: 'wood',
+  },
+  [BLOCK.OAK_DOOR_OPEN]: {
+    name: 'Oak Door (Open)', solid: false, transparent: true, liquid: false, cross: false, model: 'door_open',
+    hardness: 1.8, tool: 'axe', minTier: 0, drop: BLOCK.OAK_DOOR_CLOSED, light: 0,
+    flammable: true, gravity: false, interactive: true, textures: { all: 'oak_door' }, sound: 'wood',
+  },
+  [BLOCK.OAK_FENCE]: {
+    name: 'Oak Fence', solid: true, transparent: true, liquid: false, cross: false, model: 'fence',
+    hardness: 1.6, tool: 'axe', minTier: 0, drop: BLOCK.OAK_FENCE, light: 0,
+    flammable: true, gravity: false, interactive: false, textures: { all: 'oak_planks' }, sound: 'wood',
+  },
+  [BLOCK.LANTERN]: {
+    name: 'Lantern', solid: false, transparent: true, liquid: false, cross: false, model: 'lantern',
+    hardness: 0.8, tool: 'pickaxe', minTier: 0, drop: BLOCK.LANTERN, light: 15, lightRGB: [15, 12, 6],
+    flammable: false, gravity: false, interactive: false, textures: { all: 'lantern' }, sound: 'stone',
+  },
+  [BLOCK.PALE_OAK_LOG]: {
+    name: 'Pale Oak Log', solid: true, transparent: false, liquid: false, cross: false,
+    hardness: 2.0, tool: 'axe', minTier: 0, drop: BLOCK.PALE_OAK_LOG, light: 0,
+    flammable: true, gravity: false, interactive: false,
+    textures: { top: 'pale_oak_log_top', bottom: 'pale_oak_log_top', side: 'pale_oak_log_side' }, sound: 'wood',
+  },
+  [BLOCK.PALE_OAK_LEAVES]: {
+    name: 'Pale Oak Leaves', solid: true, transparent: true, liquid: false, cross: false,
+    hardness: 0.25, tool: 'none', minTier: 0, drop: null, light: 0,
+    flammable: true, gravity: false, interactive: false, textures: { all: 'pale_oak_leaves' },
+    biomeTint: 'foliage', sound: 'grass',
+  },
+  [BLOCK.SLIME_BLOCK]: {
+    name: 'Slime Block', solid: true, transparent: true, liquid: false, cross: false, bouncy: true,
+    hardness: 0.15, tool: 'none', minTier: 0, drop: BLOCK.SLIME_BLOCK, light: 0,
+    flammable: false, gravity: false, interactive: false, textures: { all: 'slime_block' }, sound: 'grass',
+  },
 };
 
 const TOOL_SPECS = [
@@ -339,6 +424,11 @@ export const ITEM_DEFS = {
   [ITEM.PAPER]: { name: 'Paper', stack: MAX_STACK },
   [ITEM.DYE_RED]: { name: 'Red Dye', stack: MAX_STACK },
   [ITEM.DYE_BLUE]: { name: 'Blue Dye', stack: MAX_STACK },
+  [ITEM.MACE]: { name: 'Mace', stack: 1, toolType: 'mace', maxDurability: 500, speedMult: 1.5, attackDamage: 6, smashBonus: true },
+  [ITEM.SPYGLASS]: { name: 'Spyglass', stack: 1, zoom: true },
+  [ITEM.GOLDEN_APPLE]: { name: 'Golden Apple', stack: MAX_STACK, food: 8, saturation: 12, heal: 6 },
+  [ITEM.ENDER_PEARL]: { name: 'Ender Pearl', stack: 16, enderPearl: true },
+  [ITEM.SLIME_BALL]: { name: 'Slime Ball', stack: MAX_STACK },
 };
 
 for (const [mat, tier, durability, speedMult, dmgBonus] of TOOL_SPECS) {
@@ -506,10 +596,22 @@ export function getBlockDrop(blockId, toolId, rng = Math.random) {
   return { id: d.id, count: d.count || 1 };
 }
 
+export function getLightRGB(id) {
+  const def = BLOCK_DEFS[id];
+  if (!def) return null;
+  if (def.lightRGB) return def.lightRGB;
+  if (def.light > 0) return [def.light, Math.max(0, def.light - 3), Math.max(0, def.light - 8)];
+  return null;
+}
+
+export function isHalfBlock(id) {
+  return Boolean(BLOCK_DEFS[id]?.halfHeight);
+}
+
 export function getAllPlaceableAndItems() {
   const blocks = Object.keys(BLOCK_DEFS)
     .map(Number)
-    .filter((id) => id !== BLOCK.AIR && id !== BLOCK.FURNACE_LIT)
+    .filter((id) => id !== BLOCK.AIR && id !== BLOCK.FURNACE_LIT && id !== BLOCK.OAK_DOOR_OPEN)
     .sort((a, b) => a - b);
   const items = Object.keys(ITEM_DEFS)
     .map(Number)

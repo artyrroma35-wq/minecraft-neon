@@ -13,9 +13,16 @@ import {
   SWIM_SPEED,
   WALK_SPEED,
 } from './constants.js';
-import { isLiquid, isSolid } from './blocks.js';
+import { BLOCK_DEFS, isLiquid, isSolid } from './blocks.js';
 
 const HALF_W = PLAYER_WIDTH / 2;
+
+export function getBlockBoxMaxY(world, bx, by, bz) {
+  const id = world.getBlock(bx, by, bz);
+  const def = BLOCK_DEFS[id];
+  if (!def || !def.solid) return 0;
+  return def.halfHeight || 1.0;
+}
 
 export function aabbIntersectsBlock(pos, bx, by, bz) {
   const minX = pos.x - HALF_W;
@@ -43,11 +50,29 @@ function collidesAt(world, x, y, z) {
     if (by < 0 || by >= CHUNK_HEIGHT) continue;
     for (let bz = minZ; bz <= maxZ; bz++) {
       for (let bx = minX; bx <= maxX; bx++) {
-        if (isSolid(world.getBlock(bx, by, bz))) return true;
+        const h = getBlockBoxMaxY(world, bx, by, bz);
+        if (h <= 0) continue;
+        if (y < by + h - 1e-4 && y + PLAYER_HEIGHT > by + 1e-4) return true;
       }
     }
   }
   return false;
+}
+
+function findHighestGroundBelow(world, x, nextY, z) {
+  const minX = Math.floor(x - HALF_W + 1e-4);
+  const maxX = Math.floor(x + HALF_W - 1e-4);
+  const minZ = Math.floor(z - HALF_W + 1e-4);
+  const maxZ = Math.floor(z + HALF_W - 1e-4);
+  const by0 = Math.floor(nextY + 1e-4);
+  let bestTop = -Infinity;
+  for (let bz = minZ; bz <= maxZ; bz++) {
+    for (let bx = minX; bx <= maxX; bx++) {
+      const h = getBlockBoxMaxY(world, bx, by0, bz);
+      if (h > 0 && by0 + h > bestTop) bestTop = by0 + h;
+    }
+  }
+  return bestTop;
 }
 
 function isInLiquid(world, x, y, z, targetId = null) {
@@ -64,7 +89,11 @@ export function stepPlayerPhysics(player, input, world, dt) {
     fallDamage: 0,
     lavaDamage: 0,
     drownDamage: 0,
+    magmaDamage: 0,
     jumped: false,
+    bounced: false,
+    landedSpeed: 0,
+    steppedUp: 0,
     steppedBlock: 0,
     enteredWater: false,
     exitedWater: false,
@@ -72,8 +101,12 @@ export function stepPlayerPhysics(player, input, world, dt) {
 
   const prevInWater = player.inWater;
   const footBlock = world.getBlock(Math.floor(player.pos.x), Math.floor(player.pos.y + 0.2), Math.floor(player.pos.z));
+  const waistBlock = world.getBlock(Math.floor(player.pos.x), Math.floor(player.pos.y + 0.9), Math.floor(player.pos.z));
   const headBlock = world.getBlock(Math.floor(player.pos.x), Math.floor(player.pos.y + PLAYER_EYE_HEIGHT), Math.floor(player.pos.z));
+  const groundBlock = world.getBlock(Math.floor(player.pos.x), Math.floor(player.pos.y - 0.08), Math.floor(player.pos.z));
+  const groundDef = BLOCK_DEFS[groundBlock];
   const onLadder = footBlock === BLOCK.LADDER || headBlock === BLOCK.LADDER;
+  const inCobweb = footBlock === BLOCK.COBWEB || waistBlock === BLOCK.COBWEB;
 
   player.inWater = isInLiquid(world, player.pos.x, player.pos.y, player.pos.z, BLOCK.WATER);
   player.inLava = isInLiquid(world, player.pos.x, player.pos.y, player.pos.z, BLOCK.LAVA);
@@ -98,7 +131,7 @@ export function stepPlayerPhysics(player, input, world, dt) {
     player.drownTimer = 0;
   }
 
-  // Lava contact damage
+  // Lava & Magma contact damage
   if (player.inLava && player.mode === 'survival') {
     player.lavaTimer = (player.lavaTimer || 0) + dt;
     if (player.lavaTimer >= 0.5) {
@@ -107,6 +140,16 @@ export function stepPlayerPhysics(player, input, world, dt) {
     }
   } else {
     player.lavaTimer = 0;
+  }
+
+  if (player.onGround && groundDef?.hotFloor && !input.sneak && player.mode === 'survival') {
+    player.magmaTimer = (player.magmaTimer || 0) + dt;
+    if (player.magmaTimer >= 0.8) {
+      player.magmaTimer = 0;
+      events.magmaDamage = 1;
+    }
+  } else {
+    player.magmaTimer = 0;
   }
 
   // Directional movement basis from yaw
@@ -136,10 +179,15 @@ export function stepPlayerPhysics(player, input, world, dt) {
   else if (isSprinting) speed = SPRINT_SPEED;
   if (player.inWater) speed *= 0.65;
   if (player.inLava) speed *= 0.42;
+  if (inCobweb) speed *= 0.28;
+  else if (player.onGround && groundDef?.walkMult) speed *= groundDef.walkMult;
 
   const targetVx = moveX * speed;
   const targetVz = moveZ * speed;
-  const accel = player.onGround || player.flying ? 18.0 : 6.0;
+  let accel = player.onGround || player.flying ? 18.0 : 6.0;
+  if (player.onGround && groundDef?.friction != null) {
+    accel = 18.0 * groundDef.friction; // Real slippery ice gliding!
+  }
   player.vel.x += (targetVx - player.vel.x) * Math.min(1, accel * dt);
   player.vel.z += (targetVz - player.vel.z) * Math.min(1, accel * dt);
 
@@ -150,15 +198,26 @@ export function stepPlayerPhysics(player, input, world, dt) {
     if (input.sneak) vy -= FLY_SPEED * 0.8;
     player.vel.y = vy;
     player.fallStartY = null;
+  } else if (inCobweb) {
+    player.vel.y = input.jump ? 1.8 : Math.max(-1.2, player.vel.y * 0.6 - 2.0 * dt);
+    player.fallStartY = null; // MLG cobweb cancels 100% fall damage!
   } else if (onLadder) {
     if (input.jump || input.forward > 0.25) player.vel.y = 3.2;
     else if (input.sneak) player.vel.y = 0;
     else player.vel.y = Math.max(-2.2, player.vel.y - GRAVITY * 0.4 * dt);
     player.fallStartY = null;
   } else if (player.inWater || player.inLava) {
-    player.vel.y -= GRAVITY * 0.25 * dt;
+    if (player.inWater && isSprinting && input.forward > 0) {
+      // Directional underwater swimming along look pitch
+      const swimY = Math.sin(player.pitch || 0) * SWIM_SPEED * 1.35;
+      player.vel.y += (swimY - player.vel.y) * Math.min(1, 8 * dt);
+    } else {
+      player.vel.y -= GRAVITY * 0.25 * dt;
+    }
     if (input.jump) {
       player.vel.y = Math.min(SWIM_SPEED * 1.15, player.vel.y + 18 * dt);
+    } else if (input.sneak && player.inWater) {
+      player.vel.y = Math.max(-SWIM_SPEED, player.vel.y - 12 * dt);
     }
     player.vel.y *= Math.max(0, 1 - 3.0 * dt);
     player.vel.y = Math.max(-3.6, Math.min(4.2, player.vel.y));
@@ -166,6 +225,10 @@ export function stepPlayerPhysics(player, input, world, dt) {
   } else {
     if (input.jump && player.onGround) {
       player.vel.y = JUMP_VELOCITY;
+      if (isSprinting && (moveX !== 0 || moveZ !== 0)) {
+        player.vel.x += moveX * 1.8;
+        player.vel.z += moveZ * 1.8;
+      }
       player.onGround = false;
       events.jumped = true;
     }
@@ -174,36 +237,59 @@ export function stepPlayerPhysics(player, input, world, dt) {
 
   // Axis-separated collision: Y first
   const wasOnGround = player.onGround;
+  const impactVy = player.vel.y;
   const dy = player.vel.y * dt;
   const nextY = player.pos.y + dy;
   if (!collidesAt(world, player.pos.x, nextY, player.pos.z)) {
     player.pos.y = nextY;
     player.onGround = false;
-    if (player.vel.y < 0 && player.fallStartY == null && !player.flying && !player.inWater) {
+    if (player.vel.y < 0 && player.fallStartY == null && !player.flying && !player.inWater && !inCobweb) {
       player.fallStartY = player.pos.y;
     } else if (player.vel.y > 0 && player.fallStartY != null && player.pos.y > player.fallStartY) {
       player.fallStartY = player.pos.y;
     }
   } else {
     if (dy < 0) {
-      player.pos.y = Math.floor(player.pos.y) + 0.0;
-      // Nudge accurately to block top
-      const hitY = Math.floor(nextY + 1e-4) + 1;
-      if (!collidesAt(world, player.pos.x, hitY, player.pos.z)) {
-        player.pos.y = hitY;
-      }
-      if (!wasOnGround && player.fallStartY != null && player.mode === 'survival' && !player.inWater) {
-        const fallDist = player.fallStartY - player.pos.y;
-        if (fallDist > 3.2) {
-          events.fallDamage = Math.floor(fallDist - 3.0);
+      const topY = findHighestGroundBelow(world, player.pos.x, nextY, player.pos.z);
+      if (topY > -Infinity && !collidesAt(world, player.pos.x, topY, player.pos.z)) {
+        player.pos.y = topY;
+      } else {
+        const hitY = Math.floor(nextY + 1e-4) + 1;
+        if (!collidesAt(world, player.pos.x, hitY, player.pos.z)) {
+          player.pos.y = hitY;
         }
       }
-      player.onGround = true;
-      player.fallStartY = null;
+      const landedOn = world.getBlock(Math.floor(player.pos.x), Math.floor(player.pos.y - 0.08), Math.floor(player.pos.z));
+      const landedDef = BLOCK_DEFS[landedOn];
+
+      if (!wasOnGround && impactVy < -3.0) {
+        events.landedSpeed = Math.abs(impactVy);
+      }
+
+      if (landedDef?.bouncy && !input.sneak && !wasOnGround && impactVy < -2.6) {
+        // Slime block trampoline bounce!
+        player.vel.y = Math.min(14.5, Math.abs(impactVy) * 0.78);
+        player.onGround = false;
+        player.fallStartY = null;
+        events.bounced = true;
+      } else {
+        if (!wasOnGround && player.fallStartY != null && player.mode === 'survival' && !player.inWater && !inCobweb) {
+          const fallDist = player.fallStartY - player.pos.y;
+          if (fallDist > 3.2) {
+            const mult = landedDef?.fallMult != null ? landedDef.fallMult : 1.0;
+            events.fallDamage = Math.floor((fallDist - 3.0) * mult);
+          }
+        }
+        player.onGround = true;
+        player.fallStartY = null;
+        player.vel.y = 0;
+      }
     } else if (dy > 0) {
       player.pos.y = Math.floor(nextY + PLAYER_HEIGHT - 1e-4) - PLAYER_HEIGHT - 0.001;
+      player.vel.y = 0;
+    } else {
+      player.vel.y = 0;
     }
-    player.vel.y = 0;
   }
 
   // Sneak edge prevention on X and Z
@@ -221,7 +307,7 @@ export function stepPlayerPhysics(player, input, world, dt) {
     return false;
   };
 
-  // Axis X
+  // Axis X (with smooth 0.5-block auto-step onto slabs)
   const dx = player.vel.x * dt;
   const nextX = player.pos.x + dx;
   if (!collidesAt(world, nextX, player.pos.y, player.pos.z)) {
@@ -230,11 +316,15 @@ export function stepPlayerPhysics(player, input, world, dt) {
     } else {
       player.pos.x = nextX;
     }
+  } else if (player.onGround && !collidesAt(world, nextX, player.pos.y + 0.52, player.pos.z)) {
+    player.pos.x = nextX;
+    player.pos.y += 0.5;
+    events.steppedUp = 0.5;
   } else {
     player.vel.x = 0;
   }
 
-  // Axis Z
+  // Axis Z (with smooth 0.5-block auto-step onto slabs)
   const dz = player.vel.z * dt;
   const nextZ = player.pos.z + dz;
   if (!collidesAt(world, player.pos.x, player.pos.y, nextZ)) {
@@ -243,6 +333,10 @@ export function stepPlayerPhysics(player, input, world, dt) {
     } else {
       player.pos.z = nextZ;
     }
+  } else if (player.onGround && !collidesAt(world, player.pos.x, player.pos.y + 0.52, nextZ)) {
+    player.pos.z = nextZ;
+    player.pos.y += 0.5;
+    events.steppedUp = Math.max(events.steppedUp, 0.5);
   } else {
     player.vel.z = 0;
   }

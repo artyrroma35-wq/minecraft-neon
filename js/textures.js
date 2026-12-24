@@ -1218,6 +1218,195 @@ function drawTile(s, ox, oy, name) {
       }
       break;
     }
+    case 'sea_lantern': {
+      for (let y = 0; y < 16; y++) {
+        for (let x = 0; x < 16; x++) {
+          const border = x === 0 || y === 0 || x === 15 || y === 15;
+          const inner = x >= 3 && x <= 12 && y >= 3 && y <= 12;
+          const n = valueNoiseTile(x, y, 71, 4);
+          if (border) s.px(x, y, 96, 146, 152, 255, 0.85, 130, 110, 0, 225);
+          else if (!inner) s.px(x, y, 162, 214, 218, 255, 0.65, 92, 195, 0, 250);
+          else s.px(x, y, 210 + n * 38, 248, 252, 255, 0.45 + n * 0.25, 48, 255, 0, 255);
+        }
+      }
+      break;
+    }
+    case 'amethyst_block': {
+      const pal = [[66, 36, 112], [104, 62, 168], [142, 94, 214], [190, 142, 246], [234, 204, 255]];
+      for (let y = 0; y < 16; y++) {
+        for (let x = 0; x < 16; x++) {
+          const diag = Math.abs(((x * 2 + y) % 8) - 4) / 4;
+          const n = clamp(diag * 0.55 + valueNoiseTile(x, y, 72, 5) * 0.45, 0, 1);
+          const idx = Math.min(4, Math.floor(n * 5));
+          const c = pal[idx];
+          s.px(x, y, c[0], c[1], c[2], 255, 0.22 + n * 0.72, 42 + (4 - idx) * 26, idx >= 3 ? 135 : 42, 85, idx === 0 ? 190 : 255);
+        }
+      }
+      break;
+    }
+    case 'hay_top':
+    case 'hay_side': {
+      for (let y = 0; y < 16; y++) {
+        for (let x = 0; x < 16; x++) {
+          const band = name === 'hay_side' && (y === 4 || y === 11);
+          if (band) {
+            const d = (hash2(x, y, 73, 16) - 0.5) * 24;
+            s.px(x, y, 168 + d, 42 + d * 0.3, 36 + d * 0.3, 255, 0.88, 224, 0, 0, 248);
+          } else {
+            const stripe = name === 'hay_top' ? (((x + y) & 1) ? 10 : -8) : ((x & 1) ? 12 : -8);
+            const n = (valueNoiseTile(x, y, 74, 6) - 0.5) * 26;
+            s.px(x, y, 206 + stripe + n, 174 + stripe * 0.8 + n * 0.8, 56 + stripe * 0.4 + n * 0.4, 255, 0.45 + (stripe > 0 ? 0.32 : 0), 232, 0, 0, stripe > 0 ? 255 : 225);
+          }
+        }
+      }
+      break;
+    }
+    case 'cobweb': {
+      s.begin(ox, oy, 0.5, 240, 0);
+      const strands = [
+        [0, 0], [1, 1], [2, 2], [3, 3], [4, 4], [5, 5], [6, 6], [7, 7],
+        [8, 8], [9, 9], [10, 10], [11, 11], [12, 12], [13, 13], [14, 14], [15, 15],
+        [15, 0], [14, 1], [13, 2], [12, 3], [11, 4], [10, 5], [9, 6], [8, 7],
+        [7, 8], [6, 9], [5, 10], [4, 11], [3, 12], [2, 13], [1, 14], [0, 15],
+        [7, 0], [7, 1], [7, 2], [7, 3], [7, 4], [7, 5], [7, 6], [7, 8], [7, 9], [7, 10], [7, 11], [7, 12], [7, 13], [7, 14], [7, 15],
+        [0, 7], [1, 7], [2, 7], [3, 7], [4, 7], [5, 7], [6, 7], [8, 7], [9, 7], [10, 7], [11, 7], [12, 7], [13, 7], [14, 7], [15, 7],
+        [4, 3], [5, 2], [6, 2], [9, 2], [10, 2], [11, 3], [2, 5], [2, 6], [2, 9], [2, 10],
+        [13, 5], [13, 6], [13, 9], [13, 10], [4, 12], [5, 13], [6, 13], [9, 13], [10, 13], [11, 12],
+      ];
+      for (const [wx, wy] of strands) s.px(wx, wy, 238, 240, 244, 224, 0.72, 230, 0, 0, 255);
+      break;
+    }
+    case 'soul_sand': {
+      for (let y = 0; y < 16; y++) {
+        for (let x = 0; x < 16; x++) {
+          const n = fbmTile(x, y, 75, 5);
+          s.px(x, y, 64 + n * 38, 48 + n * 28, 38 + n * 24, 255, 0.30 + n * 0.42, 242, 0, 0, 220 + Math.round(n * 35));
+        }
+      }
+      for (const [fx, fy] of [[3, 4], [5, 4], [4, 6], [10, 10], [12, 10], [11, 12], [10, 3], [12, 3]]) {
+        s.px(fx, fy, 32, 24, 20, 255, 0.14, 250, 0, 0, 155);
+      }
+      break;
+    }
+    case 'magma_block': {
+      for (let y = 0; y < 16; y++) {
+        for (let x = 0; x < 16; x++) {
+          const crack = valueNoiseTile(x, y, 76, 5);
+          if (crack > 0.74) s.px(x, y, 255, 198, 52, 255, 0.18, 120, 245, 0, 255);
+          else if (crack > 0.62) s.px(x, y, 232, 96, 22, 255, 0.25, 155, 190, 0, 250);
+          else {
+            const g = (hash2(x, y, 77, 16) - 0.5) * 18;
+            s.px(x, y, 62 + g, 34 + g * 0.6, 28 + g * 0.5, 255, 0.78, 228, 0, 0, 215);
+          }
+        }
+      }
+      break;
+    }
+    case 'campfire_log': {
+      drawPlanks(s, [96, 62, 34], [124, 82, 46], [42, 26, 14], 78);
+      break;
+    }
+    case 'campfire_fire': {
+      s.begin(ox, oy, 0.5, 120, 0);
+      for (let y = 2; y < 16; y++) {
+        for (let x = 3; x < 13; x++) {
+          const d = Math.abs(x - 7.5) / 5 + (15 - y) / 14;
+          if (d < 1.18 + hash2(x, y, 79, 16) * 0.25) {
+            if (y > 10 && Math.abs(x - 7.5) < 2.2) s.px(x, y, 255, 248, 178, 255, 0.9, 60, 255, 0, 255);
+            else if (y > 6) s.px(x, y, 255, 172, 42, 245, 0.75, 80, 245, 0, 255);
+            else s.px(x, y, 236, 88, 20, 215, 0.6, 95, 215, 0, 255);
+          }
+        }
+      }
+      break;
+    }
+    case 'stone_slab_top':
+    case 'stone_slab_side': {
+      for (let y = 0; y < 16; y++) {
+        for (let x = 0; x < 16; x++) {
+          const seam = name === 'stone_slab_side' && (y === 7 || y === 8 || y === 0 || y === 15);
+          const n = (fbmTile(x, y, 80, 4) - 0.5) * 20;
+          const b = seam ? 116 : 162;
+          s.px(x, y, b + n, b + n, b + n + 2, 255, seam ? 0.3 : 0.74, 212, 0, 0, seam ? 195 : 250);
+        }
+      }
+      break;
+    }
+    case 'oak_door': {
+      drawPlanks(s, [154, 114, 62], [182, 138, 82], [86, 58, 28], 81);
+      for (let i = 0; i < 16; i++) {
+        s.px(0, i, 108, 76, 38, 255, 0.85, 218, 0, 0, 235);
+        s.px(15, i, 108, 76, 38, 255, 0.85, 218, 0, 0, 235);
+        s.px(i, 0, 108, 76, 38, 255, 0.85, 218, 0, 0, 235);
+        s.px(i, 15, 108, 76, 38, 255, 0.85, 218, 0, 0, 235);
+      }
+      for (const [wx, wy] of [[3, 3], [4, 3], [5, 3], [3, 4], [4, 4], [5, 4], [10, 3], [11, 3], [12, 3], [10, 4], [11, 4], [12, 4]]) {
+        s.px(wx, wy, 190, 224, 240, 96, 0.25, 24, 0, 0, 255);
+      }
+      s.px(12, 8, 234, 198, 74, 255, 0.96, 80, 0, 160, 255);
+      s.px(12, 9, 174, 134, 44, 255, 0.90, 96, 0, 160, 245);
+      break;
+    }
+    case 'lantern': {
+      s.begin(ox, oy, 0.6, 120, 110);
+      for (let y = 2; y < 14; y++) {
+        for (let x = 4; x < 12; x++) {
+          const iron = y <= 3 || y >= 12 || x === 4 || x === 11;
+          if (iron) s.px(x, y, 64, 72, 84, 255, 0.88, 125, 0, 165, 230);
+          else {
+            const core = x >= 6 && x <= 9 && y >= 5 && y <= 10;
+            s.px(x, y, core ? 255 : 242, core ? 236 : 168, core ? 142 : 52, 255, 0.55, 65, 255, 0, 255);
+          }
+        }
+      }
+      break;
+    }
+    case 'pale_oak_log_top': {
+      for (let y = 0; y < 16; y++) {
+        for (let x = 0; x < 16; x++) {
+          const dist = Math.hypot(x - 7.5, y - 7.5);
+          const bark = x === 0 || y === 0 || x === 15 || y === 15;
+          const ring = Math.sin(dist * 2.2) * 14;
+          if (bark) s.px(x, y, 92, 88, 86, 255, 0.84, 236, 0, 0, 215);
+          else s.px(x, y, 206 + ring, 196 + ring, 190 + ring, 255, 0.58 + ring * 0.008, 214, 0, 0, 245);
+        }
+      }
+      break;
+    }
+    case 'pale_oak_log_side': {
+      for (let y = 0; y < 16; y++) {
+        for (let x = 0; x < 16; x++) {
+          const groove = (x % 4 === 0) ? -20 : ((x % 4 === 2) ? 10 : 0);
+          const n = (fbmTile(x, y, 82, 5) - 0.5) * 20;
+          s.px(x, y, 98 + groove + n, 94 + groove + n, 92 + groove + n, 255, groove < 0 ? 0.25 : 0.78, 234, 0, 0, groove < 0 ? 185 : 252);
+        }
+      }
+      break;
+    }
+    case 'pale_oak_leaves': {
+      for (let y = 0; y < 16; y++) {
+        for (let x = 0; x < 16; x++) {
+          const hole = hash2(x, y, 83, 16) < 0.24;
+          if (hole) s.px(x, y, 0, 0, 0, 0, 0.1, 240, 0, 215, 255);
+          else {
+            const lum = 186 + (fbmTile(x, y, 84, 5) - 0.5) * 44;
+            s.px(x, y, lum, lum + 4, lum + 2, 255, 0.55 + (lum - 180) * 0.008, 216, 0, 215, 240);
+          }
+        }
+      }
+      break;
+    }
+    case 'slime_block': {
+      for (let y = 0; y < 16; y++) {
+        for (let x = 0; x < 16; x++) {
+          const inner = x >= 4 && x <= 11 && y >= 4 && y <= 11;
+          const n = (valueNoiseTile(x, y, 85, 4) - 0.5) * 24;
+          if (inner) s.px(x, y, 92 + n, 188 + n, 76 + n * 0.6, 238, 0.85, 68, 0, 0, 255);
+          else s.px(x, y, 122 + n, 224 + n * 0.8, 98 + n * 0.6, 178, 0.45, 52, 0, 0, 235);
+        }
+      }
+      break;
+    }
     case 'torch': {
       s.begin(ox, oy, 0.7, 212, 0);
       // Shaded wood handle
@@ -1545,6 +1734,34 @@ function renderItemPixels16(id) {
       break;
     case ITEM.DYE_BLUE:
       rect(5, 5, 6, 7, '#2c68dc'); addOutline('#0c2052');
+      break;
+    case ITEM.MACE:
+      for (let i = 3; i <= 10; i++) set(i, 15 - i, i % 2 === 0 ? '#6e7c8a' : '#8da0b2');
+      rect(9, 2, 5, 5, '#646e78'); rect(10, 3, 3, 3, '#b8c8d8'); set(11, 4, '#56f2ee');
+      rect(8, 3, 1, 3, '#464e56'); rect(10, 1, 3, 1, '#464e56');
+      addOutline('#1d242c');
+      break;
+    case ITEM.SPYGLASS:
+      for (let i = 3; i <= 11; i++) {
+        const col = i >= 10 ? '#66c8e6' : (i % 3 === 0 ? '#f0ba38' : '#b87c24');
+        rect(i, 14 - i, 2, 2, col);
+      }
+      set(12, 2, '#d4f8ff');
+      addOutline('#3a240c');
+      break;
+    case ITEM.GOLDEN_APPLE:
+      rect(7, 2, 2, 2, '#6c4922'); set(9, 2, '#4ea232');
+      rect(4, 4, 8, 8, '#f0b828'); rect(5, 5, 6, 6, '#ffe052'); rect(5, 5, 2, 2, '#fff8c8');
+      addOutline('#5c3c08');
+      break;
+    case ITEM.ENDER_PEARL:
+      rect(5, 3, 6, 10, '#105450'); rect(3, 5, 10, 6, '#146862');
+      rect(5, 5, 6, 6, '#26a89a'); rect(6, 5, 3, 3, '#7af5e4');
+      addOutline('#082624');
+      break;
+    case ITEM.SLIME_BALL:
+      rect(5, 4, 6, 8, '#66be48'); rect(4, 5, 8, 6, '#7ce058'); rect(6, 5, 2, 2, '#c8ffa8');
+      addOutline('#264c1a');
       break;
     default:
       rect(4, 4, 8, 8, '#ff00ff');

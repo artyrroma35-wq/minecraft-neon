@@ -897,3 +897,124 @@ html, body {
   .recipe-book { width: 100%; max-height: 120px; }
   .mp-skin-picker { grid-template-columns: repeat(4, 34px); }
 }
+
+/* v3.0 Overworld Evolved HUD, Spyglass, Map, Trading & Palette */
+#game-canvas, #touch-controls { touch-action: none; }
+
+#compass-bar {
+  position: absolute;
+  top: max(8px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 3px 10px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #eaf6ff;
+  background: rgba(10, 18, 28, 0.56);
+  border: 1px solid rgba(75, 230, 223, 0.45);
+  border-radius: 999px;
+  letter-spacing: 0.4px;
+  pointer-events: none;
+  white-space: nowrap;
+  z-index: 12;
+  max-width: calc(100vw - 220px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#waila-pill {
+  position: absolute;
+  top: max(36px, calc(env(safe-area-inset-top) + 28px));
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 12px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #ffffff;
+  background: rgba(10, 16, 26, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 6px;
+  pointer-events: none;
+  z-index: 12;
+  white-space: nowrap;
+}
+#waila-pill span {
+  font-size: 10px;
+  font-weight: 700;
+  color: #5ef2eb;
+  margin-left: 6px;
+}
+
+#spyglass-overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 14;
+  background: radial-gradient(circle at 50% 50%, transparent 0%, transparent 28%, rgba(4, 10, 14, 0.94) 31%, #020508 100%);
+  box-shadow: inset 0 0 80px rgba(75, 230, 223, 0.16);
+}
+
+.map-wrap {
+  display: flex;
+  justify-content: center;
+  margin: 8px 0;
+}
+#world-map-canvas {
+  width: min(320px, 82vw);
+  height: min(320px, 82vw);
+  border: 3px solid #2c2c2c;
+  background: #101824;
+  image-rendering: pixelated;
+  cursor: crosshair;
+}
+.map-toolbar {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-bottom: 8px;
+}
+.wp-list, .trade-list, .palette-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+.wp-row, .trade-row, .palette-btn {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  background: #a8a8a8;
+  border: 2px solid #555;
+  padding: 6px 8px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #161616;
+}
+.palette-btn {
+  width: 100%;
+  cursor: pointer;
+  font-family: inherit;
+  text-align: left;
+  background: #d2d8de;
+}
+.palette-btn:hover { background: #b8f2ee; border-color: #1a7a78; }
+.trade-row button { flex-shrink: 0; }
+
+@media (max-width: 520px) {
+  #compass-bar {
+    left: 10px;
+    transform: none;
+    max-width: calc(100vw - 205px);
+    font-size: 10px;
+    padding: 3px 8px;
+  }
+  #waila-pill {
+    top: max(48px, calc(env(safe-area-inset-top) + 40px));
+    font-size: 11px;
+  }
+  .touch-top { gap: 4px; }
+  .t-btn.sm { width: 38px; height: 32px; font-size: 10px; }
+}

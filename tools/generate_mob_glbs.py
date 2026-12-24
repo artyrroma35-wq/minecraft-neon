@@ -355,21 +355,26 @@ class GlbBuilder:
     def add_material(
         self,
         name: str,
-        base_image_idx: int,
+        base_image_idx: Optional[int],
         emissive_image_idx: Optional[int] = None,
         emissive_factor=(1.0, 1.0, 1.0),
+        base_color_factor=None,
         alpha_mode: Optional[str] = None,
         alpha_cutoff: float = 0.5,
         double_sided: bool = False,
         roughness: float = 0.92,
     ) -> int:
+        pbr = {
+            "metallicFactor": 0.0,
+            "roughnessFactor": roughness,
+        }
+        if base_image_idx is not None:
+            pbr["baseColorTexture"] = {"index": base_image_idx}
+        if base_color_factor is not None:
+            pbr["baseColorFactor"] = list(base_color_factor)
         mat = {
             "name": name,
-            "pbrMetallicRoughness": {
-                "baseColorTexture": {"index": base_image_idx},
-                "metallicFactor": 0.0,
-                "roughnessFactor": roughness,
-            },
+            "pbrMetallicRoughness": pbr,
         }
         if emissive_image_idx is not None:
             mat["emissiveTexture"] = {"index": emissive_image_idx}
@@ -1514,6 +1519,336 @@ def build_player(out_path: str):
     g.write(out_path)
 
 
+def build_wolf(out_path: str):
+    """Articulated Minecraft Wolf (~0.85m tall) with snout, pointed ears, collar & tail."""
+    rng = RNG(1101)
+    cv = Canvas(64, 32)
+    fur = [hex_rgba("#d8d8d6"), hex_rgba("#cbc9c6"), hex_rgba("#b8b5b2"), hex_rgba("#e4e2df")]
+    fur_dark = [hex_rgba("#8e8c88"), hex_rgba("#767470"), hex_rgba("#a4a29e")]
+    snout_c = [hex_rgba("#e6e4e0"), hex_rgba("#d6d3cf")]
+    collar_c = [hex_rgba("#d02e2e"), hex_rgba("#e8423e"), hex_rgba("#a82222")]
+
+    # Head (0, 0) 6x6x4
+    hr = paint_box_net(cv, 0, 0, 6, 6, 4, fur, rng)
+    hfx, hfy, _, _ = hr["front"]
+    cv.rect(hfx, hfy, 6, 2, fur_dark[0])
+    cv.set(hfx + 1, hfy + 2, hex_rgba("#f4f4f4"))
+    cv.set(hfx + 2, hfy + 2, hex_rgba("#222222"))
+    cv.set(hfx + 4, hfy + 2, hex_rgba("#f4f4f4"))
+    cv.set(hfx + 3, hfy + 2, hex_rgba("#222222"))
+    # Snout (0, 10) 3x3x4
+    sr = paint_box_net(cv, 0, 10, 3, 3, 4, snout_c, rng)
+    sfx, sfy, _, _ = sr["front"]
+    cv.rect(sfx, sfy, 3, 1, hex_rgba("#282424"))
+    cv.set(sfx + 1, sfy + 1, hex_rgba("#282424"))
+    cv.rect(sfx, sfy + 2, 3, 1, hex_rgba("#524844"))
+    # Ears (16, 14) 2x2x1
+    paint_box_net(cv, 16, 14, 2, 2, 1, fur_dark, rng)
+    # Body (18, 14) 6x9x6 rotated horizontally
+    paint_box_net(cv, 18, 14, 6, 6, 9, fur, rng)
+    # Mane / Collar (21, 0) 8x7x6
+    paint_box_net(cv, 21, 0, 8, 7, 6, fur_dark, rng)
+    # Legs (0, 18) 2x8x2
+    paint_box_net(cv, 0, 18, 2, 8, 2, fur, rng)
+    # Tail (9, 18) 2x8x2
+    paint_box_net(cv, 9, 18, 2, 8, 2, fur_dark, rng)
+    # Collar red strip (50, 0) 8x2x6
+    paint_box_net(cv, 50, 0, 8, 2, 2, collar_c, rng)
+
+    body_mb = MeshBuilder(64, 32)
+    body_mb.add_mc_box((6, 6, 9), (0, 10.5, -1.5), 18, 14)
+    body_mb.add_mc_box((8, 7, 6), (0, 10.5, 4.5), 21, 0)
+    # Optional visible red collar ring (tamed vibe)
+    collar_mb = MeshBuilder(64, 32)
+    collar_mb.add_mc_box((8.3, 1.8, 1.5), (0, 10.5, 7.6), 50, 0, tex_size_px=(8, 2, 2))
+
+    head_mb = MeshBuilder(64, 32)
+    head_mb.add_mc_box((6, 6, 4), (0, 0, 2), 0, 0)
+    head_mb.add_mc_box((3, 3, 4), (0, -1.5, 5.5), 0, 10)
+    head_mb.add_mc_box((2, 2, 1), (2.0, 4.0, 1.5), 16, 14)
+    head_mb.add_mc_box((2, 2, 1), (-2.0, 4.0, 1.5), 16, 14)
+
+    tail_mb = MeshBuilder(64, 32)
+    tail_mb.add_mc_box((2, 2, 8), (0, -0.5, -4), 9, 18, tex_size_px=(2, 8, 2))
+
+    def leg_mb():
+        m = MeshBuilder(64, 32)
+        m.add_mc_box((2, 8, 2), (0, -4, 0), 0, 18)
+        return m
+
+    g = GlbBuilder("wolf")
+    img = g.add_image(cv.to_png_bytes())
+    mat = g.add_material("wolf_mat", img)
+
+    root = g.add_root(GlbNode("WolfRoot"))
+    body = root.add_child(GlbNode("Body", primitives=[(body_mb, mat)]))
+    body.add_child(GlbNode("Collar", primitives=[(collar_mb, mat)]))
+    body.add_child(GlbNode("HeadPivot", translation_px=(0, 10.5, 7.5), primitives=[(head_mb, mat)]))
+    body.add_child(GlbNode("TailPivot", translation_px=(0, 12.0, -6.0), rotation_quat=euler_xyz_to_quat(0.35, 0, 0), primitives=[(tail_mb, mat)]))
+    root.add_child(GlbNode("LegFLPivot", translation_px=(1.9, 8.0, 5.5), primitives=[(leg_mb(), mat)]))
+    root.add_child(GlbNode("LegFRPivot", translation_px=(-1.9, 8.0, 5.5), primitives=[(leg_mb(), mat)]))
+    root.add_child(GlbNode("LegBLPivot", translation_px=(1.9, 8.0, -4.5), primitives=[(leg_mb(), mat)]))
+    root.add_child(GlbNode("LegBRPivot", translation_px=(-1.9, 8.0, -4.5), primitives=[(leg_mb(), mat)]))
+    g.write(out_path)
+
+
+def build_villager(out_path: str):
+    """Articulated Minecraft Villager (~2.0m tall) with iconic nose, robe & crossed arms."""
+    rng = RNG(1202)
+    cv = Canvas(64, 64)
+    skin = [hex_rgba("#bc8b6c"), hex_rgba("#b07f60"), hex_rgba("#c69778")]
+    robe = [hex_rgba("#6d462f"), hex_rgba("#5c3a26"), hex_rgba("#7a5036")]
+    trim = [hex_rgba("#4e3120"), hex_rgba("#422818")]
+    pants = [hex_rgba("#3e362e"), hex_rgba("#322c26")]
+
+    # Head (0, 0) 8x10x8
+    hr = paint_box_net(cv, 0, 0, 8, 10, 8, skin, rng)
+    hfx, hfy, _, _ = hr["front"]
+    cv.rect(hfx + 1, hfy + 4, 6, 1, hex_rgba("#4c3222"))  # unibrow
+    cv.set(hfx + 2, hfy + 5, hex_rgba("#f0f0f0"))
+    cv.set(hfx + 1, hfy + 5, hex_rgba("#3e7c3e"))
+    cv.set(hfx + 5, hfy + 5, hex_rgba("#f0f0f0"))
+    cv.set(hfx + 6, hfy + 5, hex_rgba("#3e7c3e"))
+    # Nose (24, 0) 2x4x2
+    paint_box_net(cv, 24, 0, 2, 4, 2, skin, rng)
+    # Torso / Robe (16, 20) 8x18x6
+    tr = paint_box_net(cv, 16, 20, 8, 18, 6, robe, rng)
+    tfx, tfy, _, _ = tr["front"]
+    cv.rect(tfx, tfy + 8, 8, 2, trim[0])
+    cv.rect(tfx + 3, tfy + 7, 2, 4, hex_rgba("#c69c3c"))  # gold buckle
+    # Arms (44, 22) 4x8x4
+    paint_box_net(cv, 44, 22, 4, 8, 4, robe, rng)
+    # Folded forearm bridge (40, 38) 8x4x4
+    paint_box_net(cv, 40, 38, 8, 4, 4, trim, rng)
+    # Legs (0, 22) 4x12x4
+    paint_box_net(cv, 0, 22, 4, 12, 4, pants, rng)
+
+    torso_mb = MeshBuilder(64, 64)
+    torso_mb.add_mc_box((8, 18, 6), (0, 15, 0), 16, 20)
+    head_mb = MeshBuilder(64, 64)
+    head_mb.add_mc_box((8, 10, 8), (0, 5, 0), 0, 0)
+    head_mb.add_mc_box((2, 4, 2), (0, 1, 5), 24, 0)
+
+    arm_l_mb = MeshBuilder(64, 64)
+    arm_l_mb.add_mc_box((4, 8, 4), (0, -3, 0), 44, 22)
+    arm_r_mb = MeshBuilder(64, 64)
+    arm_r_mb.add_mc_box((4, 8, 4), (0, -3, 0), 44, 22)
+    arm_r_mb.add_mc_box((8, 4, 4), (6, -5, 1.5), 40, 38)
+
+    leg_l_mb = MeshBuilder(64, 64)
+    leg_l_mb.add_mc_box((4, 12, 4), (0, -6, 0), 0, 22)
+    leg_r_mb = MeshBuilder(64, 64)
+    leg_r_mb.add_mc_box((4, 12, 4), (0, -6, 0), 0, 22)
+
+    g = GlbBuilder("villager")
+    img = g.add_image(cv.to_png_bytes())
+    mat = g.add_material("villager_mat", img)
+
+    root = g.add_root(GlbNode("VillagerRoot"))
+    root.add_child(GlbNode("Torso", primitives=[(torso_mb, mat)]))
+    root.add_child(GlbNode("HeadPivot", translation_px=(0, 24, 0), primitives=[(head_mb, mat)]))
+    root.add_child(GlbNode("ArmLPivot", translation_px=(6, 22, 0), rotation_quat=euler_xyz_to_quat(-0.75, 0, 0), primitives=[(arm_l_mb, mat)]))
+    root.add_child(GlbNode("ArmRPivot", translation_px=(-6, 22, 0), rotation_quat=euler_xyz_to_quat(-0.75, 0, 0), primitives=[(arm_r_mb, mat)]))
+    root.add_child(GlbNode("LegLPivot", translation_px=(2, 12, 0), primitives=[(leg_l_mb, mat)]))
+    root.add_child(GlbNode("LegRPivot", translation_px=(-2, 12, 0), primitives=[(leg_r_mb, mat)]))
+    g.write(out_path)
+
+
+def build_enderman(out_path: str):
+    """Articulated Enderman (~2.9m tall) with glowing purple emissive eyes."""
+    rng = RNG(1303)
+    cv = Canvas(64, 32)
+    em = Canvas(64, 32, fill=(0, 0, 0, 255))
+    body_c = [hex_rgba("#141418"), hex_rgba("#1c1a22"), hex_rgba("#0d0d10"), hex_rgba("#24202c")]
+
+    hr = paint_box_net(cv, 0, 0, 8, 8, 8, body_c, rng)
+    hfx, hfy, _, _ = hr["front"]
+    # Glowing magenta-violet eyes
+    cv.rect(hfx + 1, hfy + 4, 2, 1, hex_rgba("#e2a8ff"))
+    cv.set(hfx + 2, hfy + 4, hex_rgba("#cc33ff"))
+    cv.rect(hfx + 5, hfy + 4, 2, 1, hex_rgba("#e2a8ff"))
+    cv.set(hfx + 5, hfy + 4, hex_rgba("#cc33ff"))
+    em.rect(hfx + 1, hfy + 4, 2, 1, hex_rgba("#d866ff"))
+    em.set(hfx + 2, hfy + 4, hex_rgba("#b822ff"))
+    em.rect(hfx + 5, hfy + 4, 2, 1, hex_rgba("#d866ff"))
+    em.set(hfx + 5, hfy + 4, hex_rgba("#b822ff"))
+
+    paint_box_net(cv, 32, 16, 8, 12, 4, body_c, rng)
+    paint_box_net(cv, 56, 0, 2, 30, 2, body_c, rng)
+
+    head_mb = MeshBuilder(64, 32)
+    head_mb.add_mc_box((8, 8, 8), (0, 4, 0), 0, 0)
+    torso_mb = MeshBuilder(64, 32)
+    torso_mb.add_mc_box((8, 12, 4), (0, 34, 0), 32, 16)
+    arm_l_mb = MeshBuilder(64, 32)
+    arm_l_mb.add_mc_box((2, 30, 2), (0, -14, 0), 56, 0)
+    arm_r_mb = MeshBuilder(64, 32)
+    arm_r_mb.add_mc_box((2, 30, 2), (0, -14, 0), 56, 0)
+    leg_l_mb = MeshBuilder(64, 32)
+    leg_l_mb.add_mc_box((2, 28, 2), (0, -14, 0), 56, 0, tex_size_px=(2, 28, 2))
+    leg_r_mb = MeshBuilder(64, 32)
+    leg_r_mb.add_mc_box((2, 28, 2), (0, -14, 0), 56, 0, tex_size_px=(2, 28, 2))
+
+    g = GlbBuilder("enderman")
+    img = g.add_image(cv.to_png_bytes())
+    em_img = g.add_image(em.to_png_bytes())
+    mat = g.add_material("enderman_mat", img, emissive_image_idx=em_img, emissive_factor=(1.8, 0.7, 2.0))
+
+    root = g.add_root(GlbNode("EndermanRoot"))
+    root.add_child(GlbNode("Torso", primitives=[(torso_mb, mat)]))
+    root.add_child(GlbNode("HeadPivot", translation_px=(0, 40, 0), primitives=[(head_mb, mat)]))
+    root.add_child(GlbNode("ArmLPivot", translation_px=(5, 38, 0), primitives=[(arm_l_mb, mat)]))
+    root.add_child(GlbNode("ArmRPivot", translation_px=(-5, 38, 0), primitives=[(arm_r_mb, mat)]))
+    root.add_child(GlbNode("LegLPivot", translation_px=(2, 28, 0), primitives=[(leg_l_mb, mat)]))
+    root.add_child(GlbNode("LegRPivot", translation_px=(-2, 28, 0), primitives=[(leg_r_mb, mat)]))
+    g.write(out_path)
+
+
+def build_slime(out_path: str):
+    """Articulated Minecraft Slime (~0.9m tall) with opaque inner core & translucent jelly shell."""
+    rng = RNG(1404)
+    cv = Canvas(64, 32)
+    core_c = [hex_rgba("#58b646"), hex_rgba("#64c450"), hex_rgba("#4ca23c")]
+    cr = paint_box_net(cv, 0, 16, 6, 6, 6, core_c, rng)
+    cfx, cfy, _, _ = cr["front"]
+    cv.rect(cfx + 1, cfy + 1, 2, 2, hex_rgba("#244c1c"))
+    cv.rect(cfx + 4, cfy + 1, 2, 2, hex_rgba("#244c1c"))
+    cv.rect(cfx + 2, cfy + 4, 2, 1, hex_rgba("#244c1c"))
+
+    shell_c = [hex_rgba("#76e05e", 170), hex_rgba("#88ee6e", 160), hex_rgba("#66cc52", 180)]
+    paint_box_net(cv, 0, 0, 8, 8, 8, shell_c, rng)
+
+    core_mb = MeshBuilder(64, 32)
+    core_mb.add_mc_box((9, 9, 9), (0, 6.5, 0), 0, 16, tex_size_px=(6, 6, 6))
+    shell_mb = MeshBuilder(64, 32)
+    shell_mb.add_mc_box((13, 13, 13), (0, 6.5, 0), 0, 0, tex_size_px=(8, 8, 8))
+
+    g = GlbBuilder("slime")
+    img = g.add_image(cv.to_png_bytes())
+    core_mat = g.add_material("slime_core", img, roughness=0.72)
+    shell_mat = g.add_material(
+        "slime_shell", None,
+        base_color_factor=(0.46, 0.90, 0.38, 0.56),
+        alpha_mode="BLEND",
+        roughness=0.25,
+    )
+
+    root = g.add_root(GlbNode("SlimeRoot"))
+    body = root.add_child(GlbNode("Body", primitives=[(core_mb, core_mat), (shell_mb, shell_mat)]))
+    body.add_child(GlbNode("HeadPivot", translation_px=(0, 8, 0)))
+    g.write(out_path)
+
+
+def build_fox(out_path: str):
+    """Articulated Minecraft Fox (~0.70m tall) with pointed ears, snout & fluffy white-tipped tail."""
+    rng = RNG(1505)
+    cv = Canvas(48, 32)
+    orange = [hex_rgba("#df7624"), hex_rgba("#ec842c"), hex_rgba("#cc661c")]
+    cream = [hex_rgba("#f0ebe2"), hex_rgba("#e2dad0")]
+    dark = [hex_rgba("#2b2420"), hex_rgba("#382f28")]
+
+    hr = paint_box_net(cv, 1, 5, 8, 6, 6, orange, rng)
+    hfx, hfy, _, _ = hr["front"]
+    cv.rect(hfx, hfy + 4, 8, 2, cream[0])
+    cv.set(hfx + 1, hfy + 3, hex_rgba("#181818"))
+    cv.set(hfx + 6, hfy + 3, hex_rgba("#181818"))
+    sr = paint_box_net(cv, 6, 18, 4, 2, 3, cream, rng)
+    sfx, sfy, _, _ = sr["front"]
+    cv.rect(sfx + 1, sfy, 2, 1, dark[0])
+    paint_box_net(cv, 8, 1, 2, 2, 1, dark, rng)
+    paint_box_net(cv, 24, 15, 6, 6, 11, orange, rng)
+    paint_box_net(cv, 4, 24, 2, 6, 2, dark, rng)
+    tr = paint_box_net(cv, 30, 0, 4, 9, 5, orange, rng)
+    for fn in ("front", "back", "left", "right"):
+        tx, ty, tw, th = tr[fn]
+        cv.noise_rect(tx, ty + th - 3, tw, 3, cream, rng)
+
+    body_mb = MeshBuilder(48, 32)
+    body_mb.add_mc_box((6, 6, 11), (0, 8, 0), 24, 15)
+    head_mb = MeshBuilder(48, 32)
+    head_mb.add_mc_box((8, 6, 6), (0, 0, 3), 1, 5)
+    head_mb.add_mc_box((4, 2, 3), (0, -2, 7.5), 6, 18)
+    head_mb.add_mc_box((2, 2, 1), (2.8, 3.8, 2.5), 8, 1)
+    head_mb.add_mc_box((2, 2, 1), (-2.8, 3.8, 2.5), 8, 1)
+    tail_mb = MeshBuilder(48, 32)
+    tail_mb.add_mc_box((4, 5, 9), (0, -0.5, -4.5), 30, 0, tex_size_px=(4, 9, 5))
+
+    def leg_mb():
+        m = MeshBuilder(48, 32)
+        m.add_mc_box((2, 5, 2), (0, -2.5, 0), 4, 24, tex_size_px=(2, 6, 2))
+        return m
+
+    g = GlbBuilder("fox")
+    img = g.add_image(cv.to_png_bytes())
+    mat = g.add_material("fox_mat", img)
+
+    root = g.add_root(GlbNode("FoxRoot"))
+    body = root.add_child(GlbNode("Body", primitives=[(body_mb, mat)]))
+    body.add_child(GlbNode("HeadPivot", translation_px=(0, 8, 5.5), primitives=[(head_mb, mat)]))
+    body.add_child(GlbNode("TailPivot", translation_px=(0, 8.5, -5.5), primitives=[(tail_mb, mat)]))
+    root.add_child(GlbNode("LegFLPivot", translation_px=(2, 5, 4), primitives=[(leg_mb(), mat)]))
+    root.add_child(GlbNode("LegFRPivot", translation_px=(-2, 5, 4), primitives=[(leg_mb(), mat)]))
+    root.add_child(GlbNode("LegBLPivot", translation_px=(2, 5, -3.5), primitives=[(leg_mb(), mat)]))
+    root.add_child(GlbNode("LegBRPivot", translation_px=(-2, 5, -3.5), primitives=[(leg_mb(), mat)]))
+    g.write(out_path)
+
+
+def build_iron_golem(out_path: str):
+    """Articulated Iron Golem (~2.75m tall) with vine accents & glowing crimson eyes."""
+    rng = RNG(1606)
+    cv = Canvas(128, 128)
+    em = Canvas(128, 128, fill=(0, 0, 0, 255))
+    iron = [hex_rgba("#d8d6d0"), hex_rgba("#c8c5be"), hex_rgba("#e4e2dc"), hex_rgba("#b4b0a8")]
+    iron_dark = [hex_rgba("#9c9890"), hex_rgba("#827e76")]
+    vine = [hex_rgba("#4e7c2e"), hex_rgba("#3e6424"), hex_rgba("#62963c")]
+
+    hr = paint_box_net(cv, 0, 0, 8, 10, 8, iron, rng)
+    hfx, hfy, _, _ = hr["front"]
+    cv.rect(hfx, hfy + 4, 8, 1, iron_dark[1])
+    cv.rect(hfx + 1, hfy + 5, 2, 1, hex_rgba("#c62424"))
+    cv.rect(hfx + 5, hfy + 5, 2, 1, hex_rgba("#c62424"))
+    em.rect(hfx + 1, hfy + 5, 2, 1, hex_rgba("#ff3824"))
+    em.rect(hfx + 5, hfy + 5, 2, 1, hex_rgba("#ff3824"))
+    paint_box_net(cv, 24, 0, 2, 4, 2, iron_dark, rng)
+
+    tr = paint_box_net(cv, 0, 40, 18, 12, 11, iron, rng)
+    tfx, tfy, _, _ = tr["front"]
+    cv.noise_rect(tfx + 2, tfy + 2, 5, 6, vine, rng)
+    cv.noise_rect(tfx + 12, tfy + 1, 4, 8, vine, rng)
+    paint_box_net(cv, 0, 70, 9, 5, 6, iron_dark, rng)
+    paint_box_net(cv, 60, 21, 4, 30, 6, iron, rng)
+    paint_box_net(cv, 37, 0, 6, 16, 5, iron, rng)
+
+    torso_mb = MeshBuilder(128, 128)
+    torso_mb.add_mc_box((18, 12, 11), (0, 27, 0), 0, 40)
+    torso_mb.add_mc_box((9, 5, 6), (0, 18.5, 0), 0, 70)
+    head_mb = MeshBuilder(128, 128)
+    head_mb.add_mc_box((8, 10, 8), (0, 5, 1.5), 0, 0)
+    head_mb.add_mc_box((2, 4, 2), (0, 1, 6.2), 24, 0)
+    arm_l_mb = MeshBuilder(128, 128)
+    arm_l_mb.add_mc_box((4, 30, 6), (0, -13, 0), 60, 21)
+    arm_r_mb = MeshBuilder(128, 128)
+    arm_r_mb.add_mc_box((4, 30, 6), (0, -13, 0), 60, 21)
+    leg_l_mb = MeshBuilder(128, 128)
+    leg_l_mb.add_mc_box((6, 16, 5), (0, -8, 0), 37, 0)
+    leg_r_mb = MeshBuilder(128, 128)
+    leg_r_mb.add_mc_box((6, 16, 5), (0, -8, 0), 37, 0)
+
+    g = GlbBuilder("iron_golem")
+    img = g.add_image(cv.to_png_bytes())
+    em_img = g.add_image(em.to_png_bytes())
+    mat = g.add_material("iron_golem_mat", img, emissive_image_idx=em_img, emissive_factor=(1.4, 0.4, 0.3), roughness=0.72)
+
+    root = g.add_root(GlbNode("IronGolemRoot"))
+    root.add_child(GlbNode("Torso", primitives=[(torso_mb, mat)]))
+    root.add_child(GlbNode("HeadPivot", translation_px=(0, 33, 0), primitives=[(head_mb, mat)]))
+    root.add_child(GlbNode("ArmLPivot", translation_px=(11, 31, 0), primitives=[(arm_l_mb, mat)]))
+    root.add_child(GlbNode("ArmRPivot", translation_px=(-11, 31, 0), primitives=[(arm_r_mb, mat)]))
+    root.add_child(GlbNode("LegLPivot", translation_px=(4.5, 16, 0), primitives=[(leg_l_mb, mat)]))
+    root.add_child(GlbNode("LegRPivot", translation_px=(-4.5, 16, 0), primitives=[(leg_r_mb, mat)]))
+    g.write(out_path)
+
+
 def main():
     os.makedirs(OUT_DIR, exist_ok=True)
     builders = {
@@ -1526,6 +1861,12 @@ def main():
         "creeper.glb": build_creeper,
         "spider.glb": build_spider,
         "player.glb": build_player,
+        "wolf.glb": build_wolf,
+        "villager.glb": build_villager,
+        "enderman.glb": build_enderman,
+        "slime.glb": build_slime,
+        "fox.glb": build_fox,
+        "iron_golem.glb": build_iron_golem,
     }
     for fname, fn in builders.items():
         path = os.path.join(OUT_DIR, fname)
