@@ -29,7 +29,7 @@
         ]
       },
       {
-        "source": "assets/audio/*.mp3",
+        "source": "assets/**/*.@(mp3|png|webp|jpg)",
         "headers": [
           {
             "key": "Cache-Control",

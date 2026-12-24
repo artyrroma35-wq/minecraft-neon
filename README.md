@@ -1,5 +1,7 @@
 # Minecraft Neon Edition v3.0 — Overworld Evolved
 
+![Minecraft Neon Edition v3.0 Key Art](assets/og-cover.jpg)
+
 Browser-based 3D voxel sandbox and survival game built with **Three.js (`0.170.0`)** and **Simplex Noise (`4.0.3`)** — zero build step, CDN ES modules, dual-cache PWA, desktop + Android touch controls, and real P2P multiplayer.
 
 **Live:** [Firebase Hosting](https://minecraft-neon-2026.web.app) · [GitHub Pages](https://artyrroma35-wq.github.io/minecraft-neon/) · [Repository](https://github.com/artyrroma35-wq/minecraft-neon)
@@ -24,6 +26,19 @@ Browser-based 3D voxel sandbox and survival game built with **Three.js (`0.170.0
 - **5 World Presets & Structures (`js/noise.js`, `js/world.js`):** `Default`, `Amplified`, `Neon Islands`, `Skyblock Island`, and `Superflat` — plus **Pale Garden** biome, underground **Amethyst Geodes**, and **Campsites** with Campfire, Lantern & loot Chests.
 - **Physics & Camera Feel (`js/physics.js`, `js/main.js`):** Half-height Slab collision + auto-step + double-stacking, Ice gliding, Cobweb MLG fall cancel, Hay Bale 80% cushion, Slime Block trampoline bounce, Soul Sand drag, Magma hot floor, directional underwater swimming, smooth crouch/landing spring/strafe roll/damage tilt/sway/equip dip, **Mace Smash**, **Spyglass zoom**, and **Ender Pearl** teleport.
 - **World Map, Tools & HUD (`js/worldmap.js`, `js/builder.js`, `js/ui.js`):** Interactive World Map (`M`) with zoom & Waypoints, top Compass bar, WAILA target pill, Command Palette (`K`), Shift-click inventory transfer, Pick Block (`MMB`/`X`), Builder tools (`/fill`, `/sphere`, `/pyramid`, `Ctrl+Z` 20-step undo), and dual-cache PWA (`sw.js`, `manifest.webmanifest`).
+
+## Visual Showcase & Mob Gallery
+
+| Feature Scene | Preview |
+| --- | --- |
+| Amethyst Geode & RGB Light | ![Amethyst Geode](assets/gallery/amethyst_geode.webp) |
+| Snell's Window & Water Optics | ![Underwater Optics](assets/gallery/underwater_optics.webp) |
+| Pale Garden Twilight | ![Pale Garden](assets/gallery/pale_garden.webp) |
+| Co-op P2P Multiplayer | ![Co-op Multiplayer](assets/gallery/multiplayer_coop.webp) |
+
+| Enderman | Iron Golem | Slime | Villager | Wolf & Fox |
+| :---: | :---: | :---: | :---: | :---: |
+| ![Enderman](assets/gallery/enderman.webp) | ![Iron Golem](assets/gallery/iron_golem.webp) | ![Slime](assets/gallery/slime.webp) | ![Villager](assets/gallery/villager.webp) | ![Wolf and Fox](assets/gallery/wolf_fox.webp) |
 
 ## Project Structure
 - `index.html`, `css/style.css`, `manifest.webmanifest`, `sw.js` — entry point, HUD, modals, responsive touch styling, dual-cache PWA

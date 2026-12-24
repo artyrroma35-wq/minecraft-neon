@@ -5,6 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
   <meta name="description" content="Minecraft Neon Edition v3.0 — 3D WebGL2 voxel sandbox with colored RGB lighting, water optics, Distant Horizons, 15 articulated GLB mobs, room acoustics, world map, and P2P multiplayer." />
   <meta name="theme-color" content="#0d1b2a" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Minecraft Neon Edition v3.0 — Overworld Evolved" />
+  <meta property="og:description" content="3D WebGL2 voxel sandbox with colored RGB lighting, water optics, Distant Horizons, 15 articulated GLB mobs, room acoustics, and P2P multiplayer." />
+  <meta property="og:image" content="https://minecraft-neon-2026.web.app/assets/og-cover.jpg" />
+  <meta property="og:url" content="https://minecraft-neon-2026.web.app/" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Minecraft Neon Edition v3.0" />
+  <meta name="twitter:image" content="https://minecraft-neon-2026.web.app/assets/og-cover.jpg" />
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png" />
   <link rel="manifest" href="manifest.webmanifest" />
   <title>Minecraft Neon Edition v3.0</title>
   <link rel="stylesheet" href="css/style.css" />
@@ -24,8 +34,8 @@
   <!-- Title Screen -->
   <div id="title-screen">
     <div class="logo-wrap">
-      <h1 class="mc-logo">MINECRAFT</h1>
-      <div class="mc-edition">NEON EDITION v3.0</div>
+      <h1 class="sr-only">Minecraft Neon Edition v3.0</h1>
+      <img class="mc-logo-img" src="assets/logo.webp" alt="Minecraft Neon Edition v3.0" width="920" height="310" decoding="async" />
       <div class="splash-text">Overworld Evolved • RGB Light • 15 GLB Mobs • Audio 2.0!</div>
     </div>
     <div class="title-menu">
@@ -33,7 +43,10 @@
       <button id="btn-play-creative" class="mc-btn cyan">Quick Play Creative</button>
       <button id="btn-mp-open" class="mc-btn neon-btn">Multiplayer Online</button>
       <button id="btn-worlds-open" class="mc-btn">Singleplayer Worlds</button>
-      <button id="btn-title-settings" class="mc-btn">Controls &amp; Settings</button>
+      <div class="title-row">
+        <button id="btn-gallery-open" class="mc-btn sm">Art Gallery</button>
+        <button id="btn-title-settings" class="mc-btn sm">Settings</button>
+      </div>
     </div>
     <div class="controls-hint">
       Desktop: WASD Move • Mouse Look • LMB Mine • RMB Place/Use • X/MMB Pick • E Inv • M Map • K Palette • Ctrl+Z Undo • F3 Debug<br />
@@ -428,6 +441,36 @@
       <input id="palette-search" class="mc-input" type="text" placeholder="Search actions, mobs, presets, tools..." autocomplete="off" />
       <div id="palette-list" class="palette-list"></div>
     </div>
+  </div>
+
+  <!-- Art Gallery Modal -->
+  <div id="gallery-modal" class="modal-backdrop hidden">
+    <div class="mc-panel gallery-panel">
+      <div class="panel-head">
+        <h2>Art Gallery &amp; World Showcase</h2>
+        <button class="mc-btn sm" data-close-modal>Back</button>
+      </div>
+      <div class="gallery-grid">
+        <figure class="gallery-card wide"><img src="assets/og-cover.jpg" alt="Overworld Key Art" loading="lazy" /><figcaption>Overworld Evolved — Key Art</figcaption></figure>
+        <figure class="gallery-card wide"><img src="assets/gallery/amethyst_geode.webp" alt="Amethyst Geode Cavern" loading="lazy" /><figcaption>Amethyst Geode &amp; RGB Light</figcaption></figure>
+        <figure class="gallery-card wide"><img src="assets/gallery/underwater_optics.webp" alt="Underwater Optics" loading="lazy" /><figcaption>Snell's Window &amp; Sea Lanterns</figcaption></figure>
+        <figure class="gallery-card wide"><img src="assets/gallery/pale_garden.webp" alt="Pale Garden Biome" loading="lazy" /><figcaption>Pale Garden Twilight</figcaption></figure>
+        <figure class="gallery-card wide"><img src="assets/gallery/multiplayer_coop.webp" alt="Co-op Multiplayer" loading="lazy" /><figcaption>Co-op P2P Multiplayer</figcaption></figure>
+        <figure class="gallery-card"><img src="assets/gallery/enderman.webp" alt="Enderman" loading="lazy" /><figcaption>Enderman</figcaption></figure>
+        <figure class="gallery-card"><img src="assets/gallery/iron_golem.webp" alt="Iron Golem" loading="lazy" /><figcaption>Iron Golem</figcaption></figure>
+        <figure class="gallery-card"><img src="assets/gallery/slime.webp" alt="Slime" loading="lazy" /><figcaption>Slime</figcaption></figure>
+        <figure class="gallery-card"><img src="assets/gallery/villager.webp" alt="Villager" loading="lazy" /><figcaption>Villager Trader</figcaption></figure>
+        <figure class="gallery-card"><img src="assets/gallery/wolf_fox.webp" alt="Wolf and Fox" loading="lazy" /><figcaption>Wolf &amp; Fox</figcaption></figure>
+        <figure class="gallery-card"><img src="assets/icons/icon-512.png" alt="Neon Cube Icon" loading="lazy" /><figcaption>App Icon — Neon Cube</figcaption></figure>
+        <figure class="gallery-card"><img src="assets/icons/icon-mace-192.png" alt="Heavy Mace Icon" loading="lazy" /><figcaption>Alt Icon — Heavy Mace</figcaption></figure>
+      </div>
+    </div>
+  </div>
+
+  <!-- Gallery Lightbox -->
+  <div id="gallery-lightbox" class="modal-backdrop hidden">
+    <img id="gallery-lightbox-img" alt="" />
+    <div id="gallery-lightbox-cap"></div>
   </div>
 
   <!-- Death Screen -->

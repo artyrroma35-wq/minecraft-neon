@@ -1770,7 +1770,7 @@ function renderItemPixels16(id) {
   return grid;
 }
 
-export function createTextureAtlas() {
+export function createTextureAtlas(onAssetsUpdated = null) {
   const albedoData = new Uint8ClampedArray(ATLAS_PX * ATLAS_PX * 4);
   const heightData = new Float32Array(ATLAS_PX * ATLAS_PX);
   const roughData = new Uint8ClampedArray(ATLAS_PX * ATLAS_PX);
@@ -1932,7 +1932,11 @@ export function createTextureAtlas() {
     ictx.restore();
   }
 
+  const externalItemIcons = new Map(); // id -> relative URL
+  const externalItemGrids = new Map(); // id -> 16x16 hex grid for 3D held mesh
+
   function getItemGrid(id) {
+    if (externalItemGrids.has(id)) return externalItemGrids.get(id);
     if (itemGridCache.has(id)) return itemGridCache.get(id);
     const g = renderItemPixels16(id);
     itemGridCache.set(id, g);
@@ -1941,6 +1945,7 @@ export function createTextureAtlas() {
 
   function getItemIcon(id) {
     if (!id) return '';
+    if (externalItemIcons.has(id)) return externalItemIcons.get(id);
     if (iconCache.has(id)) return iconCache.get(id);
 
     const ic = document.createElement('canvas');
@@ -2070,6 +2075,149 @@ export function createTextureAtlas() {
     ];
     cubeMatCache.set(id, mats);
     return mats;
+  }
+
+  // Load upgraded PNG block textures & item icons asynchronously (procedural stays synchronous fallback)
+  if (typeof Image !== 'undefined' && typeof document !== 'undefined') {
+    let notifyTimer = null;
+    const scheduleNotify = () => {
+      if (!onAssetsUpdated || notifyTimer) return;
+      notifyTimer = setTimeout(() => {
+        notifyTimer = null;
+        onAssetsUpdated();
+      }, 60);
+    };
+
+    const blockOverrides = [
+      { name: 'stone', rough: 214, emMode: 'none' },
+      { name: 'iron_ore', rough: 204, emMode: 'none' },
+      { name: 'sandstone_side', rough: 222, emMode: 'none' },
+      { name: 'grass_top', rough: 226, emMode: 'none' },
+      { name: 'amethyst_block', rough: 128, emMode: 'crystal' },
+      { name: 'sea_lantern', rough: 112, emMode: 'lantern' },
+    ];
+    const mainCtx = canvas.getContext('2d');
+    const normCtx = normalCanvas.getContext('2d');
+    const pbrCtx = pbrCanvas.getContext('2d');
+    const tmpBlockCanvas = document.createElement('canvas');
+    tmpBlockCanvas.width = TILE_SIZE;
+    tmpBlockCanvas.height = TILE_SIZE;
+    const tbCtx = tmpBlockCanvas.getContext('2d', { willReadFrequently: true });
+
+    for (const ov of blockOverrides) {
+      const pos = tileMap.get(ov.name);
+      if (!pos) continue;
+      const img = new Image();
+      img.decoding = 'async';
+      img.onload = () => {
+        const ox = pos.col * TILE_SIZE;
+        const oy = pos.row * TILE_SIZE;
+        tbCtx.clearRect(0, 0, TILE_SIZE, TILE_SIZE);
+        tbCtx.imageSmoothingEnabled = false;
+        tbCtx.drawImage(img, 0, 0, TILE_SIZE, TILE_SIZE);
+        const px = tbCtx.getImageData(0, 0, TILE_SIZE, TILE_SIZE).data;
+
+        // Write albedo directly onto atlas canvas & update height/PBR surface
+        mainCtx.putImageData(new ImageData(px, TILE_SIZE, TILE_SIZE), ox, oy);
+        const nImg = normCtx.createImageData(TILE_SIZE, TILE_SIZE);
+        const pImg = pbrCtx.createImageData(TILE_SIZE, TILE_SIZE);
+        for (let y = 0; y < TILE_SIZE; y++) {
+          for (let x = 0; x < TILE_SIZE; x++) {
+            const p4 = (y * TILE_SIZE + x) * 4;
+            const lum = (0.299 * px[p4] + 0.587 * px[p4 + 1] + 0.114 * px[p4 + 2]) / 255;
+            const i = (oy + y) * ATLAS_PX + (ox + x);
+            surface.albedo[i * 4] = px[p4];
+            surface.albedo[i * 4 + 1] = px[p4 + 1];
+            surface.albedo[i * 4 + 2] = px[p4 + 2];
+            surface.albedo[i * 4 + 3] = px[p4 + 3];
+            surface.height[i] = 0.35 + lum * 0.42;
+            let em = 0;
+            if (ov.emMode === 'lantern') {
+              const cyan = (px[p4 + 1] + px[p4 + 2]) * 0.5 - px[p4] * 0.25;
+              em = cyan > 150 ? 255 : cyan > 110 ? 110 : 0;
+            } else if (ov.emMode === 'crystal') {
+              em = lum > 0.72 ? 64 : lum > 0.55 ? 24 : 0;
+            }
+            surface.rough[i] = ov.rough;
+            surface.emissive[i] = em;
+            pImg.data[p4] = ov.rough;
+            pImg.data[p4 + 1] = em;
+            pImg.data[p4 + 2] = surface.special[i];
+            pImg.data[p4 + 3] = surface.ao[i];
+          }
+        }
+        const hAt = (lx, ly) => {
+          const wx = ((lx % 16) + 16) % 16;
+          const wy = ((ly % 16) + 16) % 16;
+          return surface.height[(oy + wy) * ATLAS_PX + (ox + wx)];
+        };
+        const strength = ov.name === 'stone' || ov.name === 'grass_top' ? 1.5 : 2.3;
+        for (let y = 0; y < TILE_SIZE; y++) {
+          for (let x = 0; x < TILE_SIZE; x++) {
+            const dx = (hAt(x + 1, y - 1) + 2 * hAt(x + 1, y) + hAt(x + 1, y + 1)) -
+                       (hAt(x - 1, y - 1) + 2 * hAt(x - 1, y) + hAt(x - 1, y + 1));
+            const dy = (hAt(x - 1, y + 1) + 2 * hAt(x, y + 1) + hAt(x + 1, y + 1)) -
+                       (hAt(x - 1, y - 1) + 2 * hAt(x, y - 1) + hAt(x + 1, y - 1));
+            let nx = -dx * strength, ny = dy * strength, nz = 1.0;
+            const l = Math.hypot(nx, ny, nz) || 1;
+            const p4 = (y * TILE_SIZE + x) * 4;
+            nImg.data[p4] = clamp255((nx / l * 0.5 + 0.5) * 255);
+            nImg.data[p4 + 1] = clamp255((ny / l * 0.5 + 0.5) * 255);
+            nImg.data[p4 + 2] = clamp255((nz / l * 0.5 + 0.5) * 255);
+            nImg.data[p4 + 3] = 255;
+          }
+        }
+        normCtx.putImageData(nImg, ox, oy);
+        pbrCtx.putImageData(pImg, ox, oy);
+        texture.needsUpdate = true;
+        normalTexture.needsUpdate = true;
+        pbrTexture.needsUpdate = true;
+        iconCache.clear();
+        cubeMatCache.clear();
+        scheduleNotify();
+      };
+      img.src = `./assets/textures/blocks/${ov.name}.png`;
+    }
+
+    const itemOverrides = [
+      [ITEM.MACE, 'mace'],
+      [ITEM.SPYGLASS, 'spyglass'],
+      [ITEM.GOLDEN_APPLE, 'golden_apple'],
+      [ITEM.ENDER_PEARL, 'ender_pearl'],
+      [ITEM.SLIME_BALL, 'slime_ball'],
+      [ITEM.DIAMOND_PICKAXE, 'diamond_pickaxe'],
+    ];
+    const tmpItemCanvas = document.createElement('canvas');
+    tmpItemCanvas.width = 16;
+    tmpItemCanvas.height = 16;
+    const tiCtx = tmpItemCanvas.getContext('2d', { willReadFrequently: true });
+    const toHex = (r, g, b) => `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
+
+    for (const [id, file] of itemOverrides) {
+      const url = `./assets/textures/items/${file}.png`;
+      const img = new Image();
+      img.decoding = 'async';
+      img.onload = () => {
+        externalItemIcons.set(id, url);
+        tiCtx.clearRect(0, 0, 16, 16);
+        tiCtx.imageSmoothingEnabled = false;
+        tiCtx.drawImage(img, 0, 0, 16, 16);
+        const px = tiCtx.getImageData(0, 0, 16, 16).data;
+        const grid = [];
+        for (let y = 0; y < 16; y++) {
+          const row = [];
+          for (let x = 0; x < 16; x++) {
+            const p4 = (y * 16 + x) * 4;
+            row.push(px[p4 + 3] >= 128 ? toHex(px[p4], px[p4 + 1], px[p4 + 2]) : null);
+          }
+          grid.push(row);
+        }
+        externalItemGrids.set(id, grid);
+        iconCache.delete(id);
+        scheduleNotify();
+      };
+      img.src = url;
+    }
   }
 
   return {

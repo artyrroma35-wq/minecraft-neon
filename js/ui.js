@@ -63,6 +63,10 @@ export class UIManager {
       paletteModal: document.getElementById('palette-modal'),
       paletteSearch: document.getElementById('palette-search'),
       paletteList: document.getElementById('palette-list'),
+      galleryModal: document.getElementById('gallery-modal'),
+      galleryLightbox: document.getElementById('gallery-lightbox'),
+      galleryLightboxImg: document.getElementById('gallery-lightbox-img'),
+      galleryLightboxCap: document.getElementById('gallery-lightbox-cap'),
       debugOverlay: document.getElementById('debug-overlay'),
       chatLog: document.getElementById('chat-log'),
       chatInputWrap: document.getElementById('chat-input-wrap'),
@@ -190,6 +194,25 @@ export class UIManager {
       this.app.sound.unlock();
       this.app.sound.playClick();
       this.openModal('settings');
+    });
+    document.getElementById('btn-gallery-open')?.addEventListener('click', () => {
+      this.app.sound.unlock();
+      this.app.sound.playClick();
+      this.openModal('gallery');
+    });
+    this.els.galleryModal?.querySelectorAll('.gallery-card').forEach((card) => {
+      card.addEventListener('click', () => {
+        const img = card.querySelector('img');
+        const cap = card.querySelector('figcaption');
+        if (!img || !this.els.galleryLightbox) return;
+        this.els.galleryLightboxImg.src = img.src;
+        this.els.galleryLightboxImg.alt = img.alt;
+        this.els.galleryLightboxCap.textContent = cap?.textContent || '';
+        this.els.galleryLightbox.classList.remove('hidden');
+      });
+    });
+    this.els.galleryLightbox?.addEventListener('click', () => {
+      this.els.galleryLightbox.classList.add('hidden');
     });
 
     // Worlds modal
@@ -477,6 +500,9 @@ export class UIManager {
         this.els.tradeModal.classList.remove('hidden');
         this.renderTradeModal();
         break;
+      case 'gallery':
+        this.els.galleryModal?.classList.remove('hidden');
+        break;
       case 'palette':
         this.els.paletteModal.classList.remove('hidden');
         if (this.els.paletteSearch) {
@@ -501,6 +527,14 @@ export class UIManager {
     this.els.mapModal?.classList.add('hidden');
     this.els.tradeModal?.classList.add('hidden');
     this.els.paletteModal?.classList.add('hidden');
+    this.els.galleryModal?.classList.add('hidden');
+    this.els.galleryLightbox?.classList.add('hidden');
+  }
+
+  invalidateIcons() {
+    this.lastHotbarHash = '';
+    if (this.activeModal === 'inventory') this.renderInventoryModal();
+    else this.renderCreativeCatalog();
   }
 
   closeAllModals(resumeGame = true) {

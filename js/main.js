@@ -73,7 +73,12 @@ class MinecraftNeonApp {
     this.swingTime = 0;
 
     // Texture Atlas & PBR Materials (albedo + normal + roughness/emissive/SSS/AO)
-    this.atlas = createTextureAtlas();
+    this.atlas = createTextureAtlas(() => {
+      this.handItemId = -1;
+      if (this.ui) {
+        this.ui.invalidateIcons();
+      }
+    });
     this.chunkMats = createChunkMaterials(this.atlas.texture, this.atlas.normalTexture, this.atlas.pbrTexture);
     this.chunkMeshes = new Map(); // key -> { opaqueMesh, transparentMesh }
 
