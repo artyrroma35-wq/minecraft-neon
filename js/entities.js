@@ -158,8 +158,10 @@ export class MobManager {
     this.world = world;
     this.callbacks = callbacks; // { onDrop, onPlayerDamage, onExplode, onSound, onXP }
     this.mobs = [];
+    this.nextMobId = 1;
     this.spawnTimer = 1.5;
     this.maxMobs = 22;
+    this.remoteMode = false;
     this.light = new THREE.AmbientLight(0xffffff, 0.9);
     scene.add(this.light);
     this.dirLight = new THREE.DirectionalLight(0xfff8e8, 0.55);
@@ -172,17 +174,22 @@ export class MobManager {
     this.dirLight.intensity = Math.max(0.08, skyIntensity * 0.55);
   }
 
-  spawnMob(type, x, y, z) {
+  spawnMob(type, x, y, z, fixedId = null) {
     const spec = MOB_SPECS[type];
     if (!spec) return null;
     const { group, limbs, allMats } = buildMobModel(type);
     group.position.set(x, y, z);
     this.scene.add(group);
+    const id = fixedId != null ? fixedId : this.nextMobId++;
+    if (fixedId != null && fixedId >= this.nextMobId) this.nextMobId = fixedId + 1;
     const mob = {
+      id,
       type, spec, group, limbs, allMats,
       pos: new THREE.Vector3(x, y, z),
+      targetPos: new THREE.Vector3(x, y, z),
       vel: new THREE.Vector3(),
       yaw: Math.random() * Math.PI * 2,
+      targetYaw: 0,
       hp: spec.hp,
       hitFlash: 0,
       fleeTimer: 0,
@@ -195,6 +202,81 @@ export class MobManager {
     };
     this.mobs.push(mob);
     return mob;
+  }
+
+  getMobById(id) {
+    return this.mobs.find((m) => m.id === id) || null;
+  }
+
+  exportSnapshot() {
+    return this.mobs.map((m) => ({
+      i: m.id,
+      t: m.type,
+      x: Math.round(m.pos.x * 100) / 100,
+      y: Math.round(m.pos.y * 100) / 100,
+      z: Math.round(m.pos.z * 100) / 100,
+      yaw: Math.round(m.yaw * 100) / 100,
+      hp: Math.round(m.hp),
+      f: Math.round(m.fuseTimer * 100) / 100,
+      h: m.hitFlash > 0 ? 1 : 0,
+    }));
+  }
+
+  applyRemoteSnapshot(list) {
+    if (!Array.isArray(list)) return;
+    const alive = new Set();
+    for (const s of list) {
+      alive.add(s.i);
+      let m = this.getMobById(s.i);
+      if (!m) {
+        m = this.spawnMob(s.t, s.x, s.y, s.z, s.i);
+        if (!m) continue;
+        m.yaw = s.yaw;
+      }
+      m.targetPos.set(s.x, s.y, s.z);
+      m.targetYaw = s.yaw;
+      m.hp = s.hp;
+      m.fuseTimer = s.f || 0;
+      if (s.h) m.hitFlash = 0.22;
+    }
+    for (let i = this.mobs.length - 1; i >= 0; i--) {
+      if (!alive.has(this.mobs[i].id)) this._removeMob(this.mobs[i]);
+    }
+  }
+
+  updateRemote(dt) {
+    const a = Math.min(1, dt * 12);
+    for (const m of this.mobs) {
+      const px = m.pos.x;
+      const pz = m.pos.z;
+      m.pos.lerp(m.targetPos, a);
+      let diff = ((m.targetYaw - m.yaw + Math.PI) % (Math.PI * 2)) - Math.PI;
+      if (diff < -Math.PI) diff += Math.PI * 2;
+      m.yaw += diff * a;
+      m.group.position.copy(m.pos);
+      m.group.rotation.y = m.yaw;
+      const spd = Math.hypot(m.pos.x - px, m.pos.z - pz) / Math.max(0.001, dt);
+      if (spd > 0.2) {
+        m.walkPhase += dt * Math.min(10, spd * 3.8);
+        m.limbs.forEach((limb, idx) => {
+          limb.rotation.x = Math.sin(m.walkPhase + (idx % 2) * Math.PI) * 0.55;
+        });
+      }
+      if (m.spec.isCreeper && m.fuseTimer > 0.1) {
+        const pulse = 1 + Math.sin(m.fuseTimer * 28) * 0.14;
+        m.group.scale.set(pulse, 1 + m.fuseTimer * 0.16, pulse);
+      } else {
+        m.group.scale.set(1, 1, 1);
+      }
+      if (m.hitFlash > 0) {
+        m.hitFlash = Math.max(0, m.hitFlash - dt);
+        m.allMats.forEach((mat) => mat.emissive.setHex(0x881111));
+      } else if (m.spec.isCreeper && m.fuseTimer > 0.1 && Math.floor(m.fuseTimer * 12) % 2 === 0) {
+        m.allMats.forEach((mat) => mat.emissive.setHex(0xdddddd));
+      } else {
+        m.allMats.forEach((mat) => mat.emissive.setHex(0x000000));
+      }
+    }
   }
 
   raycastHitMob(origin, dir, maxDist = 4.2) {
@@ -252,6 +334,10 @@ export class MobManager {
   }
 
   update(dt, player, isNight) {
+    if (this.remoteMode) {
+      this.updateRemote(dt);
+      return;
+    }
     // 1. Periodic spawning
     this.spawnTimer -= dt;
     if (this.spawnTimer <= 0 && this.mobs.length < this.maxMobs) {
@@ -433,6 +519,10 @@ export class DropManager {
     this.world = world;
     this.getItemIcon = getItemIcon;
     this.drops = [];
+    this.nextDropId = 1;
+    this.onDropSpawn = null;
+    this.onDropRemove = null;
+    this.remoteMode = false;
     this.sharedGeom = new THREE.BoxGeometry(0.28, 0.28, 0.28);
     this.matCache = new Map();
     this.texLoader = new THREE.TextureLoader();
@@ -449,21 +539,43 @@ export class DropManager {
     return mat;
   }
 
-  spawn(id, count, x, y, z) {
-    if (!id || count <= 0) return;
+  spawn(id, count, x, y, z, fixedId = null, emitNet = true) {
+    if (!id || count <= 0) return null;
     const mesh = new THREE.Mesh(this.sharedGeom, this._getMaterial(id));
     mesh.position.set(x, y, z);
     this.scene.add(mesh);
-    this.drops.push({
-      id, count, mesh,
+    const dropId = fixedId != null ? fixedId : this.nextDropId++;
+    if (fixedId != null && fixedId >= this.nextDropId) this.nextDropId = fixedId + 1;
+    const d = {
+      dropId, id, count, mesh,
       pos: new THREE.Vector3(x, y, z),
       vel: new THREE.Vector3((Math.random() - 0.5) * 2.8, 3.2 + Math.random() * 1.4, (Math.random() - 0.5) * 2.8),
       age: 0,
       pickupDelay: 0.35,
-    });
+      requested: false,
+    };
+    this.drops.push(d);
+    if (emitNet && this.onDropSpawn) this.onDropSpawn(d);
+    return d;
   }
 
-  update(dt, player, onPickup) {
+  takeById(dropId) {
+    const idx = this.drops.findIndex((d) => d.dropId === dropId);
+    if (idx === -1) return null;
+    const [d] = this.drops.splice(idx, 1);
+    this.scene.remove(d.mesh);
+    if (this.onDropRemove) this.onDropRemove(d.dropId);
+    return { id: d.id, count: d.count };
+  }
+
+  removeById(dropId) {
+    const idx = this.drops.findIndex((d) => d.dropId === dropId);
+    if (idx === -1) return;
+    const [d] = this.drops.splice(idx, 1);
+    this.scene.remove(d.mesh);
+  }
+
+  update(dt, player, onPickup, onRemoteRequest = null) {
     for (let i = this.drops.length - 1; i >= 0; i--) {
       const d = this.drops[i];
       d.age += dt;
@@ -471,6 +583,7 @@ export class DropManager {
       if (d.age > 120) {
         this.scene.remove(d.mesh);
         this.drops.splice(i, 1);
+        if (this.onDropRemove) this.onDropRemove(d.dropId);
         continue;
       }
 
@@ -492,11 +605,17 @@ export class DropManager {
       const dz = player.pos.z - d.pos.z;
       const dist = Math.hypot(dx, dy, dz);
       if (d.pickupDelay <= 0 && dist < 2.2) {
-        if (dist < 0.75) {
+        if (this.remoteMode) {
+          if (dist < 0.95 && !d.requested && onRemoteRequest) {
+            d.requested = true;
+            onRemoteRequest(d.dropId);
+          }
+        } else if (dist < 0.75) {
           const leftover = onPickup(d.id, d.count);
           if (leftover <= 0) {
             this.scene.remove(d.mesh);
             this.drops.splice(i, 1);
+            if (this.onDropRemove) this.onDropRemove(d.dropId);
             continue;
           }
           d.count = leftover;

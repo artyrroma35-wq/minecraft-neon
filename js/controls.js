@@ -35,6 +35,11 @@ export class GameControls {
         this.cb.onKeyAction?.('debug');
         return;
       }
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        this.cb.onTabList?.(true);
+        return;
+      }
       if (e.key === 'Escape') {
         this.cb.onKeyAction?.('escape');
         return;
@@ -82,6 +87,7 @@ export class GameControls {
     });
 
     window.addEventListener('keyup', (e) => {
+      if (e.key === 'Tab') this.cb.onTabList?.(false);
       this.keys.delete(e.code);
     });
 

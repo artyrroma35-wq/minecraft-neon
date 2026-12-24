@@ -1,0 +1,122 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "mp": {
+      "public": {
+        ".read": true,
+        ".indexOn": ["updatedAt"],
+        "$code": {
+          ".validate": "$code.matches(/^[A-Z0-9]{6}$/)",
+          ".write": "!newData.exists() || (newData.hasChildren(['code', 'name', 'hostId', 'hostName', 'players', 'maxPlayers', 'mode', 'worldType', 'updatedAt']))",
+          "code": { ".validate": "newData.isString() && newData.val() === $code" },
+          "name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 32" },
+          "hostId": { ".validate": "newData.isString() && newData.val().length >= 4 && newData.val().length <= 24" },
+          "hostName": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 24" },
+          "players": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 12" },
+          "maxPlayers": { ".validate": "newData.isNumber() && newData.val() >= 2 && newData.val() <= 12" },
+          "mode": { ".validate": "newData.isString() && (newData.val() === 'survival' || newData.val() === 'creative')" },
+          "worldType": { ".validate": "newData.isString() && (newData.val() === 'default' || newData.val() === 'superflat')" },
+          "hasPassword": { ".validate": "newData.isBoolean()" },
+          "pvp": { ".validate": "newData.isBoolean()" },
+          "version": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 999" },
+          "updatedAt": { ".validate": "newData.isNumber()" },
+          "$other": { ".validate": false }
+        }
+      },
+      "rooms": {
+        ".read": false,
+        "$code": {
+          ".validate": "$code.matches(/^[A-Z0-9]{6}$/)",
+          "meta": {
+            ".read": true,
+            ".write": "!newData.exists() || newData.hasChildren(['hostId', 'name', 'maxPlayers', 'version', 'updatedAt'])",
+            "hostId": { ".validate": "newData.isString() && newData.val().length >= 4 && newData.val().length <= 24" },
+            "name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 32" },
+            "hostName": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 24" },
+            "mode": { ".validate": "newData.isString() && (newData.val() === 'survival' || newData.val() === 'creative')" },
+            "worldType": { ".validate": "newData.isString() && (newData.val() === 'default' || newData.val() === 'superflat')" },
+            "seed": { ".validate": "newData.isNumber() || (newData.isString() && newData.val().length <= 40)" },
+            "maxPlayers": { ".validate": "newData.isNumber() && newData.val() >= 2 && newData.val() <= 12" },
+            "hasPassword": { ".validate": "newData.isBoolean()" },
+            "passHash": { ".validate": "newData.isString() && newData.val().length <= 80" },
+            "pvp": { ".validate": "newData.isBoolean()" },
+            "isPublic": { ".validate": "newData.isBoolean()" },
+            "version": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 999" },
+            "createdAt": { ".validate": "newData.isNumber()" },
+            "updatedAt": { ".validate": "newData.isNumber()" },
+            "$other": { ".validate": false }
+          },
+          "members": {
+            ".read": true,
+            ".write": "!newData.exists()",
+            "$peerId": {
+              ".validate": "$peerId.matches(/^[a-zA-Z0-9_]{4,24}$/)",
+              ".write": true,
+              "id": { ".validate": "newData.isString() && newData.val() === $peerId" },
+              "name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 24" },
+              "skin": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 20" },
+              "isHost": { ".validate": "newData.isBoolean()" },
+              "joinedAt": { ".validate": "newData.isNumber()" },
+              "$other": { ".validate": false }
+            }
+          },
+          "sig": {
+            ".write": "!newData.exists()",
+            "$toId": {
+              ".read": true,
+              ".write": "!newData.exists()",
+              "$fromId": {
+                "$msgId": {
+                  ".write": true,
+                  "type": { ".validate": "newData.isString() && (newData.val() === 'offer' || newData.val() === 'answer' || newData.val() === 'ice')" },
+                  "payload": { ".validate": "newData.isString() && newData.val().length <= 16384" },
+                  "ts": { ".validate": "newData.isNumber()" },
+                  "$other": { ".validate": false }
+                }
+              }
+            }
+          },
+          "relay": {
+            ".write": "!newData.exists()",
+            "$toId": {
+              ".read": true,
+              ".write": "!newData.exists()",
+              "$msgId": {
+                ".write": true,
+                "from": { ".validate": "newData.isString() && newData.val().length >= 4 && newData.val().length <= 24" },
+                "p": { ".validate": "newData.isString() && newData.val().length <= 49152" },
+                "ts": { ".validate": "newData.isNumber()" },
+                "$other": { ".validate": false }
+              }
+            }
+          },
+          "state": {
+            ".read": true,
+            ".write": "!newData.exists()",
+            "$peerId": {
+              ".validate": "$peerId.matches(/^[a-zA-Z0-9_]{4,24}$/)",
+              ".write": true,
+              "t": { ".validate": "newData.isString() && newData.val() === 'mv'" },
+              "x": { ".validate": "newData.isNumber() && newData.val() >= -1000000 && newData.val() <= 1000000" },
+              "y": { ".validate": "newData.isNumber() && newData.val() >= -64 && newData.val() <= 512" },
+              "z": { ".validate": "newData.isNumber() && newData.val() >= -1000000 && newData.val() <= 1000000" },
+              "yaw": { ".validate": "newData.isNumber()" },
+              "pitch": { ".validate": "newData.isNumber()" },
+              "sn": { ".validate": "newData.isNumber()" },
+              "sp": { ".validate": "newData.isNumber()" },
+              "fl": { ".validate": "newData.isNumber()" },
+              "hd": { ".validate": "newData.isNumber()" },
+              "ar": { ".validate": "newData.isNumber()" },
+              "hp": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 20" },
+              "sw": { ".validate": "newData.isNumber()" },
+              "ts": { ".validate": "newData.isNumber()" },
+              "$other": { ".validate": false }
+            }
+          },
+          "$other": { ".validate": false }
+        }
+      }
+    }
+  }
+}

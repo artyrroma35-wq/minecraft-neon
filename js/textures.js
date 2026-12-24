@@ -816,5 +816,51 @@ export function createTextureAtlas() {
     return url;
   }
 
-  return { canvas, texture, tileMap, tileUV, crackTextures, getItemIcon };
+  const cubeMatCache = new Map();
+  function _makeFaceMat(tileName, tint = null, shade = 1.0, transparent = false) {
+    const c = document.createElement('canvas');
+    c.width = 16;
+    c.height = 16;
+    const fctx = c.getContext('2d');
+    fctx.imageSmoothingEnabled = false;
+    drawMiniTile(fctx, tileName, 0, 0, 16, 16, tint);
+    if (shade < 0.999) {
+      fctx.globalCompositeOperation = 'source-atop';
+      fctx.fillStyle = `rgba(0,0,0,${(1 - shade).toFixed(2)})`;
+      fctx.fillRect(0, 0, 16, 16);
+      fctx.globalCompositeOperation = 'source-over';
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.magFilter = THREE.NearestFilter;
+    tex.minFilter = THREE.NearestFilter;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return new THREE.MeshBasicMaterial({ map: tex, transparent, side: transparent ? THREE.DoubleSide : THREE.FrontSide });
+  }
+
+  function getBlockCubeMaterials(id) {
+    if (!isBlock(id)) return null;
+    if (cubeMatCache.has(id)) return cubeMatCache.get(id);
+    const def = BLOCK_DEFS[id];
+    const t = def.textures || {};
+    const topName = t.top || t.all;
+    const botName = t.bottom || t.all;
+    const frontName = t.front || t.side || t.all;
+    const sideName = t.side || t.all;
+    const topTint = def.biomeTint === 'grass' ? '#8cc956' : def.biomeTint === 'foliage' ? '#6db83a' : def.biomeTint === 'water' ? '#3d82ea' : null;
+    const sideTint = def.biomeTint === 'foliage' ? '#62a434' : def.biomeTint === 'water' ? '#3d82ea' : null;
+    const trans = Boolean(def.transparent);
+    // BoxGeometry face order: +X, -X, +Y, -Y, +Z, -Z
+    const mats = [
+      _makeFaceMat(sideName, sideTint, 0.86, trans),
+      _makeFaceMat(sideName, sideTint, 0.82, trans),
+      _makeFaceMat(topName, topTint, 1.0, trans),
+      _makeFaceMat(botName, sideTint, 0.68, trans),
+      _makeFaceMat(frontName, sideTint, 0.94, trans),
+      _makeFaceMat(sideName, sideTint, 0.80, trans),
+    ];
+    cubeMatCache.set(id, mats);
+    return mats;
+  }
+
+  return { canvas, texture, tileMap, tileUV, crackTextures, getItemIcon, getBlockCubeMaterials };
 }

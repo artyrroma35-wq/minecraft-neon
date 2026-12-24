@@ -22,16 +22,17 @@
     <div class="logo-wrap">
       <h1 class="mc-logo">MINECRAFT</h1>
       <div class="mc-edition">NEON EDITION</div>
-      <div class="splash-text">100% Voxel WebGL2 + Survival &amp; Crafting!</div>
+      <div class="splash-text">WebGL2 + Real P2P Multiplayer &amp; Survival!</div>
     </div>
     <div class="title-menu">
       <button id="btn-play-survival" class="mc-btn green">Quick Play Survival</button>
       <button id="btn-play-creative" class="mc-btn cyan">Quick Play Creative</button>
+      <button id="btn-mp-open" class="mc-btn neon-btn">Multiplayer Online</button>
       <button id="btn-worlds-open" class="mc-btn">Singleplayer Worlds</button>
       <button id="btn-title-settings" class="mc-btn">Controls &amp; Settings</button>
     </div>
     <div class="controls-hint">
-      Desktop: WASD Move • Mouse Look • LMB Mine/Attack • RMB Place/Use • E Inventory • T / Commands • F3 Debug • Esc Pause<br />
+      Desktop: WASD Move • Mouse Look • LMB Mine/Attack • RMB Place/Use • E Inventory • T Chat • TAB Players • F3 Debug • Esc Pause<br />
       Mobile: Left Joystick • Drag Screen to Look • On-Screen Buttons &amp; Tap Hotbar
     </div>
   </div>
@@ -44,6 +45,8 @@
     <div id="lava-overlay" class="hidden"></div>
     <div id="mine-bar-wrap" class="hidden"><div id="mine-bar-fill"></div></div>
     <div id="debug-overlay" class="hidden"></div>
+    <button id="mp-hud-badge" class="hidden" title="Show player list (TAB)"></button>
+    <div id="player-list-overlay" class="hidden"></div>
     <div id="chat-log"></div>
 
     <div id="hud-bottom">
@@ -85,6 +88,96 @@
   <!-- Chat Input -->
   <div id="chat-input-wrap" class="hidden">
     <input id="chat-input" type="text" placeholder="Type message or /command (/help)" autocomplete="off" />
+  </div>
+
+  <!-- Multiplayer Lobby Modal -->
+  <div id="mp-modal" class="modal-backdrop hidden">
+    <div class="mc-panel mp-panel">
+      <div class="panel-head">
+        <h2>Multiplayer Online</h2>
+        <button id="btn-mp-back" class="mc-btn sm">Back</button>
+      </div>
+
+      <div class="mp-profile-bar">
+        <div class="mp-name-wrap">
+          <label for="mp-nickname">Nickname</label>
+          <input id="mp-nickname" class="mc-input" type="text" maxlength="18" placeholder="Player" />
+        </div>
+        <div class="mp-skins-wrap">
+          <div class="mp-skins-label">Skin</div>
+          <div id="mp-skin-picker" class="mp-skin-picker"></div>
+        </div>
+      </div>
+
+      <div class="mp-tabs">
+        <button class="mc-btn sm mp-tab active" data-mp-tab="servers">Servers</button>
+        <button class="mc-btn sm mp-tab" data-mp-tab="join">Join Code</button>
+        <button class="mc-btn sm mp-tab" data-mp-tab="host">Host Room</button>
+      </div>
+
+      <div id="mp-status-bar" class="mp-status hidden"></div>
+
+      <!-- Tab: Public Server Browser -->
+      <div id="mp-tab-servers" class="mp-tab-body">
+        <div class="mp-browser-bar">
+          <span style="font-size:12px;font-weight:800;">Live Public Servers</span>
+          <button id="btn-mp-refresh" class="mc-btn sm">Refresh</button>
+        </div>
+        <div id="mp-server-list" class="world-list mp-server-list"></div>
+      </div>
+
+      <!-- Tab: Direct Join Code -->
+      <div id="mp-tab-join" class="mp-tab-body hidden">
+        <div class="create-form" style="grid-template-columns:1fr;">
+          <label>Room Code (6 chars)
+            <input id="mp-join-code" class="mc-input mp-code-input" type="text" maxlength="6" placeholder="AB12CD" />
+          </label>
+          <label>Password (if required)
+            <input id="mp-join-pass" class="mc-input" type="password" maxlength="32" placeholder="Optional" />
+          </label>
+          <button id="btn-mp-join" class="mc-btn green full">Join Server</button>
+        </div>
+      </div>
+
+      <!-- Tab: Host New Room -->
+      <div id="mp-tab-host" class="mp-tab-body hidden">
+        <div class="create-form">
+          <label>Server Name
+            <input id="mp-host-name" class="mc-input" type="text" maxlength="28" value="Neon Survival" />
+          </label>
+          <label>Seed (optional)
+            <input id="mp-host-seed" class="mc-input" type="text" placeholder="Random" />
+          </label>
+          <label>Mode
+            <select id="mp-host-mode" class="mc-input">
+              <option value="survival">Survival</option>
+              <option value="creative">Creative</option>
+            </select>
+          </label>
+          <label>World Type
+            <select id="mp-host-type" class="mc-input">
+              <option value="default">Default (Multi-Biome)</option>
+              <option value="superflat">Superflat</option>
+            </select>
+          </label>
+          <label>Max Players
+            <select id="mp-host-max" class="mc-input">
+              <option value="2">2</option>
+              <option value="4">4</option>
+              <option value="6">6</option>
+              <option value="8" selected>8</option>
+              <option value="12">12</option>
+            </select>
+          </label>
+          <label>Password (optional)
+            <input id="mp-host-pass" class="mc-input" type="password" maxlength="32" placeholder="None" />
+          </label>
+          <label class="mp-check"><input id="mp-host-public" type="checkbox" checked /> List in Public Browser</label>
+          <label class="mp-check"><input id="mp-host-pvp" type="checkbox" checked /> Enable PvP Combat</label>
+          <button id="btn-mp-host" class="mc-btn neon-btn full">Create &amp; Host Server</button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- Worlds Manager -->
@@ -210,9 +303,13 @@
 
   <!-- Pause Menu -->
   <div id="pause-modal" class="modal-backdrop hidden">
-    <div class="mc-panel" style="width:min(320px,90vw);display:flex;flex-direction:column;gap:8px;">
+    <div class="mc-panel" style="width:min(340px,92vw);display:flex;flex-direction:column;gap:8px;">
       <div class="panel-head"><h2>Game Menu</h2></div>
+      <div id="pause-mp-info" class="pause-mp-info hidden"></div>
       <button id="btn-resume" class="mc-btn green">Back to Game</button>
+      <button id="btn-open-online" class="mc-btn neon-btn">Open World to Online</button>
+      <button id="btn-copy-invite" class="mc-btn cyan hidden">Copy Invite Link</button>
+      <button id="btn-toggle-pvp" class="mc-btn hidden">PvP: ON</button>
       <button id="btn-save-world" class="mc-btn">Save World</button>
       <button id="btn-toggle-mode" class="mc-btn cyan">Toggle Survival / Creative</button>
       <button id="btn-pause-settings" class="mc-btn">Settings</button>

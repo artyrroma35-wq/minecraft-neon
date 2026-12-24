@@ -2,6 +2,8 @@ import { BIOME_LABELS, BLOCK, DAY_TICKS, NAME_TO_ID } from './constants.js';
 import { getAllPlaceableAndItems, getArmorInfo, getDef, getMaxStack } from './blocks.js';
 import { craftFromInventory, getCraftableRecipes, matchRecipe } from './crafting.js';
 import { deleteWorld, listWorlds } from './storage.js';
+import { SKIN_PRESETS, buildInviteUrl, normalizeRoomCode } from './net-protocol.js';
+import { renderSkinPreviewDataUrl } from './remote-players.js';
 
 export class UIManager {
   constructor(app) {
@@ -12,15 +14,19 @@ export class UIManager {
     this.craftGrid3 = new Array(9).fill(null);
     this.activeFurnace = null;
     this.activeChest = null;
+    this.activeChestPos = null;
     this.chatOpen = false;
+    this.playerListVisible = false;
     this.creativeFilter = '';
     this.debugVisible = false;
     this.lastHotbarHash = '';
     this.lastStatsHash = '';
+    this.lastMpBadgeHash = '';
     this.toastTimer = 0;
 
     this._cacheEls();
     this._bindEvents();
+    this.renderSkinPicker();
     this.applyTouchVisibility();
     this.renderCreativeCatalog();
   }
@@ -76,6 +82,22 @@ export class UIManager {
       chestGrid: document.getElementById('chest-grid'),
       chestInv: document.getElementById('chest-inv'),
       pauseModal: document.getElementById('pause-modal'),
+      pauseMpInfo: document.getElementById('pause-mp-info'),
+      btnOpenOnline: document.getElementById('btn-open-online'),
+      btnCopyInvite: document.getElementById('btn-copy-invite'),
+      btnTogglePvp: document.getElementById('btn-toggle-pvp'),
+      btnSaveWorld: document.getElementById('btn-save-world'),
+      btnToggleMode: document.getElementById('btn-toggle-mode'),
+      btnQuitTitle: document.getElementById('btn-quit-title'),
+      mpModal: document.getElementById('mp-modal'),
+      mpNickname: document.getElementById('mp-nickname'),
+      mpSkinPicker: document.getElementById('mp-skin-picker'),
+      mpStatusBar: document.getElementById('mp-status-bar'),
+      mpServerList: document.getElementById('mp-server-list'),
+      mpJoinCode: document.getElementById('mp-join-code'),
+      mpJoinPass: document.getElementById('mp-join-pass'),
+      mpHudBadge: document.getElementById('mp-hud-badge'),
+      playerListOverlay: document.getElementById('player-list-overlay'),
       settingsModal: document.getElementById('settings-modal'),
       deathScreen: document.getElementById('death-screen'),
       deathScore: document.getElementById('death-score'),
@@ -99,6 +121,57 @@ export class UIManager {
       this.app.sound.unlock();
       this.app.sound.playClick();
       this.openWorldsModal();
+    });
+    document.getElementById('btn-mp-open')?.addEventListener('click', () => {
+      this.app.sound.unlock();
+      this.app.sound.playClick();
+      this.openMultiplayerModal();
+    });
+    document.getElementById('btn-mp-back')?.addEventListener('click', () => this.closeAllModals(false));
+    document.getElementById('btn-mp-refresh')?.addEventListener('click', () => this.refreshServerList());
+    document.querySelectorAll('[data-mp-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => this.switchMpTab(btn.dataset.mpTab));
+    });
+    this.els.mpJoinCode?.addEventListener('input', () => {
+      this.els.mpJoinCode.value = normalizeRoomCode(this.els.mpJoinCode.value);
+    });
+    document.getElementById('btn-mp-join')?.addEventListener('click', async () => {
+      this._syncProfileFromUI();
+      const code = normalizeRoomCode(this.els.mpJoinCode?.value);
+      const pass = this.els.mpJoinPass?.value || '';
+      await this._runMpAction(() => this.app.joinOnlineRoom(code, pass));
+    });
+    document.getElementById('btn-mp-host')?.addEventListener('click', async () => {
+      this._syncProfileFromUI();
+      const name = document.getElementById('mp-host-name')?.value?.trim() || 'Neon Server';
+      const seedRaw = document.getElementById('mp-host-seed')?.value?.trim();
+      const seed = seedRaw ? seedRaw : Math.floor(Math.random() * 999999);
+      const mode = document.getElementById('mp-host-mode')?.value || 'survival';
+      const worldType = document.getElementById('mp-host-type')?.value || 'default';
+      const maxPlayers = parseInt(document.getElementById('mp-host-max')?.value || '8', 10);
+      const password = document.getElementById('mp-host-pass')?.value || '';
+      const isPublic = Boolean(document.getElementById('mp-host-public')?.checked);
+      const pvp = Boolean(document.getElementById('mp-host-pvp')?.checked);
+      await this._runMpAction(() => this.app.hostNewOnlineWorld({ name, seed, mode, worldType, maxPlayers, password, isPublic, pvp }));
+    });
+    this.els.mpHudBadge?.addEventListener('click', () => {
+      this.setPlayerListVisible(!this.playerListVisible);
+    });
+    this.els.btnOpenOnline?.addEventListener('click', async () => {
+      this.closeAllModals(true);
+      try {
+        await this.app.openCurrentWorldOnline();
+      } catch (err) {
+        this.addChat(`Online failed: ${err.message || err}`, 'err');
+      }
+    });
+    this.els.btnCopyInvite?.addEventListener('click', () => this.copyInviteLink());
+    this.els.btnTogglePvp?.addEventListener('click', () => {
+      if (!this.app.mp.isHost()) return;
+      const next = !this.app.mp.roomMeta.pvp;
+      this.app.mp.setPvp(next);
+      this.els.btnTogglePvp.textContent = `PvP: ${next ? 'ON' : 'OFF'}`;
+      this.app.mp.sendChat(`[Server] PvP is now ${next ? 'ENABLED' : 'DISABLED'}.`);
     });
     document.getElementById('btn-title-settings')?.addEventListener('click', () => {
       this.app.sound.unlock();
@@ -138,7 +211,14 @@ export class UIManager {
       this.closeAllModals();
     });
     document.getElementById('btn-quit-title')?.addEventListener('click', async () => {
-      await this.app.saveCurrentWorld();
+      if (this.app.mp.isHost()) {
+        await this.app.saveCurrentWorld();
+        await this.app.mp.leave(true);
+      } else if (this.app.mp.isClient()) {
+        await this.app.mp.leave(false);
+      } else {
+        await this.app.saveCurrentWorld();
+      }
       this.app.returnToTitle();
     });
 
@@ -291,8 +371,9 @@ export class UIManager {
 
     switch (name) {
       case 'worlds': this.els.worldsModal.classList.remove('hidden'); break;
+      case 'mp': this.els.mpModal.classList.remove('hidden'); break;
       case 'settings': this.els.settingsModal.classList.remove('hidden'); break;
-      case 'pause': this.els.pauseModal.classList.remove('hidden'); break;
+      case 'pause': this._syncPauseMpUI(); this.els.pauseModal.classList.remove('hidden'); break;
       case 'death':
         this.els.deathScore.textContent = `Score: ${this.app.player.xp} XP • Level ${this.app.player.level}`;
         this.els.deathScreen.classList.remove('hidden');
@@ -315,7 +396,8 @@ export class UIManager {
         this.renderFurnaceModal();
         break;
       case 'chest':
-        this.activeChest = payload;
+        this.activeChest = payload?.slots || payload;
+        this.activeChestPos = payload?.pos || null;
         this.els.chestModal.classList.remove('hidden');
         this.renderChestModal();
         break;
@@ -324,6 +406,7 @@ export class UIManager {
 
   _hideAllModals() {
     this.els.worldsModal.classList.add('hidden');
+    this.els.mpModal?.classList.add('hidden');
     this.els.settingsModal.classList.add('hidden');
     this.els.pauseModal.classList.add('hidden');
     this.els.deathScreen.classList.add('hidden');
@@ -349,6 +432,7 @@ export class UIManager {
     }
     this.activeFurnace = null;
     this.activeChest = null;
+    this.activeChestPos = null;
     this._hideAllModals();
     this.activeModal = null;
     if (resumeGame && this.app.running) {
@@ -389,19 +473,76 @@ export class UIManager {
 
   handleChatSubmit(raw) {
     if (!raw.startsWith('/')) {
-      this.addChat(`<Player> ${raw}`);
+      if (this.app.mp.isActive()) {
+        this.app.mp.sendChat(raw);
+      } else {
+        this.addChat(`<${this.app.mp.playerName || 'Player'}> ${raw}`);
+      }
       return;
     }
     const parts = raw.slice(1).trim().split(/\s+/);
     const cmd = (parts[0] || '').toLowerCase();
     const args = parts.slice(1);
+    const isClient = this.app.mp.isClient();
 
     switch (cmd) {
       case 'help':
-        this.addChat('/gamemode <survival|creative>, /time set <day|noon|sunset|night|num>, /weather <clear|rain>, /tp <x> <y> <z>, /give <item> [n], /seed, /heal, /kill', 'sys');
+        this.addChat('/list, /msg <name> <text>, /tpa <name>, /tpaccept, /kick <name>, /pvp <on|off>, /gamemode, /time set, /weather, /tp, /give, /seed, /heal, /kill', 'sys');
         break;
+      case 'list': {
+        if (!this.app.mp.isActive()) {
+          this.addChat(`Players online (1): ${this.app.mp.playerName}`, 'sys');
+        } else {
+          const names = this.app.mp.getRosterList().map((r) => `${r.name}${r.isHost ? ' [HOST]' : ''}`).join(', ');
+          this.addChat(`Players online (${this.app.mp.getPlayerCount()}): ${names}`, 'sys');
+        }
+        break;
+      }
+      case 'pvp': {
+        if (!this.app.mp.isHost()) { this.addChat('Only host can toggle PvP.', 'err'); break; }
+        const on = args[0] === 'on' || args[0] === 'true' || args[0] === '1';
+        const off = args[0] === 'off' || args[0] === 'false' || args[0] === '0';
+        if (!on && !off) { this.addChat(`PvP is currently ${this.app.mp.roomMeta.pvp ? 'ON' : 'OFF'}. Usage: /pvp <on|off>`, 'sys'); break; }
+        this.app.mp.setPvp(on);
+        this.app.mp.sendChat(`[Server] PvP ${on ? 'enabled' : 'disabled'}.`);
+        break;
+      }
+      case 'kick': {
+        if (!this.app.mp.isHost()) { this.addChat('Only host can kick players.', 'err'); break; }
+        const targetName = (args[0] || '').toLowerCase();
+        const target = this.app.mp.getRosterList().find((r) => !r.isHost && r.name.toLowerCase() === targetName);
+        if (!target) { this.addChat(`Player not found: ${args[0] || ''}`, 'err'); break; }
+        this.app.mp.kickPeer(target.id, args.slice(1).join(' ') || 'Kicked by host.');
+        this.addChat(`Kicked ${target.name}.`, 'sys');
+        break;
+      }
+      case 'msg':
+      case 'w': {
+        const targetName = args[0] || '';
+        const text = args.slice(1).join(' ');
+        if (!targetName || !text) { this.addChat('Usage: /msg <player> <message>', 'err'); break; }
+        if (this.app.mp.isActive()) {
+          this.app.mp.sendWhisper(targetName, text);
+        } else {
+          this.addChat(`[whisper] ${text}`, 'sys');
+        }
+        break;
+      }
+      case 'tpa': {
+        if (!this.app.mp.isActive()) { this.addChat('Join or host a multiplayer room to use /tpa.', 'err'); break; }
+        const targetName = args[0] || '';
+        if (!targetName) { this.addChat('Usage: /tpa <player>', 'err'); break; }
+        this.app.mp.sendTpa(targetName);
+        break;
+      }
+      case 'tpaccept': {
+        if (!this.app.mp.isActive()) { this.addChat('Join or host a multiplayer room to use /tpaccept.', 'err'); break; }
+        this.app.mp.sendTpAccept();
+        break;
+      }
       case 'gamemode':
       case 'gm': {
+        if (isClient) { this.addChat('Only host can change gamemode.', 'err'); break; }
         const m = (args[0] || '').toLowerCase();
         if (m === 'survival' || m === 's' || m === '0') {
           this.app.setGameMode('survival');
@@ -416,11 +557,15 @@ export class UIManager {
       }
       case 'time': {
         if (args[0] === 'set') {
+          if (isClient) { this.addChat('Only host can change time.', 'err'); break; }
           const v = (args[1] || '').toLowerCase();
           const presets = { day: 2000, noon: 6000, sunset: 12200, night: 16500, midnight: 18000 };
           if (presets[v] != null) this.app.sky.dayTime = presets[v];
           else if (!Number.isNaN(Number(v))) this.app.sky.dayTime = ((Number(v) % DAY_TICKS) + DAY_TICKS) % DAY_TICKS;
           else { this.addChat('Usage: /time set <day|noon|sunset|night|0..24000>', 'err'); break; }
+          if (this.app.mp.isHost()) {
+            this.app.mp.broadcast({ t: 'time', dt: Math.round(this.app.sky.dayTime), w: this.app.sky.weather, pvp: this.app.mp.roomMeta.pvp }, true);
+          }
           this.addChat(`Time set to ${Math.round(this.app.sky.dayTime)} ticks.`, 'sys');
         } else {
           this.addChat(`Current time: ${Math.round(this.app.sky.dayTime)} ticks.`, 'sys');
@@ -428,9 +573,13 @@ export class UIManager {
         break;
       }
       case 'weather': {
+        if (isClient) { this.addChat('Only host can change weather.', 'err'); break; }
         const w = (args[0] || '').toLowerCase();
         if (w === 'clear' || w === 'rain') {
           this.app.sky.weather = w;
+          if (this.app.mp.isHost()) {
+            this.app.mp.broadcast({ t: 'time', dt: Math.round(this.app.sky.dayTime), w, pvp: this.app.mp.roomMeta.pvp }, true);
+          }
           this.addChat(`Weather set to ${w}.`, 'sys');
         } else {
           this.addChat('Usage: /weather <clear|rain>', 'err');
@@ -438,6 +587,17 @@ export class UIManager {
         break;
       }
       case 'tp': {
+        if (args.length === 1 && this.app.mp.isActive()) {
+          const targetName = args[0].toLowerCase();
+          const rp = this.app.remotePlayers.list().find((p) => p.name.toLowerCase() === targetName);
+          if (!rp) { this.addChat(`Player not found: ${args[0]}`, 'err'); break; }
+          this.app.player.pos.x = rp.pos.x;
+          this.app.player.pos.y = rp.pos.y + 0.5;
+          this.app.player.pos.z = rp.pos.z;
+          this.app.player.vel.x = 0; this.app.player.vel.y = 0; this.app.player.vel.z = 0;
+          this.addChat(`Teleported to ${rp.name}.`, 'sys');
+          break;
+        }
         const x = Number(args[0]), y = Number(args[1]), z = Number(args[2]);
         if ([x, y, z].every(Number.isFinite)) {
           this.app.player.pos.x = x;
@@ -448,7 +608,7 @@ export class UIManager {
           this.app.player.vel.z = 0;
           this.addChat(`Teleported to ${x}, ${y}, ${z}.`, 'sys');
         } else {
-          this.addChat('Usage: /tp <x> <y> <z>', 'err');
+          this.addChat('Usage: /tp <x> <y> <z> or /tp <player>', 'err');
         }
         break;
       }
@@ -723,6 +883,7 @@ export class UIManager {
           if (allowTakeOnly && this.cursorItem) return;
           this._handleSlotClick(arr, 0, () => {
             f[key] = arr[0];
+            if (this.app.mp.isActive()) this.app.mp.sendFurnaceSync(f);
             rerender();
           });
         },
@@ -730,6 +891,7 @@ export class UIManager {
           if (allowTakeOnly) return;
           this._handleSlotRightClick(arr, 0, () => {
             f[key] = arr[0];
+            if (this.app.mp.isActive()) this.app.mp.sendFurnaceSync(f);
             rerender();
           });
         }
@@ -760,8 +922,18 @@ export class UIManager {
     for (let i = 0; i < 27; i++) {
       this.els.chestGrid.append(this._makeSlotEl(
         chest[i],
-        () => this._handleSlotClick(chest, i, rerender),
-        () => this._handleSlotRightClick(chest, i, rerender)
+        () => this._handleSlotClick(chest, i, () => {
+          if (this.app.mp.isActive() && this.activeChestPos) {
+            this.app.mp.sendChestSync(this.activeChestPos.x, this.activeChestPos.y, this.activeChestPos.z, chest);
+          }
+          rerender();
+        }),
+        () => this._handleSlotRightClick(chest, i, () => {
+          if (this.app.mp.isActive() && this.activeChestPos) {
+            this.app.mp.sendChestSync(this.activeChestPos.x, this.activeChestPos.y, this.activeChestPos.z, chest);
+          }
+          rerender();
+        })
       ));
     }
     const wrap = this.els.chestInv;
@@ -894,6 +1066,221 @@ export class UIManager {
         `Mode: ${player.mode}${player.flying ? ' (flying)' : ''} | Time: ${Math.round(sky.dayTime)} | Seed: ${this.app.worldMeta.seed}`,
       ].join('<br/>');
     }
+  }
+
+  renderSkinPicker() {
+    if (!this.els.mpSkinPicker) return;
+    this.els.mpSkinPicker.innerHTML = '';
+    for (const s of SKIN_PRESETS) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `skin-chip${this.app.mp.skin === s.id ? ' selected' : ''}`;
+      btn.title = s.label;
+      btn.innerHTML = `<img src="${renderSkinPreviewDataUrl(s.id)}" alt="${this._escape(s.label)}" />`;
+      btn.addEventListener('click', () => {
+        this.app.mp.setProfile(this.els.mpNickname?.value || this.app.mp.playerName, s.id);
+        this.renderSkinPicker();
+      });
+      this.els.mpSkinPicker.append(btn);
+    }
+  }
+
+  _syncProfileFromUI() {
+    this.app.mp.setProfile(this.els.mpNickname?.value || this.app.mp.playerName, this.app.mp.skin);
+  }
+
+  switchMpTab(tab) {
+    document.querySelectorAll('[data-mp-tab]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.mpTab === tab);
+    });
+    for (const name of ['servers', 'join', 'host']) {
+      document.getElementById(`mp-tab-${name}`)?.classList.toggle('hidden', name !== tab);
+    }
+    if (tab === 'servers') this.refreshServerList();
+  }
+
+  setMpStatus(text, isErr = false) {
+    if (!this.els.mpStatusBar) return;
+    if (!text) {
+      this.els.mpStatusBar.classList.add('hidden');
+      return;
+    }
+    this.els.mpStatusBar.textContent = text;
+    this.els.mpStatusBar.classList.toggle('err', isErr);
+    this.els.mpStatusBar.classList.remove('hidden');
+  }
+
+  async _runMpAction(fn) {
+    this.setMpStatus('Connecting...', false);
+    try {
+      await fn();
+      this.setMpStatus('', false);
+    } catch (err) {
+      this.setMpStatus(err?.message || String(err), true);
+    }
+  }
+
+  openMultiplayerModal(prefillCode = '') {
+    if (this.els.mpNickname) this.els.mpNickname.value = this.app.mp.playerName;
+    this.renderSkinPicker();
+    this.setMpStatus('', false);
+    this.openModal('mp');
+    if (prefillCode) {
+      if (this.els.mpJoinCode) this.els.mpJoinCode.value = normalizeRoomCode(prefillCode);
+      this.switchMpTab('join');
+      this.setMpStatus(`Invite link ready for room ${normalizeRoomCode(prefillCode)}. Enter nickname & click Join Server!`, false);
+    } else {
+      this.switchMpTab('servers');
+    }
+  }
+
+  async refreshServerList() {
+    if (!this.els.mpServerList) return;
+    this.els.mpServerList.innerHTML = '<div class="empty-msg">Loading live servers...</div>';
+    try {
+      const rooms = await this.app.mp.listPublicRooms();
+      this.els.mpServerList.innerHTML = '';
+      if (rooms.length === 0) {
+        this.els.mpServerList.innerHTML = '<div class="empty-msg">No public rooms online yet. Click "Host Room" to start one!</div>';
+        return;
+      }
+      for (const r of rooms) {
+        const row = document.createElement('div');
+        row.className = 'world-row';
+        const lock = r.hasPassword ? '<span class="mp-badge lock">LOCK</span>' : '';
+        const pvp = r.pvp ? '<span class="mp-badge">PvP</span>' : '';
+        row.innerHTML = `<div class="world-info"><strong>${this._escape(r.name)} ${lock}${pvp}</strong><span>#${this._escape(r.code)} • ${this._escape(r.hostName)} • ${r.players}/${r.maxPlayers} • ${r.mode} • ${r.worldType}</span></div>`;
+        const btn = document.createElement('button');
+        btn.className = 'mc-btn sm green';
+        btn.textContent = r.players >= r.maxPlayers ? 'Full' : 'Join';
+        btn.disabled = r.players >= r.maxPlayers;
+        btn.addEventListener('click', () => {
+          this._syncProfileFromUI();
+          if (r.hasPassword) {
+            if (this.els.mpJoinCode) this.els.mpJoinCode.value = r.code;
+            this.switchMpTab('join');
+            this.els.mpJoinPass?.focus();
+            this.setMpStatus(`Room ${r.code} requires a password.`, false);
+            return;
+          }
+          this._runMpAction(() => this.app.joinOnlineRoom(r.code, ''));
+        });
+        row.append(btn);
+        this.els.mpServerList.append(row);
+      }
+    } catch (err) {
+      this.els.mpServerList.innerHTML = `<div class="empty-msg">Failed to fetch servers: ${this._escape(err?.message || err)}</div>`;
+    }
+  }
+
+  _syncPauseMpUI() {
+    const active = this.app.mp.isActive();
+    const isHost = this.app.mp.isHost();
+    this.els.btnOpenOnline?.classList.toggle('hidden', active);
+    this.els.btnCopyInvite?.classList.toggle('hidden', !active);
+    this.els.btnTogglePvp?.classList.toggle('hidden', !isHost);
+    this.els.btnSaveWorld?.classList.toggle('hidden', this.app.mp.isClient());
+    this.els.btnToggleMode?.classList.toggle('hidden', this.app.mp.isClient());
+    if (this.els.pauseMpInfo) {
+      this.els.pauseMpInfo.classList.toggle('hidden', !active);
+      if (active) {
+        this.els.pauseMpInfo.innerHTML = `${isHost ? 'HOSTING' : 'CONNECTED'} • Room Code: <strong>${this._escape(this.app.mp.roomCode)}</strong><br/>Players: ${this.app.mp.getPlayerCount()}/${this.app.mp.roomMeta?.maxPlayers || 8} • Transport: ${this.app.mp.getSelfTransport().toUpperCase()}`;
+      }
+    }
+    if (this.els.btnTogglePvp && isHost) {
+      this.els.btnTogglePvp.textContent = `PvP: ${this.app.mp.roomMeta?.pvp ? 'ON' : 'OFF'}`;
+    }
+    if (this.els.btnQuitTitle) {
+      this.els.btnQuitTitle.textContent = isHost ? 'Save, Close Server & Quit' : (this.app.mp.isClient() ? 'Disconnect' : 'Save & Quit to Title');
+    }
+  }
+
+  async copyInviteLink() {
+    if (!this.app.mp.isActive()) return;
+    const url = buildInviteUrl(this.app.mp.roomCode);
+    try {
+      await navigator.clipboard.writeText(url);
+      this.addChat(`Copied invite link: ${url}`, 'sys');
+    } catch {
+      this.addChat(`Invite code: ${this.app.mp.roomCode} (${url})`, 'sys');
+    }
+  }
+
+  setPlayerListVisible(on) {
+    this.playerListVisible = Boolean(on) && this.app.mp.isActive();
+    this.els.playerListOverlay?.classList.toggle('hidden', !this.playerListVisible);
+    if (this.playerListVisible) this.renderPlayerList();
+  }
+
+  renderPlayerList() {
+    const el = this.els.playerListOverlay;
+    if (!el || !this.app.mp.isActive()) return;
+    const list = this.app.mp.getRosterList();
+    const isHost = this.app.mp.isHost();
+    const pvpBadge = this.app.mp.roomMeta?.pvp ? '<span class="mp-badge">PvP ON</span>' : '<span class="mp-badge">PvP OFF</span>';
+    el.innerHTML = '';
+
+    const head = document.createElement('div');
+    head.className = 'plist-head';
+    head.innerHTML = `<span>${this._escape(this.app.mp.roomMeta?.name || 'Server')} • #${this._escape(this.app.mp.roomCode)} (${list.length}/${this.app.mp.roomMeta?.maxPlayers || 8}) ${pvpBadge}</span>`;
+    const copyBtn = document.createElement('button');
+    copyBtn.className = 'mc-btn sm cyan';
+    copyBtn.textContent = 'Copy Invite';
+    copyBtn.addEventListener('click', () => this.copyInviteLink());
+    head.append(copyBtn);
+    el.append(head);
+
+    for (const r of list) {
+      const row = document.createElement('div');
+      row.className = 'plist-row';
+      const isMe = r.id === this.app.mp.peerId;
+      const tr = (r.transport || 'relay').toLowerCase();
+      const trBadge = tr === 'host'
+        ? '<span class="mp-badge">HOST</span>'
+        : `<span class="mp-badge ${tr === 'p2p' ? 'p2p' : 'relay'}">${tr.toUpperCase()}</span>`;
+      const pingTxt = r.isHost && isMe ? '0ms' : `${isMe ? this.app.mp.localPing : (r.ping || 0)}ms`;
+      row.innerHTML = `<img src="${renderSkinPreviewDataUrl(r.skin)}" alt="" />
+        <div class="plist-name">${r.isHost ? '<span class="plist-host">★</span>' : ''}${this._escape(r.name)}${isMe ? ' (you)' : ''} ${trBadge}</div>
+        <span style="font-size:11px;color:#ff8484;">${Math.ceil(r.health ?? 20)}HP</span>
+        <span class="plist-ping">${pingTxt}</span>`;
+      if (isHost && !isMe) {
+        const acts = document.createElement('div');
+        acts.className = 'plist-actions';
+        const tpBtn = document.createElement('button');
+        tpBtn.textContent = 'TP';
+        tpBtn.addEventListener('click', () => {
+          this.app.mp.teleportPeer(r.id, this.app.player.pos.x, this.app.player.pos.y + 0.5, this.app.player.pos.z);
+          this.addChat(`Teleported ${r.name} to you.`, 'sys');
+        });
+        const kickBtn = document.createElement('button');
+        kickBtn.className = 'kick';
+        kickBtn.textContent = 'Kick';
+        kickBtn.addEventListener('click', () => {
+          this.app.mp.kickPeer(r.id);
+          this.addChat(`Kicked ${r.name}.`, 'sys');
+        });
+        acts.append(tpBtn, kickBtn);
+        row.append(acts);
+      }
+      el.append(row);
+    }
+  }
+
+  updateMpHudBadge() {
+    if (!this.els.mpHudBadge) return;
+    const active = this.app.mp.isActive();
+    this.els.mpHudBadge.classList.toggle('hidden', !active);
+    if (!active) return;
+    const count = this.app.mp.getPlayerCount();
+    const max = this.app.mp.roomMeta?.maxPlayers || 8;
+    const tr = this.app.mp.getSelfTransport();
+    const ping = this.app.mp.isHost() ? 0 : this.app.mp.localPing;
+    const hash = `${this.app.mp.roomCode}|${count}|${max}|${tr}|${ping}`;
+    if (hash === this.lastMpBadgeHash) return;
+    this.lastMpBadgeHash = hash;
+    const trCls = tr === 'p2p' ? 'p2p' : (tr === 'relay' ? 'relay' : '');
+    this.els.mpHudBadge.innerHTML = `<span class="code">#${this._escape(this.app.mp.roomCode)}</span><span>${count}/${max}</span><span class="mp-badge ${trCls}">${tr.toUpperCase()}</span>${this.app.mp.isClient() ? `<span>${ping}ms</span>` : ''}`;
+    if (this.playerListVisible) this.renderPlayerList();
   }
 
   _escape(s) {

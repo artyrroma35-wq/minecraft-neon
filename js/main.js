@@ -27,6 +27,9 @@ import { SoundEngine } from './audio.js';
 import { loadWorld, saveWorld } from './storage.js';
 import { GameControls } from './controls.js';
 import { UIManager } from './ui.js';
+import { MultiplayerManager } from './net.js';
+import { RemotePlayerManager } from './remote-players.js';
+import { encodeArmorMask, isValidBlockCoord, readRoomParamFromUrl } from './net-protocol.js';
 
 const SETTINGS_KEY = 'minecraft_neon_settings_v1';
 
@@ -95,6 +98,13 @@ class MinecraftNeonApp {
     this.mobs = new MobManager(this.scene, this.world, this._mobCallbacks());
     this.drops = new DropManager(this.scene, this.world, (id) => this.atlas.getItemIcon(id));
     this.particles = new ParticleManager(this.scene);
+    this.remotePlayers = new RemotePlayerManager(
+      this.scene,
+      (id) => this.atlas.getItemIcon(id),
+      (id) => this.atlas.getBlockCubeMaterials(id)
+    );
+    this.mp = new MultiplayerManager(this._mpCallbacks());
+    this._bindWorldNetHooks();
 
     this.player = this._createDefaultPlayer('survival');
     this.running = false;
@@ -144,15 +154,23 @@ class MinecraftNeonApp {
         if (this.useCooldown <= 0) this._handleUse();
       },
       onKeyAction: (action) => this._handleKeyAction(action),
+      onTabList: (show) => this.ui?.setPlayerListVisible(show),
     });
     this.controls.sensitivity = 0.0024 * this.settings.sensitivity;
 
     this.ui = new UIManager(this);
     this._setupTitleBackdrop();
 
+    // Auto-open join tab when launched from an invite URL (?room=XXXXXX)
+    const inviteCode = readRoomParamFromUrl();
+    if (inviteCode) {
+      setTimeout(() => this.ui.openMultiplayerModal(inviteCode), 80);
+    }
+
     window.addEventListener('resize', () => this._onResize());
     window.addEventListener('beforeunload', () => {
-      if (this.running) this.saveCurrentWorld();
+      if (this.mp.isActive()) this.mp.leave(true);
+      if (this.running && !this.mp.isClient()) this.saveCurrentWorld();
     });
 
     // Expose read-only state & test hooks
@@ -179,12 +197,35 @@ class MinecraftNeonApp {
         seed: this.worldMeta.seed,
         selectedSlot: this.inventory.selectedSlot,
         hotbar: this.inventory.slots.slice(0, 9),
+        mpActive: this.mp.isActive(),
+        mpRole: this.mp.role,
+        mpRoomCode: this.mp.roomCode,
+        mpPlayers: this.mp.getPlayerCount(),
+        mpTransport: this.mp.getSelfTransport(),
+        mpPing: this.mp.localPing,
+        remoteAvatars: this.remotePlayers.players.size,
       }),
       startQuickWorld: (mode) => this.startQuickWorld(mode),
       openInventory: () => this.ui.openModal('inventory'),
       closeModals: () => this.ui.closeAllModals(),
       runCommand: (cmd) => this.ui.handleChatSubmit(cmd),
       setLook: (yaw, pitch) => { this.player.yaw = yaw; this.player.pitch = pitch; },
+      hostOnline: (opts) => this.hostNewOnlineWorld(opts),
+      joinOnline: (code, pass = '') => this.joinOnlineRoom(code, pass),
+      leaveOnline: () => this.mp.leave(true),
+      listServers: () => this.mp.listPublicRooms(),
+      getRemoteDebug: () => this.remotePlayers.list().map((p) => ({
+        id: p.peerId, name: p.name, skin: p.skin,
+        pos: { x: +p.pos.x.toFixed(2), y: +p.pos.y.toFixed(2), z: +p.pos.z.toFixed(2) },
+        target: { x: +p.targetPos.x.toFixed(2), y: +p.targetPos.y.toFixed(2), z: +p.targetPos.z.toFixed(2) },
+        yaw: +p.yaw.toFixed(2), heldId: p.heldId,
+      })),
+      placeTestBlock: (x, y, z, id) => {
+        this.world.setBlock(x, y, z, id, true);
+        if (this.mp.isClient()) this.mp.sendBlockEdit(x, y, z, id);
+      },
+      getBlock: (x, y, z) => this.world.getBlock(x, y, z),
+      setMpProfile: (name, skin) => this.mp.setProfile(name, skin),
     };
 
     this._lastTime = performance.now();
@@ -210,6 +251,334 @@ class MinecraftNeonApp {
       },
       onXP: (xp) => this.awardXP(xp),
     };
+  }
+
+  _bindWorldNetHooks() {
+    this.world.onBlockChange = (x, y, z, id) => {
+      if (this.mp.isHost()) {
+        this.mp.broadcast({ t: 'blk', x, y, z, id, by: this.mp.peerId }, true);
+      }
+    };
+    this.drops.onDropSpawn = (d) => {
+      if (this.mp.isHost()) {
+        this.mp.broadcast({
+          t: 'drop_sp',
+          dropId: d.dropId,
+          id: d.id,
+          count: d.count,
+          x: Math.round(d.pos.x * 100) / 100,
+          y: Math.round(d.pos.y * 100) / 100,
+          z: Math.round(d.pos.z * 100) / 100,
+        }, true);
+      }
+    };
+    this.drops.onDropRemove = (dropId) => {
+      if (this.mp.isHost()) {
+        this.mp.broadcast({ t: 'drop_rm', dropId }, true);
+      }
+    };
+  }
+
+  _mpCallbacks() {
+    return {
+      onStatus: (msg) => this.ui?.setMpStatus(msg, false),
+      getWorldEnv: () => ({ dayTime: this.sky.dayTime, weather: this.sky.weather }),
+      getPlayerPos: (id) => {
+        if (id === this.mp.peerId) return { ...this.player.pos };
+        const rp = this.remotePlayers.players.get(id);
+        return rp ? { x: rp.pos.x, y: rp.pos.y, z: rp.pos.z } : null;
+      },
+      getHostSnapshot: () => ({
+        worldMeta: { ...this.worldMeta, mode: this.player.mode },
+        dayTime: this.sky.dayTime,
+        weather: this.sky.weather,
+        spawnPoint: { ...this.spawnPoint },
+        hostPos: {
+          x: this.player.pos.x,
+          y: this.player.pos.y,
+          z: this.player.pos.z,
+          yaw: this.player.yaw,
+          pitch: this.player.pitch,
+          sneaking: this.player.sneaking,
+          sprinting: this.player.sprinting,
+          flying: this.player.flying,
+          heldId: this.inventory.getSelected()?.id || 0,
+          armorMask: encodeArmorMask(this.inventory.armor),
+          health: this.player.health,
+          swing: false,
+        },
+        worldData: this.world.exportDeltas(),
+      }),
+      onRosterChange: (list) => {
+        if (!this.running) return;
+        const alive = new Set();
+        for (const r of list) {
+          if (r.id === this.mp.peerId) continue;
+          alive.add(r.id);
+          this.remotePlayers.upsert(r.id, r);
+        }
+        for (const id of Array.from(this.remotePlayers.players.keys())) {
+          if (!alive.has(id)) this.remotePlayers.remove(id);
+        }
+        this.ui?.updateMpHudBadge();
+        if (this.ui?.playerListVisible) this.ui.renderPlayerList();
+      },
+      onPeerJoined: (id, info) => {
+        this.remotePlayers.upsert(id, info);
+        this.ui?.addChat(`${info.name} joined the game.`, 'sys');
+      },
+      onPeerLeft: (id, name) => {
+        this.remotePlayers.remove(id);
+        this.ui?.addChat(`${name} left the game.`, 'sys');
+      },
+      onRemoteMove: (id, mv) => {
+        if (!this.remotePlayers.players.has(id)) {
+          const r = this.mp.roster.get(id);
+          this.remotePlayers.upsert(id, r || { name: 'Player', skin: 'steve', isHost: id === this.mp.hostId });
+        }
+        this.remotePlayers.applyMove(id, mv);
+      },
+      onRemoteSwing: (id) => this.remotePlayers.triggerSwing(id),
+      onRemoteHurt: (id) => this.remotePlayers.flashHurt(id),
+      onHostBlockEdit: (fromId, msg) => {
+        const { x, y, z, id } = msg;
+        if (!isValidBlockCoord(x, y, z) || !Number.isInteger(id) || (id !== 0 && !getDef(id))) return;
+        const prev = this.world.getBlock(x, y, z);
+        if (this.player.mode === 'survival' && prev === BLOCK.BEDROCK) {
+          const peer = this.mp.peers.get(fromId);
+          if (peer) this.mp._sendToPeer(peer, { t: 'blk', x, y, z, id: prev, by: this.mp.peerId }, true);
+          return;
+        }
+        this.world.setBlock(x, y, z, id, true, false);
+        this.mp.broadcast({ t: 'blk', x, y, z, id, by: fromId }, true, fromId);
+        if (id === BLOCK.AIR && prev !== BLOCK.AIR) {
+          this.particles.burst(x + 0.5, y + 0.5, z + 0.5, this.particles.blockColor(prev), 8, 3.0);
+          this._playDistSound(x, y, z, 'break', getDef(prev)?.sound || 'stone');
+        } else if (id !== BLOCK.AIR) {
+          this._playDistSound(x, y, z, 'place', getDef(id)?.sound || 'stone');
+        }
+      },
+      onRemoteBlock: (x, y, z, id) => {
+        const prev = this.world.getBlock(x, y, z);
+        this.world.setBlock(x, y, z, id, true, false);
+        if (id === BLOCK.AIR && prev !== BLOCK.AIR) {
+          this.particles.burst(x + 0.5, y + 0.5, z + 0.5, this.particles.blockColor(prev), 8, 3.0);
+          this._playDistSound(x, y, z, 'break', getDef(prev)?.sound || 'stone');
+        } else if (id !== BLOCK.AIR) {
+          this._playDistSound(x, y, z, 'place', getDef(id)?.sound || 'stone');
+        }
+      },
+      onHostChat: (fromId, text) => {
+        const peer = this.mp.peers.get(fromId);
+        if (!peer || !text) return;
+        this.mp.broadcast({ t: 'chat', name: peer.name, msg: text, kind: 'msg' }, true);
+        this.ui?.addChat(`<${peer.name}> ${text}`, 'msg');
+      },
+      onChatMessage: (name, text, kind) => {
+        if (kind === 'sys') this.ui?.addChat(text, 'sys');
+        else this.ui?.addChat(`<${name}> ${text}`, kind);
+      },
+      onTimeSync: (dtTicks, weather, pvp) => {
+        if (typeof dtTicks === 'number') this.sky.dayTime = dtTicks;
+        if (weather) this.sky.weather = weather;
+        if (typeof pvp === 'boolean' && this.mp.roomMeta) this.mp.roomMeta.pvp = pvp;
+      },
+      onFurnaceSync: (msg) => {
+        const f = this.world.getOrCreateFurnace(msg.x, msg.y, msg.z);
+        f.input = msg.in || null;
+        f.fuel = msg.fu || null;
+        f.output = msg.out || null;
+        f.burnTime = msg.bt || 0;
+        f.burnTotal = msg.btot || 0;
+        f.cookTime = msg.ct || 0;
+        if (this.ui?.activeModal === 'furnace' && this.ui.activeFurnace === f) {
+          this.ui.renderFurnaceModal();
+        }
+      },
+      onChestSync: (msg) => {
+        const chest = this.world.getOrCreateChest(msg.x, msg.y, msg.z);
+        if (Array.isArray(msg.slots)) {
+          for (let i = 0; i < 27; i++) chest[i] = msg.slots[i] || null;
+        }
+        if (this.ui?.activeModal === 'chest' && this.ui.activeChest === chest) {
+          this.ui.renderChestModal();
+        }
+      },
+      onClientWelcome: (msg) => {
+        this.worldMeta = { ...msg.worldMeta };
+        this.mobs.remoteMode = true;
+        this.drops.remoteMode = true;
+        this._resetSceneForWorld(msg.worldMeta.seed, msg.worldMeta.worldType || 'default', msg.worldMeta.mode || 'survival');
+        this.world.importDeltas({ deltas: {}, furnaces: msg.furnaces, chests: msg.chests }, true);
+        if (msg.spawnPoint) {
+          this.spawnPoint = { ...msg.spawnPoint };
+          this.player.pos = { x: msg.spawnPoint.x + (Math.random() - 0.5) * 2, y: msg.spawnPoint.y, z: msg.spawnPoint.z + (Math.random() - 0.5) * 2 };
+        }
+        this.sky.dayTime = msg.dayTime ?? 4600;
+        this.sky.weather = msg.weather || 'clear';
+        this.inventory.clear();
+        if (msg.worldMeta.mode === 'creative') {
+          this.inventory.addItem(BLOCK.OAK_PLANKS, 64);
+          this.inventory.addItem(BLOCK.COBBLESTONE, 64);
+          this.inventory.addItem(BLOCK.GLASS, 64);
+          this.inventory.addItem(BLOCK.TNT, 64);
+          this.inventory.addItem(BLOCK.TORCH, 64);
+          this.inventory.addItem(BLOCK.DIAMOND_BLOCK, 64);
+          this.inventory.addItem(ITEM.DIAMOND_SWORD, 1);
+          this.inventory.addItem(ITEM.FLINT_AND_STEEL, 1);
+        } else {
+          this.inventory.addItem(ITEM.WOOD_PICKAXE, 1);
+          this.inventory.addItem(ITEM.WOOD_AXE, 1);
+          this.inventory.addItem(ITEM.WOOD_SWORD, 1);
+          this.inventory.addItem(BLOCK.TORCH, 8);
+          this.inventory.addItem(ITEM.BREAD, 4);
+        }
+        this.remotePlayers.clearAll();
+        for (const r of msg.roster || []) {
+          if (r.id !== this.mp.peerId) this.remotePlayers.upsert(r.id, r);
+        }
+        if (msg.hostPos && msg.hostId) {
+          this.remotePlayers.applyMove(msg.hostId, msg.hostPos);
+        }
+      },
+      onClientDeltas: (d) => {
+        this.world.importDeltas({ deltas: d }, true);
+      },
+      onClientWelcomeDone: () => {
+        const pcx = chunkCoord(this.player.pos.x);
+        const pcz = chunkCoord(this.player.pos.z);
+        for (let dz = -1; dz <= 1; dz++) {
+          for (let dx = -1; dx <= 1; dx++) this._remeshChunk(pcx + dx, pcz + dz);
+        }
+        this.running = true;
+        this.ui.closeAllModals(false);
+        this.ui.showHUD();
+        this.ui.addChat(`Joined "${this.mp.roomMeta?.name}" (#${this.mp.roomCode}) as ${this.mp.playerName}. Hold TAB for players.`, 'sys');
+      },
+      onClientMobSnapshot: (list) => this.mobs.applyRemoteSnapshot(list),
+      onHostMobHit: (fromId, msg) => {
+        const mob = this.mobs.getMobById(msg.id);
+        if (!mob) return;
+        const dmg = Math.max(1, Math.min(12, Number(msg.dmg) || 1));
+        this.mobs.damageMob(mob, dmg, new THREE.Vector3(msg.kx || 0, msg.ky || 0, msg.kz || 0));
+      },
+      onClientDropSpawn: (msg) => this.drops.spawn(msg.id, msg.count, msg.x, msg.y, msg.z, msg.dropId, false),
+      onClientDropRemove: (dropId) => this.drops.removeById(dropId),
+      onHostDropPickup: (fromId, dropId) => {
+        const taken = this.drops.takeById(dropId);
+        if (!taken) return;
+        const peer = this.mp.peers.get(fromId);
+        if (peer) this.mp._sendToPeer(peer, { t: 'drop_give', id: taken.id, count: taken.count }, true);
+      },
+      onClientDropGive: (id, count) => {
+        this.inventory.addItem(id, count);
+        this.sound.playClick();
+      },
+      onHostIgniteTNT: (fromId, x, y, z, r) => {
+        if (!isValidBlockCoord(x, y, z)) return;
+        this.world.setBlock(x, y, z, BLOCK.AIR, true);
+        this.triggerExplosion(x + 0.5, y + 0.5, z + 0.5, Math.min(4.2, Number(r) || 3.5));
+      },
+      onClientExplosion: (x, y, z, r) => {
+        this._playDistSound(x, y, z, 'explosion');
+        this.particles.burst(x, y, z, 0xffaa33, 24, 6.5);
+        this.particles.burst(x, y, z, 0x666666, 18, 5.0);
+        this.world.explode(x, y, z, r);
+        const dist = Math.hypot(this.player.pos.x - x, this.player.pos.y + 0.9 - y, this.player.pos.z - z);
+        if (dist < r * 1.9) {
+          const falloff = 1 - dist / (r * 1.9);
+          this.damagePlayer(Math.ceil(falloff * 14));
+          this.player.vel.y = Math.max(this.player.vel.y, falloff * 7);
+        }
+      },
+      onHostPvpHit: (attackerId, msg) => {
+        if (!this.mp.roomMeta?.pvp) return;
+        const targetId = msg.id;
+        const dmg = Math.max(1, Math.min(12, Number(msg.dmg) || 2));
+        const attackerName = attackerId === this.mp.peerId ? this.mp.playerName : (this.mp.peers.get(attackerId)?.name || 'Player');
+        if (targetId === this.mp.peerId) {
+          this.damagePlayer(dmg, attackerName);
+          this.player.vel.x += (msg.kx || 0) * 6;
+          this.player.vel.z += (msg.kz || 0) * 6;
+          this.player.vel.y = Math.max(this.player.vel.y, 4.0);
+          this.mp.broadcast({ t: 'hurt', id: this.mp.peerId }, false);
+        } else {
+          const targetPeer = this.mp.peers.get(targetId);
+          if (!targetPeer) return;
+          this.mp._sendToPeer(targetPeer, { t: 'dmg', dmg, kx: msg.kx || 0, ky: msg.ky || 0, kz: msg.kz || 0, byName: attackerName }, true);
+          this.remotePlayers.flashHurt(targetId);
+          this.mp.broadcast({ t: 'hurt', id: targetId }, false);
+        }
+      },
+      onLocalDamaged: (dmg, kx, ky, kz, byName) => {
+        this.damagePlayer(dmg, byName);
+        this.player.vel.x += (kx || 0) * 6;
+        this.player.vel.z += (kz || 0) * 6;
+        this.player.vel.y = Math.max(this.player.vel.y, 4.0);
+      },
+      onForcedTeleport: (x, y, z) => {
+        this.player.pos.x = x; this.player.pos.y = y; this.player.pos.z = z;
+        this.player.vel.x = 0; this.player.vel.y = 0; this.player.vel.z = 0;
+        this.ui?.addChat(`Teleported to ${x.toFixed(1)}, ${y.toFixed(1)}, ${z.toFixed(1)}.`, 'sys');
+      },
+      onForcedGamemode: (mode) => {
+        this.setGameMode(mode);
+        this.ui?.addChat(`Gamemode set to ${mode}.`, 'sys');
+      },
+      onAwardXP: (xp) => this.awardXP(xp),
+      onDisconnected: (reason) => {
+        this.mobs.remoteMode = false;
+        this.drops.remoteMode = false;
+        this.remotePlayers.clearAll();
+        this.returnToTitle();
+        setTimeout(() => {
+          this.ui?.openMultiplayerModal();
+          this.ui?.setMpStatus(reason || 'Disconnected from server.', true);
+        }, 60);
+      },
+    };
+  }
+
+  _playDistSound(x, y, z, kind, mat = 'stone') {
+    const d = Math.hypot(this.player.pos.x - x, this.player.pos.y - y, this.player.pos.z - z);
+    if (d > 28) return;
+    if (kind === 'explosion') this.sound.playExplosion();
+    else if (kind === 'break') this.sound.playBreak(mat);
+    else if (kind === 'place') this.sound.playPlace(mat);
+  }
+
+  async hostNewOnlineWorld({ name, seed, mode, worldType, maxPlayers, password, isPublic, pvp }) {
+    this.mobs.remoteMode = false;
+    this.drops.remoteMode = false;
+    this.remotePlayers.clearAll();
+    this.createAndStartWorld({ id: `mp-${Date.now()}`, name, seed, mode, worldType });
+    const res = await this.mp.hostRoom({ name, worldMeta: this.worldMeta, maxPlayers, isPublic, pvp, password });
+    this.ui.closeAllModals(true);
+    this.ui.addChat(`Online server LIVE! Room code: ${res.code} (press Esc -> Copy Invite Link).`, 'sys');
+    this.ui.updateMpHudBadge();
+    return res;
+  }
+
+  async openCurrentWorldOnline() {
+    if (this.mp.isActive()) return;
+    this.mobs.remoteMode = false;
+    this.drops.remoteMode = false;
+    const res = await this.mp.hostRoom({
+      name: this.worldMeta.name,
+      worldMeta: { ...this.worldMeta, mode: this.player.mode },
+      maxPlayers: 8,
+      isPublic: true,
+      pvp: true,
+      password: '',
+    });
+    this.ui.addChat(`Opened world online! Room code: ${res.code} (Esc -> Copy Invite Link).`, 'sys');
+    this.ui.updateMpHudBadge();
+    return res;
+  }
+
+  async joinOnlineRoom(code, password = '') {
+    const welcome = await this.mp.joinRoom(code, password);
+    return welcome;
   }
 
   _loadSettings() {
@@ -279,7 +648,8 @@ class MinecraftNeonApp {
     }
     if (action === 'escape') {
       if (this.ui.chatOpen) { this.ui.closeChat(); return; }
-      if (this.ui.activeModal === 'worlds' || (this.ui.activeModal === 'settings' && !this.running)) {
+      if (this.ui.playerListVisible) { this.ui.setPlayerListVisible(false); return; }
+      if (this.ui.activeModal === 'worlds' || this.ui.activeModal === 'mp' || (this.ui.activeModal === 'settings' && !this.running)) {
         this.ui.closeAllModals(false);
         return;
       }
@@ -440,6 +810,8 @@ class MinecraftNeonApp {
     this.world = new World({ seed, worldType, createNoise2D, createNoise3D });
     this.mobs.world = this.world;
     this.drops.world = this.world;
+    this._bindWorldNetHooks();
+    this.remotePlayers.clearAll();
 
     this.player = this._createDefaultPlayer(mode);
     const sp = this.world.findSpawnPoint();
@@ -468,9 +840,11 @@ class MinecraftNeonApp {
     this.sky.dayTime = 4600;
     this.sky.weather = 'clear';
 
-    // Spawn 2 friendly nearby animals for immediate living-world feel
-    this.mobs.spawnMob('sheep', sp.x + 5, this.world.getSurfaceY(Math.floor(sp.x + 5), Math.floor(sp.z - 6)), sp.z - 6);
-    this.mobs.spawnMob('pig', sp.x - 6, this.world.getSurfaceY(Math.floor(sp.x - 6), Math.floor(sp.z - 7)), sp.z - 7);
+    // Spawn 2 friendly nearby animals for immediate living-world feel (host/singleplayer only)
+    if (!this.mobs.remoteMode) {
+      this.mobs.spawnMob('sheep', sp.x + 5, this.world.getSurfaceY(Math.floor(sp.x + 5), Math.floor(sp.z - 6)), sp.z - 6);
+      this.mobs.spawnMob('pig', sp.x - 6, this.world.getSurfaceY(Math.floor(sp.x - 6), Math.floor(sp.z - 7)), sp.z - 7);
+    }
   }
 
   async saveCurrentWorld() {
@@ -501,6 +875,10 @@ class MinecraftNeonApp {
 
   returnToTitle() {
     this.running = false;
+    this.mobs.remoteMode = false;
+    this.drops.remoteMode = false;
+    this.remotePlayers.clearAll();
+    this.ui?.setPlayerListVisible(false);
     this._setupTitleBackdrop();
   }
 
@@ -524,7 +902,7 @@ class MinecraftNeonApp {
     }
   }
 
-  damagePlayer(rawDmg) {
+  damagePlayer(rawDmg, attackerName = null) {
     if (this.player.mode !== 'survival' || this.player.health <= 0) return;
     const defense = this.inventory.getArmorDefense();
     const mitigated = Math.max(1, Math.round(rawDmg * (1 - defense * 0.032)));
@@ -534,6 +912,10 @@ class MinecraftNeonApp {
     this.sound.playHurt();
 
     if (this.player.health <= 0) {
+      if (this.mp.isActive()) {
+        if (attackerName) this.mp.sendChat(`${this.mp.playerName} was slain by ${attackerName}`);
+        else this.mp.sendDeath();
+      }
       this.ui.openModal('death');
     }
   }
@@ -548,9 +930,16 @@ class MinecraftNeonApp {
   }
 
   triggerExplosion(x, y, z, radius = 3.2) {
+    if (this.mp.isClient()) {
+      this.mp.sendIgniteTNT(Math.floor(x), Math.floor(y), Math.floor(z), radius);
+      return;
+    }
     this.sound.playExplosion();
     this.particles.burst(x, y, z, 0xffaa33, 24, 6.5);
     this.particles.burst(x, y, z, 0x666666, 18, 5.0);
+    if (this.mp.isHost()) {
+      this.mp.broadcast({ t: 'explode', x, y, z, r: radius }, true);
+    }
     const { drops } = this.world.explode(x, y, z, radius);
     for (const d of drops) this.drops.spawn(d.id, d.count, d.x, d.y, d.z);
     const dist = Math.hypot(this.player.pos.x - x, this.player.pos.y + 0.9 - y, this.player.pos.z - z);
@@ -572,14 +961,37 @@ class MinecraftNeonApp {
 
   _tryAttackMob() {
     if (this.attackCooldown > 0) return false;
+    this.mp.sendSwing();
     const origin = new THREE.Vector3(this.player.pos.x, this.player.pos.y + PLAYER_EYE_HEIGHT, this.player.pos.z);
     const d = this._lookDir();
     const dir = new THREE.Vector3(d.x, d.y, d.z);
+    const sel = this.inventory.getSelected();
+    const dmg = getAttackDamage(sel?.id);
+
+    // 1. Check PvP player hit first if multiplayer PvP enabled
+    if (this.mp.isActive() && this.mp.roomMeta?.pvp) {
+      const rp = this.remotePlayers.raycastHitPlayer(origin, dir, 4.2);
+      if (rp) {
+        this.remotePlayers.flashHurt(rp.peerId);
+        this.particles.burst(rp.pos.x, rp.pos.y + 1.1, rp.pos.z, 0xe02828, 8, 3.2);
+        this.sound.playAttack();
+        this.mp.sendPvpHit(rp.peerId, dmg, dir.x, dir.y, dir.z);
+        if (this.player.mode === 'survival') this.inventory.damageSelectedTool(1);
+        this.attackCooldown = 0.30;
+        return true;
+      }
+    }
+
+    // 2. Check mob hit
     const mob = this.mobs.raycastHitMob(origin, dir, 4.2);
     if (mob) {
-      const sel = this.inventory.getSelected();
-      const dmg = getAttackDamage(sel?.id);
-      this.mobs.damageMob(mob, dmg, dir);
+      if (this.mp.isClient()) {
+        mob.hitFlash = 0.25;
+        this.sound.playAttack();
+        this.mp.sendMobHit(mob.id, dmg, dir.x, dir.y, dir.z);
+      } else {
+        this.mobs.damageMob(mob, dmg, dir);
+      }
       this.particles.burst(mob.pos.x, mob.pos.y + mob.spec.height * 0.6, mob.pos.z, 0xcc2222, 6, 3.0);
       if (this.player.mode === 'survival') this.inventory.damageSelectedTool(1);
       this.attackCooldown = 0.28;
@@ -622,12 +1034,16 @@ class MinecraftNeonApp {
           return;
         }
         if (blockId === BLOCK.CHEST) {
-          this.ui.openModal('chest', this.world.getOrCreateChest(x, y, z));
+          this.ui.openModal('chest', { slots: this.world.getOrCreateChest(x, y, z), pos: { x, y, z } });
           return;
         }
         if (blockId === BLOCK.TNT) {
-          this.world.setBlock(x, y, z, BLOCK.AIR, true);
-          this.triggerExplosion(x + 0.5, y + 0.5, z + 0.5, 3.5);
+          if (this.mp.isClient()) {
+            this.mp.sendIgniteTNT(x, y, z, 3.5);
+          } else {
+            this.world.setBlock(x, y, z, BLOCK.AIR, true);
+            this.triggerExplosion(x + 0.5, y + 0.5, z + 0.5, 3.5);
+          }
           return;
         }
       }
@@ -637,7 +1053,9 @@ class MinecraftNeonApp {
       const py = y + ny;
       const pz = z + nz;
       if (sel?.id === ITEM.WATER_BUCKET) {
-        this.world.setBlock(px, py, pz, BLOCK.WATER, true);
+        if (this.world.setBlock(px, py, pz, BLOCK.WATER, true) && this.mp.isClient()) {
+          this.mp.sendBlockEdit(px, py, pz, BLOCK.WATER);
+        }
         if (this.player.mode === 'survival') {
           this.inventory.consumeSelected(1);
           this.inventory.addItem(ITEM.BUCKET, 1);
@@ -646,7 +1064,9 @@ class MinecraftNeonApp {
         return;
       }
       if (sel?.id === ITEM.LAVA_BUCKET) {
-        this.world.setBlock(px, py, pz, BLOCK.LAVA, true);
+        if (this.world.setBlock(px, py, pz, BLOCK.LAVA, true) && this.mp.isClient()) {
+          this.mp.sendBlockEdit(px, py, pz, BLOCK.LAVA);
+        }
         if (this.player.mode === 'survival') {
           this.inventory.consumeSelected(1);
           this.inventory.addItem(ITEM.BUCKET, 1);
@@ -657,7 +1077,9 @@ class MinecraftNeonApp {
       if (sel?.id === ITEM.BUCKET) {
         const tgt = this.world.getBlock(px, py, pz);
         if (tgt === BLOCK.WATER || tgt === BLOCK.LAVA) {
-          this.world.setBlock(px, py, pz, BLOCK.AIR, true);
+          if (this.world.setBlock(px, py, pz, BLOCK.AIR, true) && this.mp.isClient()) {
+            this.mp.sendBlockEdit(px, py, pz, BLOCK.AIR);
+          }
           if (this.player.mode === 'survival') {
             this.inventory.consumeSelected(1);
             this.inventory.addItem(tgt === BLOCK.WATER ? ITEM.WATER_BUCKET : ITEM.LAVA_BUCKET, 1);
@@ -674,6 +1096,8 @@ class MinecraftNeonApp {
           const def = getDef(sel.id);
           if (!def.solid || !aabbIntersectsBlock(this.player.pos, px, py, pz)) {
             if (this.world.setBlock(px, py, pz, sel.id, true)) {
+              if (this.mp.isClient()) this.mp.sendBlockEdit(px, py, pz, sel.id);
+              this.mp.sendSwing();
               this.swingTime = 0.2;
               this.sound.playPlace(def.sound);
               if (this.player.mode === 'survival') this.inventory.consumeSelected(1);
@@ -692,27 +1116,31 @@ class MinecraftNeonApp {
     while (this.handGroup.children.length > 0) {
       const c = this.handGroup.children.pop();
       c.geometry?.dispose();
-      c.material?.dispose?.();
+      if (!c.userData?.sharedMat) c.material?.dispose?.();
     }
+    this.handItemMats = [];
     if (!id) {
       // Bare Steve/Neon voxel arm
-      const arm = new THREE.Mesh(
-        new THREE.BoxGeometry(0.24, 0.24, 0.72),
-        new THREE.MeshLambertMaterial({ color: 0xcf9b76 })
-      );
+      const mat = new THREE.MeshLambertMaterial({ color: 0xcf9b76 });
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.72), mat);
       arm.rotation.set(0.35, -0.35, 0.1);
       this.handGroup.add(arm);
+    } else if (isBlock(id) && !getDef(id)?.cross && getDef(id)?.model !== 'torch' && getDef(id)?.model !== 'ladder') {
+      const mats = this.atlas.getBlockCubeMaterials(id);
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.32, 0.32), mats);
+      mesh.userData.sharedMat = true;
+      mesh.rotation.set(0.18, 0.65, 0.04);
+      this.handItemMats = mats;
+      this.handGroup.add(mesh);
     } else {
       const tex = new THREE.TextureLoader().load(this.atlas.getItemIcon(id));
       tex.magFilter = THREE.NearestFilter;
       tex.minFilter = THREE.NearestFilter;
       tex.colorSpace = THREE.SRGBColorSpace;
       const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide });
-      const mesh = isBlock(id) && !getDef(id)?.cross
-        ? new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.32, 0.32), mat)
-        : new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.42), mat);
-      mesh.rotation.set(0.08, isBlock(id) ? 0.55 : -0.18, 0.05);
-      this.handItemMat = mat;
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.42), mat);
+      mesh.rotation.set(0.08, -0.18, 0.05);
+      this.handItemMats = [mat];
       this.handGroup.add(mesh);
     }
   }
@@ -891,9 +1319,17 @@ class MinecraftNeonApp {
           this.particles.burst(x + 0.5, y + 0.5, z + 0.5, this.particles.blockColor(blockId), 12, 3.6);
           this.sound.playBreak(def?.sound || 'stone');
           this.world.setBlock(x, y, z, BLOCK.AIR, true);
+          if (this.mp.isClient()) this.mp.sendBlockEdit(x, y, z, BLOCK.AIR);
+          this.mp.sendSwing();
           if (this.player.mode === 'survival') {
             const drop = getBlockDrop(blockId, sel?.id);
-            if (drop) this.drops.spawn(drop.id, drop.count, x + 0.5, y + 0.4, z + 0.5);
+            if (drop) {
+              if (this.mp.isClient()) {
+                this.inventory.addItem(drop.id, drop.count);
+              } else {
+                this.drops.spawn(drop.id, drop.count, x + 0.5, y + 0.4, z + 0.5);
+              }
+            }
             if (def?.xp) this.awardXP(def.xp);
             this.inventory.damageSelectedTool(1);
           }
@@ -913,20 +1349,50 @@ class MinecraftNeonApp {
       this._handleUse();
     }
 
-    // Entities & Particles
+    // Entities, Remote Players & Particles
     this.mobs.update(dt, this.player, this.sky.isNight());
-    this.drops.update(dt, this.player, (id, count) => {
-      const rem = this.inventory.addItem(id, count);
-      if (rem < count) this.sound.playClick();
-      return rem;
-    });
+    this.drops.update(
+      dt,
+      this.player,
+      (id, count) => {
+        const rem = this.inventory.addItem(id, count);
+        if (rem < count) this.sound.playClick();
+        return rem;
+      },
+      (dropId) => this.mp.sendDropPickupRequest(dropId)
+    );
+    this.remotePlayers.setLightLevel(this.sky.skyIntensity);
+    this.remotePlayers.update(dt);
     this.particles.update(dt);
+
+    // Multiplayer sync tick
+    if (this.mp.isActive()) {
+      const sel = this.inventory.getSelected();
+      this.mp.sendLocalMove(dt, {
+        x: this.player.pos.x,
+        y: this.player.pos.y,
+        z: this.player.pos.z,
+        yaw: this.player.yaw,
+        pitch: this.player.pitch,
+        sneaking: this.player.sneaking,
+        sprinting: this.player.sprinting,
+        flying: this.player.flying,
+        heldId: sel?.id || 0,
+        armorMask: encodeArmorMask(this.inventory.armor),
+        health: this.player.health,
+        swing: this.swingTime > 0.14,
+      });
+      if (this.mp.isHost()) {
+        this.mp.maybeBroadcastMobs(dt, () => this.mobs.exportSnapshot());
+      }
+      this.ui.updateMpHudBadge();
+    }
 
     // Held item bob, swing & ambient lighting match
     this._updateHeldItem();
-    if (this.handItemMat) {
+    if (this.handItemMats?.length) {
       const s = Math.max(0.35, Math.min(1.0, this.sky.skyIntensity + 0.12));
-      this.handItemMat.color.setRGB(s, s, s);
+      for (const m of this.handItemMats) m.color.setRGB(s, s, s);
     }
     const moving = this.player.onGround && Math.hypot(this.player.vel.x, this.player.vel.z) > 0.35;
     if (moving) this.bobPhase += dt * (this.player.sprinting ? 12 : 8.5);
@@ -949,11 +1415,13 @@ class MinecraftNeonApp {
     // HUD refresh
     this.ui.updateHUD(dt);
 
-    // Auto-save every 30s
-    this.autoSaveTimer -= dt;
-    if (this.autoSaveTimer <= 0) {
-      this.autoSaveTimer = 30;
-      this.saveCurrentWorld();
+    // Auto-save every 30s (singleplayer / host only)
+    if (!this.mp.isClient()) {
+      this.autoSaveTimer -= dt;
+      if (this.autoSaveTimer <= 0) {
+        this.autoSaveTimer = 30;
+        this.saveCurrentWorld();
+      }
     }
   }
 }

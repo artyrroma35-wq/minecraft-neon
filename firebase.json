@@ -1,10 +1,14 @@
 {
+  "database": {
+    "rules": "database.rules.json"
+  },
   "hosting": {
     "public": ".",
     "ignore": [
       "firebase.json",
       ".firebaserc",
       ".gitignore",
+      "database.rules.json",
       "README.md",
       "tests/**",
       ".git/**",
@@ -14,11 +18,11 @@
     ],
     "headers": [
       {
-        "source": "**/*.@(js|css)",
+        "source": "**/*.@(html|js|css)",
         "headers": [
           {
             "key": "Cache-Control",
-            "value": "public, max-age=3600"
+            "value": "no-cache, must-revalidate"
           }
         ]
       }

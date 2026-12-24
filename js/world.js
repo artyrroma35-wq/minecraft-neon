@@ -108,6 +108,7 @@ export class World {
     this.gravityQueue = [];
     this.fluidTickAccum = 0;
     this.gravityTickAccum = 0;
+    this.onBlockChange = null;
   }
 
   getChunk(cx, cz) {
@@ -191,7 +192,7 @@ export class World {
     return { x: 0.5, y: SEA_LEVEL + 8, z: 0.5 };
   }
 
-  setBlock(wx, wy, wz, id, recordDelta = true) {
+  setBlock(wx, wy, wz, id, recordDelta = true, emitNet = true) {
     if (wy < 0 || wy >= CHUNK_HEIGHT) return false;
     const cx = chunkCoord(wx);
     const cz = chunkCoord(wz);
@@ -215,6 +216,9 @@ export class World {
     if (prev === id) return false;
 
     chunk.setBlock(lx, wy, lz, id, recordDelta);
+    if (emitNet && this.onBlockChange) {
+      this.onBlockChange(wx, wy, wz, id, prev);
+    }
 
     // Clean up block entities if broken
     if (prev === BLOCK.FURNACE || prev === BLOCK.FURNACE_LIT) {
@@ -908,11 +912,13 @@ export class World {
     };
   }
 
-  importDeltas(data) {
+  importDeltas(data, merge = false) {
     if (!data) return;
     if (data.deltas) {
       for (const [key, entries] of Object.entries(data.deltas)) {
-        const map = new Map(entries);
+        const existing = merge ? this.savedDeltas.get(key) : null;
+        const map = existing || new Map();
+        for (const [idx, bid] of entries) map.set(idx, bid);
         this.savedDeltas.set(key, map);
         const chunk = this.chunks.get(key);
         if (chunk) {
@@ -926,10 +932,18 @@ export class World {
       }
     }
     if (Array.isArray(data.furnaces)) {
-      this.furnaces = new Map(data.furnaces);
+      if (merge) {
+        for (const [k, v] of data.furnaces) this.furnaces.set(k, v);
+      } else {
+        this.furnaces = new Map(data.furnaces);
+      }
     }
     if (Array.isArray(data.chests)) {
-      this.chests = new Map(data.chests);
+      if (merge) {
+        for (const [k, v] of data.chests) this.chests.set(k, v);
+      } else {
+        this.chests = new Map(data.chests);
+      }
     }
   }
 }
