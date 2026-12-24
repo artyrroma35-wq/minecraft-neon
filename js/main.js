@@ -56,19 +56,20 @@ class MinecraftNeonApp {
     // Held item / hand overlay scene (never clips through world walls)
     this.handScene = new THREE.Scene();
     this.handCam = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.05, 10);
-    this.handScene.add(new THREE.AmbientLight(0xffffff, 0.85));
-    const hDir = new THREE.DirectionalLight(0xffffff, 0.6);
-    hDir.position.set(1, 2, 1.5);
-    this.handScene.add(hDir);
+    this.handAmbient = new THREE.AmbientLight(0xeef4ff, 0.95);
+    this.handScene.add(this.handAmbient);
+    this.handDir = new THREE.DirectionalLight(0xfff6e8, 0.95);
+    this.handDir.position.set(1.2, 2.2, 1.8);
+    this.handScene.add(this.handDir);
     this.handGroup = new THREE.Group();
     this.handGroup.position.set(0.55, -0.52, -0.95);
     this.handScene.add(this.handGroup);
     this.handItemId = -1;
     this.swingTime = 0;
 
-    // Texture Atlas & Materials
+    // Texture Atlas & PBR Materials (albedo + normal + roughness/emissive/SSS/AO)
     this.atlas = createTextureAtlas();
-    this.chunkMats = createChunkMaterials(this.atlas.texture);
+    this.chunkMats = createChunkMaterials(this.atlas.texture, this.atlas.normalTexture, this.atlas.pbrTexture);
     this.chunkMeshes = new Map(); // key -> { opaqueMesh, transparentMesh }
 
     // Block highlight wireframe & progressive crack overlay
@@ -210,6 +211,15 @@ class MinecraftNeonApp {
       closeModals: () => this.ui.closeAllModals(),
       runCommand: (cmd) => this.ui.handleChatSubmit(cmd),
       setLook: (yaw, pitch) => { this.player.yaw = yaw; this.player.pitch = pitch; },
+      setTime: (ticks) => { this.sky.dayTime = ((Number(ticks) || 0) % 24000 + 24000) % 24000; },
+      teleport: (x, y, z) => {
+        this.player.pos.x = x; this.player.pos.y = y; this.player.pos.z = z;
+        this.player.vel.x = 0; this.player.vel.y = 0; this.player.vel.z = 0;
+      },
+      spawnMob: (type, x, y, z) => Boolean(this.mobs.spawnMob(type, x, y, z)),
+      selectSlot: (slot) => this.inventory.setSelectedSlot(slot),
+      setHotbarItem: (slot, id, count = 1) => { this.inventory.slots[slot] = id ? { id, count } : null; },
+      setCameraMode: (pos) => { this.player.flying = Boolean(pos); },
       hostOnline: (opts) => this.hostNewOnlineWorld(opts),
       joinOnline: (code, pass = '') => this.joinOnlineRoom(code, pass),
       leaveOnline: () => this.mp.leave(true),
@@ -1132,6 +1142,12 @@ class MinecraftNeonApp {
       mesh.rotation.set(0.18, 0.65, 0.04);
       this.handItemMats = mats;
       this.handGroup.add(mesh);
+    } else if (!isBlock(id)) {
+      const { mesh, mats } = this.atlas.buildHeldItemMesh(id);
+      mesh.scale.setScalar(0.88);
+      mesh.rotation.set(0.14, -0.32, 0.06);
+      this.handItemMats = mats;
+      this.handGroup.add(mesh);
     } else {
       const tex = new THREE.TextureLoader().load(this.atlas.getItemIcon(id));
       tex.magFilter = THREE.NearestFilter;
@@ -1218,14 +1234,14 @@ class MinecraftNeonApp {
     }
 
     if (!this.running) {
-      // Gentle scenic orbit on Title Screen
+      // Gentle scenic horizon orbit on Title Screen (shows crisp blue sky dome, clouds, trees & terrain!)
       const t = now * 0.00018;
       this.camera.position.set(
-        this.spawnPoint.x + Math.cos(t) * 18,
-        this.spawnPoint.y + 11 + Math.sin(t * 1.3) * 2,
-        this.spawnPoint.z + Math.sin(t) * 18
+        this.spawnPoint.x + Math.cos(t) * 20,
+        this.spawnPoint.y + 9.5 + Math.sin(t * 1.2) * 1.2,
+        this.spawnPoint.z + Math.sin(t) * 20
       );
-      this.camera.lookAt(this.spawnPoint.x, this.spawnPoint.y - 2, this.spawnPoint.z);
+      this.camera.lookAt(this.spawnPoint.x, this.spawnPoint.y + 2.5, this.spawnPoint.z);
       this.sky.update(dt * 0.25, this.camera.position, this.chunkMats.uniforms, 5.5, false);
       this.renderer.clear();
       this.renderer.render(this.scene, this.camera);
@@ -1388,11 +1404,21 @@ class MinecraftNeonApp {
       this.ui.updateMpHudBadge();
     }
 
-    // Held item bob, swing & ambient lighting match
+    // Held item bob, swing & ambient lighting match (warm sun + cool sky!)
     this._updateHeldItem();
+    if (this.handAmbient && this.handDir) {
+      const skyI = Math.max(0.28, this.sky.skyIntensity);
+      this.handAmbient.color.copy(this.sky.horizonColor).lerp(new THREE.Color(1, 1, 1), 0.35);
+      this.handAmbient.intensity = skyI * 0.72;
+      this.handDir.color.copy(this.sky.sunColor);
+      this.handDir.intensity = skyI * 0.95;
+    }
     if (this.handItemMats?.length) {
-      const s = Math.max(0.35, Math.min(1.0, this.sky.skyIntensity + 0.12));
-      for (const m of this.handItemMats) m.color.setRGB(s, s, s);
+      const s = Math.max(0.36, Math.min(1.0, this.sky.skyIntensity + 0.12));
+      for (const m of this.handItemMats) {
+        if (m.isMeshBasicMaterial) m.color.setRGB(s, s, s);
+        else m.color.setRGB(1, 1, 1);
+      }
     }
     const moving = this.player.onGround && Math.hypot(this.player.vel.x, this.player.vel.z) > 0.35;
     if (moving) this.bobPhase += dt * (this.player.sprinting ? 12 : 8.5);

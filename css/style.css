@@ -37,7 +37,7 @@ html, body {
   align-items: center;
   justify-content: center;
   padding: 20px;
-  background: radial-gradient(circle at 50% 35%, rgba(16, 24, 38, 0.22), rgba(10, 14, 22, 0.68));
+  background: radial-gradient(circle at 50% 35%, rgba(12, 20, 34, 0.04), rgba(10, 16, 28, 0.30));
   z-index: 30;
 }
 

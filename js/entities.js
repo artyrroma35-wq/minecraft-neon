@@ -5,7 +5,7 @@ import { getDef, isLiquid, isSolid } from './blocks.js';
 const MOB_SPECS = {
   pig: {
     hostile: false, hp: 10, speed: 1.7, dmg: 0, width: 0.85, height: 0.9,
-    bodyColor: 0xf09fa8, headColor: 0xf5b3bb, legColor: 0xd9808a,
+    bodyColor: 0xebb0b8, headColor: 0xf2bcc4, legColor: 0xdc98a2,
     drops: [{ id: ITEM.RAW_PORK, min: 1, max: 3 }], xp: 2,
   },
   cow: {
@@ -45,37 +45,135 @@ const MOB_SPECS = {
   },
 };
 
+function makePixelTex(drawFn, size = 16) {
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  drawFn(ctx, size);
+  const t = new THREE.CanvasTexture(c);
+  t.magFilter = THREE.NearestFilter;
+  t.minFilter = THREE.NearestFilter;
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+function makeMobSkinTex(baseHex, variance, seed, pattern = null) {
+  const bc = new THREE.Color(baseHex);
+  const br = Math.round(bc.r * 255);
+  const bg = Math.round(bc.g * 255);
+  const bb = Math.round(bc.b * 255);
+  return makePixelTex((ctx, sz) => {
+    let s = seed >>> 0;
+    const rng = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
+    for (let y = 0; y < sz; y++) {
+      for (let x = 0; x < sz; x++) {
+        const d = Math.round((rng() - 0.5) * 2 * variance);
+        const r = Math.max(0, Math.min(255, br + d));
+        const g = Math.max(0, Math.min(255, bg + d));
+        const b = Math.max(0, Math.min(255, bb + d));
+        ctx.fillStyle = `rgb(${r},${g},${b})`;
+        ctx.fillRect(x, y, 1, 1);
+      }
+    }
+    if (pattern) pattern(ctx, sz, rng);
+  }, 8);
+}
+
+let cachedShadowTex = null;
+function getMobShadowTex() {
+  if (cachedShadowTex) return cachedShadowTex;
+  const c = document.createElement('canvas');
+  c.width = 32; c.height = 32;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(16, 16, 2, 16, 16, 15);
+  g.addColorStop(0, 'rgba(0,0,0,0.48)');
+  g.addColorStop(0.65, 'rgba(0,0,0,0.22)');
+  g.addColorStop(1, 'rgba(0,0,0,0.0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 32, 32);
+  cachedShadowTex = new THREE.CanvasTexture(c);
+  return cachedShadowTex;
+}
+
 function makeFaceEyes(headMesh, type, zOffset) {
   const eyeMat = new THREE.MeshBasicMaterial({
-    color: type === 'spider' ? 0xe62020 : 0x161616,
+    color: type === 'spider' ? 0xf22828 : 0x181818,
   });
-  const eyeGeom = new THREE.BoxGeometry(0.09, 0.08, 0.04);
-  const le = new THREE.Mesh(eyeGeom, eyeMat);
-  le.position.set(-0.11, 0.04, zOffset);
-  const re = new THREE.Mesh(eyeGeom, eyeMat);
-  re.position.set(0.11, 0.04, zOffset);
-  headMesh.add(le, re);
+  const whiteMat = new THREE.MeshBasicMaterial({ color: 0xf4f4f2 });
+  const eyeGeom = new THREE.BoxGeometry(0.085, 0.075, 0.04);
+  if (type === 'pig' || type === 'cow' || type === 'sheep') {
+    const wGeom = new THREE.BoxGeometry(0.11, 0.075, 0.036);
+    const lw = new THREE.Mesh(wGeom, whiteMat); lw.position.set(-0.125, 0.04, zOffset);
+    const rw = new THREE.Mesh(wGeom, whiteMat); rw.position.set(0.125, 0.04, zOffset);
+    const le = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.075, 0.042), eyeMat); le.position.set(-0.11, 0.04, zOffset);
+    const re = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.075, 0.042), eyeMat); re.position.set(0.11, 0.04, zOffset);
+    headMesh.add(lw, rw, le, re);
+  } else {
+    const le = new THREE.Mesh(eyeGeom, eyeMat); le.position.set(-0.11, 0.04, zOffset);
+    const re = new THREE.Mesh(eyeGeom, eyeMat); re.position.set(0.11, 0.04, zOffset);
+    headMesh.add(le, re);
+  }
   if (type === 'creeper') {
     const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 0.04), eyeMat);
     mouth.position.set(0, -0.1, zOffset);
     headMesh.add(mouth);
   } else if (type === 'pig') {
-    const snout = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 0.08), new THREE.MeshBasicMaterial({ color: 0xe27e8a }));
+    const snout = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 0.08), new THREE.MeshLambertMaterial({ color: 0xe68892 }));
     snout.position.set(0, -0.06, zOffset + 0.03);
-    headMesh.add(snout);
+    const n1 = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.045, 0.02), new THREE.MeshBasicMaterial({ color: 0x70343a }));
+    const n2 = n1.clone();
+    n1.position.set(-0.06, -0.055, zOffset + 0.075);
+    n2.position.set(0.06, -0.055, zOffset + 0.075);
+    headMesh.add(snout, n1, n2);
+  } else if (type === 'cow') {
+    const muzzle = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.15, 0.06), new THREE.MeshLambertMaterial({ color: 0xa89288 }));
+    muzzle.position.set(0, -0.10, zOffset + 0.025);
+    const hMat = new THREE.MeshLambertMaterial({ color: 0xd8cfc4 });
+    const h1 = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.14, 0.07), hMat); h1.position.set(-0.2, 0.24, 0.06);
+    const h2 = h1.clone(); h2.position.set(0.2, 0.24, 0.06);
+    headMesh.add(muzzle, h1, h2);
   } else if (type === 'chicken') {
-    const beak = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.08, 0.12), new THREE.MeshBasicMaterial({ color: 0xf2b424 }));
-    beak.position.set(0, -0.04, zOffset + 0.05);
-    headMesh.add(beak);
+    const beak = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.08, 0.12), new THREE.MeshLambertMaterial({ color: 0xf2b424 }));
+    beak.position.set(0, -0.02, zOffset + 0.05);
+    const wattle = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.10, 0.06), new THREE.MeshLambertMaterial({ color: 0xd82c26 }));
+    wattle.position.set(0, -0.09, zOffset + 0.04);
+    headMesh.add(beak, wattle);
+  } else if (type === 'spider') {
+    // Extra spider eyes cluster
+    const se = new THREE.BoxGeometry(0.045, 0.045, 0.04);
+    const e3 = new THREE.Mesh(se, eyeMat); e3.position.set(-0.17, -0.04, zOffset);
+    const e4 = new THREE.Mesh(se, eyeMat); e4.position.set(0.17, -0.04, zOffset);
+    headMesh.add(e3, e4);
   }
 }
 
 function buildMobModel(type) {
   const spec = MOB_SPECS[type];
   const group = new THREE.Group();
-  const bodyMat = new THREE.MeshLambertMaterial({ color: spec.bodyColor });
-  const headMat = new THREE.MeshLambertMaterial({ color: spec.headColor });
-  const legMat = new THREE.MeshLambertMaterial({ color: spec.legColor });
+
+  // Contact shadow disc grounded directly under the mob (matching 1.21.5_desert-village-chicken.png!)
+  const shadowMat = new THREE.MeshBasicMaterial({ map: getMobShadowTex(), transparent: true, depthWrite: false, opacity: 0.72 });
+  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(spec.width * 1.15, spec.width * 1.15), shadowMat);
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = 0.03;
+  group.add(shadow);
+
+  // Textured pixel-art materials per species
+  const bodyPattern =
+    type === 'cow' ? (ctx) => { ctx.fillStyle = '#ddd8d0'; ctx.fillRect(1, 1, 3, 2); ctx.fillRect(4, 4, 3, 3); }
+    : type === 'sheep' ? (ctx) => { ctx.fillStyle = '#e0dfdc'; ctx.fillRect(1, 2, 2, 2); ctx.fillRect(5, 1, 2, 3); ctx.fillRect(3, 5, 3, 2); }
+    : type === 'creeper' ? (ctx, sz, rng) => { for (let i = 0; i < 14; i++) { ctx.fillStyle = rng() > 0.5 ? '#2d6e26' : '#74d668'; ctx.fillRect(Math.floor(rng() * sz), Math.floor(rng() * sz), 1, 1); } }
+    : type === 'zombie' ? (ctx) => { ctx.fillStyle = '#265c72'; ctx.fillRect(0, 6, 8, 2); ctx.fillStyle = '#4e9fb8'; ctx.fillRect(2, 0, 4, 2); }
+    : type === 'skeleton' ? (ctx) => { ctx.fillStyle = '#444448'; ctx.fillRect(2, 2, 4, 1); ctx.fillRect(2, 4, 4, 1); ctx.fillRect(2, 6, 4, 1); }
+    : type === 'chicken' ? (ctx) => { ctx.fillStyle = '#e4e0d8'; ctx.fillRect(1, 3, 2, 3); ctx.fillRect(5, 2, 2, 3); }
+    : type === 'spider' ? (ctx) => { ctx.fillStyle = '#181414'; ctx.fillRect(2, 1, 4, 2); ctx.fillRect(1, 4, 6, 2); }
+    : null;
+
+  const bodyMat = new THREE.MeshLambertMaterial({ map: makeMobSkinTex(spec.bodyColor, type === 'creeper' ? 28 : 16, type.length * 101, bodyPattern) });
+  const headMat = new THREE.MeshLambertMaterial({ map: makeMobSkinTex(spec.headColor, 14, type.length * 211) });
+  const legMat = new THREE.MeshLambertMaterial({ map: makeMobSkinTex(spec.legColor, 16, type.length * 307) });
   const allMats = [bodyMat, headMat, legMat];
   const limbs = [];
 
