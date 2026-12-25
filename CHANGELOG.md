@@ -3,7 +3,7 @@
 All notable changes to **Minecraft Neon Edition** are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and tags follow [Semantic Versioning](https://semver.org/).
 
-## [6.0.0] — 2026-12-25 — Living World 1.18–1.21
+## [0.3 pre-release] — 2026-12-25 — Living World 1.18–1.21
 
 ### Added
 - **Project & GitHub Overhaul (`chore(repo)`):**
@@ -17,7 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **True Underwater World:** Waterlogged `Kelp`, `Seagrass`, coral reefs (`WATERLOGGED_LUT`), **Shipwrecks** with Buried Treasure Maps, **Ocean Monuments** with **Guardians** & **Elder Guardians** (`Mining Fatigue` + laser), **Drowned**, **Squids**, **Dolphins** (`Dolphin's Grace`), Water Breathing potions, and throwable **Tridents** (`Impaling`, `Loyalty`, `Riptide`, `Channeling`).
 - **5 Nether Biomes & Piglin Bartering:** `Nether Wastes`, `Crimson Forest`, `Warped Forest`, `Soul Sand Valley`, and `Basalt Deltas` with biome fog/sky tints, **Bastion Remnants**, `piglin_brute`, and Piglin bartering for gold ingots (neutral in gold armor).
 - **4 New Overworld Biomes:** `Jungle` (bamboo + **Jungle Temple**), `Savanna` (acacia), `Badlands` (terracotta canyons + red sand), and `Cherry Grove` (blossom-pink untinted leaves, pink petals, falling petal particles).
-- **New Pure Module & Commands:** `js/living-world.js`, `/livingkit`, expanded `/locate`, new `/summon` targets, `#darkness-overlay`, `.warden-boss` bar, 5 v6.0 SFX, `mc-neon-shell-v8`.
+- **New Pure Module & Commands:** `js/living-world.js`, `/livingkit`, expanded `/locate`, new `/summon` targets, `#darkness-overlay`, `.warden-boss` bar, 5 0.3 pre-release SFX, `mc-neon-shell-v9`.
 
 ### Fixed
 - Guarded foliage biome tinting in `js/mesher-core.js` with `if (tintKind === 2)` so `CHERRY_LEAVES` remains blossom pink across biome borders while preserving leaf wind sway.

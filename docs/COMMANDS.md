@@ -34,7 +34,7 @@
 | Command | Description |
 | --- | --- |
 | `/help` | Print command summary |
-| `/livingkit` | Grant v6.0 kit (Gold Helmet, enchanted Trident, Gold Ingots, Snowballs, Treasure Map, Water Breathing potion, Recovery Compass, Glow Berries, Blue Wool, Sculk Sensors) |
+| `/livingkit` | Grant 0.3 pre-release kit (Gold Helmet, enchanted Trident, Gold Ingots, Snowballs, Treasure Map, Water Breathing potion, Recovery Compass, Glow Berries, Blue Wool, Sculk Sensors) |
 | `/kit` | Grant sandbox kit (Bow, Arrows, Shield, Mace, Hoe, Seeds, Bone Meal, Bed, Enchanting Table, Lapis, Boat, Minecart, Rails, Obsidian, Flint & Steel, Eyes of Ender) |
 | `/bosskit` | Grant Diamond Protection III armor, Sharpness V / Fire Aspect II sword, Power V / Flame / Infinity bow, Golden Apples, Pearls, potions |
 | `/redstonekit` | Grant redstone testing kit |
@@ -64,7 +64,7 @@
 ## `/summon` Entities (`js/ui.js`)
 
 - **Bosses:** `warden`, `wither`, `ender_dragon` (switches to The End)
-- **v6.0 & Nether/End Procedural Mobs (12):** `axolotl`, `drowned`, `squid`, `dolphin`, `guardian`, `elder_guardian`, `piglin`, `piglin_brute`, `wither_skeleton`, `blaze`, `ghast`, `shulker`
+- **0.3 pre-release & Nether/End Procedural Mobs (12):** `axolotl`, `drowned`, `squid`, `dolphin`, `guardian`, `elder_guardian`, `piglin`, `piglin_brute`, `wither_skeleton`, `blaze`, `ghast`, `shulker`
 - **Articulated `.glb` Mobs (14):** `pig`, `cow`, `sheep`, `chicken`, `zombie`, `skeleton`, `creeper`, `spider`, `wolf`, `villager`, `enderman`, `slime`, `fox`, `iron_golem`
 
 ## Automated QA Hook API (`window.__MC_GAME__`)

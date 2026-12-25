@@ -759,7 +759,7 @@ export const RECIPES = [
   { id: 'sandstone_from_chiseled', shapeless: [BLOCK.CHISELED_SANDSTONE], output: { id: BLOCK.SANDSTONE, count: 1 } },
   { id: 'fire_res_cream', shapeless: [ITEM.MAGMA_CREAM, ITEM.IRON_INGOT], output: { id: BLOCK.MAGMA_BLOCK, count: 1 } },
   { id: 'spawner_deco_note', shapeless: [BLOCK.MOSSY_COBBLESTONE, ITEM.IRON_INGOT], output: { id: BLOCK.LANTERN, count: 1 } },
-  // v6.0 Living World Recipes
+  // 0.3 pre-release Living World Recipes
   { id: 'cherry_planks', shapeless: [BLOCK.CHERRY_LOG], output: { id: BLOCK.CHERRY_PLANKS, count: 4 } },
   { id: 'jungle_planks', shapeless: [BLOCK.JUNGLE_LOG], output: { id: BLOCK.OAK_PLANKS, count: 4 } },
   { id: 'acacia_planks', shapeless: [BLOCK.ACACIA_LOG], output: { id: BLOCK.OAK_PLANKS, count: 4 } },

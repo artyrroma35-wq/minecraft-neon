@@ -1029,7 +1029,7 @@ export class World {
         this._placeAmethystGeode(chunk, 8, 22 + Math.floor(rng() * 14), 8, rng);
       }
 
-      // v4.0 + v6.0 Procedural Overworld Structures
+      // v4.0 + 0.3 pre-release Procedural Overworld Structures
       if (cx === 6 && cz === -5) {
         placeStrongholdPortalRoom(this, chunk, wx0, wz0);
       } else if (cx === -5 && cz === 6) {

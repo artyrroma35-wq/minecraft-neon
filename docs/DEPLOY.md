@@ -22,7 +22,7 @@ npm test            # runs core (22), multiplayer (8), and models (15) suites
 npm run bench:md    # generates a Markdown benchmark table for CHUNK_HEIGHT=128
 ```
 
-When changing app-shell assets (`index.html`, `css/style.css`, `js/*.js`, `manifest.webmanifest`) for a player-facing release, **bump `SHELL_CACHE`** in `sw.js` (currently `mc-neon-shell-v8`) so returning PWA clients evict the previous shell cache.
+When changing app-shell assets (`index.html`, `css/style.css`, `js/*.js`, `manifest.webmanifest`) for a player-facing release, **bump `SHELL_CACHE`** in `sw.js` (currently `mc-neon-shell-v9`) so returning PWA clients evict the previous shell cache.
 
 ## 3. Firebase Hosting & RTDB Rules
 
@@ -52,10 +52,10 @@ npx -y firebase-tools@latest deploy --only database --project minecraft-neon-202
 npm run audit:live
 
 # Generate deterministic SHA-256 checksums for all deployable files
-node tools/release-manifest.mjs --out checksums-v6.0.0.sha256
+node tools/release-manifest.mjs --out checksums-0.3-pre-release.sha256
 
 # Export structured JSON audit report
-node tools/audit.mjs --json-out audit-report-v6.0.0.json
+node tools/audit.mjs --json-out audit-report-0.3-pre-release.json
 ```
 
 ## 6. Enabling GitHub Actions CI

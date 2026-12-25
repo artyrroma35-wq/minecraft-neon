@@ -100,6 +100,7 @@ console.log(`[INFO] Three.js modules (${threeUsers.length}) — ${threeUsers.joi
 // 4. Version alignment
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 const minor = pkg.version.split('.').slice(0, 2).join('.');
+const displayVer = /-pre/i.test(pkg.version) ? `${minor} pre-release` : minor;
 const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.webmanifest'), 'utf8'));
 const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
@@ -107,14 +108,14 @@ const titleMatch = html.match(/<title>([^<]*)<\/title>/i);
 const ogTitleMatch = html.match(/property="og:title"\s+content="([^"]*)"/i);
 const h1Match = readme.match(/^#\s+.+$/m);
 const verChecks = {
-  title: Boolean(titleMatch && titleMatch[1].includes(minor)),
-  ogTitle: Boolean(ogTitleMatch && ogTitleMatch[1].includes(minor)),
-  manifest: Boolean(manifest.name && manifest.name.includes(minor)),
-  readme: Boolean(h1Match && h1Match[0].includes(minor)),
+  title: Boolean(titleMatch && titleMatch[1].includes(displayVer)),
+  ogTitle: Boolean(ogTitleMatch && ogTitleMatch[1].includes(displayVer)),
+  manifest: Boolean(manifest.name && manifest.name.includes(displayVer)),
+  readme: Boolean(h1Match && h1Match[0].includes(displayVer)),
 };
 const verBad = Object.entries(verChecks).filter(([, ok]) => !ok).map(([k]) => k);
 check(
-  `Version alignment (v${minor})`,
+  `Version alignment (${displayVer})`,
   verBad.length === 0,
   verBad.length ? `mismatch in: ${verBad.join(', ')}` : `package.json (${pkg.version}), index.html, manifest.webmanifest, README.md`
 );

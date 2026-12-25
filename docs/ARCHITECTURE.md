@@ -8,7 +8,7 @@ Minecraft Neon Edition uses a **zero-build ES module architecture**: browsers lo
 flowchart LR
   subgraph Shell["Client Shell & PWA"]
     HTML["index.html + css/style.css"]
-    SW["sw.js (mc-neon-shell-v8 / media-v2)"]
+    SW["sw.js (mc-neon-shell-v9 / media-v2)"]
     IDB["IndexedDB (MinecraftNeonDB)"]
   end
 
@@ -74,7 +74,7 @@ This separation guarantees that `tests/*.test.mjs`, `tools/bench.mjs`, and `js/m
 | `js/world.js` | 1,738 | Chunk storage (`packChunkKey`), Overworld/Nether/End terrain gen, Deepslate, caves, trees, coral/kelp, sponge, save snapshots |
 | `js/lighting.js` | 338 | Packed 1-`Int32` BFS skylight/blocklight/RGB light (`Q_CAP = 98304`), neighbor border seeding & relight |
 | `js/mesher-core.js` | 1,311 | Zero-GC padded `18×H×18` scratch volume, Pass A custom models, Pass B lossless 2D greedy meshing (`38 B/vert`) |
-| `js/living-world.js` | 314 | v6.0 helpers: gold armor check, Piglin bartering table, silent/sculk vibration rules, Trident damage, treasure maps, `locateFeature()` |
+| `js/living-world.js` | 314 | 0.3 pre-release helpers: gold armor check, Piglin bartering table, silent/sculk vibration rules, Trident damage, treasure maps, `locateFeature()` |
 | `js/endgame.js` | 135 | v5.0 helpers: Netherite smithing upgrades, Beacon pyramid tier calculation, Shulker box item helpers |
 | `js/fluids.js` | 253 | Cellular water/lava flow, drop-seeking BFS, infinite water sources, waterlogged protection, stone/obsidian reactions |
 | `js/redstone.js` | 346 | Wire `15..1` decay, levers, buttons, plates, NOT torches, repeaters, lamps, doors, TNT ignition, pistons, powered rails |
@@ -126,6 +126,6 @@ This separation guarantees that `tests/*.test.mjs`, `tools/bench.mjs`, and `js/m
 
 ## Dual-Cache PWA & Persistence
 
-- **`mc-neon-shell-v8`** (`sw.js`): network-first strategy for `/`, `.html`, `.js`, `.css`, `.webmanifest` so new releases land immediately while preserving offline launch.
+- **`mc-neon-shell-v9`** (`sw.js`): network-first strategy for `/`, `.html`, `.js`, `.css`, `.webmanifest` so new releases land immediately while preserving offline launch.
 - **`mc-neon-media-v2`** (`sw.js`): cache-first with silent background refresh for `.glb`, `.mp3`, `.png`, `.webp`, `.jpg`.
 - **Save Storage (`js/storage.js`)**: `IndexedDB` database `MinecraftNeonDB`, object store `worlds` keyed by `id`. Stores multi-dimension block edits (`overworld`, `nether`, `end`), player inventory/offhand/armor, beacons, shulker contents, and waypoints while remaining backwards-compatible with earlier save snapshots.

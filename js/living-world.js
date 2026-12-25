@@ -1,5 +1,5 @@
 /**
- * Pure v6.0 Living World mechanics (ZERO `three` dependency — runs in Node tests & browser).
+ * Pure 0.3 pre-release Living World mechanics (ZERO `three` dependency — runs in Node tests & browser).
  * Covers:
  * - Piglin gold armor neutrality & bartering loot table
  * - Deep Dark wool/sneak vibration stealth & Sculk Sensor / Shrieker detection

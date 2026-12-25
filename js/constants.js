@@ -175,7 +175,7 @@ export const BLOCK = Object.freeze({
   END_GATEWAY: 121,
   END_ROD: 122,
   WITHER_SKULL: 123,
-  // v6.0 Living World 1.18-1.21 (Deep Caves, Deep Dark, Oceans, Nether & Overworld Biomes)
+  // 0.3 pre-release Living World 1.18-1.21 (Deep Caves, Deep Dark, Oceans, Nether & Overworld Biomes)
   DEEPSLATE: 124,
   DEEPSLATE_BRICKS: 125,
   DEEPSLATE_COAL_ORE: 126,
@@ -358,7 +358,7 @@ export const ITEM = Object.freeze({
   SHULKER_SHELL: 340,
   NETHER_STAR: 341,
   TOTEM_OF_UNDYING: 342,
-  // v6.0 Living World Items
+  // 0.3 pre-release Living World Items
   GLOW_BERRIES: 343,
   TRIDENT: 344,
   PRISMARINE_SHARD: 345,

@@ -666,7 +666,7 @@ export const BLOCK_DEFS = {
     hardness: 1.0, tool: 'none', minTier: 0, drop: BLOCK.WITHER_SKULL, light: 0,
     flammable: false, gravity: false, interactive: false, textures: { all: 'wither_skull' }, sound: 'stone',
   },
-  // v6.0 Living World 1.18-1.21 Blocks
+  // 0.3 pre-release Living World 1.18-1.21 Blocks
   [BLOCK.DEEPSLATE]: {
     name: 'Deepslate', solid: true, transparent: false, liquid: false, cross: false,
     hardness: 3.0, tool: 'pickaxe', minTier: TOOL_TIER.WOOD, drop: BLOCK.DEEPSLATE, light: 0,
@@ -1032,7 +1032,7 @@ export const ITEM_DEFS = {
   [ITEM.SHULKER_SHELL]: { name: 'Shulker Shell', stack: MAX_STACK },
   [ITEM.NETHER_STAR]: { name: 'Nether Star', stack: MAX_STACK, fireproof: true },
   [ITEM.TOTEM_OF_UNDYING]: { name: 'Totem of Undying', stack: 1 },
-  // v6.0 Living World Items
+  // 0.3 pre-release Living World Items
   [ITEM.GLOW_BERRIES]: { name: 'Glow Berries', stack: MAX_STACK, food: 2, saturation: 2 },
   [ITEM.TRIDENT]: { name: 'Trident', stack: 1, toolType: 'trident', tier: TOOL_TIER.DIAMOND, maxDurability: 250, speedMult: 1.5, attackDamage: 9 },
   [ITEM.PRISMARINE_SHARD]: { name: 'Prismarine Shard', stack: MAX_STACK },

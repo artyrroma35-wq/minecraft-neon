@@ -211,6 +211,7 @@ record(
 // 5d. Version metadata aligned
 const pkgMeta = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 const minorVer = String(pkgMeta.version || '').split('.').slice(0, 2).join('.');
+const displayVer = /-pre/i.test(String(pkgMeta.version || '')) ? `${minorVer} pre-release` : minorVer;
 const idxHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const webManifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.webmanifest'), 'utf8'));
 const readmeTxt = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
@@ -218,14 +219,14 @@ const titleTag = (idxHtml.match(/<title>([^<]*)<\/title>/i) || [])[1] || '';
 const ogTitle = (idxHtml.match(/property="og:title"\s+content="([^"]*)"/i) || [])[1] || '';
 const readmeH1 = (readmeTxt.match(/^#\s+.+$/m) || [])[0] || '';
 const verMismatches = [];
-if (!minorVer || !titleTag.includes(minorVer)) verMismatches.push('index.html:<title>');
-if (!minorVer || !ogTitle.includes(minorVer)) verMismatches.push('index.html:og:title');
-if (!minorVer || !String(webManifest.name || '').includes(minorVer)) verMismatches.push('manifest.webmanifest:name');
-if (!minorVer || !readmeH1.includes(minorVer)) verMismatches.push('README.md:#');
+if (!displayVer || !titleTag.includes(displayVer)) verMismatches.push('index.html:<title>');
+if (!displayVer || !ogTitle.includes(displayVer)) verMismatches.push('index.html:og:title');
+if (!displayVer || !String(webManifest.name || '').includes(displayVer)) verMismatches.push('manifest.webmanifest:name');
+if (!displayVer || !readmeH1.includes(displayVer)) verMismatches.push('README.md:#');
 record(
   'Version metadata aligned',
   verMismatches.length === 0,
-  verMismatches.length ? `mismatch: ${verMismatches.join(', ')}` : `v${minorVer} synced across HTML, manifest, README & package.json`
+  verMismatches.length ? `mismatch: ${verMismatches.join(', ')}` : `${displayVer} synced across HTML, manifest, README & package.json`
 );
 
 // 5e. README local links valid

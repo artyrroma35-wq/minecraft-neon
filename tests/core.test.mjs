@@ -659,7 +659,7 @@ const {
 const { SEA_LEVEL } = await import('../js/constants.js');
 const { WATERLOGGED_LUT } = await import('../js/blocks.js');
 
-test('v6.0 Living World: Height 128, Deepslate, Biomes, Structures, Waterlogged Kelp, Stealth & Barter', () => {
+test('0.3 pre-release Living World: Height 128, Deepslate, Biomes, Structures, Waterlogged Kelp, Stealth & Barter', () => {
   // 1. World height & sea level expansion
   assert.equal(CHUNK_HEIGHT, 128, 'CHUNK_HEIGHT must be 128');
   assert.equal(SEA_LEVEL, 58, 'SEA_LEVEL must be 58');
@@ -755,10 +755,10 @@ test('v6.0 Living World: Height 128, Deepslate, Biomes, Structures, Waterlogged 
   const locCherry = locateFeature(ow, 'cherry_grove', 0, 0);
   assert.ok(locCherry, 'locateFeature must find Cherry Grove biome');
 
-  // 8. Key v6.0 crafting recipes
+  // 8. Key 0.3 pre-release crafting recipes
   const recipeIds = new Set(RECIPES.map((r) => r.id));
   for (const rid of ['deepslate_bricks', 'prismarine', 'dark_prismarine', 'soul_lantern', 'recovery_compass', 'gold_helmet']) {
-    assert.ok(recipeIds.has(rid), `Missing v6.0 recipe: ${rid}`);
+    assert.ok(recipeIds.has(rid), `Missing 0.3 pre-release recipe: ${rid}`);
   }
 });
 

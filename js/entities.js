@@ -85,7 +85,7 @@ const MOB_SPECS = {
     hostile: true, isShulker: true, stationary: true, hp: 30, speed: 0, dmg: 0, width: 1.0, height: 1.05, shadowScale: 1.18,
     drops: [{ id: ITEM.SHULKER_SHELL, min: 1, max: 2 }], xp: 5,
   },
-  // v6.0 Living World Mobs
+  // 0.3 pre-release Living World Mobs
   axolotl: {
     hostile: false, aquatic: true, isAxolotl: true, hp: 14, speed: 2.2, dmg: 2, width: 0.75, height: 0.45, shadowScale: 1.1,
     drops: [], xp: 2,

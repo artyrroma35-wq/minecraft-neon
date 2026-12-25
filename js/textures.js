@@ -1855,7 +1855,7 @@ function drawTile(s, ox, oy, name) {
       }
       break;
     }
-    // v6.0 Living World 1.18-1.21 Procedural Tiles
+    // 0.3 pre-release Living World 1.18-1.21 Procedural Tiles
     case 'deepslate_top': {
       drawStoneBase(s, 610, [[66, 68, 76], [76, 78, 88], [86, 88, 98], [98, 100, 110], [54, 56, 64]], 228);
       break;
@@ -2644,7 +2644,7 @@ function renderItemPixels16(id) {
       set(6, 5, '#28c852'); set(9, 5, '#28c852'); set(7, 8, '#ffe678'); set(8, 8, '#ffe678');
       addOutline('#6c4608');
       break;
-    // v6.0 Living World Item Sprites
+    // 0.3 pre-release Living World Item Sprites
     case ITEM.GLOW_BERRIES:
       set(8, 2, '#5a9436'); set(8, 3, '#5a9436'); set(7, 4, '#4c802e'); set(9, 4, '#4c802e');
       rect(5, 5, 4, 4, '#f6a828'); rect(6, 6, 2, 2, '#ffe878');

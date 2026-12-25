@@ -768,7 +768,7 @@ export class UIManager {
         ];
         for (const [id, cnt, dur, ench] of items) this.app.inventory.addItem(id, cnt, dur ?? null, ench ?? null);
         this.lastHotbarHash = '';
-        this.addChat('Granted v6.0 Living World Kit!', 'sys');
+        this.addChat('Granted 0.3 pre-release Living World Kit!', 'sys');
         break;
       }
       case 'kit': {
@@ -1517,7 +1517,7 @@ export class UIManager {
   renderPaletteModal(filter = '') {
     if (!this.els.paletteList) return;
     const actions = [
-      { label: 'Give v6.0 Living World Kit (Trident + Gold Armor)', run: () => this.handleChatSubmit('/livingkit') },
+      { label: 'Give 0.3 pre-release Living World Kit (Trident + Gold Armor)', run: () => this.handleChatSubmit('/livingkit') },
       { label: 'Locate Ancient City (Deep Dark)', run: () => this.handleChatSubmit('/locate ancient_city') },
       { label: 'Locate Ocean Monument', run: () => this.handleChatSubmit('/locate monument') },
       { label: 'Locate Cherry Grove', run: () => this.handleChatSubmit('/locate cherry_grove') },
@@ -2156,7 +2156,7 @@ export class UIManager {
         const calls = this.app._lastSceneCalls ?? this.app.renderer?.info?.render?.calls ?? 0;
         const tris = this.app._lastSceneTris ?? this.app.renderer?.info?.render?.triangles ?? 0;
         this.els.debugOverlay.innerHTML = [
-          `Minecraft Neon v6.0 • ${fps} FPS • Dim: ${world.dimension} (${this.app.worldMeta.worldType})`,
+          `Minecraft Neon 0.3 pre-release • ${fps} FPS • Dim: ${world.dimension} (${this.app.worldMeta.worldType})`,
           `Calls: ${calls} | Tris: ${tris} | Workers: ${this.app._meshWorkers?.length || 0}`,
           `XYZ: ${player.pos.x.toFixed(1)} / ${player.pos.y.toFixed(1)} / ${player.pos.z.toFixed(1)}`,
           `Chunk: ${Math.floor(bx / 16)}, ${Math.floor(bz / 16)} (${((bx % 16) + 16) % 16}, ${by}, ${((bz % 16) + 16) % 16})`,

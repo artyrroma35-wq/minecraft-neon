@@ -1,18 +1,18 @@
 <div align="center">
 
-<img src="assets/logo.webp" alt="Minecraft Neon Edition v6.0" width="460" />
+<img src="assets/logo.webp" alt="Minecraft Neon Edition 0.3 pre-release" width="460" />
 
-# Minecraft Neon Edition v6.0 — Living World 1.18–1.21
+# Minecraft Neon Edition 0.3 pre-release — Living World 1.18–1.21
 
 **Zero-build 3D WebGL2 voxel engine & survival sandbox powered by Three.js, greedy Web Worker meshing, 3 dimensions, P2P multiplayer, and dual-cache PWA.**
 
 [![GitHub Pages](https://github.com/artyrroma35-wq/minecraft-neon/actions/workflows/pages/pages-build-deployment/badge.svg)](https://artyrroma35-wq.github.io/minecraft-neon/)
-[![Latest Release](https://img.shields.io/github/v/release/artyrroma35-wq/minecraft-neon?style=flat-square&color=00d4ff)](https://github.com/artyrroma35-wq/minecraft-neon/releases/latest)
+[![Pre-Release](https://img.shields.io/github/v/release/artyrroma35-wq/minecraft-neon?include_prereleases&style=flat-square&color=00d4ff)](https://github.com/artyrroma35-wq/minecraft-neon/releases)
 [![License: MIT](https://img.shields.io/github/license/artyrroma35-wq/minecraft-neon?style=flat-square)](LICENSE)
 [![Live Demo](https://img.shields.io/badge/Live_Demo-Firebase_Hosting-ffca28?style=flat-square&logo=firebase&logoColor=000)](https://minecraft-neon-2026.web.app)
 [![Engine](https://img.shields.io/badge/Three.js-0.170.0_WebGL2-049ef4?style=flat-square&logo=three.js&logoColor=fff)](#architecture)
 
-[Play Live](https://minecraft-neon-2026.web.app) · [GitHub Pages Mirror](https://artyrroma35-wq.github.io/minecraft-neon/) · [Showcase](#v60--v50-showcase) · [Architecture](#architecture) · [Benchmarks](docs/BENCHMARKS.md) · [Quick Start](#quick-start) · [Docs](#documentation-hub)
+[Play Live](https://minecraft-neon-2026.web.app) · [GitHub Pages Mirror](https://artyrroma35-wq.github.io/minecraft-neon/) · [Showcase](#03-pre-release--v50-showcase) · [Architecture](#architecture) · [Benchmarks](docs/BENCHMARKS.md) · [Quick Start](#quick-start) · [Docs](#documentation-hub)
 
 <br />
 
@@ -26,7 +26,7 @@
 
 | Metric | Value |
 | --- | --- |
-| Bundle & runtime | **Zero-build ESM** · `132` deployable files (`3,315.8 KB`) · `0` npm dependencies |
+| Bundle & runtime | **Zero-build ESM** · `132` deployable files (`3,316.1 KB`) · `0` npm dependencies |
 | Codebase | `38` ES modules (`26,315` LOC) — **`27` pure-JS** / **`11` Three.js** |
 | World & dimensions | `CHUNK_HEIGHT = 128` · `SEA_LEVEL = 58` · `3` dimensions (`overworld`, `nether`, `end`) |
 | Content | `175` blocks (excl. `AIR`) · `128` items · `19` biomes · `163` recipes · `17` enchantments |
@@ -35,7 +35,7 @@
 | Engine perf (ARM64) | `~4.17 ms/chunk` gen · `~0.78 ms/chunk` light · `~10.26 ms/chunk` greedy mesh · `38 B/vert` |
 | Automated checks | `15/15` local (`38/38` syntax · `22/22` core · `8/8` MP · `15/15` models · `0` leaks) |
 
-## v6.0 / v5.0 Showcase
+## 0.3 pre-release / v5.0 Showcase
 
 | Ancient City & Warden | Overworld Biomes (Cherry Grove & Badlands) |
 | :---: | :---: |
@@ -67,7 +67,7 @@ Pure voxel simulation runs completely free of `three` imports so test suites, be
 
 ```mermaid
 flowchart LR
-  Shell["index.html + sw.js (mc-neon-shell-v8)"] --> Main["js/main.js + UI / Controls"]
+  Shell["index.html + sw.js (mc-neon-shell-v9)"] --> Main["js/main.js + UI / Controls"]
   Main <--> Pure["27 Pure-JS Modules (World, Noise, Lighting, Greedy Mesher)"]
   Pure -->|"Transferable ArrayBuffers"| Pool["js/mesh-worker.js (up to 2 Workers)"]
   Pool -->|"38 B/vert BufferGeometry"| Render["11 Three.js WebGL2 Modules"]
@@ -75,13 +75,13 @@ flowchart LR
   Main <--> IDB["IndexedDB (MinecraftNeonDB)"]
 ```
 
-## What's New in v6.0 — Living World 1.18–1.21
+## What's New in 0.3 pre-release — Living World 1.18–1.21
 
 - **Deep Caves & Deep Dark ([`js/living-world.js`](js/living-world.js), `js/noise.js`, `js/world.js`, `js/structures.js`, `js/boss.js`):** Expanded world height (`128` blocks, `SEA_LEVEL = 58`) with Deepslate stratigraphy (`y <= 23`) and deepslate ores, **Lush Caves** (moss, glow berry vines, axolotls), **Dripstone Caves** (stalactites/stalagmites with `2.0x` fall damage), and **Deep Dark** (Sculk, sensors, shriekers, **Ancient City**, Reinforced Deepslate, Recovery Compass, Echo Shards). Vibrations (dampened by wool/sneaking) summon the **`Warden`** (`500 HP`, Darkness pulse, heartbeat, decoy snowballs, wall-piercing Sonic Boom).
 - **True Underwater World (`js/blocks.js`, [`js/mesher-core.js`](js/mesher-core.js), `js/fluids.js`, `js/projectiles.js`):** Waterlogged `Kelp`, `Seagrass`, and coral reefs (zero air-pocket face culling via `WATERLOGGED_LUT`), **Shipwrecks** with Buried Treasure Maps, **Ocean Monuments** with **Guardians** & **Elder Guardians** (`Mining Fatigue` + laser), **Drowned**, **Squids**, **Dolphins** (`Dolphin's Grace`), Water Breathing potions, and throwable **Tridents** (`Impaling`, `Loyalty`, `Riptide`, `Channeling`).
 - **5 Nether Biomes & Piglin Bartering (`js/world.js`, `js/sky.js`, `js/structures.js`):** `Nether Wastes`, `Crimson Forest`, `Warped Forest`, `Soul Sand Valley`, and `Basalt Deltas` with biome fog/sky tints, **Bastion Remnants**, `piglin_brute`, and Piglin bartering with gold ingots (gold armor keeps Piglins neutral).
 - **4 New Overworld Biomes (`js/noise.js`, `js/world.js`, `js/textures.js`):** `Jungle` (bamboo + **Jungle Temple**), `Savanna` (acacia), `Badlands` (terracotta canyons + red sand), and `Cherry Grove` (blossom-pink untinted cherry leaves, pink petals, falling petal particles).
-- **Engine, Audio & HUD ([`sw.js`](sw.js), `js/ui.js`, `js/audio.js`):** `4×4×4` trilinear `fillChunkCaveMask()`, hoisted zero-GC AO scratch arrays, `Q_CAP = 98304` lighting queue, `206/256` atlas slots used, 5 new v6.0 SFX, `#darkness-overlay`, `.warden-boss` bar, live-coordinate `#compass-bar`, `/livingkit`, expanded `/locate`, and `mc-neon-shell-v8`.
+- **Engine, Audio & HUD ([`sw.js`](sw.js), `js/ui.js`, `js/audio.js`):** `4×4×4` trilinear `fillChunkCaveMask()`, hoisted zero-GC AO scratch arrays, `Q_CAP = 98304` lighting queue, `206/256` atlas slots used, 5 new 0.3 pre-release SFX, `#darkness-overlay`, `.warden-boss` bar, live-coordinate `#compass-bar`, `/livingkit`, expanded `/locate`, and `mc-neon-shell-v9`.
 
 <details>
 <summary><strong>Previous Releases (v5.0, v4.1, v4.0, v3.0)</strong></summary>
@@ -116,9 +116,9 @@ Full controls, slash commands (`/livingkit`, `/locate`, `/summon`, `/fill`, etc.
 | --- | --- |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | System Mermaid diagram, 38-module table, Worker lifecycle, PWA & IndexedDB |
 | [`docs/COMMANDS.md`](docs/COMMANDS.md) | Desktop & mobile controls, slash commands, `/locate` & `/summon` tables, QA hooks |
-| [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) | Reproducible v6.0 `CHUNK_HEIGHT = 128` benchmarks & optimization breakdown |
+| [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) | Reproducible 0.3 pre-release `CHUNK_HEIGHT = 128` benchmarks & optimization breakdown |
 | [`docs/DEPLOY.md`](docs/DEPLOY.md) | Local dev server, Firebase Hosting/RTDB, GitHub Pages, CI template, releases |
-| [`CHANGELOG.md`](CHANGELOG.md) | Versioned release history (`v1.0.0` through `v6.0.0`) |
+| [`CHANGELOG.md`](CHANGELOG.md) | Versioned release history (`v1.0.0` through `0.3 pre-release`) |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Contribution workflow, pure-JS boundary rules, pre-PR checklist |
 | [`SECURITY.md`](SECURITY.md) | Vulnerability reporting, Firebase RTDB security model, secret scanning |
 | [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) | Contributor Covenant v2.1 |

@@ -9,7 +9,7 @@ npm run bench:md   # GitHub-Flavored Markdown table
 
 Benchmark script: [`tools/bench.mjs`](../tools/bench.mjs) (seed `421988`, `worldType: 'default'`, `smoothAO: true`).
 
-## Fresh v6.0 Measurements (`CHUNK_HEIGHT = 128`)
+## Fresh 0.3 pre-release Measurements (`CHUNK_HEIGHT = 128`)
 
 Measured on Android ARM64 (`Node.js v26.15.1`, commit `ce5120d`):
 
@@ -36,7 +36,7 @@ Measured on Android ARM64 (`Node.js v26.15.1`, commit `ce5120d`):
 | Nether greedy meshing (9 chunks) | `71.7 ms` | `7.97 ms` |
 | Node heap used | `9.5 MB` | — |
 
-> **Note on `opaqueTriReductionPct: -16.7%`:** `tools/bench.mjs` still retains the historical `baselineOpaqueTris25: 49412` constant from the pre-v6.0 `CHUNK_HEIGHT = 96` world. Expanding vertical world height by `+33%` (to `128` blocks) adds deep Deepslate caverns, lush/dripstone strata, and Deep Dark pockets while keeping opaque triangle count at `~57,658` (`+16.7%` over the old 96-tall baseline, instead of scaling linearly). The Nether ceiling stayed at `y = 87`, where greedy meshing delivers a direct **`50.5%`** triangle reduction (`29,266 -> 14,488`).
+> **Note on `opaqueTriReductionPct: -16.7%`:** `tools/bench.mjs` still retains the historical `baselineOpaqueTris25: 49412` constant from the pre-0.3 pre-release `CHUNK_HEIGHT = 96` world. Expanding vertical world height by `+33%` (to `128` blocks) adds deep Deepslate caverns, lush/dripstone strata, and Deep Dark pockets while keeping opaque triangle count at `~57,658` (`+16.7%` over the old 96-tall baseline, instead of scaling linearly). The Nether ceiling stayed at `y = 87`, where greedy meshing delivers a direct **`50.5%`** triangle reduction (`29,266 -> 14,488`).
 
 ## Key Optimization Techniques
 
