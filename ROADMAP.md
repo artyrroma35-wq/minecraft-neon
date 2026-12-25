@@ -28,7 +28,7 @@ Counts below are verified deterministically from source via `npm run stats` (`do
 ### `0.3.0` — Living World Stable *(current)*
 - Resolve remaining Deepslate/Sandstone cavern seam edge cases.
 - Complete mobile touch HUD ergonomics pass across narrow portrait viewports.
-- Enable GitHub Actions CI from [`docs/ci-workflow.yml`](docs/ci-workflow.yml).
+- GitHub Actions CI active ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
 - Promote `v0.3.0-pre` to stable `v0.3.0`.
 
 ### `0.4.0` — Trial Chambers & Village Raids *(planned)*

@@ -8,6 +8,7 @@
 
 **Zero-build 3D WebGL2 voxel engine & survival sandbox powered by Three.js, greedy Web Worker meshing, 3 dimensions, P2P multiplayer, and dual-cache PWA.**
 
+[![CI](https://github.com/artyrroma35-wq/minecraft-neon/actions/workflows/ci.yml/badge.svg)](https://github.com/artyrroma35-wq/minecraft-neon/actions/workflows/ci.yml)
 [![GitHub Pages](https://github.com/artyrroma35-wq/minecraft-neon/actions/workflows/pages/pages-build-deployment/badge.svg)](https://artyrroma35-wq.github.io/minecraft-neon/)
 [![Project Hub](https://img.shields.io/badge/Project_Hub-Interactive_Docs-14b8a6?style=flat-square)](https://artyrroma35-wq.github.io/minecraft-neon/docs/)
 [![Pre-Release](https://img.shields.io/github/v/release/artyrroma35-wq/minecraft-neon?include_prereleases&style=flat-square&color=00d4ff)](https://github.com/artyrroma35-wq/minecraft-neon/releases)
@@ -129,7 +130,7 @@ Editor support works without `node_modules` via [`jsconfig.json`](jsconfig.json)
 | [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) | Local workspace setup, IDE config, and recipes to add blocks, biomes, mobs & commands |
 | [`docs/COMMANDS.md`](docs/COMMANDS.md) | Desktop & mobile controls, slash commands, `/locate` & `/summon` tables, QA hooks |
 | [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) | Reproducible 0.3 pre-release `CHUNK_HEIGHT = 128` benchmarks & optimization breakdown |
-| [`docs/DEPLOY.md`](docs/DEPLOY.md) | Local dev server, Firebase Hosting/RTDB, GitHub Pages, CI template, releases |
+| [`docs/DEPLOY.md`](docs/DEPLOY.md) | Local dev server, Firebase Hosting/RTDB, GitHub Pages, GitHub Actions CI, releases |
 | [`ROADMAP.md`](ROADMAP.md) | 12-subsystem 99% parity matrix and `0.3.0 / 0.4.0 / 0.5.0 / 1.0.0` milestones |
 | [`CHANGELOG.md`](CHANGELOG.md) | Versioned release history (`Alpha 0.0.1` through `0.3 pre-release`) |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Contribution workflow, pure-JS boundary rules, pre-PR checklist |

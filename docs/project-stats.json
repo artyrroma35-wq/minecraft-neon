@@ -256,7 +256,7 @@
       "items": [
         "Close Deepslate cavern seam edge cases",
         "Cross-device mobile touch HUD verification",
-        "Enable GitHub Actions CI workflow (docs/ci-workflow.yml)",
+        "GitHub Actions CI active (.github/workflows/ci.yml)",
         "Promote v0.3.0-pre to stable release"
       ]
     },

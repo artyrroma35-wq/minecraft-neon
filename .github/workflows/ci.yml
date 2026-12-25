@@ -1,6 +1,3 @@
-# Ready-to-enable GitHub Actions CI workflow template.
-# Move this file to .github/workflows/ci.yml after running:
-#   gh auth refresh -s workflow
 name: CI
 
 on:

@@ -58,11 +58,9 @@ node tools/release-manifest.mjs --out checksums-0.3-pre-release.sha256
 node tools/audit.mjs --json-out audit-report-0.3-pre-release.json
 ```
 
-## 6. Enabling GitHub Actions CI
+## 6. GitHub Actions CI
 
-A ready-to-use CI workflow template is stored at [`docs/ci-workflow.yml`](ci-workflow.yml).
-To activate it on GitHub:
+Continuous verification is active in [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) on every push and pull request to `main` (Node.js `22`, `permissions: contents: read`):
 
-1. Grant your `gh` token the `workflow` scope: `gh auth refresh -s workflow`
-2. Move `docs/ci-workflow.yml` to `.github/workflows/ci.yml`
-3. Commit and push to `main`.
+1. Runs `npm run verify` (`doctor` + `deps` + `stats:check` + `audit`, including all unit tests, syntax checks, link checks, and secret scanning).
+2. Appends `npm run bench:md` (`CHUNK_HEIGHT = 128`) to the GitHub Actions job summary.

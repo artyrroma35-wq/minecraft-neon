@@ -333,7 +333,7 @@ const stats = {
       title: 'Living World Stable',
       status: 'current',
       summary: 'Stabilize 0.3 pre-release: resolve Deepslate/Sandstone seam artifacts, verify mobile HUD clarity, finalize automated QA baselines.',
-      items: ['Close Deepslate cavern seam edge cases', 'Cross-device mobile touch HUD verification', 'Enable GitHub Actions CI workflow (docs/ci-workflow.yml)', 'Promote v0.3.0-pre to stable release'],
+      items: ['Close Deepslate cavern seam edge cases', 'Cross-device mobile touch HUD verification', 'GitHub Actions CI active (.github/workflows/ci.yml)', 'Promote v0.3.0-pre to stable release'],
     },
     {
       version: '0.4.0',
