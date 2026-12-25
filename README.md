@@ -1,6 +1,6 @@
-# Minecraft Neon Edition v4.0 — The Complete Sandbox Update
+# Minecraft Neon Edition v5.0 — Endgame & Vertical Progression Update
 
-![Minecraft Neon Edition v4.0 Key Art](assets/og-cover.jpg)
+![Minecraft Neon Edition v5.0 Key Art](assets/og-cover.jpg)
 
 Browser-based 3D voxel sandbox and survival game built with **Three.js (`0.170.0`)** and **Simplex Noise (`4.0.3`)** — zero build step, CDN ES modules, dual-cache PWA, desktop + Android touch controls, and real P2P multiplayer.
 
@@ -10,17 +10,24 @@ Browser-based 3D voxel sandbox and survival game built with **Three.js (`0.170.0
 
 | Metric | Value |
 | --- | --- |
-| Deployable bundle | `130` files, `3091.7 KB` (no artificial 5 MB cap; excludes `tests/`, `tools/`, `archives-vault/`) |
-| Blocks, Items & Recipes | `114` blocks (excl. `AIR`) · `95` items · `132` crafting recipes · `3` dimensions (`overworld`, `nether`, `end`) |
-| Mobs & Bosses | `15` articulated `.glb` rigs (`226.9 KB`) + `3` Nether mobs (`blaze`, `ghast`, `piglin`) + Ender Dragon boss |
-| Studio Audio (MIT) | `44` MP3 clips, `993.0 KB` total + 14-ray room acoustics, reverb & v4.0 SFX |
-| Automated checks | `36/36` JS syntax · `20/20` core · `8/8` multiplayer · `15/15` models · `0` secret leaks |
+| Deployable bundle | `131` files, `3177.7 KB` (no artificial 5 MB cap; excludes `tests/`, `tools/`, `archives-vault/`) |
+| Blocks, Items & Recipes | `123` blocks (excl. `AIR`) · `112` items · `144` crafting recipes · `3` dimensions (`overworld`, `nether`, `end`) |
+| Mobs & Bosses | `15` articulated `.glb` rigs (`226.9 KB`) + `5` procedural mobs (`blaze`, `ghast`, `piglin`, `wither_skeleton`, `shulker`) + Ender Dragon & **Wither** bosses |
+| Studio Audio (MIT) | `44` MP3 clips, `993.0 KB` total + 14-ray room acoustics, reverb & v4.0/v5.0 SFX |
+| Automated checks | `37/37` JS syntax · `21/21` core · `8/8` multiplayer · `15/15` models · `0` secret leaks |
+
+## What's New in v5.0 — Endgame & Vertical Progression
+- **Offhand Slot & Dual-Wielding (`js/inventory.js`, `js/controls.js`, `js/main.js`, `js/ui.js`):** Dedicated `#offhand-slot` next to the hotbar and inside the Inventory (`F` key or tap to swap). Supports 3D left-hand viewmodel (`Shield` raises to block, `Torch`/`Lantern`/`Glowstone`/`Lava Bucket` dynamic held light, `Totem of Undying` death revival, `Firework Rocket` boost, fallback block placement, and `Arrow` supply).
+- **Netherite & Smithing Table (`js/endgame.js`, `js/blocks.js`, `js/crafting.js`, `js/world.js`):** Blast-proof `ANCIENT_DEBRIS` veins generate in the Nether (`y = 8..22`), smelt into `NETHERITE_SCRAP`, craft into `NETHERITE_INGOT` & `NETHERITE_BLOCK`, and upgrade all 9 Diamond tools/armor pieces via the **Smithing Table** modal (`Netherite Upgrade` + Diamond gear + Ingot), preserving enchantments, custom names, and scaled durability while adding armor toughness and knockback resistance.
+- **Outer End Cities, End Ship, Shulker Boxes & Elytra Flight (`js/structures.js`, `js/entities.js`, `js/projectiles.js`, `js/physics.js`):** Defeating the Ender Dragon spawns an **End Gateway** (`28, 52, 0`) linking to Outer End Islands (`200, 51, 0`) featuring a Purpur **End City**, **End Rods**, **Shulker** turret mobs (homing Levitation bullets + shell armor reduction), floating **End Ship** with **Elytra** + **Firework Rockets**, aerodynamic Elytra glide physics (pitch dive acceleration, pull-up lift, firework boost, soft touchdown `0` fall damage, kinetic wall damage), and portable **Shulker Boxes** that retain all 27 slots across break/pickup/place/save.
+- **Wither Boss & Beacon Pyramid (`js/boss.js`, `js/endgame.js`, `js/ui.js`):** Summon the 3-headed **Wither** (`300 HP`, `3.5s` invulnerable charge explosion, Phase 1 Wither Skulls incl. blue skulls with `wither` DoT hearts, Phase 2 blue Wither Armor immune to projectiles) via T-shaped Soul Sand + 3 `WITHER_SKULL`s (dropped by `wither_skeleton`). Defeating it drops `NETHER_STAR` to craft a **Beacon** (`1..4` pyramid levels of Iron/Gold/Diamond/Emerald/Netherite blocks, stained sky-beam tints, Speed/Haste/Resistance/Jump Boost/Strength buffs + Level 4 Regen/Primary II).
+- **PWA & HUD Updates (`sw.js`, `index.html`, `css/style.css`):** Bumped `SHELL_CACHE` to `mc-neon-shell-v7`, compact mobile hotbar+offhand sizing (`32px` slots at `<= 520px`), `#glide-indicator` pill, dark cyan-charcoal Wither Boss Bar, and Smithing/Beacon modals.
 
 ## v4.1 Performance Engine (0% Quality Loss)
-- **Lossless 2D Greedy Meshing (`js/mesher-core.js`, `js/mesher.js`):** Pure zero-`three` padded `18×H×18` scratch volume, precomputed 3×3 blended biome LUTs, and 2D greedy rectangle expansion for uniform-AO/uniform-light static opaque faces (preserving 100% smooth AO, smooth vertex sky/block/RGB light, water ripples, leaf sway, and custom models). **10.0× faster Overworld meshing** (`143.04 → 14.29 ms/chunk`), **12.7× faster Nether meshing** (`217.07 → 17.14 ms/chunk`), **-47.9% opaque triangles** (25 chunks), **-39.2% Nether triangles** (9 chunks), and compact **38 B/vert** packed attributes (down from `92 B/vert`, **-78.4%** opaque vertex VRAM).
+- **Lossless 2D Greedy Meshing (`js/mesher-core.js`, `js/mesher.js`):** Pure zero-`three` padded `18×H×18` scratch volume, precomputed 3×3 blended biome LUTs, and 2D greedy rectangle expansion for uniform-AO/uniform-light static opaque faces (preserving 100% smooth AO, smooth vertex sky/block/RGB light, water ripples, leaf sway, and custom models). **Overworld meshing `13.65 ms/chunk`** (`341.2 ms` for 25 chunks, **-48.1%** opaque triangles), **Nether meshing `11.97 ms/chunk`** (`107.8 ms` for 9 chunks, **-39.2%** triangles), and compact **38 B/vert** packed attributes (down from `92 B/vert`).
 - **Off-Thread Web Worker Pool (`js/mesh-worker.js`, `js/main.js`):** Up to 2 zero-copy Transferable Web Workers handle chunk meshing off the main thread with `meshVersion`/`_dimEpoch` stale-result guards, camera-forward frustum prioritization, and a `4.5 ms` frame budget for terrain generation.
-- **Fast LUTs, Column Cache & Packed BFS (`js/blocks.js`, `js/noise.js`, `js/world.js`, `js/lighting.js`):** `Uint8Array(256)` block lookup tables, open-addressed 16,384-slot `sampleColumn(x, z)` noise cache (**3.8× faster** chunk gen), packed integer chunk grid keys (`packChunkKey`), `maxNonAirY` bounds, and 1-`Int32` packed BFS queues (**6.7× faster** lighting, `8.58 → 1.27 ms/chunk`; Node heap **`44.0 → 8.9 MB`**).
-- **Instanced Rendering & Shader Optimization (`js/entities.js`, `js/sky.js`, `js/projectiles.js`, `js/ui.js`, `index.html`):** Single `InstancedMesh` for clouds (`42 → 1` draw call) and particles (`240 → 1` draw call, zero material leaks), shared projectile material cache, `stencil: false`, vertex-shader color linearization, single PBR/normal fetch after grass-side overlay resolution, dirty-checked HUD overlays/bars/hotbar, throttled F3 debug with live Calls/Tris/Workers, and CDN `preconnect`/`modulepreload` hints (`mc-neon-shell-v6`).
+- **Fast LUTs, Column Cache & Packed BFS (`js/blocks.js`, `js/noise.js`, `js/world.js`, `js/lighting.js`):** `Uint8Array(256)` block lookup tables, open-addressed 16,384-slot `sampleColumn(x, z)` noise cache (**`4.47 ms/chunk`** gen), packed integer chunk grid keys (`packChunkKey`), `maxNonAirY` bounds, and 1-`Int32` packed BFS queues (**`0.88 ms/chunk`** lighting; Node heap **`9.7 MB`**).
+- **Instanced Rendering & Shader Optimization (`js/entities.js`, `js/sky.js`, `js/projectiles.js`, `js/ui.js`, `index.html`):** Single `InstancedMesh` for clouds (`42 → 1` draw call) and particles (`240 → 1` draw call, zero material leaks), shared projectile material cache, `stencil: false`, vertex-shader color linearization, single PBR/normal fetch after grass-side overlay resolution, dirty-checked HUD overlays/bars/hotbar, throttled F3 debug with live Calls/Tris/Workers, and CDN `preconnect`/`modulepreload` hints.
 
 ## What's New in v4.0 — The Complete Sandbox Update
 - **3 Dimensions (`js/dimensions.js`, `js/world.js`, `js/sky.js`):** Build and light Obsidian **Nether Portals** (`DIMENSION.NETHER`: bedrock roof/floor, lava sea at `y=24`, Netherrack, Soul Sand, Magma, Quartz, Basalt, Glowstone, Nether Fortresses) and activate 12-frame Stronghold **End Portals** (`DIMENSION.END`: End Stone island, 8 Obsidian pillars, healing End Crystals, Ender Dragon, exit fountain). Multi-dimension save export/import stays backwards-compatible with v3 saves.
@@ -49,12 +56,12 @@ Browser-based 3D voxel sandbox and survival game built with **Three.js (`0.170.0
 | ![Enderman](assets/gallery/enderman.webp) | ![Iron Golem](assets/gallery/iron_golem.webp) | ![Slime](assets/gallery/slime.webp) | ![Villager](assets/gallery/villager.webp) | ![Wolf and Fox](assets/gallery/wolf_fox.webp) |
 
 ## Project Structure
-- `index.html`, `css/style.css`, `manifest.webmanifest`, `sw.js` — entry point, v4.0 HUD, modals, responsive touch styling, dual-cache PWA (`mc-neon-shell-v6`)
-- `js/` — `36` ES modules (`main.js`, `world.js`, `noise.js`, `lighting.js`, `fluids.js`, `redstone.js`, `structures.js`, `dimensions.js`, `enchanting.js`, `projectiles.js`, `vehicles.js`, `boss.js`, `hud-icons.js`, `mesher-core.js`, `mesher.js`, `mesh-worker.js`, `distant-horizons.js`, `textures.js`, `sky.js`, `blocks.js`, `crafting.js`, `inventory.js`, `physics.js`, `entities.js`, `mob-assets.js`, `remote-players.js`, `worldmap.js`, `builder.js`, `net.js`, `net-protocol.js`, `controls.js`, `ui.js`, `audio.js`, `storage.js`, `constants.js`, `firebase-config.js`)
+- `index.html`, `css/style.css`, `manifest.webmanifest`, `sw.js` — entry point, v5.0 HUD (offhand + glide + Wither bar), modals (Smithing, Beacon), responsive touch styling, dual-cache PWA (`mc-neon-shell-v7`)
+- `js/` — `37` ES modules (incl. new `endgame.js`, plus `main.js`, `world.js`, `noise.js`, `lighting.js`, `fluids.js`, `redstone.js`, `structures.js`, `dimensions.js`, `enchanting.js`, `projectiles.js`, `vehicles.js`, `boss.js`, `hud-icons.js`, `mesher-core.js`, `mesher.js`, `mesh-worker.js`, `distant-horizons.js`, `textures.js`, `sky.js`, `blocks.js`, `crafting.js`, `inventory.js`, `physics.js`, `entities.js`, `mob-assets.js`, `remote-players.js`, `worldmap.js`, `builder.js`, `net.js`, `net-protocol.js`, `controls.js`, `ui.js`, `audio.js`, `storage.js`, `constants.js`, `firebase-config.js`)
 - `assets/models/` — `15` binary glTF 2.0 `.glb` rigs generated by `tools/generate_mob_glbs.py`
 - `assets/audio/` — `44` MIT MP3 sound/music clips + `LICENSE-MIT.txt`
 - `database.rules.json`, `firebase.json` — Firebase RTDB rules and Hosting headers/ignores
-- `tests/` — `core.test.mjs` (`20` tests), `multiplayer.test.mjs` (`8` tests), `models.test.mjs` (`15` tests)
+- `tests/` — `core.test.mjs` (`21` tests), `multiplayer.test.mjs` (`8` tests), `models.test.mjs` (`15` tests)
 - `tools/` — `generate_mob_glbs.py`, `bench.mjs`, `audit.mjs`
 
 ## Run Locally
@@ -71,5 +78,5 @@ node tools/audit.mjs --live  # also checks Firebase Hosting & GitHub Pages HTTP/
 ```
 
 ## Keybinds & Slash Commands
-- **Keys:** `WASD` Move · `LMB` Mine/Attack · `RMB` Place/Use/Tame/Trade/Draw Bow/Shield/Zoom · `X`/`MMB` Pick Block · `E` Inventory · `M` World Map · `K` Command Palette · `Ctrl+Z` Undo · `T`/`/` Chat · `TAB` Players · `F3` Debug · `Esc` Pause
-- **Commands:** `/kit`, `/bosskit`, `/redstonekit`, `/dimension` (`/dim`), `/enchant`, `/effect`, `/locate`, `/summon <mob>` (incl. `blaze`, `ghast`, `piglin`, `ender_dragon`), `/fill`, `/sphere <r> <block>`, `/pyramid <r> <block>`, `/undo`, `/waypoint <name>`, `/list`, `/msg`, `/tpa`, `/tpaccept`, `/kick`, `/pvp`, `/gamemode` (`/gm`), `/time set`, `/weather`, `/tp`, `/give`, `/seed`, `/heal`, `/kill`, `/help`
+- **Keys:** `WASD` Move · `F` Swap Offhand · `Space` (mid-air w/ Elytra) Glide · `LMB` Mine/Attack · `RMB` Place/Use/Firework/Tame/Trade/Draw Bow/Shield/Zoom · `X`/`MMB` Pick Block · `E` Inventory · `M` World Map · `K` Command Palette · `Ctrl+Z` Undo · `T`/`/` Chat · `TAB` Players · `F3` Debug · `Esc` Pause
+- **Commands:** `/kit`, `/bosskit`, `/redstonekit`, `/dimension` (`/dim`), `/enchant`, `/effect`, `/locate`, `/summon <mob>` (incl. `wither`, `shulker`, `wither_skeleton`, `blaze`, `ghast`, `piglin`, `ender_dragon`), `/fill`, `/sphere <r> <block>`, `/pyramid <r> <block>`, `/undo`, `/waypoint <name>`, `/list`, `/msg`, `/tpa`, `/tpaccept`, `/kick`, `/pvp`, `/gamemode` (`/gm`), `/time set`, `/weather`, `/tp`, `/give`, `/seed`, `/heal`, `/kill`, `/help`

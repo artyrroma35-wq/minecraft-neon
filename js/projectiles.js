@@ -27,6 +27,10 @@ export class ProjectileManager {
       tntWhite: new THREE.MeshBasicMaterial({ color: 0xffffff }),
       anvil: new THREE.MeshBasicMaterial({ color: 0x484c54 }),
       sandFallback: new THREE.MeshBasicMaterial({ color: 0xdcc890 }),
+      witherSkull: new THREE.MeshBasicMaterial({ color: 0x2a242c }),
+      witherSkullBlue: new THREE.MeshBasicMaterial({ color: 0x3ec8ff }),
+      shulkerBullet: new THREE.MeshBasicMaterial({ color: 0xf4ecff }),
+      firework: new THREE.MeshBasicMaterial({ color: 0xff5a5a }),
     };
   }
 
@@ -98,6 +102,42 @@ export class ProjectileManager {
     });
   }
 
+  spawnWitherSkull(origin, dir, opts = {}) {
+    const blue = Boolean(opts.blue);
+    const mesh = new THREE.Mesh(this.sharedSphereGeo, blue ? this.sharedMats.witherSkullBlue : this.sharedMats.witherSkull);
+    mesh.scale.setScalar(1.45);
+    mesh.position.copy(origin);
+    return this._spawn({
+      kind: 'wither_skull', mesh, mat: null, pos: origin.clone(),
+      vel: dir.clone().normalize().multiplyScalar(blue ? 13.5 : 18),
+      blue, owner: opts.owner || 'wither', dmg: opts.dmg || 6,
+      age: 0, maxAge: 7,
+    });
+  }
+
+  spawnShulkerBullet(origin, opts = {}) {
+    const mesh = new THREE.Mesh(this.sharedSphereGeo, this.sharedMats.shulkerBullet);
+    mesh.scale.setScalar(0.95);
+    mesh.position.copy(origin);
+    return this._spawn({
+      kind: 'shulker_bullet', mesh, mat: null, pos: origin.clone(),
+      vel: new THREE.Vector3(0, 2.5, 0),
+      owner: opts.owner || 'shulker', dmg: opts.dmg || 4,
+      age: 0, maxAge: 8,
+    });
+  }
+
+  spawnFirework(origin, dir = new THREE.Vector3(0, 1, 0)) {
+    const mesh = new THREE.Mesh(this.sharedSphereGeo, this.sharedMats.firework);
+    mesh.scale.setScalar(0.75);
+    mesh.position.copy(origin);
+    return this._spawn({
+      kind: 'firework', mesh, mat: null, pos: origin.clone(),
+      vel: dir.clone().normalize().multiplyScalar(14),
+      owner: 'player', age: 0, maxAge: 1.1,
+    });
+  }
+
   spawnPrimedTNT(x, y, z, fuse = 2.5, radius = 3.5) {
     const mesh = new THREE.Mesh(this.sharedTntGeo, this.sharedMats.tntRed);
     const pos = new THREE.Vector3(x + 0.5, y + 0.5, z + 0.5);
@@ -136,9 +176,16 @@ export class ProjectileManager {
   }
 
   deflectNear(origin, dir, range = 3.6) {
-    for (const e of this.entities) {
-      if (e.kind !== 'fireball') continue;
+    for (let i = this.entities.length - 1; i >= 0; i--) {
+      const e = this.entities[i];
+      if (e.kind !== 'fireball' && e.kind !== 'shulker_bullet') continue;
       if (e.pos.distanceTo(origin) <= range) {
+        if (e.kind === 'shulker_bullet') {
+          this.cb.onParticle?.('sparkle', e.pos.x, e.pos.y, e.pos.z, 8);
+          this._removeAt(i);
+          this.cb.onSound?.('shield');
+          return true;
+        }
         e.vel.copy(dir).normalize().multiplyScalar(22);
         e.owner = 'player';
         this.cb.onSound?.('shield');
@@ -172,6 +219,12 @@ export class ProjectileManager {
       e.age += dt;
       if (e.age >= e.maxAge) {
         if (e.kind === 'eye') this.cb.onPickupArrow?.(ITEM.EYE_OF_ENDER, e.pos.x, e.pos.y, e.pos.z);
+        else if (e.kind === 'firework') {
+          this.cb.onParticle?.('sparkle', e.pos.x, e.pos.y, e.pos.z, 18);
+          this.cb.onParticle?.('crit', e.pos.x, e.pos.y, e.pos.z, 12);
+          this.cb.onParticle?.('portal', e.pos.x, e.pos.y, e.pos.z, 10);
+          this.cb.onSound?.('ignite');
+        }
         this._removeAt(i);
         continue;
       }
@@ -254,6 +307,30 @@ export class ProjectileManager {
         continue;
       }
 
+      if (e.kind === 'firework') {
+        e.pos.addScaledVector(e.vel, dt);
+        e.mesh.position.copy(e.pos);
+        if (Math.random() < dt * 28) this.cb.onParticle?.('sparkle', e.pos.x, e.pos.y, e.pos.z, 2);
+        continue;
+      }
+
+      if (e.kind === 'shulker_bullet') {
+        const homing = pCenter.clone().sub(e.pos).normalize().multiplyScalar(6.5);
+        e.vel.lerp(homing, Math.min(1, dt * 4.5));
+        e.pos.addScaledVector(e.vel, dt);
+        e.mesh.position.copy(e.pos);
+        e.mesh.rotation.y += dt * 6;
+        if (Math.random() < dt * 16) this.cb.onParticle?.('sparkle', e.pos.x, e.pos.y, e.pos.z, 1);
+        if (e.pos.distanceTo(pCenter) < 0.85) {
+          this.cb.onHitPlayer?.(e.dmg || 4, e.pos.x, e.pos.z, { effect: 'levitation', duration: 8 });
+          this._removeAt(i);
+          continue;
+        }
+        const bx = Math.floor(e.pos.x), by = Math.floor(e.pos.y), bz = Math.floor(e.pos.z);
+        if (by < 0 || isSolid(this.world.getBlock(bx, by, bz))) this._removeAt(i);
+        continue;
+      }
+
       if (e.kind === 'arrow' && e.stuck) {
         if (e.owner === 'player' && e.pos.distanceTo(pCenter) < 1.35) {
           this.cb.onPickupArrow?.(ITEM.ARROW, e.pos.x, e.pos.y, e.pos.z);
@@ -262,8 +339,8 @@ export class ProjectileManager {
         continue;
       }
 
-      // Ballistic integration for arrow, pearl, snowball, egg, fireball
-      const grav = e.kind === 'fireball' ? 0 : 18;
+      // Ballistic integration for arrow, pearl, snowball, egg, fireball, wither_skull
+      const grav = (e.kind === 'fireball' || e.kind === 'wither_skull') ? 0 : 18;
       e.vel.y -= grav * dt;
       const prev = e.pos.clone();
       e.pos.addScaledVector(e.vel, dt);
@@ -274,12 +351,12 @@ export class ProjectileManager {
         if (e.flame && Math.random() < dt * 24) this.cb.onParticle?.('flame', e.pos.x, e.pos.y, e.pos.z, 1);
       } else if (e.kind === 'pearl' && Math.random() < dt * 18) {
         this.cb.onParticle?.('portal', e.pos.x, e.pos.y, e.pos.z, 1);
-      } else if (e.kind === 'fireball' && Math.random() < dt * 18) {
+      } else if ((e.kind === 'fireball' || e.kind === 'wither_skull') && Math.random() < dt * 18) {
         this.cb.onParticle?.('smoke', e.pos.x, e.pos.y, e.pos.z, 1);
       }
 
-      // Check End Boss / Crystals hit
-      if (e.owner === 'player' && this.cb.onHitBoss?.(e.pos, e.dmg || 6)) {
+      // Check End Boss / Crystals & Wither hits
+      if (e.owner === 'player' && (this.cb.onHitBoss?.(e.pos, e.dmg || 6) || this.cb.onHitWither?.(e.pos, e.dmg || 6))) {
         this._removeAt(i);
         continue;
       }
@@ -301,10 +378,15 @@ export class ProjectileManager {
       }
       if (hitMob) continue;
 
-      // Check player hit (enemy arrows / fireballs)
+      // Check player hit (enemy arrows / fireballs / wither skulls)
       if (e.owner !== 'player' && e.pos.distanceTo(pCenter) < 0.85) {
-        this.cb.onHitPlayer?.(e.dmg || 3, e.pos.x, e.pos.z, e.kind === 'fireball');
-        if (e.kind === 'fireball' && e.explosive) this.cb.onExplode?.(e.pos.x, e.pos.y, e.pos.z, 2.2);
+        if (e.kind === 'wither_skull') {
+          this.cb.onHitPlayer?.(e.dmg || 6, e.pos.x, e.pos.z, { effect: 'wither', duration: 8 });
+          this.cb.onExplode?.(e.pos.x, e.pos.y, e.pos.z, e.blue ? 2.4 : 1.5);
+        } else {
+          this.cb.onHitPlayer?.(e.dmg || 3, e.pos.x, e.pos.z, e.kind === 'fireball');
+          if (e.kind === 'fireball' && e.explosive) this.cb.onExplode?.(e.pos.x, e.pos.y, e.pos.z, 2.2);
+        }
         this._removeAt(i);
         continue;
       }
@@ -319,6 +401,9 @@ export class ProjectileManager {
           e.vel.set(0, 0, 0);
         } else if (e.kind === 'pearl') {
           this.cb.onTeleport?.(prev.x, Math.max(2, prev.y), prev.z);
+          this._removeAt(i);
+        } else if (e.kind === 'wither_skull') {
+          this.cb.onExplode?.(prev.x, prev.y, prev.z, e.blue ? 2.4 : 1.5);
           this._removeAt(i);
         } else if (e.kind === 'fireball') {
           if (e.explosive) this.cb.onExplode?.(prev.x, prev.y, prev.z, 2.2);

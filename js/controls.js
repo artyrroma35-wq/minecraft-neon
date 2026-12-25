@@ -81,6 +81,11 @@ export class GameControls {
         this.cb.onKeyAction?.('palette');
         return;
       }
+      if (e.key === 'f' || e.key === 'F' || e.key === 'а' || e.key === 'А') {
+        e.preventDefault();
+        this.cb.onKeyAction?.('offhand_swap');
+        return;
+      }
       if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z' || e.key === 'я' || e.key === 'Я')) {
         e.preventDefault();
         this.cb.onKeyAction?.('undo');

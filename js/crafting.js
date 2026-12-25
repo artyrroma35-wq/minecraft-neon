@@ -648,6 +648,94 @@ export const RECIPES = [
   { id: 'purpur_block', pattern: [[BLOCK.END_STONE, BLOCK.AMETHYST_BLOCK], [BLOCK.AMETHYST_BLOCK, BLOCK.END_STONE]], output: { id: BLOCK.PURPUR_BLOCK, count: 4 } },
   { id: 'snow_block_craft', pattern: [[ITEM.SNOWBALL, ITEM.SNOWBALL], [ITEM.SNOWBALL, ITEM.SNOWBALL]], output: { id: BLOCK.SNOW_BLOCK, count: 1 } },
   { id: 'chiseled_sandstone', pattern: [[BLOCK.SANDSTONE], [BLOCK.SANDSTONE]], output: { id: BLOCK.CHISELED_SANDSTONE, count: 2 } },
+
+  // v5.0 Endgame & Vertical Progression Recipes
+  {
+    id: 'netherite_ingot',
+    shapeless: [
+      ITEM.NETHERITE_SCRAP, ITEM.NETHERITE_SCRAP, ITEM.NETHERITE_SCRAP, ITEM.NETHERITE_SCRAP,
+      ITEM.GOLD_INGOT, ITEM.GOLD_INGOT, ITEM.GOLD_INGOT, ITEM.GOLD_INGOT,
+    ],
+    output: { id: ITEM.NETHERITE_INGOT, count: 1 },
+  },
+  {
+    id: 'netherite_block',
+    pattern: [
+      [ITEM.NETHERITE_INGOT, ITEM.NETHERITE_INGOT, ITEM.NETHERITE_INGOT],
+      [ITEM.NETHERITE_INGOT, ITEM.NETHERITE_INGOT, ITEM.NETHERITE_INGOT],
+      [ITEM.NETHERITE_INGOT, ITEM.NETHERITE_INGOT, ITEM.NETHERITE_INGOT],
+    ],
+    output: { id: BLOCK.NETHERITE_BLOCK, count: 1 },
+  },
+  { id: 'netherite_ingots_from_block', shapeless: [BLOCK.NETHERITE_BLOCK], output: { id: ITEM.NETHERITE_INGOT, count: 9 } },
+  {
+    id: 'emerald_block',
+    pattern: [
+      [ITEM.EMERALD, ITEM.EMERALD, ITEM.EMERALD],
+      [ITEM.EMERALD, ITEM.EMERALD, ITEM.EMERALD],
+      [ITEM.EMERALD, ITEM.EMERALD, ITEM.EMERALD],
+    ],
+    output: { id: BLOCK.EMERALD_BLOCK, count: 1 },
+  },
+  { id: 'emeralds_from_block', shapeless: [BLOCK.EMERALD_BLOCK], output: { id: ITEM.EMERALD, count: 9 } },
+  {
+    id: 'smithing_table',
+    pattern: [
+      [ITEM.IRON_INGOT, ITEM.IRON_INGOT],
+      [ANY_PLANKS, ANY_PLANKS],
+      [ANY_PLANKS, ANY_PLANKS],
+    ],
+    output: { id: BLOCK.SMITHING_TABLE, count: 1 },
+  },
+  {
+    id: 'netherite_upgrade_dup',
+    pattern: [
+      [ITEM.DIAMOND, ITEM.NETHERITE_UPGRADE, ITEM.DIAMOND],
+      [ITEM.DIAMOND, BLOCK.NETHERRACK, ITEM.DIAMOND],
+      [ITEM.DIAMOND, ITEM.DIAMOND, ITEM.DIAMOND],
+    ],
+    output: { id: ITEM.NETHERITE_UPGRADE, count: 2 },
+  },
+  {
+    id: 'netherite_upgrade_forge',
+    pattern: [
+      [ITEM.DIAMOND, ITEM.GOLD_INGOT, ITEM.DIAMOND],
+      [ITEM.DIAMOND, BLOCK.NETHERRACK, ITEM.DIAMOND],
+      [ITEM.DIAMOND, ITEM.DIAMOND, ITEM.DIAMOND],
+    ],
+    output: { id: ITEM.NETHERITE_UPGRADE, count: 1 },
+  },
+  {
+    id: 'shulker_box',
+    pattern: [
+      [ITEM.SHULKER_SHELL],
+      [BLOCK.CHEST],
+      [ITEM.SHULKER_SHELL],
+    ],
+    output: { id: BLOCK.SHULKER_BOX, count: 1 },
+  },
+  {
+    id: 'beacon',
+    pattern: [
+      [BLOCK.GLASS, BLOCK.GLASS, BLOCK.GLASS],
+      [BLOCK.GLASS, ITEM.NETHER_STAR, BLOCK.GLASS],
+      [BLOCK.OBSIDIAN, BLOCK.OBSIDIAN, BLOCK.OBSIDIAN],
+    ],
+    output: { id: BLOCK.BEACON, count: 1 },
+  },
+  {
+    id: 'firework_rocket',
+    shapeless: [ITEM.PAPER, ITEM.GUNPOWDER],
+    output: { id: ITEM.FIREWORK_ROCKET, count: 3 },
+  },
+  {
+    id: 'end_rod',
+    pattern: [
+      [ITEM.BLAZE_ROD],
+      [BLOCK.END_STONE],
+    ],
+    output: { id: BLOCK.END_ROD, count: 4 },
+  },
   { id: 'wool_orange', shapeless: [BLOCK.WOOL_WHITE, ITEM.DYE_RED, BLOCK.DANDELION], output: { id: BLOCK.WOOL_ORANGE, count: 1 } },
   { id: 'oak_planks_from_sap', shapeless: [BLOCK.OAK_SAPLING, BLOCK.OAK_SAPLING], output: { id: ITEM.STICK, count: 1 } },
   { id: 'birch_planks_from_sap', shapeless: [BLOCK.BIRCH_SAPLING, BLOCK.BIRCH_SAPLING], output: { id: ITEM.STICK, count: 1 } },

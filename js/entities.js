@@ -72,6 +72,14 @@ const MOB_SPECS = {
     hostile: true, hp: 16, speed: 2.65, dmg: 4, width: 0.65, height: 1.95, shadowScale: 1.18,
     drops: [{ id: ITEM.GOLD_INGOT, min: 0, max: 2 }], xp: 5,
   },
+  wither_skeleton: {
+    hostile: true, isWitherSkeleton: true, hp: 20, speed: 2.75, dmg: 6, width: 0.68, height: 2.35, shadowScale: 1.22,
+    drops: [{ id: ITEM.COAL, min: 0, max: 1 }, { id: ITEM.BONE, min: 1, max: 2 }], xp: 8,
+  },
+  shulker: {
+    hostile: true, isShulker: true, stationary: true, hp: 30, speed: 0, dmg: 0, width: 1.0, height: 1.05, shadowScale: 1.18,
+    drops: [{ id: ITEM.SHULKER_SHELL, min: 1, max: 2 }], xp: 5,
+  },
 };
 
 let cachedShadowTex = null;
@@ -210,18 +218,22 @@ function animateMobRig(m, dt, spd, inAir = false) {
       setRotZ(rig.wings[0], -flap);
       setRotZ(rig.wings[1], flap);
     }
-  } else if (m.type === 'zombie' || m.type === 'skeleton' || m.type === 'enderman' || m.type === 'iron_golem') {
+  } else if (m.type === 'zombie' || m.type === 'skeleton' || m.type === 'enderman' || m.type === 'iron_golem' || m.type === 'wither_skeleton' || m.type === 'piglin') {
     const legAmp = moving ? (m.type === 'iron_golem' ? 0.38 : 0.62) : 0;
     rig.legs.forEach((leg, idx) => {
       setRotX(leg, Math.sin(m.walkPhase + idx * Math.PI) * legAmp);
     });
     if (rig.arms.length === 2) {
       const sway = Math.sin(m.idlePhase * 2.1 + m.id) * 0.06;
-      const swing = moving && (m.type === 'enderman' || m.type === 'iron_golem') ? Math.sin(m.walkPhase) * 0.5 : 0;
+      const swing = moving && (m.type === 'enderman' || m.type === 'iron_golem' || m.type === 'wither_skeleton' || m.type === 'piglin') ? Math.sin(m.walkPhase) * 0.5 : 0;
       const attackKick = m.attackCooldown > 0.72 ? Math.sin(((m.attackCooldown - 0.72) / 0.33) * Math.PI) * 0.55 : 0;
       setRotX(rig.arms[0], sway + swing - attackKick);
       setRotX(rig.arms[1], -sway - swing - attackKick);
     }
+  } else if (m.type === 'shulker' && rig.lid) {
+    const peek = m.shulkerOpen ? 0.48 : 0.0;
+    rig.lid.position.y += ((0.52 + peek) - rig.lid.position.y) * Math.min(1, dt * 8);
+    rig.lid.rotation.y += (m.shulkerOpen ? dt * 0.8 : 0);
   } else if (m.type === 'villager') {
     const legAmp = moving ? 0.45 : 0;
     rig.legs.forEach((leg, idx) => {
@@ -468,16 +480,17 @@ export class MobManager {
     return best;
   }
 
-  damageMob(mob, amount, knockDir = null) {
+  damageMob(mob, amount, knockDir = null, lootingLvl = 0) {
     if (!mob || mob.hp <= 0) return;
-    mob.hp -= amount;
+    const finalDmg = mob.spec.isShulker && !mob.shulkerOpen ? Math.max(1, amount * 0.5) : amount;
+    mob.hp -= finalDmg;
     mob.hitFlash = 0.25;
     if (mob.spec.neutral && !mob.tamed) mob.angry = true;
     if (!mob.spec.hostile && !mob.spec.neutral && !mob.spec.guardian) mob.fleeTimer = 4.5;
     if (mob.spec.isEnderman && Math.random() < 0.55) {
       this._teleportEnderman(mob);
     }
-    if (knockDir) {
+    if (knockDir && !mob.spec.stationary) {
       mob.vel.x = knockDir.x * 6.5;
       mob.vel.z = knockDir.z * 6.5;
       mob.vel.y = 4.2;
@@ -488,6 +501,9 @@ export class MobManager {
       for (const d of mob.spec.drops) {
         const cnt = d.min + Math.floor(Math.random() * (d.max - d.min + 1));
         if (cnt > 0) this.callbacks.onDrop?.(d.id, cnt, mob.pos.x, mob.pos.y + 0.4, mob.pos.z);
+      }
+      if (mob.spec.isWitherSkeleton && Math.random() < 0.28 + lootingLvl * 0.10) {
+        this.callbacks.onDrop?.(BLOCK.WITHER_SKULL, 1, mob.pos.x, mob.pos.y + 0.5, mob.pos.z);
       }
       if (this.callbacks.onXPOrb) this.callbacks.onXPOrb(mob.pos.x, mob.pos.y + 0.5, mob.pos.z, mob.spec.xp);
       else this.callbacks.onXP?.(mob.spec.xp);
@@ -555,7 +571,7 @@ export class MobManager {
         const biome = this.world.getBiome(sx, sz);
         if (sy > 2 && sy < CHUNK_HEIGHT - 3 && isSolid(ground) && !isLiquid(this.world.getBlock(sx, sy, sz))) {
           if (this.world.dimension === DIMENSION.NETHER) {
-            const types = ['blaze', 'piglin', 'piglin', 'ghast'];
+            const types = ['blaze', 'piglin', 'piglin', 'wither_skeleton', 'ghast'];
             const pick = types[Math.floor(Math.random() * types.length)];
             this.spawnMob(pick, sx + 0.5, pick === 'ghast' ? sy + 8 : sy, sz + 0.5);
           } else if (this.world.dimension === DIMENSION.END) {
@@ -739,9 +755,14 @@ export class MobManager {
             m.hissed = false;
             m.group.scale.set(1, 1, 1);
           }
-        } else if (dist < 1.55 && Math.abs(dyp) < 1.8 && m.attackCooldown <= 0) {
+        } else if (dist < 1.55 && Math.abs(dyp) < 1.8 && m.attackCooldown <= 0 && !m.spec.isShulker) {
           m.attackCooldown = 1.05;
-          this.callbacks.onPlayerDamage?.(m.spec.dmg, m.pos.x, m.pos.z);
+          this.callbacks.onPlayerDamage?.(
+            m.spec.dmg,
+            m.pos.x,
+            m.pos.z,
+            m.spec.isWitherSkeleton ? { effect: 'wither', duration: 6 } : null
+          );
         }
       } else {
         m.wanderTimer -= dt;
@@ -760,6 +781,29 @@ export class MobManager {
           }
           moveSpeed = m.moving ? m.spec.speed * 0.6 : 0;
         }
+      }
+
+      // Stationary Shulker turret AI (peeks open and fires homing levitation bullets)
+      if (m.spec.isShulker) {
+        m.peekTimer = (m.peekTimer || 0) + dt;
+        m.shulkerOpen = (player.mode === 'survival' && dist < 18) && (Math.floor(m.peekTimer / 2.2) % 2 === 0);
+        m.rangedCooldown = (m.rangedCooldown || 1.5) - dt;
+        if (m.shulkerOpen && m.rangedCooldown <= 0 && this.callbacks.onShulkerShot) {
+          m.rangedCooldown = 3.2;
+          const origin = new THREE.Vector3(m.pos.x, m.pos.y + 0.72, m.pos.z);
+          this.callbacks.onShulkerShot(origin);
+        }
+        m.group.position.copy(m.pos);
+        animateMobRig(m, dt, 0, false);
+        if (m.hitFlash > 0) {
+          m.hitFlash = Math.max(0, m.hitFlash - dt);
+          applyEmissiveState(m, 0x991616, 0.9);
+          m._emissiveActive = true;
+        } else if (m._emissiveActive) {
+          applyEmissiveState(m, null);
+          m._emissiveActive = false;
+        }
+        continue;
       }
 
       // Cliff & Lava avoidance (check 1.2 blocks ahead)
@@ -889,7 +933,7 @@ export class DropManager {
     return mat;
   }
 
-  spawn(id, count, x, y, z, fixedId = null, emitNet = true) {
+  spawn(id, count, x, y, z, fixedId = null, emitNet = true, extra = null) {
     if (!id || count <= 0) return null;
     const mesh = new THREE.Mesh(this.sharedGeom, this._getMaterial(id));
     mesh.position.set(x, y, z);
@@ -898,6 +942,7 @@ export class DropManager {
     if (fixedId != null && fixedId >= this.nextDropId) this.nextDropId = fixedId + 1;
     const d = {
       dropId, id, count, mesh,
+      extra: extra || null,
       pos: new THREE.Vector3(x, y, z),
       vel: new THREE.Vector3((Math.random() - 0.5) * 2.8, 3.2 + Math.random() * 1.4, (Math.random() - 0.5) * 2.8),
       age: 0,
@@ -915,7 +960,7 @@ export class DropManager {
     const [d] = this.drops.splice(idx, 1);
     this.scene.remove(d.mesh);
     if (this.onDropRemove) this.onDropRemove(d.dropId);
-    return { id: d.id, count: d.count };
+    return { id: d.id, count: d.count, extra: d.extra };
   }
 
   removeById(dropId) {
@@ -961,7 +1006,7 @@ export class DropManager {
             onRemoteRequest(d.dropId);
           }
         } else if (dist < 0.75) {
-          const leftover = onPickup(d.id, d.count);
+          const leftover = onPickup(d.id, d.count, d.extra);
           if (leftover <= 0) {
             this.scene.remove(d.mesh);
             this.drops.splice(i, 1);

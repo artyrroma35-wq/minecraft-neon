@@ -90,6 +90,7 @@ export function stepPlayerPhysics(player, input, world, dt) {
     lavaDamage: 0,
     drownDamage: 0,
     magmaDamage: 0,
+    kineticDamage: 0,
     jumped: false,
     bounced: false,
     landedSpeed: 0,
@@ -98,6 +99,8 @@ export function stepPlayerPhysics(player, input, world, dt) {
     enteredWater: false,
     exitedWater: false,
     steppedPlate: null,
+    gliding: Boolean(player.gliding),
+    startedGlide: false,
   };
 
   const prevInWater = player.inWater;
@@ -195,15 +198,96 @@ export function stepPlayerPhysics(player, input, world, dt) {
   if (player.onGround && groundDef?.friction != null) {
     accel = 18.0 * groundDef.friction; // Real slippery ice gliding!
   }
-  player.vel.x += (targetVx - player.vel.x) * Math.min(1, accel * dt);
-  player.vel.z += (targetVz - player.vel.z) * Math.min(1, accel * dt);
+  if (!player.gliding) {
+    player.vel.x += (targetVx - player.vel.x) * Math.min(1, accel * dt);
+    player.vel.z += (targetVz - player.vel.z) * Math.min(1, accel * dt);
+  }
 
-  // Vertical motion
-  if (player.flying) {
+  // Stop gliding if player loses Elytra, starts flying, or enters fluid
+  if (player.gliding && (!player.hasElytra || player.flying || player.inWater || player.inLava)) {
+    player.gliding = false;
+  }
+
+  // Trigger Elytra glide mid-air on fresh jump press while falling
+  const jumpJustPressed = Boolean(input.jump) && !player._prevJump;
+  if (!player.gliding && !player.onGround && !player.flying && !player.inWater && !player.inLava && player.hasElytra && player.vel.y < -0.4 && jumpJustPressed) {
+    player.gliding = true;
+    events.startedGlide = true;
+  }
+
+  const hasLevitation = Boolean(player.effects?.levitation > 0);
+  const jumpMult = player.effects?.jump_boost > 0 ? 1 + 0.30 * (player.effectLevels?.jump_boost || 1) : 1;
+
+  // Vertical & horizontal motion (Elytra Aerodynamics vs Normal Physics)
+  const cosP = Math.cos(player.pitch || 0);
+  const sinP = Math.sin(player.pitch || 0);
+  const lookX = -sinY * cosP;
+  const lookY = sinP;
+  const lookZ = -cosY * cosP;
+  const wasGliding = Boolean(player.gliding);
+
+  if (player.gliding) {
+    if (player.fireworkBoostTimer > 0) {
+      player.fireworkBoostTimer = Math.max(0, player.fireworkBoostTimer - dt);
+      const boostSpd = 27.0;
+      player.vel.x += (lookX * boostSpd - player.vel.x) * Math.min(1, dt * 6.0);
+      player.vel.y += (lookY * boostSpd - player.vel.y) * Math.min(1, dt * 6.0);
+      player.vel.z += (lookZ * boostSpd - player.vel.z) * Math.min(1, dt * 6.0);
+    } else {
+      const horizLen = Math.max(0.001, Math.hypot(lookX, lookZ));
+      const dirX = lookX / horizLen;
+      const dirZ = lookZ / horizLen;
+      const prevHSpd = Math.hypot(player.vel.x, player.vel.z);
+      let hSpd = prevHSpd;
+
+      // Gravity & flat-glide sink reduction (authentic Elytra lift)
+      player.vel.y += GRAVITY * (-0.36 + 0.28 * cosP * cosP) * dt;
+
+      // Diving / falling converts descent into forward airspeed directly
+      if (player.vel.y < 0) {
+        const conv = (-player.vel.y) * 0.55 * cosP * cosP * dt;
+        hSpd += conv;
+        player.vel.y += conv * 0.85;
+      }
+      if (sinP < 0) {
+        hSpd += (-sinP) * 18.0 * dt;
+      } else if (sinP > 0) {
+        // Pulling up converts horizontal speed into upward climb
+        const climb = sinP * hSpd * 0.65 * dt;
+        player.vel.y += climb * 2.2;
+        hSpd = Math.max(2.0, hSpd - climb * 1.15);
+      }
+
+      hSpd = Math.min(32.0, hSpd);
+      if (prevHSpd < 0.1) {
+        player.vel.x = dirX * hSpd;
+        player.vel.z = dirZ * hSpd;
+      } else {
+        const curDx = player.vel.x / prevHSpd;
+        const curDz = player.vel.z / prevHSpd;
+        const turn = Math.min(1, dt * 5.0);
+        const nx = curDx + (dirX - curDx) * turn;
+        const nz = curDz + (dirZ - curDz) * turn;
+        const nLen = Math.hypot(nx, nz) || 1;
+        player.vel.x = (nx / nLen) * hSpd;
+        player.vel.z = (nz / nLen) * hSpd;
+      }
+
+      // Gentle aerodynamic drag
+      const drag = Math.max(0.85, 1 - 0.12 * dt);
+      player.vel.x *= drag;
+      player.vel.z *= drag;
+      player.vel.y = Math.max(-22, Math.min(18, player.vel.y));
+    }
+    player.fallStartY = null;
+  } else if (player.flying) {
     let vy = 0;
     if (input.jump) vy += FLY_SPEED * 0.8;
     if (input.sneak) vy -= FLY_SPEED * 0.8;
     player.vel.y = vy;
+    player.fallStartY = null;
+  } else if (hasLevitation) {
+    player.vel.y += (2.4 - player.vel.y) * Math.min(1, dt * 6);
     player.fallStartY = null;
   } else if (inCobweb) {
     player.vel.y = input.jump ? 1.8 : Math.max(-1.2, player.vel.y * 0.6 - 2.0 * dt);
@@ -231,7 +315,7 @@ export function stepPlayerPhysics(player, input, world, dt) {
     player.fallStartY = null;
   } else {
     if (input.jump && player.onGround) {
-      player.vel.y = JUMP_VELOCITY;
+      player.vel.y = JUMP_VELOCITY * jumpMult;
       if (isSprinting && (moveX !== 0 || moveZ !== 0)) {
         player.vel.x += moveX * 1.8;
         player.vel.z += moveZ * 1.8;
@@ -280,7 +364,12 @@ export function stepPlayerPhysics(player, input, world, dt) {
         player.fallStartY = null;
         events.bounced = true;
       } else {
-        if (!wasOnGround && player.fallStartY != null && player.mode === 'survival' && !player.inWater && !inCobweb) {
+        if (wasGliding) {
+          player.gliding = false;
+          if (Math.abs(impactVy) >= 9.5 && player.mode === 'survival') {
+            events.fallDamage = Math.max(1, Math.floor((Math.abs(impactVy) - 8.0) * 0.9));
+          }
+        } else if (!wasOnGround && player.fallStartY != null && player.mode === 'survival' && !player.inWater && !inCobweb && !hasLevitation) {
           const fallDist = player.fallStartY - player.pos.y;
           if (fallDist > 3.2) {
             const mult = landedDef?.fallMult != null ? landedDef.fallMult : 1.0;
@@ -329,6 +418,9 @@ export function stepPlayerPhysics(player, input, world, dt) {
     player.pos.y += 0.5;
     events.steppedUp = 0.5;
   } else {
+    if (wasGliding && Math.abs(player.vel.x) > 14 && player.mode === 'survival') {
+      events.kineticDamage = Math.max(events.kineticDamage, Math.floor((Math.abs(player.vel.x) - 12) * 0.65));
+    }
     player.vel.x = 0;
   }
 
@@ -346,8 +438,14 @@ export function stepPlayerPhysics(player, input, world, dt) {
     player.pos.y += 0.5;
     events.steppedUp = Math.max(events.steppedUp, 0.5);
   } else {
+    if (wasGliding && Math.abs(player.vel.z) > 14 && player.mode === 'survival') {
+      events.kineticDamage = Math.max(events.kineticDamage, Math.floor((Math.abs(player.vel.z) - 12) * 0.65));
+    }
     player.vel.z = 0;
   }
+
+  player._prevJump = Boolean(input.jump);
+  events.gliding = Boolean(player.gliding);
 
   // Clamp world bottom
   if (player.pos.y < -6) {

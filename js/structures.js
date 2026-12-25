@@ -269,8 +269,12 @@ export function placeNetherFortress(world, chunk, wx0, wz0, rng) {
   chest[2] = { id: ITEM.GOLD_INGOT, count: 5 };
   chest[3] = { id: ITEM.DIAMOND, count: 2 };
   chest[4] = { id: BLOCK.OBSIDIAN, count: 4 };
+  chest[5] = { id: ITEM.NETHERITE_UPGRADE, count: 1 };
+  if (rng() < 0.45) chest[6] = { id: BLOCK.WITHER_SKULL, count: 1 };
   chunk.structureSpawns.push({ type: 'blaze', x: wx0 + 7.5, y: y0 + 2, z: wz0 + 11.5 });
   chunk.structureSpawns.push({ type: 'piglin', x: wx0 + 7.5, y: y0 + 1, z: wz0 + 5.5 });
+  chunk.structureSpawns.push({ type: 'wither_skeleton', x: wx0 + 6.5, y: y0 + 1, z: wz0 + 9.5 });
+  chunk.structureSpawns.push({ type: 'wither_skeleton', x: wx0 + 8.5, y: y0 + 1, z: wz0 + 6.5 });
 }
 
 export function generateEndIslandChunk(world, chunk, cx, cz, rng) {
@@ -351,5 +355,130 @@ export function generateEndIslandChunk(world, chunk, cx, cz, rng) {
     if (Math.hypot(sx, sz) < R - 4 && Math.hypot(sx, sz) > 6) {
       chunk.structureSpawns.push({ type: 'enderman', x: sx + 0.5, y: 48, z: sz + 0.5 });
     }
+  }
+
+  // Outer End Islands (distance > 110) + guaranteed End City & End Ship at (200..222, 48..70, -4..22)
+  const islandDist = (wx, wz, icx, icz, ir) => {
+    const d = Math.hypot(wx - icx, wz - icz);
+    if (d > ir) return null;
+    const edge = Math.max(0, 1 - d / ir);
+    const topY = 46 + Math.round(Math.sqrt(edge) * 2);
+    const botY = 39 + Math.round((1 - edge) * 6);
+    return { topY, botY };
+  };
+
+  for (let lz = 0; lz < CHUNK_SIZE; lz++) {
+    for (let lx = 0; lx < CHUNK_SIZE; lx++) {
+      const wx = wx0 + lx;
+      const wz = wz0 + lz;
+      const dist0 = Math.hypot(wx, wz);
+      if (dist0 <= 110) continue;
+
+      let shape = islandDist(wx, wz, 208, 2, 22);
+      if (!shape) {
+        const cellX = Math.floor(wx / 64);
+        const cellZ = Math.floor(wz / 64);
+        const cellHash = Math.abs(Math.imul(cellX, 73856093) ^ Math.imul(cellZ, 19349663));
+        if ((cellHash % 3) === 0) {
+          const icx = cellX * 64 + 32 + ((cellHash >> 3) % 16) - 8;
+          const icz = cellZ * 64 + 32 + ((cellHash >> 7) % 16) - 8;
+          shape = islandDist(wx, wz, icx, icz, 11 + (cellHash % 6));
+        }
+      }
+      if (shape) {
+        for (let y = shape.botY; y <= shape.topY; y++) {
+          chunk.setBlock(lx, y, lz, BLOCK.END_STONE);
+        }
+      }
+    }
+  }
+
+  const placeW = (wx, y, wz, id) => {
+    if (Math.floor(wx / 16) !== cx || Math.floor(wz / 16) !== cz) return;
+    setSafe(chunk, ((wx % 16) + 16) % 16, y, ((wz % 16) + 16) % 16, id);
+  };
+
+  // Return End Gateway at (200, 51, 0)
+  for (let dy = -1; dy <= 1; dy++) {
+    if (dy === 0) placeW(200, 51, 0, BLOCK.END_GATEWAY);
+    else placeW(200, 51 + dy, 0, BLOCK.BEDROCK);
+  }
+  placeW(200, 48, 0, BLOCK.END_STONE_BRICKS);
+
+  // End City Tower & Treasury centered around (214, 48, 0)
+  for (let y = 48; y <= 62; y++) {
+    const isFloor = y === 48 || y === 55 || y === 62;
+    const isWall = !isFloor;
+    for (let dz = -4; dz <= 4; dz++) {
+      for (let dx = -4; dx <= 4; dx++) {
+        const edge = Math.abs(dx) === 4 || Math.abs(dz) === 4;
+        const corner = Math.abs(dx) === 4 && Math.abs(dz) === 4;
+        if (isFloor) {
+          placeW(214 + dx, y, dz, edge ? BLOCK.PURPUR_BLOCK : BLOCK.END_STONE_BRICKS);
+        } else if (isWall && edge) {
+          if (y === 49 && dz === -4 && Math.abs(dx) <= 1) placeW(214 + dx, y, dz, BLOCK.AIR);
+          else if (y === 50 && dz === -4 && Math.abs(dx) <= 1) placeW(214 + dx, y, dz, BLOCK.AIR);
+          else if (corner) placeW(214 + dx, y, dz, BLOCK.PURPUR_BLOCK);
+          else if ((y === 52 || y === 58) && (dx === 0 || dz === 0)) placeW(214 + dx, y, dz, BLOCK.END_ROD);
+          else placeW(214 + dx, y, dz, BLOCK.END_STONE_BRICKS);
+        } else {
+          placeW(214 + dx, y, dz, BLOCK.AIR);
+        }
+      }
+    }
+  }
+  // End City rooftop battlements & rods
+  for (let dz = -4; dz <= 4; dz++) {
+    for (let dx = -4; dx <= 4; dx++) {
+      if ((Math.abs(dx) === 4 || Math.abs(dz) === 4) && ((dx + dz) & 1) === 0) {
+        placeW(214 + dx, 63, dz, BLOCK.PURPUR_BLOCK);
+      }
+    }
+  }
+  placeW(210, 64, -4, BLOCK.END_ROD);
+  placeW(218, 64, -4, BLOCK.END_ROD);
+  placeW(210, 64, 4, BLOCK.END_ROD);
+  placeW(218, 64, 4, BLOCK.END_ROD);
+
+  // Treasury Chests (placed only when chunk owns those coords)
+  if (Math.floor(214 / 16) === cx && Math.floor(2 / 16) === cz) {
+    placeW(214, 49, 2, BLOCK.CHEST);
+    const c1 = world.getOrCreateChest(214, 49, 2);
+    c1[0] = { id: ITEM.DIAMOND_SWORD, count: 1, durability: 1561, enchants: { sharpness: 3, unbreaking: 2 } };
+    c1[1] = { id: ITEM.GOLDEN_APPLE, count: 3 };
+    c1[2] = { id: ITEM.EMERALD, count: 8 };
+    c1[3] = { id: ITEM.NETHERITE_UPGRADE, count: 1 };
+    c1[4] = { id: ITEM.TOTEM_OF_UNDYING, count: 1 };
+    placeW(214, 56, 2, BLOCK.CHEST);
+    const c2 = world.getOrCreateChest(214, 56, 2);
+    c2[0] = { id: ITEM.DIAMOND_CHESTPLATE, count: 1, durability: 528, enchants: { protection: 3 } };
+    c2[1] = { id: ITEM.SHULKER_SHELL, count: 4 };
+    c2[2] = { id: ITEM.ENDER_PEARL, count: 6 };
+    c2[3] = { id: ITEM.DIAMOND, count: 5 };
+    chunk.structureSpawns.push({ type: 'shulker', x: 211.5, y: 49, z: -2.5 });
+    chunk.structureSpawns.push({ type: 'shulker', x: 217.5, y: 56, z: -2.5 });
+    chunk.structureSpawns.push({ type: 'shulker', x: 214.5, y: 63, z: 0.5 });
+  }
+
+  // Floating End Ship centered at (214, 60, 14) with Elytra Chest & Brewing Stand
+  for (let dz = -5; dz <= 5; dz++) {
+    const hw = Math.abs(dz) >= 4 ? 1 : (Math.abs(dz) === 3 ? 2 : 3);
+    for (let dx = -hw; dx <= hw; dx++) {
+      const edge = Math.abs(dx) === hw || Math.abs(dz) === 5;
+      placeW(214 + dx, 60, 14 + dz, edge ? BLOCK.OBSIDIAN : BLOCK.PURPUR_BLOCK);
+      if (edge) placeW(214 + dx, 61, 14 + dz, BLOCK.PURPUR_BLOCK);
+      else placeW(214 + dx, 61, 14 + dz, BLOCK.AIR);
+    }
+  }
+  for (let y = 61; y <= 67; y++) placeW(214, y, 14, BLOCK.END_ROD);
+  placeW(213, 62, 12, BLOCK.BREWING_STAND);
+  if (Math.floor(214 / 16) === cx && Math.floor(16 / 16) === cz) {
+    placeW(214, 61, 16, BLOCK.CHEST);
+    const shipChest = world.getOrCreateChest(214, 61, 16);
+    shipChest[0] = { id: ITEM.ELYTRA, count: 1, durability: 432 };
+    shipChest[1] = { id: ITEM.FIREWORK_ROCKET, count: 16 };
+    shipChest[2] = { id: ITEM.SHULKER_SHELL, count: 2 };
+    shipChest[3] = { id: ITEM.TOTEM_OF_UNDYING, count: 1 };
+    chunk.structureSpawns.push({ type: 'shulker', x: 214.5, y: 61, z: 10.5 });
   }
 }

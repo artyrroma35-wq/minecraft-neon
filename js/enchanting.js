@@ -7,7 +7,7 @@ export const ENCHANTS = {
   fire_aspect: { name: 'Fire Aspect', max: 2, cat: ['sword'] },
   looting: { name: 'Looting', max: 3, cat: ['sword'] },
   efficiency: { name: 'Efficiency', max: 5, cat: ['tool'] },
-  unbreaking: { name: 'Unbreaking', max: 3, cat: ['sword', 'tool', 'bow', 'armor', 'mace', 'shield'] },
+  unbreaking: { name: 'Unbreaking', max: 3, cat: ['sword', 'tool', 'bow', 'armor', 'mace', 'shield', 'elytra'] },
   fortune: { name: 'Fortune', max: 3, cat: ['tool'] },
   power: { name: 'Power', max: 5, cat: ['bow'] },
   flame: { name: 'Flame', max: 1, cat: ['bow'] },
@@ -26,6 +26,7 @@ export function getEnchantCategory(itemId) {
   if (def.toolType === 'mace') return 'mace';
   if (def.toolType === 'bow') return 'bow';
   if (def.toolType === 'shield') return 'shield';
+  if (def.isElytra) return 'elytra';
   if (def.toolType === 'pickaxe' || def.toolType === 'axe' || def.toolType === 'shovel' || def.toolType === 'hoe') return 'tool';
   if (def.armorSlot === 'boots') return 'boots';
   if (def.armorSlot) return 'armor';
@@ -101,6 +102,8 @@ function getRepairMaterial(itemId) {
   if (name.startsWith('Stone')) return BLOCK.COBBLESTONE;
   if (name.startsWith('Iron')) return ITEM.IRON_INGOT;
   if (name.startsWith('Diamond')) return ITEM.DIAMOND;
+  if (name.startsWith('Netherite')) return ITEM.NETHERITE_INGOT;
+  if (itemId === ITEM.ELYTRA) return ITEM.SHULKER_SHELL;
   if (itemId === ITEM.BOW) return ITEM.STRING;
   if (itemId === ITEM.MACE) return ITEM.IRON_INGOT;
   return null;
@@ -135,7 +138,12 @@ export function computeAnvilResult(left, right, customName = '') {
         xpCost += 2;
       }
     }
-  } else if (right && right.id === getRepairMaterial(left.id) && def.maxDurability != null && (left.durability ?? def.maxDurability) < def.maxDurability) {
+  } else if (
+    right &&
+    (right.id === getRepairMaterial(left.id) || (left.id === ITEM.ELYTRA && right.id === ITEM.FEATHER)) &&
+    def.maxDurability != null &&
+    (left.durability ?? def.maxDurability) < def.maxDurability
+  ) {
     out.durability = Math.min(def.maxDurability, (left.durability ?? 0) + Math.ceil(def.maxDurability * 0.35));
     xpCost += 1;
   } else if (right) {
@@ -158,6 +166,17 @@ export function formatEnchantTooltip(stack) {
     for (const [eId, lvl] of Object.entries(stack.enchants)) {
       const e = ENCHANTS[eId];
       if (e) lines.push(`${e.name} ${ROMAN[lvl] || lvl}`);
+    }
+  }
+  if (Array.isArray(stack.shulkerItems)) {
+    const filled = stack.shulkerItems.filter(Boolean);
+    if (filled.length > 0) {
+      lines.push(`Packed: ${filled.length} stack${filled.length === 1 ? '' : 's'}`);
+      for (const item of filled.slice(0, 3)) {
+        const n = item.customName || getDef(item.id)?.name || 'Item';
+        lines.push(`- ${n} x${item.count}`);
+      }
+      if (filled.length > 3) lines.push(`...and ${filled.length - 3} more`);
     }
   }
   return lines.join('\n');

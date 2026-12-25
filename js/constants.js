@@ -34,6 +34,11 @@ export const STATUS_EFFECT = Object.freeze({
   NIGHT_VISION: 'night_vision',
   HUNGER: 'hunger',
   POISON: 'poison',
+  WITHER: 'wither',
+  LEVITATION: 'levitation',
+  HASTE: 'haste',
+  RESISTANCE: 'resistance',
+  JUMP_BOOST: 'jump_boost',
 });
 
 export const BLOCK = Object.freeze({
@@ -156,6 +161,16 @@ export const BLOCK = Object.freeze({
   DRAGON_EGG: 112,
   WOOL_ORANGE: 113,
   CHISELED_SANDSTONE: 114,
+  // v5.0 Endgame & Progression
+  ANCIENT_DEBRIS: 115,
+  NETHERITE_BLOCK: 116,
+  EMERALD_BLOCK: 117,
+  SMITHING_TABLE: 118,
+  SHULKER_BOX: 119,
+  BEACON: 120,
+  END_GATEWAY: 121,
+  END_ROD: 122,
+  WITHER_SKULL: 123,
 });
 
 export const ITEM = Object.freeze({
@@ -268,6 +283,24 @@ export const ITEM = Object.freeze({
   POTION_NIGHT_VISION: 323,
   OAK_BOAT: 324,
   MINECART: 325,
+  // v5.0 Endgame & Vertical Progression
+  NETHERITE_SCRAP: 326,
+  NETHERITE_INGOT: 327,
+  NETHERITE_UPGRADE: 328,
+  NETHERITE_PICKAXE: 329,
+  NETHERITE_AXE: 330,
+  NETHERITE_SHOVEL: 331,
+  NETHERITE_SWORD: 332,
+  NETHERITE_HOE: 333,
+  NETHERITE_HELMET: 334,
+  NETHERITE_CHESTPLATE: 335,
+  NETHERITE_LEGGINGS: 336,
+  NETHERITE_BOOTS: 337,
+  ELYTRA: 338,
+  FIREWORK_ROCKET: 339,
+  SHULKER_SHELL: 340,
+  NETHER_STAR: 341,
+  TOTEM_OF_UNDYING: 342,
 });
 
 export const BIOME = Object.freeze({
@@ -334,6 +367,7 @@ export const TOOL_TIER = Object.freeze({
   STONE: 2,
   IRON: 3,
   DIAMOND: 4,
+  NETHERITE: 5,
 });
 
 export const NAME_TO_ID = Object.freeze(

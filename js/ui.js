@@ -13,6 +13,12 @@ import {
   formatEnchantTooltip,
   generateEnchantOffers,
 } from './enchanting.js';
+import {
+  BEACON_PAYMENT_IDS,
+  BEACON_POWERS,
+  computeSmithingResult,
+  evaluateBeaconPyramid,
+} from './endgame.js';
 
 export class UIManager {
   constructor(app) {
@@ -24,14 +30,22 @@ export class UIManager {
     this.activeFurnace = null;
     this.activeChest = null;
     this.activeChestPos = null;
+    this.activeChestIsShulker = false;
     this.activeEnchantPos = null;
     this.enchantItem = null;
     this.enchantLapis = null;
     this.anvilLeft = null;
     this.anvilRight = null;
     this.activeBrewStand = null;
+    this.smithTemplate = null;
+    this.smithBase = null;
+    this.smithAddition = null;
+    this.activeBeacon = null;
+    this.beaconPay = null;
+    this.beaconSelectedPower = 'speed';
     this.lastEffectsHash = '';
     this.lastBossHash = '';
+    this.lastOffhandHash = '';
     this.chatOpen = false;
     this.playerListVisible = false;
     this.creativeFilter = '';
@@ -57,6 +71,8 @@ export class UIManager {
       worldList: document.getElementById('world-list'),
       hud: document.getElementById('hud'),
       hotbar: document.getElementById('hotbar'),
+      offhandSlot: document.getElementById('offhand-slot'),
+      glideIndicator: document.getElementById('glide-indicator'),
       hearts: document.getElementById('hearts-bar'),
       armor: document.getElementById('armor-bar'),
       hunger: document.getElementById('hunger-bar'),
@@ -109,6 +125,19 @@ export class UIManager {
       brewInv: document.getElementById('brew-inv'),
       endVictoryModal: document.getElementById('end-victory-modal'),
       endVictoryStats: document.getElementById('end-victory-stats'),
+      smithingModal: document.getElementById('smithing-modal'),
+      smithTemplate: document.getElementById('smith-template'),
+      smithBase: document.getElementById('smith-base'),
+      smithAddition: document.getElementById('smith-addition'),
+      smithOut: document.getElementById('smith-out'),
+      smithInv: document.getElementById('smith-inv'),
+      beaconModal: document.getElementById('beacon-modal'),
+      beaconTierInfo: document.getElementById('beacon-tier-info'),
+      beaconPowers: document.getElementById('beacon-powers'),
+      beaconSecondaryRow: document.getElementById('beacon-secondary-row'),
+      beaconPaySlot: document.getElementById('beacon-pay-slot'),
+      btnBeaconActivate: document.getElementById('btn-beacon-activate'),
+      beaconInv: document.getElementById('beacon-inv'),
       paletteModal: document.getElementById('palette-modal'),
       paletteSearch: document.getElementById('palette-search'),
       paletteList: document.getElementById('palette-list'),
@@ -123,6 +152,7 @@ export class UIManager {
       touchControls: document.getElementById('touch-controls'),
       inventoryModal: document.getElementById('inventory-modal'),
       invArmorSlots: document.getElementById('inv-armor-slots'),
+      invOffhandSlot: document.getElementById('inv-offhand-slot'),
       invCraft2: document.getElementById('inv-craft-2'),
       invCraft2Out: document.getElementById('inv-craft-2-out'),
       invMainSlots: document.getElementById('inv-main-slots'),
@@ -545,12 +575,16 @@ export class UIManager {
         this.els.furnaceModal.classList.remove('hidden');
         this.renderFurnaceModal();
         break;
-      case 'chest':
+      case 'chest': {
         this.activeChest = payload?.slots || payload;
         this.activeChestPos = payload?.pos || null;
+        this.activeChestIsShulker = Boolean(payload?.isShulker);
+        const h2 = this.els.chestModal.querySelector('h2');
+        if (h2) h2.textContent = this.activeChestIsShulker ? 'Shulker Box' : 'Chest';
         this.els.chestModal.classList.remove('hidden');
         this.renderChestModal();
         break;
+      }
       case 'map':
         this.els.mapModal.classList.remove('hidden');
         this.renderMapModal();
@@ -573,6 +607,16 @@ export class UIManager {
         this.activeBrewStand = payload || null;
         this.els.brewingModal?.classList.remove('hidden');
         this.renderBrewingModal();
+        break;
+      case 'smithing':
+        this.els.smithingModal?.classList.remove('hidden');
+        this.renderSmithingModal();
+        break;
+      case 'beacon':
+        this.activeBeacon = payload || null;
+        if (this.activeBeacon?.primary) this.beaconSelectedPower = this.activeBeacon.primary;
+        this.els.beaconModal?.classList.remove('hidden');
+        this.renderBeaconModal();
         break;
       case 'end_victory':
         if (this.els.endVictoryStats) {
@@ -610,6 +654,8 @@ export class UIManager {
     this.els.anvilModal?.classList.add('hidden');
     this.els.brewingModal?.classList.add('hidden');
     this.els.endVictoryModal?.classList.add('hidden');
+    this.els.smithingModal?.classList.add('hidden');
+    this.els.beaconModal?.classList.add('hidden');
     this.els.paletteModal?.classList.add('hidden');
     this.els.galleryModal?.classList.add('hidden');
     this.els.galleryLightbox?.classList.add('hidden');
@@ -635,18 +681,20 @@ export class UIManager {
         }
       }
     }
-    for (const ref of ['enchantItem', 'enchantLapis', 'anvilLeft', 'anvilRight']) {
+    for (const ref of ['enchantItem', 'enchantLapis', 'anvilLeft', 'anvilRight', 'smithTemplate', 'smithBase', 'smithAddition', 'beaconPay']) {
       if (this[ref]) {
         const s = this[ref];
-        this.app.inventory.addItem(s.id, s.count, s.durability, s.enchants, s.customName);
+        this.app.inventory.addItem(s.id, s.count, s.durability, s.enchants, s.customName, s.shulkerItems);
         this[ref] = null;
       }
     }
     this.activeFurnace = null;
     this.activeChest = null;
     this.activeChestPos = null;
+    this.activeChestIsShulker = false;
     this.activeEnchantPos = null;
     this.activeBrewStand = null;
+    this.activeBeacon = null;
     this._hideAllModals();
     this.activeModal = null;
     if (resumeGame && this.app.running) {
@@ -799,8 +847,13 @@ export class UIManager {
           this.addChat('Entered The End — Ender Dragon awaits!', 'sys');
           break;
         }
+        if (mobType === 'wither') {
+          this.app.wither.summon(this.app.world, px + 0.5, py + 2.5, pz + 0.5);
+          this.addChat('The Wither has been summoned!', 'sys');
+          break;
+        }
         const ok = this.app.mobs.spawnMob(mobType, px + 0.5, mobType === 'ghast' ? py + 8 : py, pz + 0.5);
-        this.addChat(ok ? `Summoned ${mobType}.` : `Unknown mob: ${mobType}. Try: blaze, ghast, piglin, wolf, villager, enderman, slime, fox, iron_golem, pig, creeper.`, ok ? 'sys' : 'err');
+        this.addChat(ok ? `Summoned ${mobType}.` : `Unknown mob: ${mobType}. Try: wither, shulker, wither_skeleton, blaze, ghast, piglin, wolf, villager, enderman, slime, fox, iron_golem, pig, creeper.`, ok ? 'sys' : 'err');
         break;
       }
       case 'waypoint': {
@@ -1219,6 +1272,24 @@ export class UIManager {
         `armor-slot-${slotKey}`
       ));
     }
+    if (this.els.invOffhandSlot) {
+      this.els.invOffhandSlot.innerHTML = '';
+      const oh = [this.app.inventory.offhand];
+      this.els.invOffhandSlot.append(this._makeSlotEl(
+        oh[0],
+        () => this._handleSlotClick(oh, 0, () => {
+          this.app.inventory.setOffhand(oh[0]);
+          this.lastOffhandHash = '';
+          rerender();
+        }),
+        () => this._handleSlotRightClick(oh, 0, () => {
+          this.app.inventory.setOffhand(oh[0]);
+          this.lastOffhandHash = '';
+          rerender();
+        }),
+        'offhand-slot'
+      ));
+    }
     this._renderCraftArea(this.craftGrid2, 2, this.els.invCraft2, this.els.invCraft2Out, rerender);
     this._renderRecipeBook(this.els.invRecipeBook, 2, rerender);
     this._renderPlayerInvSection(this.els.invMainSlots, this.els.invHotbarSlots, rerender);
@@ -1311,7 +1382,7 @@ export class UIManager {
             this.app.mp.sendChestSync(this.activeChestPos.x, this.activeChestPos.y, this.activeChestPos.z, chest);
           }
           rerender();
-        }),
+        }, (item) => !(this.activeChestIsShulker && item.id === BLOCK.SHULKER_BOX)),
         () => this._handleSlotRightClick(chest, i, () => {
           if (this.app.mp.isActive() && this.activeChestPos) {
             this.app.mp.sendChestSync(this.activeChestPos.x, this.activeChestPos.y, this.activeChestPos.z, chest);
@@ -1580,6 +1651,133 @@ export class UIManager {
     this.els.brewInv.append(main, hot);
   }
 
+  renderSmithingModal() {
+    if (!this.els.smithingModal) return;
+    const rerender = () => this.renderSmithingModal();
+    const bind = (el, key) => {
+      if (!el) return;
+      el.innerHTML = '';
+      const arr = [this[key]];
+      el.append(this._makeSlotEl(this[key], () => {
+        this._handleSlotClick(arr, 0, () => { this[key] = arr[0]; rerender(); });
+      }));
+    };
+    bind(this.els.smithTemplate, 'smithTemplate');
+    bind(this.els.smithBase, 'smithBase');
+    bind(this.els.smithAddition, 'smithAddition');
+
+    const res = computeSmithingResult(this.smithTemplate, this.smithBase, this.smithAddition);
+    if (this.els.smithOut) {
+      this.els.smithOut.innerHTML = '';
+      if (res) {
+        this.els.smithOut.append(this._makeSlotEl(res.output, () => {
+          if (this.cursorItem) return;
+          this.setCursorItem(res.output);
+          if (this.smithTemplate) {
+            this.smithTemplate.count -= 1;
+            if (this.smithTemplate.count <= 0) this.smithTemplate = null;
+          }
+          this.smithBase = null;
+          if (this.smithAddition) {
+            this.smithAddition.count -= 1;
+            if (this.smithAddition.count <= 0) this.smithAddition = null;
+          }
+          this.app.sound.playAnvil();
+          this.lastHotbarHash = '';
+          rerender();
+        }));
+      } else {
+        this.els.smithOut.append(this._makeSlotEl(null));
+      }
+    }
+
+    if (this.els.smithInv) {
+      this.els.smithInv.innerHTML = '';
+      const main = document.createElement('div'); main.className = 'slot-grid cols-9';
+      const hot = document.createElement('div'); hot.className = 'slot-grid cols-9 hotbar-gap';
+      this._renderPlayerInvSection(main, hot, rerender);
+      this.els.smithInv.append(main, hot);
+    }
+  }
+
+  renderBeaconModal() {
+    const b = this.activeBeacon;
+    if (!b || !this.els.beaconModal) return;
+    const rerender = () => this.renderBeaconModal();
+    const evalRes = evaluateBeaconPyramid(this.app.world, b.x, b.y, b.z);
+    b.level = evalRes.level;
+
+    if (this.els.beaconTierInfo) {
+      if (!evalRes.skyClear) {
+        this.els.beaconTierInfo.textContent = `Sky blocked above Beacon! (Pyramid Level ${evalRes.level})`;
+        this.els.beaconTierInfo.classList.add('err');
+      } else if (evalRes.level <= 0) {
+        this.els.beaconTierInfo.textContent = 'Build a 3×3 Iron/Gold/Diamond/Emerald/Netherite base under Beacon.';
+        this.els.beaconTierInfo.classList.add('err');
+      } else {
+        this.els.beaconTierInfo.textContent = `Pyramid Level ${evalRes.level}/4 • Radius ${evalRes.radius}m${b.primary ? ` • Active: ${EFFECT_LABELS[b.primary]?.label || b.primary}` : ''}`;
+        this.els.beaconTierInfo.classList.remove('err');
+      }
+    }
+
+    if (this.els.beaconPowers) {
+      this.els.beaconPowers.innerHTML = '';
+      for (const p of BEACON_POWERS) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `beacon-power-btn${this.beaconSelectedPower === p.id ? ' selected' : ''}`;
+        btn.disabled = evalRes.level < p.minLevel;
+        btn.textContent = `${p.name} (L${p.minLevel}+)`;
+        btn.onclick = () => {
+          this.beaconSelectedPower = p.id;
+          rerender();
+        };
+        this.els.beaconPowers.append(btn);
+      }
+    }
+
+    this.els.beaconSecondaryRow?.classList.toggle('hidden', evalRes.level < 4);
+    if (this.els.beaconPaySlot) {
+      this.els.beaconPaySlot.innerHTML = '';
+      const arr = [this.beaconPay];
+      this.els.beaconPaySlot.append(this._makeSlotEl(this.beaconPay, () => {
+        this._handleSlotClick(arr, 0, () => { this.beaconPay = arr[0]; rerender(); }, (it) => BEACON_PAYMENT_IDS.includes(it.id));
+      }));
+    }
+
+    if (this.els.btnBeaconActivate) {
+      const pDef = BEACON_POWERS.find((p) => p.id === this.beaconSelectedPower);
+      const canPay = this.app.player.mode === 'creative' || Boolean(this.beaconPay && BEACON_PAYMENT_IDS.includes(this.beaconPay.id));
+      const ready = evalRes.skyClear && evalRes.level >= (pDef?.minLevel || 1) && canPay;
+      this.els.btnBeaconActivate.disabled = !ready;
+      this.els.btnBeaconActivate.onclick = () => {
+        if (!ready) return;
+        if (this.app.player.mode === 'survival' && this.beaconPay) {
+          this.beaconPay.count -= 1;
+          if (this.beaconPay.count <= 0) this.beaconPay = null;
+        }
+        b.primary = this.beaconSelectedPower;
+        if (evalRes.level >= 4) {
+          const checked = this.els.beaconModal.querySelector('input[name="beacon-sec"]:checked');
+          b.secondary = checked?.value || 'regen';
+        } else {
+          b.secondary = false;
+        }
+        this.app.sound.playEnchant();
+        this.addChat(`Beacon activated: ${EFFECT_LABELS[b.primary]?.label || b.primary} (${evalRes.radius}m radius)!`, 'sys');
+        rerender();
+      };
+    }
+
+    if (this.els.beaconInv) {
+      this.els.beaconInv.innerHTML = '';
+      const main = document.createElement('div'); main.className = 'slot-grid cols-9';
+      const hot = document.createElement('div'); hot.className = 'slot-grid cols-9 hotbar-gap';
+      this._renderPlayerInvSection(main, hot, rerender);
+      this.els.beaconInv.append(main, hot);
+    }
+  }
+
   updateHUD(dt) {
     const { player, inventory, world, sky, fps, miningProgress } = this.app;
 
@@ -1651,21 +1849,47 @@ export class UIManager {
       this.els.damageFlash.style.opacity = dOp;
     }
 
-    // Boss bar (The End Ender Dragon)
+    // Boss bar (Wither takes priority over Ender Dragon if both active)
+    const ws = this.app.wither?.getState?.();
     const bs = this.app.boss?.getState?.();
     if (this.els.bossBar) {
-      const showBoss = Boolean(bs?.active);
+      const showWither = Boolean(ws?.active);
+      const showDragon = !showWither && Boolean(bs?.active);
+      const showBoss = showWither || showDragon;
       if (showBoss !== this._prevBossVis) {
         this._prevBossVis = showBoss;
         this.els.bossBar.classList.toggle('hidden', !showBoss);
       }
       if (showBoss) {
-        const bHash = `${bs.hp}|${bs.crystalsAlive}`;
-        if (bHash !== this.lastBossHash) {
-          this.lastBossHash = bHash;
-          this.els.bossBarTitle.textContent = `Ender Dragon • ${bs.hp}/${bs.maxHp} HP${bs.crystalsAlive > 0 ? ` • ${bs.crystalsAlive} Crystals` : ''}`;
-          this.els.bossBarFill.style.width = `${Math.max(0, Math.round((bs.hp / bs.maxHp) * 100))}%`;
+        this.els.bossBar.classList.toggle('wither-boss', showWither);
+        if (showWither) {
+          const bHash = `W|${ws.hp}|${ws.phase}|${ws.charging}`;
+          if (bHash !== this.lastBossHash) {
+            this.lastBossHash = bHash;
+            this.els.bossBarTitle.textContent = `Wither • ${ws.hp}/${ws.maxHp} HP${ws.charging ? ' • CHARGING' : (ws.phase === 2 ? ' • ARMORED' : '')}`;
+            this.els.bossBarFill.style.width = `${Math.max(0, Math.round((ws.hp / ws.maxHp) * 100))}%`;
+          }
+        } else {
+          const bHash = `D|${bs.hp}|${bs.crystalsAlive}`;
+          if (bHash !== this.lastBossHash) {
+            this.lastBossHash = bHash;
+            this.els.bossBarTitle.textContent = `Ender Dragon • ${bs.hp}/${bs.maxHp} HP${bs.crystalsAlive > 0 ? ` • ${bs.crystalsAlive} Crystals` : ''}`;
+            this.els.bossBarFill.style.width = `${Math.max(0, Math.round((bs.hp / bs.maxHp) * 100))}%`;
+          }
         }
+      }
+    }
+
+    // Elytra glide speed pill
+    if (this.els.glideIndicator) {
+      const gliding = Boolean(player.gliding);
+      if (gliding !== this._prevGlideVis) {
+        this._prevGlideVis = gliding;
+        this.els.glideIndicator.classList.toggle('hidden', !gliding);
+      }
+      if (gliding) {
+        const spd = Math.hypot(player.vel.x, player.vel.y, player.vel.z);
+        this.els.glideIndicator.textContent = `ELYTRA ${spd.toFixed(1)} m/s${player.fireworkBoostTimer > 0 ? ' • BOOST' : ''}`;
       }
     }
 
@@ -1751,6 +1975,19 @@ export class UIManager {
       }
     }
 
+    if (this.els.offhandSlot) {
+      const oh = inventory.offhand;
+      const ohHash = oh ? `${oh.id}:${oh.count}:${oh.durability ?? ''}:${oh.enchants ? 1 : 0}:${oh.customName || ''}` : '';
+      if (ohHash !== this.lastOffhandHash) {
+        this.lastOffhandHash = ohHash;
+        const fresh = this._makeSlotEl(oh, () => this.app.swapOffhand(), null, 'offhand-slot');
+        fresh.id = 'offhand-slot';
+        fresh.title = 'Offhand (F)';
+        this.els.offhandSlot.replaceWith(fresh);
+        this.els.offhandSlot = fresh;
+      }
+    }
+
     // Dirty-checked Pixel-Art Status Bars (Survival only)
     const isSurv = player.mode === 'survival';
     const armorDef = inventory.getArmorDefense();
@@ -1772,7 +2009,8 @@ export class UIManager {
 
     const absorb = Math.ceil(player.absorption || 0);
     const poisoned = Boolean(player.effects?.poison > 0);
-    const sHash = `${isSurv}|${Math.ceil(player.health)}|${absorb}|${poisoned}|${Math.ceil(player.hunger)}|${armorDef}|${Math.ceil(player.air)}|${player.xp}|${player.level}`;
+    const withered = Boolean(player.effects?.wither > 0);
+    const sHash = `${isSurv}|${Math.ceil(player.health)}|${absorb}|${poisoned}|${withered}|${Math.ceil(player.hunger)}|${armorDef}|${Math.ceil(player.air)}|${player.xp}|${player.level}`;
     if (sHash !== this.lastStatsHash) {
       this.lastStatsHash = sHash;
       const drawIcons = (el, val, maxIcons, fullKey, halfKey, emptyKey, wobble = false) => {
@@ -1787,10 +2025,9 @@ export class UIManager {
         }
       };
       const lowHp = player.health <= 6;
-      drawIcons(this.els.hearts, Math.ceil(player.health), 10,
-        poisoned ? 'heart_poison_full' : 'heart_full',
-        poisoned ? 'heart_poison_half' : 'heart_half',
-        'heart_empty', lowHp);
+      const hFull = withered ? 'heart_wither_full' : (poisoned ? 'heart_poison_full' : 'heart_full');
+      const hHalf = withered ? 'heart_wither_half' : (poisoned ? 'heart_poison_half' : 'heart_half');
+      drawIcons(this.els.hearts, Math.ceil(player.health), 10, hFull, hHalf, 'heart_empty', lowHp);
       if (absorb > 0) {
         const absIcons = Math.ceil(absorb / 2);
         for (let i = 0; i < absIcons; i++) {
@@ -1863,7 +2100,7 @@ export class UIManager {
         const calls = this.app._lastSceneCalls ?? this.app.renderer?.info?.render?.calls ?? 0;
         const tris = this.app._lastSceneTris ?? this.app.renderer?.info?.render?.triangles ?? 0;
         this.els.debugOverlay.innerHTML = [
-          `Minecraft Neon v4.0 • ${fps} FPS • Dim: ${world.dimension} (${this.app.worldMeta.worldType})`,
+          `Minecraft Neon v5.0 • ${fps} FPS • Dim: ${world.dimension} (${this.app.worldMeta.worldType})`,
           `Calls: ${calls} | Tris: ${tris} | Workers: ${this.app._meshWorkers?.length || 0}`,
           `XYZ: ${player.pos.x.toFixed(1)} / ${player.pos.y.toFixed(1)} / ${player.pos.z.toFixed(1)}`,
           `Chunk: ${Math.floor(bx / 16)}, ${Math.floor(bz / 16)} (${((bx % 16) + 16) % 16}, ${by}, ${((bz % 16) + 16) % 16})`,

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { BLOCK, DIMENSION } from './constants.js';
+import { BLOCK, CHUNK_HEIGHT, DIMENSION, ITEM } from './constants.js';
+import { evaluateBeaconPyramid } from './endgame.js';
 
 function createDragonRig() {
   const root = new THREE.Group();
@@ -207,6 +208,10 @@ export class EndBossManager {
         }
       }
       this.world.setBlockWithMeta(0, 51, 0, BLOCK.DRAGON_EGG, 0, true);
+      // Spawn End Gateway at (28, 52, 0) on the main island rim linking to Outer End Cities
+      this.world.setBlockWithMeta(28, 51, 0, BLOCK.BEDROCK, 0, true);
+      this.world.setBlockWithMeta(28, 52, 0, BLOCK.END_GATEWAY, 0, true);
+      this.world.setBlockWithMeta(28, 53, 0, BLOCK.BEDROCK, 0, true);
     }
     for (let i = 0; i < 12; i++) {
       this.cb.onXP?.(0 + (Math.random() - 0.5) * 6, 49, (Math.random() - 0.5) * 6, 42);
@@ -286,6 +291,299 @@ export class EndBossManager {
     }
     if (distToPlayer < 3.6 && Math.random() < dt * 2.2) {
       this.cb.onPlayerDamage?.(6, this.pos.x, this.pos.z);
+    }
+  }
+}
+
+function createWitherRig() {
+  const root = new THREE.Group();
+  const bodyMat = new THREE.MeshLambertMaterial({ color: 0x1e1a20 });
+  const ribMat = new THREE.MeshLambertMaterial({ color: 0x353038 });
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0x62f2ff });
+  const armorMat = new THREE.MeshBasicMaterial({ color: 0x3aa8ff, wireframe: true, transparent: true, opacity: 0.45 });
+
+  // Spine, ribcage, and shoulders
+  const shoulder = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.36, 0.36), ribMat);
+  shoulder.position.y = 1.0;
+  const spine = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.5, 0.32), bodyMat);
+  spine.position.y = 0.25;
+  const r1 = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.16, 0.28), ribMat); r1.position.y = 0.55;
+  const r2 = r1.clone(); r2.position.y = 0.22;
+  const r3 = r1.clone(); r3.position.y = -0.10;
+  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.72, 0.28), bodyMat);
+  tail.position.set(0, -0.62, -0.18); tail.rotation.x = 0.4;
+  root.add(shoulder, spine, r1, r2, r3, tail);
+
+  // Three Wither heads
+  const makeHead = (x, y, s) => {
+    const g = new THREE.Group();
+    g.position.set(x, y, 0.15);
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(s, s, s), bodyMat));
+    const el = new THREE.Mesh(new THREE.BoxGeometry(s * 0.24, s * 0.12, 0.05), eyeMat);
+    el.position.set(-s * 0.22, s * 0.08, s * 0.52);
+    const er = el.clone(); er.position.x = s * 0.22;
+    g.add(el, er);
+    return g;
+  };
+  const headMain = makeHead(0, 1.52, 0.78);
+  const headL = makeHead(-1.05, 1.32, 0.56);
+  const headR = makeHead(1.05, 1.32, 0.56);
+  root.add(headMain, headL, headR);
+
+  const armor = new THREE.Mesh(new THREE.IcosahedronGeometry(1.75, 1), armorMat);
+  armor.position.y = 0.6;
+  armor.visible = false;
+  root.add(armor);
+
+  return { root, headMain, headL, headR, armor, bodyMat, mats: [bodyMat, ribMat, eyeMat, armorMat] };
+}
+
+export class WitherBossManager {
+  constructor(scene, world, cb = {}) {
+    this.scene = scene;
+    this.world = world;
+    this.cb = cb; // { onShootSkull, onExplode, onDrop, onXP, onParticle, onSound, onDefeated }
+    this.active = false;
+    this.hp = 300;
+    this.maxHp = 300;
+    this.chargeTimer = 0;
+    this.shotCount = 0;
+    this.shotCooldown = 1.6;
+    this.regenTimer = 0;
+    this.hitFlash = 0;
+    this.pos = new THREE.Vector3(0, 50, 0);
+    this.rig = null;
+  }
+
+  summon(world, x, y, z) {
+    this.world = world;
+    this.clear();
+    this.active = true;
+    this.hp = this.maxHp;
+    this.chargeTimer = 3.5;
+    this.shotCount = 0;
+    this.shotCooldown = 1.4;
+    this.pos.set(x, y + 1.4, z);
+    this.rig = createWitherRig();
+    this.rig.root.position.copy(this.pos);
+    this.scene.add(this.rig.root);
+    this.cb.onSound?.('roar');
+    this.cb.onParticle?.('smoke', x, y + 1.5, z, 24);
+  }
+
+  clear() {
+    this.active = false;
+    if (this.rig) {
+      this.scene.remove(this.rig.root);
+      this.rig = null;
+    }
+  }
+
+  getState() {
+    return {
+      active: this.active,
+      hp: Math.ceil(this.hp),
+      maxHp: this.maxHp,
+      charging: this.chargeTimer > 0,
+      phase: this.hp <= this.maxHp * 0.5 ? 2 : 1,
+      projectileImmune: this.hp <= this.maxHp * 0.5,
+      x: Number(this.pos.x.toFixed(1)),
+      y: Number(this.pos.y.toFixed(1)),
+      z: Number(this.pos.z.toFixed(1)),
+    };
+  }
+
+  damageWither(amount, isProjectile = false) {
+    if (!this.active || this.hp <= 0 || this.chargeTimer > 0) return false;
+    if (isProjectile && this.hp <= this.maxHp * 0.5) {
+      this.cb.onParticle?.('sparkle', this.pos.x, this.pos.y + 0.8, this.pos.z, 6);
+      return true;
+    }
+    this.hp = Math.max(0, this.hp - amount);
+    this.hitFlash = 0.25;
+    this.cb.onSound?.('attack');
+    this.cb.onParticle?.('crit', this.pos.x, this.pos.y + 0.6, this.pos.z, 8);
+    if (this.hp <= 0) {
+      const px = this.pos.x, py = this.pos.y, pz = this.pos.z;
+      this.clear();
+      this.cb.onParticle?.('portal', px, py, pz, 36);
+      this.cb.onParticle?.('sparkle', px, py + 0.5, pz, 28);
+      this.cb.onDrop?.(ITEM.NETHER_STAR, 1, px, py + 0.5, pz);
+      this.cb.onXP?.(px, py + 0.5, pz, 50);
+      this.cb.onSound?.('roar');
+      this.cb.onDefeated?.();
+    }
+    return true;
+  }
+
+  raycastHit(origin, dir, maxDist = 5.5) {
+    if (!this.active) return false;
+    const tmp = new THREE.Vector3(this.pos.x, this.pos.y + 0.6, this.pos.z).sub(origin);
+    const proj = tmp.dot(dir);
+    if (proj >= 0 && proj <= maxDist && tmp.lengthSq() - proj * proj <= 1.8 * 1.8) {
+      return this.damageWither(8, false);
+    }
+    return false;
+  }
+
+  checkProjectileHit(pos, dmg) {
+    if (!this.active) return false;
+    if (pos.distanceTo(this.pos) < 2.2) {
+      return this.damageWither(dmg, true);
+    }
+    return false;
+  }
+
+  update(dt, player) {
+    if (!this.active || !this.rig) return;
+    if (this.chargeTimer > 0) {
+      this.chargeTimer -= dt;
+      const pulse = 1 + Math.sin(performance.now() * 0.025) * 0.14;
+      this.rig.root.scale.setScalar(pulse);
+      this.rig.root.position.set(this.pos.x, this.pos.y + (3.5 - this.chargeTimer) * 0.25, this.pos.z);
+      if (this.chargeTimer <= 0) {
+        this.rig.root.scale.setScalar(1);
+        this.cb.onExplode?.(this.pos.x, this.pos.y, this.pos.z, 4.2);
+      }
+      return;
+    }
+
+    const phase2 = this.hp <= this.maxHp * 0.5;
+    this.rig.armor.visible = phase2;
+    if (phase2) this.rig.armor.rotation.y += dt * 1.8;
+
+    this.regenTimer += dt;
+    if (this.regenTimer >= 1.5 && this.hp < this.maxHp) {
+      this.regenTimer = 0;
+      this.hp = Math.min(this.maxHp, this.hp + 1);
+    }
+
+    // Hovering follow & swoop target
+    const ang = performance.now() * 0.0008;
+    const distWanted = phase2 ? 5.5 : 11.0;
+    const heightWanted = phase2 ? 2.4 : 6.2;
+    const target = new THREE.Vector3(
+      player.pos.x + Math.cos(ang) * distWanted,
+      Math.min(CHUNK_HEIGHT - 6, Math.max(4, player.pos.y + heightWanted)),
+      player.pos.z + Math.sin(ang) * distWanted
+    );
+    this.pos.lerp(target, Math.min(1, dt * (phase2 ? 1.8 : 1.0)));
+    this.rig.root.position.copy(this.pos);
+    this.rig.root.lookAt(player.pos.x, this.pos.y, player.pos.z);
+
+    if (this.hitFlash > 0) {
+      this.hitFlash -= dt;
+      this.rig.bodyMat.color.setHex(0x881422);
+    } else {
+      this.rig.bodyMat.color.setHex(0x1e1a20);
+    }
+
+    this.shotCooldown -= dt;
+    if (this.shotCooldown <= 0 && player.mode === 'survival') {
+      this.shotCooldown = phase2 ? 1.45 : 2.1;
+      this.shotCount++;
+      const origin = new THREE.Vector3(this.pos.x, this.pos.y + 1.1, this.pos.z);
+      const aim = new THREE.Vector3(player.pos.x - origin.x, (player.pos.y + 1.0) - origin.y, player.pos.z - origin.z).normalize();
+      this.cb.onShootSkull?.(origin, aim, this.shotCount % 4 === 0);
+    }
+  }
+}
+
+const BEACON_TINTS = {
+  [BLOCK.WOOL_RED]: 0xff5a66,
+  [BLOCK.WOOL_BLUE]: 0x4ca8ff,
+  [BLOCK.WOOL_ORANGE]: 0xffa638,
+  [BLOCK.AMETHYST_BLOCK]: 0xc864ff,
+  [BLOCK.GOLD_BLOCK]: 0xffe464,
+  [BLOCK.EMERALD_BLOCK]: 0x52ff88,
+};
+
+export class BeaconBeamManager {
+  constructor(scene) {
+    this.scene = scene;
+    this.beams = new Map(); // posKey -> { group, core, halo }
+    this.coreGeo = new THREE.CylinderGeometry(0.16, 0.16, 76, 8, 1, true);
+    this.haloGeo = new THREE.CylinderGeometry(0.36, 0.36, 76, 8, 1, true);
+    this.buffTimer = 0;
+  }
+
+  clear() {
+    for (const entry of this.beams.values()) {
+      this.scene.remove(entry.group);
+      entry.core.material.dispose();
+      entry.halo.material.dispose();
+    }
+    this.beams.clear();
+  }
+
+  _getBeamColor(world, bx, by, bz) {
+    for (let y = by + 1; y < Math.min(CHUNK_HEIGHT, by + 6); y++) {
+      const id = world.getBlock(bx, y, bz);
+      if (BEACON_TINTS[id]) return BEACON_TINTS[id];
+    }
+    return 0x9cfcff;
+  }
+
+  update(dt, world, player, applyEffect) {
+    if (!world || !world.beacons) return;
+    const activeKeys = new Set();
+
+    for (const [key, b] of world.beacons.entries()) {
+      if (world.getBlock(b.x, b.y, b.z) !== BLOCK.BEACON) {
+        world.beacons.delete(key);
+        continue;
+      }
+      const evalRes = evaluateBeaconPyramid(world, b.x, b.y, b.z);
+      b.level = evalRes.level;
+      if (evalRes.level <= 0 || !evalRes.skyClear) continue;
+      activeKeys.add(key);
+
+      let entry = this.beams.get(key);
+      const tint = this._getBeamColor(world, b.x, b.y, b.z);
+      if (!entry) {
+        const group = new THREE.Group();
+        group.position.set(b.x + 0.5, b.y + 38.5, b.z + 0.5);
+        const core = new THREE.Mesh(
+          this.coreGeo,
+          new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false })
+        );
+        const halo = new THREE.Mesh(
+          this.haloGeo,
+          new THREE.MeshBasicMaterial({ color: tint, transparent: true, opacity: 0.34, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false })
+        );
+        group.add(core, halo);
+        this.scene.add(group);
+        entry = { group, core, halo };
+        this.beams.set(key, entry);
+      }
+      entry.halo.material.color.setHex(tint);
+      entry.group.rotation.y += dt * 1.4;
+    }
+
+    for (const [key, entry] of this.beams.entries()) {
+      if (!activeKeys.has(key)) {
+        this.scene.remove(entry.group);
+        entry.core.material.dispose();
+        entry.halo.material.dispose();
+        this.beams.delete(key);
+      }
+    }
+
+    this.buffTimer += dt;
+    if (this.buffTimer >= 2.5 && applyEffect) {
+      this.buffTimer = 0;
+      for (const b of world.beacons.values()) {
+        if (!b.primary || b.level <= 0) continue;
+        const evalRes = evaluateBeaconPyramid(world, b.x, b.y, b.z);
+        if (!evalRes.skyClear || evalRes.level <= 0) continue;
+        const dist = Math.hypot(player.pos.x - b.x, player.pos.z - b.z);
+        if (dist <= evalRes.radius) {
+          const dur = 9 + evalRes.level * 2;
+          const lvl = b.level >= 4 && b.secondary === 'upgrade' ? 2 : 1;
+          applyEffect(b.primary, dur, lvl);
+          if (b.level >= 4 && b.secondary === 'regen') applyEffect('regen', dur, 1);
+        }
+      }
     }
   }
 }

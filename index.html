@@ -11,7 +11,7 @@
   <meta property="og:image" content="https://minecraft-neon-2026.web.app/assets/og-cover.jpg" />
   <meta property="og:url" content="https://minecraft-neon-2026.web.app/" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Minecraft Neon Edition v4.0" />
+  <meta name="twitter:title" content="Minecraft Neon Edition v5.0" />
   <meta name="twitter:image" content="https://minecraft-neon-2026.web.app/assets/og-cover.jpg" />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" />
@@ -19,7 +19,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png" />
   <link rel="manifest" href="manifest.webmanifest" />
-  <title>Minecraft Neon Edition v4.0</title>
+  <title>Minecraft Neon Edition v5.0</title>
   <link rel="stylesheet" href="css/style.css" />
   <script type="importmap">
     {
@@ -81,6 +81,7 @@
     <div id="chat-log"></div>
 
     <div id="hud-bottom">
+      <div id="glide-indicator" class="hidden">ELYTRA 0 m/s</div>
       <div id="item-toast"></div>
       <div id="status-bars">
         <div class="bar-col">
@@ -96,7 +97,10 @@
         <div id="xp-fill"></div>
         <div id="xp-level"></div>
       </div>
-      <div id="hotbar"></div>
+      <div class="hotbar-row">
+        <div id="offhand-slot" class="slot offhand-slot" title="Offhand (F)"></div>
+        <div id="hotbar"></div>
+      </div>
     </div>
   </div>
 
@@ -266,6 +270,10 @@
         <div>
           <div class="inv-top">
             <div id="inv-armor-slots" class="slot-grid cols-1"></div>
+            <div>
+              <div style="font-size:10px;font-weight:800;margin-bottom:4px;text-align:center;">OFF (F)</div>
+              <div id="inv-offhand-slot" class="slot-grid cols-1"></div>
+            </div>
             <div>
               <div style="font-size:11px;font-weight:800;margin-bottom:4px;">Crafting 2×2</div>
               <div id="inv-craft-2" class="slot-grid cols-2"></div>
@@ -520,6 +528,63 @@
       <div id="end-victory-stats" style="font-size:13px;font-weight:800;color:#7ef2eb;margin:12px 0;"></div>
       <button id="btn-end-return" class="mc-btn neon-btn">Return to Overworld</button>
       <button id="btn-end-stay" class="mc-btn sm" style="margin-left:8px;">Keep Exploring</button>
+    </div>
+  </div>
+
+  <!-- Smithing Table Modal -->
+  <div id="smithing-modal" class="modal-backdrop hidden">
+    <div class="mc-panel">
+      <div class="panel-head">
+        <h2>Smithing Table — Upgrade Gear</h2>
+        <button class="mc-btn sm" data-close-modal>Done</button>
+      </div>
+      <div class="smithing-layout">
+        <div class="smith-col">
+          <div class="smith-lbl">TEMPLATE</div>
+          <div id="smith-template"></div>
+        </div>
+        <div class="smith-col">
+          <div class="smith-lbl">DIAMOND GEAR</div>
+          <div id="smith-base"></div>
+        </div>
+        <div class="smith-col">
+          <div class="smith-lbl">NETHERITE</div>
+          <div id="smith-addition"></div>
+        </div>
+        <div class="craft-arrow">➜</div>
+        <div class="smith-col">
+          <div class="smith-lbl">RESULT</div>
+          <div id="smith-out"></div>
+        </div>
+      </div>
+      <div style="font-size:11px;color:#333;text-align:center;margin:8px 0;">
+        Place Netherite Upgrade + Diamond Tool/Armor + Netherite Ingot. Preserves enchants &amp; name.
+      </div>
+      <div id="smith-inv"></div>
+    </div>
+  </div>
+
+  <!-- Beacon Modal -->
+  <div id="beacon-modal" class="modal-backdrop hidden">
+    <div class="mc-panel" style="width:min(440px,95vw);">
+      <div class="panel-head">
+        <h2>Beacon</h2>
+        <button class="mc-btn sm" data-close-modal>Done</button>
+      </div>
+      <div id="beacon-tier-info" class="mp-status" style="margin-bottom:8px;">Pyramid Level 0</div>
+      <div class="beacon-powers" id="beacon-powers"></div>
+      <div id="beacon-secondary-row" class="beacon-secondary hidden">
+        <label><input type="radio" name="beacon-sec" value="regen" checked /> Regeneration I</label>
+        <label><input type="radio" name="beacon-sec" value="upgrade" /> Primary II</label>
+      </div>
+      <div class="furnace-layout" style="margin:10px 0;">
+        <div class="furnace-col">
+          <div class="smith-lbl">PAYMENT (Iron/Gold/Diamond/Emerald/Netherite)</div>
+          <div id="beacon-pay-slot"></div>
+        </div>
+        <button id="btn-beacon-activate" class="mc-btn green">Activate</button>
+      </div>
+      <div id="beacon-inv"></div>
     </div>
   </div>
 

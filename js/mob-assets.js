@@ -203,6 +203,48 @@ function buildProceduralMobRig(type) {
     const lR = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.68, 0.26), tunic); lR.position.y = -0.34; legR.add(lR);
     arms = [armL, armR]; legs = [legL, legR];
     root.add(body, head, armL, armR, legL, legR);
+  } else if (type === 'wither_skeleton') {
+    const bone = makeMat(0x28242a, 0x050508, 0.05);
+    const eyeMat = makeMat(0x78747c, 0x423e46, 0.25);
+    const swordMat = makeMat(0x6c6e72, 0x000000, 0);
+    body = new THREE.Group(); body.position.set(0, 1.35, 0);
+    body.add(new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.86, 0.24), bone));
+    head = new THREE.Group(); head.position.set(0, 2.02, 0);
+    head.add(new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.54, 0.54), bone));
+    const el = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.08, 0.05), eyeMat); el.position.set(-0.14, 0.02, 0.28);
+    const er = el.clone(); er.position.x = 0.14;
+    head.add(el, er);
+    const armL = new THREE.Group(); armL.position.set(-0.36, 1.72, 0);
+    const aL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.82, 0.16), bone); aL.position.y = -0.34; armL.add(aL);
+    const armR = new THREE.Group(); armR.position.set(0.36, 1.72, 0);
+    const aR = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.82, 0.16), bone); aR.position.y = -0.34;
+    const sword = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.90, 0.12), swordMat); sword.position.set(0, -0.68, 0.34); sword.rotation.x = Math.PI * 0.34;
+    armR.add(aR, sword);
+    const legL = new THREE.Group(); legL.position.set(-0.14, 0.90, 0);
+    const lL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.90, 0.16), bone); lL.position.y = -0.45; legL.add(lL);
+    const legR = new THREE.Group(); legR.position.set(0.14, 0.90, 0);
+    const lR = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.90, 0.16), bone); lR.position.y = -0.45; legR.add(lR);
+    arms = [armL, armR]; legs = [legL, legR];
+    root.add(body, head, armL, armR, legL, legR);
+  } else if (type === 'shulker') {
+    const shell = makeMat(0x9a6ca0, 0x26122c, 0.06);
+    const headMat = makeMat(0xf0ead6, 0x382c24, 0.08);
+    const eyeMat = makeMat(0x161218, 0x000000, 0);
+    body = new THREE.Group(); body.position.set(0, 0.25, 0);
+    body.add(new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.50, 0.96), shell));
+    head = new THREE.Group(); head.position.set(0, 0.52, 0);
+    head.add(new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.46, 0.46), headMat));
+    const el = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.08, 0.05), eyeMat); el.position.set(-0.11, 0.04, 0.24);
+    const er = el.clone(); er.position.x = 0.11;
+    head.add(el, er);
+    const lid = new THREE.Group(); lid.position.set(0, 0.52, 0);
+    const lidMesh = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.48, 0.98), shell);
+    lidMesh.position.y = 0.24;
+    lid.add(lidMesh);
+    root.add(body, head, lid);
+    const restRot = new Map();
+    [head, body, lid].filter(Boolean).forEach((n) => restRot.set(n, n.rotation.clone()));
+    return { modelRoot: root, allMats, matStates, head, body, lid, tail: null, collar: null, legs: [], arms: [], wings: [], spiderLeftLegs: [], spiderRightLegs: [], rods: [], tentacles: [], restRot, bow: null, isGlb: false };
   } else {
     return null;
   }

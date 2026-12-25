@@ -19,6 +19,8 @@ export const HUD_ICONS = {
   heart_absorb_full: svgUrl(`${HEART_FRAME}${HEART_FULL('#f2c028', '#fff4a0', '#b87c0e')}`),
   heart_poison_full: svgUrl(`${HEART_FRAME}${HEART_FULL('#5c8c26', '#b8f062', '#324e12')}`),
   heart_poison_half: svgUrl(`${HEART_FRAME}${HEART_INNER_EMPTY}${HEART_LEFT('#5c8c26', '#b8f062')}`),
+  heart_wither_full: svgUrl(`${HEART_FRAME}${HEART_FULL('#262426', '#726c72', '#100e10')}`),
+  heart_wither_half: svgUrl(`${HEART_FRAME}${HEART_INNER_EMPTY}${HEART_LEFT('#262426', '#726c72')}`),
   food_empty: svgUrl(`${FOOD_FRAME}<path d="M2 2h4v1h1v2H6v1H4v1H2V6H1V3h1z" fill="#3a2c20"/>`),
   food_half: svgUrl(`${FOOD_FRAME}<path d="M2 2h4v1h1v2H6v1H4v1H2V6H1V3h1z" fill="#3a2c20"/><path d="M2 2h3v4H2V5H1V3h1z" fill="#c26e28"/><rect x="2" y="3" width="1" height="1" fill="#f0a856"/>`),
   food_full: svgUrl(`${FOOD_FRAME}<path d="M2 2h4v1h1v2H6v1H4v1H2V6H1V3h1z" fill="#c26e28"/><rect x="2" y="3" width="2" height="1" fill="#f0a856"/><rect x="5" y="4" width="1" height="1" fill="#824014"/>`),
@@ -38,4 +40,9 @@ export const EFFECT_LABELS = {
   night_vision: { label: 'Night Vis', color: '#5868ff' },
   hunger: { label: 'Hunger', color: '#9c7830' },
   poison: { label: 'Poison', color: '#70b828' },
+  wither: { label: 'Wither', color: '#565056' },
+  levitation: { label: 'Levitate', color: '#e6d8ff' },
+  haste: { label: 'Haste', color: '#ffd84a' },
+  resistance: { label: 'Resist', color: '#9ea8bd' },
+  jump_boost: { label: 'Jump+', color: '#58f288' },
 };

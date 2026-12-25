@@ -902,6 +902,21 @@ function meshFromVolumeArrays(cx, cz, volH, blocks, meta, power, light, rgbArr, 
           const c = [[1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1]];
           pushSubBox(TRANS_BUILDER, wx, y, wz, 0, 0, 0, 1, 1, 1, tileUVFn('spawner'), c, [sl, 0.5], [0.8, 0.4, 0.1]);
           pushSubBox(TRANS_BUILDER, wx, y, wz, 0.32, 0.28, 0.32, 0.68, 0.72, 0.68, tileUVFn('lava'), c, [1, 1], [1, 0.45, 0.1], 6);
+        } else if (m === 'beacon') {
+          const c = [[1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1]];
+          pushSubBox(TRANS_BUILDER, wx, y, wz, 0.08, 0, 0.08, 0.92, 0.1875, 0.92, tileUVFn('obsidian'), c, [sl, 0.6], [0.3, 0.6, 0.8]);
+          pushSubBox(TRANS_BUILDER, wx, y, wz, 0.25, 0.25, 0.25, 0.75, 0.75, 0.75, tileUVFn('beacon'), c, [1, 1], [0.65, 1.0, 1.0], 6);
+          pushSubBox(TRANS_BUILDER, wx, y, wz, 0.04, 0.04, 0.04, 0.96, 0.96, 0.96, tileUVFn('glass'), c, [Math.max(sl, 0.8), 0.9], [0.75, 0.96, 1.0]);
+        } else if (m === 'end_rod') {
+          const c = [[1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1]];
+          pushSubBox(TRANS_BUILDER, wx, y, wz, 0.34, 0, 0.34, 0.66, 0.12, 0.66, tileUVFn('purpur_block'), c, [sl, 0.6], [0.9, 0.7, 0.95]);
+          pushSubBox(TRANS_BUILDER, wx, y, wz, 0.40, 0.12, 0.40, 0.60, 1.0, 0.60, tileUVFn('end_rod'), c, [1, 1], [1.0, 0.96, 0.88], 6);
+        } else if (m === 'wither_skull') {
+          const c = [[1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1]];
+          pushSubBox(TRANS_BUILDER, wx, y, wz, 0.25, 0, 0.25, 0.75, 0.5, 0.75, tileUVFn('wither_skull'), c, [sl, Math.max(0.2, bl)], [0.4, 0.4, 0.45]);
+        } else if (m === 'end_gateway') {
+          const c = [[0.75, 0.42, 0.98], [0.75, 0.42, 0.98], [0.75, 0.42, 0.98], [0.75, 0.42, 0.98]];
+          pushSubBox(TRANS_BUILDER, wx, y, wz, 0.08, 0.08, 0.08, 0.92, 0.92, 0.92, tileUVFn('end_portal'), c, [1, 1], [0.72, 0.25, 0.98], 6);
         }
       }
     }

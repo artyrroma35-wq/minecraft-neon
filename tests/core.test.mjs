@@ -530,4 +530,121 @@ test('v4.1 Performance: sampleColumn parity, lossless greedy meshing & worker vo
   assert.equal(vMesh.trans.idx.length, gMeshAO.trans.idx.length, 'Worker volume trans idx length must match main-thread');
 });
 
+const {
+  computeSmithingResult,
+  detectWitherSummonPattern,
+  evaluateBeaconPyramid,
+} = await import('../js/endgame.js');
+
+test('v5.0 Endgame: Offhand, Shulker metadata, Smithing, Wither pattern, Beacon, Elytra & Outer End', () => {
+  // 1. Offhand swap + serialize/deserialize + Shulker Box item retention
+  const inv = new Inventory();
+  inv.slots[0] = { id: ITEM.DIAMOND_SWORD, count: 1, durability: 1000, enchants: { sharpness: 4 }, customName: 'Neon Blade' };
+  inv.setOffhand({ id: ITEM.SHIELD, count: 1, durability: 336 });
+  inv.swapMainAndOffhand();
+  assert.equal(inv.getSelected().id, ITEM.SHIELD);
+  assert.equal(inv.getOffhand().id, ITEM.DIAMOND_SWORD);
+  inv.addItem(BLOCK.SHULKER_BOX, 1, null, null, null, [{ id: ITEM.DIAMOND, count: 7 }]);
+  const serialized = inv.serialize();
+  const inv2 = new Inventory();
+  inv2.deserialize(serialized);
+  assert.equal(inv2.getOffhand().id, ITEM.DIAMOND_SWORD);
+  const shulkerSlot = inv2.slots.find((s) => s?.id === BLOCK.SHULKER_BOX);
+  assert.ok(shulkerSlot?.shulkerItems?.[0]?.id === ITEM.DIAMOND && shulkerSlot.shulkerItems[0].count === 7, 'Shulker Box must retain items across serialize/deserialize');
+
+  // 2. Smithing Table Netherite upgrade preserves enchants, name & scaled durability
+  const smRes = computeSmithingResult(
+    { id: ITEM.NETHERITE_UPGRADE, count: 1 },
+    { id: ITEM.DIAMOND_SWORD, count: 1, durability: 780, enchants: { sharpness: 5, looting: 3 }, customName: 'Excalibur' },
+    { id: ITEM.NETHERITE_INGOT, count: 1 }
+  );
+  assert.ok(smRes && smRes.output.id === ITEM.NETHERITE_SWORD, 'Smithing must upgrade Diamond Sword -> Netherite Sword');
+  assert.equal(smRes.output.enchants.sharpness, 5);
+  assert.equal(smRes.output.enchants.looting, 3);
+  assert.equal(smRes.output.customName, 'Excalibur');
+  assert.ok(smRes.output.durability > 900 && smRes.output.durability < 1200, `Scaled Netherite durability expected ~1015, got ${smRes.output.durability}`);
+
+  // 3. Wither summoning T-pattern (X-aligned & Z-aligned + rejection)
+  const sf = new World({ seed: 500, worldType: 'superflat' });
+  sf.ensureChunk(0, 0);
+  sf.setBlock(5, 5, 5, BLOCK.SOUL_SAND, true);
+  sf.setBlock(4, 6, 5, BLOCK.SOUL_SAND, true);
+  sf.setBlock(5, 6, 5, BLOCK.SOUL_SAND, true);
+  sf.setBlock(6, 6, 5, BLOCK.SOUL_SAND, true);
+  sf.setBlock(4, 7, 5, BLOCK.WITHER_SKULL, true);
+  sf.setBlock(5, 7, 5, BLOCK.WITHER_SKULL, true);
+  assert.equal(detectWitherSummonPattern(sf, 5, 7, 5).matched, false, '2 skulls must not match Wither pattern');
+  sf.setBlock(6, 7, 5, BLOCK.WITHER_SKULL, true);
+  const wPatX = detectWitherSummonPattern(sf, 6, 7, 5);
+  assert.equal(wPatX.matched, true, '3 skulls + T Soul Sand on X-axis must summon Wither');
+  assert.equal(wPatX.clearBlocks.length, 7);
+
+  // 4. Beacon pyramid evaluation (0, 1, sky-blocked, 4)
+  sf.setBlock(10, 10, 10, BLOCK.BEACON, true);
+  assert.equal(evaluateBeaconPyramid(sf, 10, 10, 10).level, 0);
+  for (let dz = -1; dz <= 1; dz++) {
+    for (let dx = -1; dx <= 1; dx++) sf.setBlock(10 + dx, 9, 10 + dz, BLOCK.IRON_BLOCK, true);
+  }
+  const bL1 = evaluateBeaconPyramid(sf, 10, 10, 10);
+  assert.equal(bL1.level, 1);
+  assert.equal(bL1.skyClear, true);
+  assert.equal(bL1.radius, 30);
+  sf.setBlock(10, 15, 10, BLOCK.STONE, true);
+  assert.equal(evaluateBeaconPyramid(sf, 10, 10, 10).skyClear, false);
+  sf.setBlock(10, 15, 10, BLOCK.AIR, true);
+
+  // 5. Elytra glide physics (pitch down accelerates, soft touchdown = 0 fall dmg)
+  const pGlide = {
+    pos: { x: 8.5, y: 36, z: 8.5 }, vel: { x: 0, y: -2.0, z: 0 }, yaw: 0, pitch: -0.45,
+    onGround: false, flying: false, hasElytra: true, gliding: false, mode: 'survival',
+    health: 20, hunger: 20, air: 10, fallStartY: 36, _prevJump: false,
+  };
+  const evStart = stepPlayerPhysics(pGlide, { forward: 0, strafe: 0, jump: true, sneak: false, sprint: false }, sf, 1 / 60);
+  assert.equal(evStart.startedGlide, true, 'Mid-air jump while falling with Elytra must start gliding');
+  assert.equal(pGlide.gliding, true);
+  for (let i = 0; i < 40; i++) {
+    stepPlayerPhysics(pGlide, { forward: 0, strafe: 0, jump: false, sneak: false, sprint: false }, sf, 1 / 60);
+  }
+  const hSpeed = Math.hypot(pGlide.vel.x, pGlide.vel.z);
+  assert.ok(hSpeed > 4.0, `Elytra dive pitch must accelerate horizontally (got ${hSpeed.toFixed(2)} m/s)`);
+
+  // Soft landing cancels fall damage
+  pGlide.pos.x = 8.5;
+  pGlide.pos.z = 8.5;
+  pGlide.pos.y = 5.02;
+  pGlide.vel.y = -4.0;
+  const evLand = stepPlayerPhysics(pGlide, { forward: 0, strafe: 0, jump: false, sneak: false, sprint: false }, sf, 1 / 60);
+  assert.equal(evLand.gliding, false, 'Landing must exit Elytra glide');
+  assert.equal(evLand.fallDamage, 0, 'Soft Elytra landing must deal 0 fall damage');
+
+  // 6. Nether Ancient Debris & Outer End City / Ship / Elytra Chest
+  const dm = new DimensionManager({ seed: 1337, worldType: 'default' });
+  const nether = dm.getWorld('nether');
+  let foundDebris = false;
+  for (let cx = -1; cx <= 1 && !foundDebris; cx++) {
+    for (let cz = -1; cz <= 1 && !foundDebris; cz++) {
+      const ch = nether.ensureChunk(cx, cz);
+      for (let i = 0; i < ch.blocks.length; i++) {
+        if (ch.blocks[i] === BLOCK.ANCIENT_DEBRIS) { foundDebris = true; break; }
+      }
+    }
+  }
+  assert.equal(foundDebris, true, 'Nether must generate Ancient Debris veins');
+
+  const end = dm.getWorld('end');
+  for (let cx = 12; cx <= 14; cx++) {
+    for (let cz = -1; cz <= 1; cz++) end.ensureChunk(cx, cz);
+  }
+  assert.equal(end.getBlock(200, 51, 0), BLOCK.END_GATEWAY, 'Outer End must place return End Gateway at (200,51,0)');
+  const shipChest = end.chests.get('214,61,16');
+  assert.ok(shipChest && shipChest[0]?.id === ITEM.ELYTRA, 'End Ship chest must contain Elytra');
+  assert.ok(shipChest.some((it) => it?.id === ITEM.FIREWORK_ROCKET), 'End Ship chest must contain Firework Rockets');
+
+  // 7. Key v5.0 crafting recipes
+  const recipeIds = new Set(RECIPES.map((r) => r.id));
+  for (const rid of ['netherite_ingot', 'smithing_table', 'shulker_box', 'beacon', 'firework_rocket', 'end_rod']) {
+    assert.ok(recipeIds.has(rid), `Missing recipe: ${rid}`);
+  }
+});
+
 console.log(`ALL_TESTS_PASSED: ${passed}/${passed}`);

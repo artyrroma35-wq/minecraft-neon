@@ -157,17 +157,17 @@ export const BLOCK_DEFS = {
     flammable: true, gravity: false, interactive: false, textures: { all: 'coal_block' }, sound: 'stone',
   },
   [BLOCK.IRON_BLOCK]: {
-    name: 'Block of Iron', solid: true, transparent: false, liquid: false, cross: false,
+    name: 'Block of Iron', solid: true, transparent: false, liquid: false, cross: false, beaconBase: true,
     hardness: 4.0, tool: 'pickaxe', minTier: TOOL_TIER.STONE, drop: BLOCK.IRON_BLOCK, light: 0,
     flammable: false, gravity: false, interactive: false, textures: { all: 'iron_block' }, sound: 'stone',
   },
   [BLOCK.GOLD_BLOCK]: {
-    name: 'Block of Gold', solid: true, transparent: false, liquid: false, cross: false,
+    name: 'Block of Gold', solid: true, transparent: false, liquid: false, cross: false, beaconBase: true,
     hardness: 3.0, tool: 'pickaxe', minTier: TOOL_TIER.IRON, drop: BLOCK.GOLD_BLOCK, light: 0,
     flammable: false, gravity: false, interactive: false, textures: { all: 'gold_block' }, sound: 'stone',
   },
   [BLOCK.DIAMOND_BLOCK]: {
-    name: 'Block of Diamond', solid: true, transparent: false, liquid: false, cross: false,
+    name: 'Block of Diamond', solid: true, transparent: false, liquid: false, cross: false, beaconBase: true,
     hardness: 4.5, tool: 'pickaxe', minTier: TOOL_TIER.IRON, drop: BLOCK.DIAMOND_BLOCK, light: 0,
     flammable: false, gravity: false, interactive: false, textures: { all: 'diamond_block' }, sound: 'stone',
   },
@@ -617,6 +617,55 @@ export const BLOCK_DEFS = {
     flammable: false, gravity: false, interactive: false,
     textures: { top: 'sandstone_top', bottom: 'sandstone_top', side: 'chiseled_sandstone' }, sound: 'stone',
   },
+  // v5.0 Endgame & Vertical Progression Blocks
+  [BLOCK.ANCIENT_DEBRIS]: {
+    name: 'Ancient Debris', solid: true, transparent: false, liquid: false, cross: false, blastProof: true,
+    hardness: 10.0, tool: 'pickaxe', minTier: TOOL_TIER.DIAMOND, drop: BLOCK.ANCIENT_DEBRIS, light: 0,
+    flammable: false, gravity: false, interactive: false,
+    textures: { top: 'ancient_debris_top', bottom: 'ancient_debris_top', side: 'ancient_debris_side' }, sound: 'stone',
+  },
+  [BLOCK.NETHERITE_BLOCK]: {
+    name: 'Block of Netherite', solid: true, transparent: false, liquid: false, cross: false, blastProof: true, beaconBase: true,
+    hardness: 12.0, tool: 'pickaxe', minTier: TOOL_TIER.DIAMOND, drop: BLOCK.NETHERITE_BLOCK, light: 0,
+    flammable: false, gravity: false, interactive: false, textures: { all: 'netherite_block' }, sound: 'stone',
+  },
+  [BLOCK.EMERALD_BLOCK]: {
+    name: 'Block of Emerald', solid: true, transparent: false, liquid: false, cross: false, beaconBase: true,
+    hardness: 5.0, tool: 'pickaxe', minTier: TOOL_TIER.IRON, drop: BLOCK.EMERALD_BLOCK, light: 0,
+    flammable: false, gravity: false, interactive: false, textures: { all: 'emerald_block' }, sound: 'stone',
+  },
+  [BLOCK.SMITHING_TABLE]: {
+    name: 'Smithing Table', solid: true, transparent: false, liquid: false, cross: false,
+    hardness: 2.5, tool: 'axe', minTier: 0, drop: BLOCK.SMITHING_TABLE, light: 0,
+    flammable: false, gravity: false, interactive: true,
+    textures: { top: 'smithing_table_top', bottom: 'oak_planks', front: 'smithing_table_front', side: 'smithing_table_side' }, sound: 'wood',
+  },
+  [BLOCK.SHULKER_BOX]: {
+    name: 'Shulker Box', solid: true, transparent: false, liquid: false, cross: false, isShulkerBox: true, stack: 1,
+    hardness: 2.0, tool: 'pickaxe', minTier: 0, drop: BLOCK.SHULKER_BOX, light: 0,
+    flammable: false, gravity: false, interactive: true,
+    textures: { top: 'shulker_box_top', bottom: 'shulker_box_top', side: 'shulker_box_side' }, sound: 'stone',
+  },
+  [BLOCK.BEACON]: {
+    name: 'Beacon', solid: true, transparent: true, liquid: false, cross: false, model: 'beacon',
+    hardness: 3.0, tool: 'none', minTier: 0, drop: BLOCK.BEACON, light: 15, lightRGB: [12, 15, 15],
+    flammable: false, gravity: false, interactive: true, textures: { all: 'beacon' }, sound: 'glass',
+  },
+  [BLOCK.END_GATEWAY]: {
+    name: 'End Gateway', solid: false, transparent: true, liquid: false, cross: false, model: 'end_gateway', blastProof: true,
+    hardness: Infinity, tool: 'none', minTier: 99, drop: null, light: 15, lightRGB: [11, 4, 15],
+    flammable: false, gravity: false, interactive: false, textures: { all: 'end_portal' }, sound: 'glass',
+  },
+  [BLOCK.END_ROD]: {
+    name: 'End Rod', solid: false, transparent: true, liquid: false, cross: false, model: 'end_rod',
+    hardness: 0.2, tool: 'none', minTier: 0, drop: BLOCK.END_ROD, light: 14, lightRGB: [15, 14, 13],
+    flammable: false, gravity: false, interactive: false, textures: { all: 'end_rod' }, sound: 'glass',
+  },
+  [BLOCK.WITHER_SKULL]: {
+    name: 'Wither Skeleton Skull', solid: false, transparent: true, liquid: false, cross: false, model: 'wither_skull',
+    hardness: 1.0, tool: 'none', minTier: 0, drop: BLOCK.WITHER_SKULL, light: 0,
+    flammable: false, gravity: false, interactive: false, textures: { all: 'wither_skull' }, sound: 'stone',
+  },
 };
 
 const TOOL_SPECS = [
@@ -624,6 +673,7 @@ const TOOL_SPECS = [
   ['STONE', TOOL_TIER.STONE, 131, 4.0, 1],
   ['IRON', TOOL_TIER.IRON, 250, 6.0, 2],
   ['DIAMOND', TOOL_TIER.DIAMOND, 1561, 8.0, 3],
+  ['NETHERITE', TOOL_TIER.NETHERITE, 2031, 9.5, 4],
 ];
 
 export const ITEM_DEFS = {
@@ -699,6 +749,16 @@ export const ITEM_DEFS = {
   [ITEM.POTION_NIGHT_VISION]: { name: 'Potion of Night Vision', stack: 1, drinkable: true, effect: { id: 'night_vision', duration: 150 } },
   [ITEM.OAK_BOAT]: { name: 'Oak Boat', stack: 1 },
   [ITEM.MINECART]: { name: 'Minecart', stack: 1 },
+  // v5.0 Endgame & Vertical Progression Items
+  [ITEM.NETHERITE_SCRAP]: { name: 'Netherite Scrap', stack: MAX_STACK, fireproof: true },
+  [ITEM.NETHERITE_INGOT]: { name: 'Netherite Ingot', stack: MAX_STACK, fireproof: true },
+  [ITEM.NETHERITE_UPGRADE]: { name: 'Netherite Upgrade', stack: MAX_STACK },
+  [ITEM.NETHERITE_HOE]: { name: 'Netherite Hoe', stack: 1, toolType: 'hoe', tier: TOOL_TIER.NETHERITE, maxDurability: 2031, speedMult: 1.5, attackDamage: 1, fireproof: true },
+  [ITEM.ELYTRA]: { name: 'Elytra', stack: 1, armorSlot: 'chestplate', defense: 0, maxDurability: 432, isElytra: true },
+  [ITEM.FIREWORK_ROCKET]: { name: 'Firework Rocket', stack: MAX_STACK },
+  [ITEM.SHULKER_SHELL]: { name: 'Shulker Shell', stack: MAX_STACK },
+  [ITEM.NETHER_STAR]: { name: 'Nether Star', stack: MAX_STACK, fireproof: true },
+  [ITEM.TOTEM_OF_UNDYING]: { name: 'Totem of Undying', stack: 1 },
 };
 
 for (const [mat, tier, durability, speedMult, dmgBonus] of TOOL_SPECS) {
@@ -730,6 +790,10 @@ ITEM_DEFS[ITEM.DIAMOND_HELMET] = { name: 'Diamond Helmet', stack: 1, armorSlot: 
 ITEM_DEFS[ITEM.DIAMOND_CHESTPLATE] = { name: 'Diamond Chestplate', stack: 1, armorSlot: 'chestplate', defense: 8, maxDurability: 528 };
 ITEM_DEFS[ITEM.DIAMOND_LEGGINGS] = { name: 'Diamond Leggings', stack: 1, armorSlot: 'leggings', defense: 6, maxDurability: 495 };
 ITEM_DEFS[ITEM.DIAMOND_BOOTS] = { name: 'Diamond Boots', stack: 1, armorSlot: 'boots', defense: 3, maxDurability: 429 };
+ITEM_DEFS[ITEM.NETHERITE_HELMET] = { name: 'Netherite Helmet', stack: 1, armorSlot: 'helmet', defense: 3, maxDurability: 407, toughness: 3, knockbackRes: 0.1, fireproof: true };
+ITEM_DEFS[ITEM.NETHERITE_CHESTPLATE] = { name: 'Netherite Chestplate', stack: 1, armorSlot: 'chestplate', defense: 8, maxDurability: 592, toughness: 3, knockbackRes: 0.1, fireproof: true };
+ITEM_DEFS[ITEM.NETHERITE_LEGGINGS] = { name: 'Netherite Leggings', stack: 1, armorSlot: 'leggings', defense: 6, maxDurability: 555, toughness: 3, knockbackRes: 0.1, fireproof: true };
+ITEM_DEFS[ITEM.NETHERITE_BOOTS] = { name: 'Netherite Boots', stack: 1, armorSlot: 'boots', defense: 3, maxDurability: 481, toughness: 3, knockbackRes: 0.1, fireproof: true };
 
 export const SMELT_RECIPES = {
   [BLOCK.IRON_ORE]: { output: ITEM.IRON_INGOT, count: 1, xp: 0.7 },
@@ -746,6 +810,7 @@ export const SMELT_RECIPES = {
   [BLOCK.NETHERRACK]: { output: BLOCK.NETHER_BRICKS, count: 1, xp: 0.1 },
   [BLOCK.NETHER_QUARTZ_ORE]: { output: ITEM.QUARTZ, count: 1, xp: 0.6 },
   [BLOCK.LAPIS_ORE]: { output: ITEM.LAPIS_LAZULI, count: 1, xp: 0.5 },
+  [BLOCK.ANCIENT_DEBRIS]: { output: ITEM.NETHERITE_SCRAP, count: 1, xp: 2.0 },
 };
 
 // Burn time in seconds (smelting 1 item takes 5.0 seconds in this fast-paced clone)
@@ -971,6 +1036,7 @@ const HIDDEN_CATALOG = new Set([
   BLOCK.WHEAT_0, BLOCK.WHEAT_1, BLOCK.WHEAT_2, BLOCK.WHEAT_3, BLOCK.FARMLAND_WET,
   BLOCK.REDSTONE_TORCH_OFF, BLOCK.REDSTONE_LAMP_LIT, BLOCK.PISTON_HEAD,
   BLOCK.NETHER_PORTAL, BLOCK.END_PORTAL, BLOCK.END_PORTAL_FRAME_EYE,
+  BLOCK.END_GATEWAY,
 ]);
 
 export function getAllPlaceableAndItems() {

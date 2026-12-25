@@ -1731,6 +1731,130 @@ function drawTile(s, ox, oy, name) {
       }
       break;
     }
+    // v5.0 Endgame Block Textures
+    case 'ancient_debris_top': {
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5));
+        const ring = d > 6.5 || (d > 3.2 && d < 4.8);
+        const n = (hash2(x, y, 501, 16) - 0.5) * 18;
+        if (ring) s.px(x, y, 108 + n, 76 + n, 64 + n, 255, 0.78, 175, 0, 110, 255);
+        else s.px(x, y, 68 + n, 48 + n, 42 + n, 255, 0.45, 215, 0, 85, 215);
+      }
+      break;
+    }
+    case 'ancient_debris_side': {
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        const seam = y === 0 || y === 15 || y === 7 || y === 8;
+        const metalPlate = !seam && ((x + y * 3) % 7 === 0 || (x > 2 && x < 13 && (y === 3 || y === 12)));
+        const n = (hash2(x, y, 502, 16) - 0.5) * 16;
+        if (seam) s.px(x, y, 58 + n, 40 + n, 35 + n, 255, 0.35, 224, 0, 60, 200);
+        else if (metalPlate) s.px(x, y, 128 + n, 92 + n, 78 + n, 255, 0.82, 155, 0, 130, 255);
+        else s.px(x, y, 92 + n, 64 + n, 54 + n, 255, 0.62, 192, 0, 95, 240);
+      }
+      break;
+    }
+    case 'netherite_block': {
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        const border = x === 0 || y === 0 || x === 15 || y === 15;
+        const groove = x === 1 || y === 1 || x === 14 || y === 14 || x === 7 || x === 8 || y === 7 || y === 8;
+        const n = (hash2(x, y, 503, 16) - 0.5) * 12;
+        if (border) s.px(x, y, 86 + n, 78 + n, 88 + n, 255, 0.86, 118, 0, 155, 255);
+        else if (groove) s.px(x, y, 42 + n, 38 + n, 44 + n, 255, 0.32, 168, 0, 120, 195);
+        else s.px(x, y, 66 + n, 60 + n, 68 + n, 255, 0.72, 128, 0, 148, 248);
+      }
+      break;
+    }
+    case 'emerald_block': {
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        const rim = x === 0 || y === 0 || x === 15 || y === 15;
+        const step = x === 3 || y === 3 || x === 12 || y === 12;
+        const hi = x <= 2 || y <= 2 || (x === 4 && y >= 4 && y <= 11);
+        const n = (hash2(x, y, 504, 16) - 0.5) * 10;
+        if (rim) s.px(x, y, 16 + n, 128 + n, 48 + n, 255, 0.45, 92, 0, 110, 215);
+        else if (step) s.px(x, y, 36 + n, 186 + n, 74 + n, 255, 0.78, 72, 0, 120, 250);
+        else if (hi) s.px(x, y, 110 + n, 240 + n, 134 + n, 255, 0.88, 60, 12, 130, 255);
+        else s.px(x, y, 44 + n, 214 + n, 92 + n, 255, 0.74, 70, 0, 118, 255);
+      }
+      break;
+    }
+    case 'smithing_table_top': {
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        const rim = x === 0 || y === 0 || x === 15 || y === 15;
+        const grid = x === 7 || y === 7;
+        const n = (hash2(x, y, 505, 16) - 0.5) * 12;
+        if (rim) s.px(x, y, 52 + n, 54 + n, 68 + n, 255, 0.72, 128, 0, 140, 235);
+        else if (grid) s.px(x, y, 34 + n, 36 + n, 46 + n, 255, 0.40, 160, 0, 120, 200);
+        else s.px(x, y, 68 + n, 70 + n, 86 + n, 255, 0.65, 135, 0, 145, 250);
+      }
+      break;
+    }
+    case 'smithing_table_front':
+    case 'smithing_table_side': {
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        const n = (hash2(x, y, 506, 16) - 0.5) * 14;
+        if (y < 4) {
+          s.px(x, y, 62 + n, 64 + n, 80 + n, 255, 0.78, 128, 0, 142, 250);
+        } else if (x === 0 || x === 15 || y === 15) {
+          s.px(x, y, 54 + n, 38 + n, 30 + n, 255, 0.45, 210, 0, 0, 215);
+        } else if (name === 'smithing_table_front' && y >= 6 && y <= 12 && x >= 4 && x <= 11 && (y >= 10 || (x >= 6 && x <= 9))) {
+          s.px(x, y, 162, 168, 178, 255, 0.85, 105, 0, 155, 255);
+        } else {
+          s.px(x, y, 78 + n, 52 + n, 42 + n, 255, 0.58, 204, 0, 0, 245);
+        }
+      }
+      break;
+    }
+    case 'shulker_box_top': {
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        const rim = x === 0 || y === 0 || x === 15 || y === 15;
+        const inner = x >= 4 && x <= 11 && y >= 4 && y <= 11 && (x === 4 || x === 11 || y === 4 || y === 11);
+        const n = (hash2(x, y, 507, 16) - 0.5) * 10;
+        if (rim) s.px(x, y, 118 + n, 76 + n, 122 + n, 255, 0.52, 205, 0, 0, 215);
+        else if (inner) s.px(x, y, 134 + n, 92 + n, 138 + n, 255, 0.46, 202, 0, 0, 225);
+        else s.px(x, y, 158 + n, 108 + n, 158 + n, 255, 0.72, 192, 0, 0, 252);
+      }
+      break;
+    }
+    case 'shulker_box_side': {
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        const rim = x === 0 || x === 15 || y === 0 || y === 15;
+        const lidSeam = y === 7 || y === 8;
+        const n = (hash2(x, y, 508, 16) - 0.5) * 10;
+        if (lidSeam) s.px(x, y, 104 + n, 64 + n, 108 + n, 255, 0.34, 218, 0, 0, 195);
+        else if (rim) s.px(x, y, 122 + n, 78 + n, 126 + n, 255, 0.54, 204, 0, 0, 220);
+        else s.px(x, y, 152 + n, 104 + n, 152 + n, 255, 0.72, 192, 0, 0, 252);
+      }
+      break;
+    }
+    case 'beacon': {
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        const rim = x === 0 || y === 0 || x === 15 || y === 15;
+        const innerCore = x >= 4 && x <= 11 && y >= 4 && y <= 11;
+        if (rim) s.px(x, y, 196, 236, 246, 210, 0.75, 42, 60, 0, 255);
+        else if (innerCore) s.px(x, y, 146, 250, 246, 255, 0.90, 28, 255, 0, 255);
+        else s.px(x, y, 92, 204, 214, 150, 0.65, 36, 175, 0, 255);
+      }
+      break;
+    }
+    case 'end_rod': {
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        const base = y >= 13;
+        if (base) s.px(x, y, 148, 106, 152, 255, 0.62, 185, 0, 0, 240);
+        else s.px(x, y, 250, 248, 232, 255, 0.85, 45, 255, 0, 255);
+      }
+      break;
+    }
+    case 'wither_skull': {
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        const eye = (y >= 6 && y <= 8) && ((x >= 3 && x <= 5) || (x >= 10 && x <= 12));
+        const nose = y >= 9 && y <= 10 && x >= 7 && x <= 8;
+        const teeth = y >= 12 && y <= 13 && x >= 4 && x <= 11 && x % 2 === 0;
+        const n = (hash2(x, y, 509, 16) - 0.5) * 14;
+        if (eye || nose || teeth) s.px(x, y, 14, 14, 16, 255, 0.25, 235, 0, 0, 185);
+        else s.px(x, y, 56 + n, 52 + n, 58 + n, 255, 0.72, 200, 0, 0, 248);
+      }
+      break;
+    }
     default:
       for (let y = 0; y < 16; y++) {
         for (let x = 0; x < 16; x++) {
@@ -1825,6 +1949,7 @@ function renderItemPixels16(id) {
     stone: { hi: '#c2c6cc', mid: '#92969c', lo: '#666a70', out: '#36383e' },
     iron: { hi: '#f6f8fb', mid: '#d0d6dc', lo: '#929aa4', out: '#40464e' },
     diamond: { hi: '#c8ffff', mid: '#52e8e2', lo: '#24aba8', out: '#15595e' },
+    netherite: { hi: '#827886', mid: '#574e59', lo: '#3b353c', out: '#221d24' },
   };
 
   const addOutline = (color) => {
@@ -1894,36 +2019,32 @@ function renderItemPixels16(id) {
   };
 
   const name = ITEM_DEFS[id]?.name || '';
+  const pickMat = () => name.startsWith('Wood') ? 'wood' : name.startsWith('Stone') ? 'stone' : name.startsWith('Iron') ? 'iron' : name.startsWith('Netherite') ? 'netherite' : 'diamond';
   if (name.includes('Pickaxe')) {
-    const mat = name.startsWith('Wood') ? 'wood' : name.startsWith('Stone') ? 'stone' : name.startsWith('Iron') ? 'iron' : 'diamond';
-    drawTool('pickaxe', mat);
+    drawTool('pickaxe', pickMat());
     return grid;
   }
   if (name.includes('Axe')) {
-    const mat = name.startsWith('Wood') ? 'wood' : name.startsWith('Stone') ? 'stone' : name.startsWith('Iron') ? 'iron' : 'diamond';
-    drawTool('axe', mat);
+    drawTool('axe', pickMat());
     return grid;
   }
   if (name.includes('Shovel')) {
-    const mat = name.startsWith('Wood') ? 'wood' : name.startsWith('Stone') ? 'stone' : name.startsWith('Iron') ? 'iron' : 'diamond';
-    drawTool('shovel', mat);
+    drawTool('shovel', pickMat());
     return grid;
   }
   if (name.includes('Sword')) {
-    const mat = name.startsWith('Wood') ? 'wood' : name.startsWith('Stone') ? 'stone' : name.startsWith('Iron') ? 'iron' : 'diamond';
-    drawTool('sword', mat);
+    drawTool('sword', pickMat());
     return grid;
   }
   if (name.includes('Hoe')) {
-    const mat = name.startsWith('Wood') ? 'wood' : name.startsWith('Stone') ? 'stone' : name.startsWith('Iron') ? 'iron' : 'diamond';
-    const p = matPal[mat];
+    const p = matPal[pickMat()];
     for (let i = 3; i <= 11; i++) set(i, 15 - i, i % 2 === 0 ? '#8c6132' : '#a87840');
     rect(7, 3, 6, 2, p.mid); rect(8, 2, 5, 1, p.hi); rect(11, 5, 2, 2, p.lo);
     addOutline(p.out);
     return grid;
   }
   if (name.includes('Helmet') || name.includes('Chestplate') || name.includes('Leggings') || name.includes('Boots')) {
-    const p = name.startsWith('Iron') ? matPal.iron : matPal.diamond;
+    const p = name.startsWith('Iron') ? matPal.iron : name.startsWith('Netherite') ? matPal.netherite : matPal.diamond;
     if (name.includes('Helmet')) {
       rect(3, 4, 10, 5, p.mid); rect(4, 3, 8, 2, p.hi); rect(3, 8, 3, 3, p.lo); rect(10, 8, 3, 3, p.lo); rect(5, 7, 6, 2, p.lo);
     } else if (name.includes('Chestplate')) {
@@ -2184,6 +2305,88 @@ function renderItemPixels16(id) {
     case ITEM.MINECART:
       rect(2, 6, 12, 6, '#848a94'); rect(3, 7, 10, 4, '#4e545e'); rect(2, 6, 12, 1, '#cfd5de');
       addOutline('#26282e');
+      break;
+    // v5.0 Endgame Item Sprites
+    case ITEM.NETHERITE_SCRAP:
+      rect(3, 5, 10, 6, '#6e4e44'); rect(4, 4, 8, 8, '#8a6254'); rect(5, 6, 5, 2, '#b08270'); rect(4, 9, 6, 2, '#4a322c');
+      addOutline('#2c1c18');
+      break;
+    case ITEM.NETHERITE_INGOT:
+      rect(3, 6, 10, 5, '#4c444e'); rect(4, 5, 8, 5, '#685e6a'); rect(5, 6, 5, 1, '#8c8290'); rect(3, 10, 10, 1, '#2a242c');
+      addOutline('#1b161d');
+      break;
+    case ITEM.NETHERITE_UPGRADE:
+      rect(3, 2, 10, 12, '#72282a'); rect(4, 3, 8, 10, '#8e3838'); rect(6, 5, 4, 6, '#48c8c0'); rect(7, 6, 2, 4, '#92fff6');
+      addOutline('#341214');
+      break;
+    case ITEM.NETHERITE_PICKAXE:
+      for (let i = 3; i <= 11; i++) set(i, 15 - i, '#704e2e');
+      rect(4, 3, 7, 2, '#574e59'); rect(10, 4, 2, 7, '#574e59'); rect(5, 3, 5, 1, '#827886'); set(11, 5, '#827886'); set(9, 6, '#3b353c');
+      addOutline('#221d24');
+      break;
+    case ITEM.NETHERITE_AXE:
+      for (let i = 3; i <= 12; i++) set(i, 15 - i, '#704e2e');
+      rect(6, 2, 6, 5, '#574e59'); rect(9, 6, 3, 2, '#3b353c'); rect(7, 3, 3, 2, '#827886');
+      addOutline('#221d24');
+      break;
+    case ITEM.NETHERITE_SHOVEL:
+      for (let i = 3; i <= 10; i++) set(i, 15 - i, '#704e2e');
+      rect(9, 2, 5, 5, '#574e59'); set(10, 3, '#827886'); set(11, 4, '#827886');
+      addOutline('#221d24');
+      break;
+    case ITEM.NETHERITE_HOE:
+      for (let i = 3; i <= 11; i++) set(i, 15 - i, '#704e2e');
+      rect(5, 2, 7, 2, '#574e59'); rect(10, 3, 2, 2, '#3b353c'); set(6, 2, '#827886');
+      addOutline('#221d24');
+      break;
+    case ITEM.NETHERITE_SWORD:
+      set(3, 12, '#704e2e'); set(4, 11, '#704e2e');
+      rect(4, 9, 4, 2, '#3b353c'); rect(5, 8, 2, 4, '#3b353c');
+      for (let i = 6; i <= 12; i++) { set(i, 15 - i, '#574e59'); set(i - 1, 15 - i, '#827886'); }
+      set(13, 2, '#827886');
+      addOutline('#221d24');
+      break;
+    case ITEM.NETHERITE_HELMET:
+      rect(4, 4, 8, 7, '#4c444e'); rect(5, 5, 6, 3, '#6e6472'); rect(5, 8, 6, 3, null); set(5, 8, '#3b353c'); set(10, 8, '#3b353c');
+      addOutline('#221d24');
+      break;
+    case ITEM.NETHERITE_CHESTPLATE:
+      rect(3, 3, 10, 10, '#4c444e'); rect(5, 3, 6, 2, null); rect(5, 5, 6, 5, '#6e6472'); rect(3, 10, 10, 3, '#3b353c');
+      addOutline('#221d24');
+      break;
+    case ITEM.NETHERITE_LEGGINGS:
+      rect(4, 3, 8, 4, '#4c444e'); rect(4, 7, 3, 6, '#3b353c'); rect(9, 7, 3, 6, '#3b353c'); rect(5, 4, 6, 2, '#6e6472');
+      addOutline('#221d24');
+      break;
+    case ITEM.NETHERITE_BOOTS:
+      rect(3, 8, 4, 5, '#4c444e'); rect(9, 8, 4, 5, '#4c444e'); rect(4, 9, 2, 2, '#6e6472'); rect(10, 9, 2, 2, '#6e6472');
+      addOutline('#221d24');
+      break;
+    case ITEM.ELYTRA:
+      rect(2, 4, 5, 9, '#7a7e8a'); rect(9, 4, 5, 9, '#7a7e8a');
+      rect(3, 5, 3, 6, '#9ca0ac'); rect(10, 5, 3, 6, '#9ca0ac');
+      rect(6, 3, 4, 3, '#4c505c');
+      addOutline('#2c2e36');
+      break;
+    case ITEM.FIREWORK_ROCKET:
+      rect(6, 5, 4, 8, '#f0f0f0'); rect(6, 7, 4, 2, '#d83838'); rect(6, 10, 4, 2, '#d83838');
+      rect(5, 3, 6, 2, '#c82828'); rect(7, 2, 2, 1, '#f44c4c');
+      addOutline('#481414');
+      break;
+    case ITEM.SHULKER_SHELL:
+      rect(3, 4, 10, 8, '#966698'); rect(4, 3, 8, 5, '#b684b8'); rect(3, 9, 10, 3, '#724874');
+      addOutline('#3e2240');
+      break;
+    case ITEM.NETHER_STAR:
+      rect(7, 2, 2, 12, '#f8f8ff'); rect(2, 7, 12, 2, '#f8f8ff');
+      rect(5, 5, 6, 6, '#d8f4ff'); rect(6, 6, 4, 4, '#ffffff');
+      addOutline('#7c9cb8');
+      break;
+    case ITEM.TOTEM_OF_UNDYING:
+      rect(5, 3, 6, 4, '#f0be38'); rect(4, 7, 8, 4, '#d8a224'); rect(5, 11, 6, 3, '#c08a18');
+      rect(2, 7, 2, 2, '#f4ca4c'); rect(12, 7, 2, 2, '#f4ca4c');
+      set(6, 5, '#28c852'); set(9, 5, '#28c852'); set(7, 8, '#ffe678'); set(8, 8, '#ffe678');
+      addOutline('#6c4608');
       break;
     default:
       rect(4, 4, 8, 8, '#ff00ff');

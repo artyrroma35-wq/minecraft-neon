@@ -199,6 +199,7 @@ export class World {
     this.furnaces = new Map(); // "x,y,z" -> { input, fuel, output, burnTime, burnTotal, cookTime }
     this.chests = new Map(); // "x,y,z" -> Array(27)
     this.brewingStands = new Map(); // "x,y,z" -> { ingredient, fuel, bottles[3], brewTime, brewTotal, fuelCharges }
+    this.beacons = new Map(); // "x,y,z" -> { x, y, z, primary, secondary, level }
     this.fluidQueue = [];
     this.fluidQueuedSet = new Set();
     this.gravityQueue = [];
@@ -567,6 +568,7 @@ export class World {
             if (y > 22 && y <= floorH - 2 && cval > 0.58) continue;
             const ore = rng();
             if (y <= floorH && ore < 0.024) chunk.setBlock(lx, y, lz, BLOCK.NETHER_QUARTZ_ORE);
+            else if (y >= 8 && y <= 22 && y < floorH && ore < 0.030) chunk.setBlock(lx, y, lz, BLOCK.ANCIENT_DEBRIS);
             else if (y === floorH && y <= 25) chunk.setBlock(lx, y, lz, rng() < 0.55 ? BLOCK.SOUL_SAND : BLOCK.MAGMA_BLOCK);
             else chunk.setBlock(lx, y, lz, BLOCK.NETHERRACK);
           }
@@ -1085,6 +1087,16 @@ export class World {
     return b;
   }
 
+  getOrCreateBeacon(wx, wy, wz) {
+    const key = posKey(wx, wy, wz);
+    let b = this.beacons.get(key);
+    if (!b) {
+      b = { x: wx, y: wy, z: wz, primary: null, secondary: false, level: 0 };
+      this.beacons.set(key, b);
+    }
+    return b;
+  }
+
   tick(dt) {
     // 1. Tick all active furnaces
     for (const f of this.furnaces.values()) {
@@ -1251,7 +1263,12 @@ export class World {
             const wx = epic.x + dx;
             const wz = epic.z + dz;
             const b = this.getBlock(wx, y, wz);
-            if (b === BLOCK.AIR || b === BLOCK.BEDROCK || b === BLOCK.OBSIDIAN) continue;
+            if (
+              b === BLOCK.AIR || b === BLOCK.BEDROCK || b === BLOCK.OBSIDIAN ||
+              b === BLOCK.ANCIENT_DEBRIS || b === BLOCK.NETHERITE_BLOCK ||
+              b === BLOCK.END_GATEWAY || b === BLOCK.END_PORTAL ||
+              b === BLOCK.END_PORTAL_FRAME || b === BLOCK.END_PORTAL_FRAME_EYE
+            ) continue;
             if (b === BLOCK.TNT && !(dx === 0 && dy === 0 && dz === 0)) {
               this.setBlock(wx, y, wz, BLOCK.AIR, true);
               queue.push({ x: wx, y, z: wz, r: radius });
@@ -1318,6 +1335,7 @@ export class World {
       furnaces: Array.from(this.furnaces.entries()),
       chests: Array.from(this.chests.entries()),
       brewingStands: Array.from(this.brewingStands.entries()),
+      beacons: Array.from(this.beacons.entries()),
       dragonDefeated: this.dragonDefeated,
     };
   }
@@ -1376,6 +1394,13 @@ export class World {
         for (const [k, v] of data.brewingStands) this.brewingStands.set(k, v);
       } else {
         this.brewingStands = new Map(data.brewingStands);
+      }
+    }
+    if (Array.isArray(data.beacons)) {
+      if (merge) {
+        for (const [k, v] of data.beacons) this.beacons.set(k, v);
+      } else {
+        this.beacons = new Map(data.beacons);
       }
     }
     if (typeof data.dragonDefeated === 'boolean') this.dragonDefeated = data.dragonDefeated;
