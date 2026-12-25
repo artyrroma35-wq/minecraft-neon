@@ -102,6 +102,9 @@ export class WorldNoise {
     this.continental = make2D(505);
     this.caveA = make3D(606);
     this.caveB = make3D(707);
+    this.caveBiome = make2D(808);
+    this.deepDark = make2D(909);
+    this.netherBiome = make2D(1010);
 
     // Fixed-size zero-GC open-addressed column cache (power-of-two ring table)
     this._cacheX = new Int32Array(CACHE_SIZE);
@@ -132,8 +135,16 @@ export class WorldNoise {
       biome = t > 0.2 ? BIOME.BEACH : (h > 0.25 ? BIOME.SWAMP : BIOME.BEACH);
     } else if (c > 0.42) {
       biome = BIOME.MOUNTAINS;
-    } else if (t > 0.30 && h < -0.05) {
+    } else if (c > 0.22 && t >= -0.14 && t <= 0.24 && h > -0.12) {
+      biome = BIOME.CHERRY_GROVE;
+    } else if (t > 0.36 && h < -0.26) {
+      biome = BIOME.BADLANDS;
+    } else if (t > 0.28 && h < -0.04) {
       biome = BIOME.DESERT;
+    } else if (t > 0.22 && h >= -0.04 && h < 0.16) {
+      biome = BIOME.SAVANNA;
+    } else if (t > 0.14 && h >= 0.22) {
+      biome = BIOME.JUNGLE;
     } else if (t < -0.25) {
       biome = BIOME.TAIGA;
     } else if (h > 0.36 && t <= -0.04 && t >= -0.25) {
@@ -171,24 +182,37 @@ export class WorldNoise {
     };
     const lerp = (a, b, k) => a + (b - a) * k;
 
-    const oceanH = SEA_LEVEL - 9.5 + base * 5.0 + fine * 1.2;
+    const oceanH = SEA_LEVEL - 14.0 + base * 6.5 + fine * 1.2;
     const beachH = SEA_LEVEL + 0.6 + base * 2.0 + fine * 0.7;
     const plainsH = SEA_LEVEL + 4.5 + base * 5.2 + fine * 1.0;
     const forestH = SEA_LEVEL + 6.0 + base * 7.8 + fine * 1.4;
     const desertH = SEA_LEVEL + 4.8 + Math.sqrt(base * base + 0.08) * 6.2 + fine * 1.0;
     const swampH = SEA_LEVEL + 1.4 + base * 2.6 + fine * 0.6;
     const taigaH = SEA_LEVEL + 6.5 + base * 8.5 + fine * 1.5;
-    const mountH = SEA_LEVEL + 15.0 + Math.pow(Math.max(0, base * 0.5 + 0.5), 1.38) * 30.0 + fine * 2.5;
+    const savannaH = SEA_LEVEL + 6.2 + base * 4.8 + fine * 0.9;
+    const jungleH = SEA_LEVEL + 7.4 + base * 8.6 + fine * 1.6;
+    const badlandsRaw = SEA_LEVEL + 15.0 + base * 11.0 + fine * 1.2;
+    const badlandsH = Math.round(badlandsRaw / 3) * 3; // Stepped mesa plateaus
+    const cherryH = SEA_LEVEL + 14.5 + base * 7.2 + fine * 1.2;
+    const mountH = SEA_LEVEL + 18.0 + Math.pow(Math.max(0, base * 0.5 + 0.5), 1.38) * 34.0 + fine * 2.5;
 
     let landH = plainsH;
     const wForest = sstep(-0.08, 0.22, h) * sstep(-0.18, 0.16, t);
     landH = lerp(landH, forestH, wForest * 0.85);
     const wDesert = sstep(0.16, 0.42, t) * (1 - sstep(-0.20, 0.10, h));
     landH = lerp(landH, desertH, wDesert);
+    const wBadlands = sstep(0.32, 0.46, t) * (1 - sstep(-0.34, -0.18, h));
+    landH = lerp(landH, badlandsH, wBadlands);
+    const wSavanna = sstep(0.18, 0.32, t) * sstep(-0.08, 0.06, h) * (1 - sstep(0.10, 0.24, h));
+    landH = lerp(landH, savannaH, wSavanna);
+    const wJungle = sstep(0.10, 0.26, t) * sstep(0.16, 0.34, h);
+    landH = lerp(landH, jungleH, wJungle);
     const wTaiga = 1 - sstep(-0.40, -0.10, t);
     landH = lerp(landH, taigaH, wTaiga);
     const wSwamp = sstep(0.12, 0.36, h) * (1 - sstep(-0.14, 0.10, c));
     landH = lerp(landH, swampH, wSwamp * 0.75);
+    const wCherry = sstep(0.18, 0.30, c) * (1 - sstep(0.36, 0.48, c)) * sstep(-0.22, -0.05, t) * (1 - sstep(0.16, 0.32, t)) * sstep(-0.18, 0.02, h);
+    landH = lerp(landH, cherryH, wCherry);
 
     let target = lerp(oceanH, beachH, sstep(-0.42, -0.26, c));
     target = lerp(target, landH, sstep(-0.26, -0.10, c));
@@ -201,7 +225,7 @@ export class WorldNoise {
     } else if (this.worldType === 'islands') {
       finalH = SEA_LEVEL + (finalH - SEA_LEVEL) * 1.18;
     }
-    return Math.max(10, Math.min(this.worldType === 'amplified' ? 86 : 82, Math.round(finalH)));
+    return Math.max(26, Math.min(this.worldType === 'amplified' ? 120 : 114, Math.round(finalH)));
   }
 
   sampleColumn(x, z) {
@@ -253,16 +277,124 @@ export class WorldNoise {
     return this.sampleColumn(x, z).height;
   }
 
+  getCaveBiome(x, z) {
+    const v = this.fbm2D(this.caveBiome, x * 0.0052, z * 0.0052, 2, 2.0, 0.5);
+    if (v > 0.26) return 'lush_caves';
+    if (v < -0.26) return 'dripstone_caves';
+    return 'standard';
+  }
+
+  isDeepDarkColumn(x, z) {
+    return this.fbm2D(this.deepDark, x * 0.0055, z * 0.0055, 2, 2.0, 0.5) > 0.34;
+  }
+
+  getNetherBiome(x, z) {
+    const nb = this.fbm2D(this.netherBiome, x * 0.0058, z * 0.0058, 2, 2.0, 0.5);
+    const nt = this.fbm2D(this.temp, x * 0.0052, z * 0.0052, 2, 2.0, 0.5);
+    if (nb > 0.28 && nt > 0.0) return BIOME.CRIMSON_FOREST;
+    if (nb > 0.28 && nt <= 0.0) return BIOME.WARPED_FOREST;
+    if (nb < -0.28 && nt <= 0.05) return BIOME.SOUL_SAND_VALLEY;
+    if (nb < -0.28 && nt > 0.05) return BIOME.BASALT_DELTAS;
+    return BIOME.NETHER_WASTES;
+  }
+
   isCave(x, y, z, surfaceY) {
-    if (y <= 2 || y >= surfaceY - 5) return false;
-    // Worm-style intersecting 3D noise tunnels (steeply tapered near surface to prevent flat overhangs under sand)
-    const depthFade = Math.min(1, (surfaceY - 5 - y) / 5);
+    if (y <= 2 || y >= surfaceY - 6) return false;
+    // Worm/spaghetti tunnels (steeply tapered near surface to prevent flat overhangs under sand)
+    const depthFade = Math.min(1, (surfaceY - 6 - y) / 6);
     const a = this.caveA(x * 0.048, y * 0.068, z * 0.048);
     const b = this.caveB(x * 0.048, y * 0.068, z * 0.048);
     const worm = a * a + b * b;
-    if (worm < 0.015 * depthFade) return true;
-    // Occasional wider underground caverns well below the surface
-    if (y < 24 && a > 0.62 && b > -0.2) return true;
+    if (worm < 0.014 * depthFade) return true;
+    // 1.18+ cheese caverns in lower stone/deepslate band
+    if (y >= 8 && y <= 42 && a > 0.60 && b > -0.15) return true;
     return false;
+  }
+
+  /**
+   * Sample 3D cave noise on a coarse 4x4x4 lattice and trilinearly interpolate into outMask (1=cave).
+   * Cuts per-chunk 3D noise evaluations from ~15,000 down to ~400 (~35x faster) with smooth organic tunnels.
+   */
+  fillChunkCaveMask(wx0, wz0, heights, deepFlags, outMask) {
+    let maxH = 0;
+    for (let i = 0; i < 256; i++) if (heights[i] > maxH) maxH = heights[i];
+    const maxY = Math.max(4, maxH - 6);
+    const yCells = Math.ceil(maxY / 4);
+    const gStrideY = yCells + 1;
+    const total = 5 * 5 * gStrideY;
+    if (!this._caveGridA || this._caveGridA.length < total) {
+      this._caveGridA = new Float32Array(total);
+      this._caveGridB = new Float32Array(total);
+    }
+    const gA = this._caveGridA;
+    const gB = this._caveGridB;
+    for (let gz = 0; gz < 5; gz++) {
+      const wz = wz0 + gz * 4;
+      for (let gx = 0; gx < 5; gx++) {
+        const wx = wx0 + gx * 4;
+        const base = (gz * 5 + gx) * gStrideY;
+        for (let gy = 0; gy <= yCells; gy++) {
+          const wy = gy * 4;
+          gA[base + gy] = this.caveA(wx * 0.048, wy * 0.068, wz * 0.048);
+          gB[base + gy] = this.caveB(wx * 0.048, wy * 0.068, wz * 0.048);
+        }
+      }
+    }
+
+    outMask.fill(0, 0, (maxY + 2) << 8);
+    for (let cz = 0; cz < 4; cz++) {
+      for (let cx = 0; cx < 4; cx++) {
+        const b00 = (cz * 5 + cx) * gStrideY;
+        const b10 = (cz * 5 + cx + 1) * gStrideY;
+        const b01 = ((cz + 1) * 5 + cx) * gStrideY;
+        const b11 = ((cz + 1) * 5 + cx + 1) * gStrideY;
+        for (let cy = 0; cy < yCells; cy++) {
+          const a000 = gA[b00 + cy], a100 = gA[b10 + cy], a010 = gA[b01 + cy], a110 = gA[b11 + cy];
+          const a001 = gA[b00 + cy + 1], a101 = gA[b10 + cy + 1], a011 = gA[b01 + cy + 1], a111 = gA[b11 + cy + 1];
+          const bv000 = gB[b00 + cy], bv100 = gB[b10 + cy], bv010 = gB[b01 + cy], bv110 = gB[b11 + cy];
+          const bv001 = gB[b00 + cy + 1], bv101 = gB[b10 + cy + 1], bv011 = gB[b01 + cy + 1], bv111 = gB[b11 + cy + 1];
+          const y0 = cy * 4;
+          for (let dz = 0; dz < 4; dz++) {
+            const fz = dz * 0.25;
+            const lz = cz * 4 + dz;
+            for (let dx = 0; dx < 4; dx++) {
+              const fx = dx * 0.25;
+              const lx = cx * 4 + dx;
+              const ci = (lz << 4) | lx;
+              const surfLimit = heights[ci] - 6;
+              if (y0 >= surfLimit) continue;
+              const isDD = deepFlags[ci] === 1;
+              const aX00 = a000 + (a100 - a000) * fx;
+              const aX10 = a010 + (a110 - a010) * fx;
+              const aX01 = a001 + (a101 - a001) * fx;
+              const aX11 = a011 + (a111 - a011) * fx;
+              const aZ0 = aX00 + (aX10 - aX00) * fz;
+              const aZ1 = aX01 + (aX11 - aX01) * fz;
+              const bX00 = bv000 + (bv100 - bv000) * fx;
+              const bX10 = bv010 + (bv110 - bv010) * fx;
+              const bX01 = bv001 + (bv101 - bv001) * fx;
+              const bX11 = bv011 + (bv111 - bv011) * fx;
+              const bZ0 = bX00 + (bX10 - bX00) * fz;
+              const bZ1 = bX01 + (bX11 - bX01) * fz;
+              for (let dy = 0; dy < 4; dy++) {
+                const y = y0 + dy;
+                if (y <= 2 || y >= surfLimit) continue;
+                const fy = dy * 0.25;
+                const a = aZ0 + (aZ1 - aZ0) * fy;
+                const b = bZ0 + (bZ1 - bZ0) * fy;
+                const depthFade = (surfLimit - y) < 6 ? (surfLimit - y) / 6 : 1;
+                if (
+                  (a * a + b * b < 0.014 * depthFade) ||
+                  (y >= 8 && y <= 42 && a > 0.60 && b > -0.15) ||
+                  (isDD && y >= 6 && y <= 20 && a > 0.54 && b > -0.15)
+                ) {
+                  outMask[(y << 8) | ci] = 1;
+                }
+              }
+            }
+          }
+        }
+      }
+    }
   }
 }

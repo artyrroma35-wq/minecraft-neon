@@ -1,6 +1,6 @@
-# Minecraft Neon Edition v5.0 — Endgame & Vertical Progression Update
+# Minecraft Neon Edition v6.0 — Living World 1.18–1.21 Update
 
-![Minecraft Neon Edition v5.0 Key Art](assets/og-cover.jpg)
+![Minecraft Neon Edition v6.0 Key Art](assets/og-cover.jpg)
 
 Browser-based 3D voxel sandbox and survival game built with **Three.js (`0.170.0`)** and **Simplex Noise (`4.0.3`)** — zero build step, CDN ES modules, dual-cache PWA, desktop + Android touch controls, and real P2P multiplayer.
 
@@ -10,11 +10,19 @@ Browser-based 3D voxel sandbox and survival game built with **Three.js (`0.170.0
 
 | Metric | Value |
 | --- | --- |
-| Deployable bundle | `131` files, `3177.7 KB` (no artificial 5 MB cap; excludes `tests/`, `tools/`, `archives-vault/`) |
-| Blocks, Items & Recipes | `123` blocks (excl. `AIR`) · `112` items · `144` crafting recipes · `3` dimensions (`overworld`, `nether`, `end`) |
-| Mobs & Bosses | `15` articulated `.glb` rigs (`226.9 KB`) + `5` procedural mobs (`blaze`, `ghast`, `piglin`, `wither_skeleton`, `shulker`) + Ender Dragon & **Wither** bosses |
-| Studio Audio (MIT) | `44` MP3 clips, `993.0 KB` total + 14-ray room acoustics, reverb & v4.0/v5.0 SFX |
-| Automated checks | `37/37` JS syntax · `21/21` core · `8/8` multiplayer · `15/15` models · `0` secret leaks |
+| Deployable bundle | `132` files, `3315.7 KB` (no artificial 5 MB cap; excludes `tests/`, `tools/`, `archives-vault/`) |
+| World height & sea level | `CHUNK_HEIGHT = 128` · `SEA_LEVEL = 58` (Deepslate layer `y <= 23`, bedrock ceiling Nether `y = 87`) |
+| Blocks, Items & Biomes | `175` blocks (excl. `AIR`, `176` incl.) · `128` items · `19` biomes · `163` crafting recipes · `17` enchantments · `3` dimensions |
+| Mobs & Bosses | `15` `.glb` rigs (`226.9 KB`, incl. `player.glb`) + `12` procedural mobs (`blaze`, `ghast`, `piglin`, `piglin_brute`, `wither_skeleton`, `shulker`, `axolotl`, `drowned`, `squid`, `dolphin`, `guardian`, `elder_guardian`) + **Warden**, **Wither** & Ender Dragon |
+| Studio Audio (MIT) | `44` MP3 clips, `993.0 KB` total + 14-ray room acoustics, reverb & v4.0/v5.0/v6.0 SFX |
+| Automated checks | `38/38` JS syntax · `22/22` core · `8/8` multiplayer · `15/15` models · `0` secret leaks |
+
+## What's New in v6.0 — Living World 1.18–1.21 Update
+- **Deep Caves & Deep Dark (`js/noise.js`, `js/world.js`, `js/structures.js`, `js/boss.js`, `js/living-world.js`):** Expanded world height (`128` blocks, `SEA_LEVEL = 58`) with `Deepslate` stratigraphy and deepslate ores (`y <= 23`), **Lush Caves** (moss, glow berry vines, axolotls), **Dripstone Caves** (pointed stalactites/stalagmites with `2.0x` fall damage), and **Deep Dark** (Sculk blocks/sensors/shriekers, **Ancient City** with Reinforced Deepslate frame, Recovery Compass & Echo Shards). Emitted vibrations (dampened by wool/sneaking) trigger Sculk shriekers and summon the **`Warden`** (`500 HP`, Darkness pulse, heartbeat, decoy snowballs, wall-piercing Sonic Boom).
+- **True Underwater World (`js/blocks.js`, `js/mesher-core.js`, `js/fluids.js`, `js/entities.js`, `js/projectiles.js`):** Waterlogged `Kelp`, `Seagrass`, and coral reefs (zero air-pocket face culling via `WATERLOGGED_LUT`), **Shipwrecks** with Buried Treasure Maps, **Ocean Monuments** with **Guardians** & **Elder Guardians** (laser attack + `Mining Fatigue`), **Drowned** (throwing tridents), **Squids**, **Dolphins** (`Dolphin's Grace`), Water Breathing potion brewing, and throwable **Tridents** (`Impaling`, `Loyalty`, `Riptide`, `Channeling`).
+- **5 Nether Biomes & Piglin Bartering (`js/world.js`, `js/sky.js`, `js/structures.js`, `js/living-world.js`):** Full `Nether Wastes`, `Crimson Forest`, `Warped Forest`, `Soul Sand Valley`, and `Basalt Deltas` generation with biome-specific fog/sky tints, crimson/warped fungi, shroomlights, soul lanterns, bone fossils, basalt pillars, **Bastion Remnants** with gilded blackstone, **`piglin_brute`**, and **Piglin bartering** with gold ingots (gold armor keeps Piglins neutral).
+- **4 New Overworld Biomes (`js/noise.js`, `js/world.js`, `js/structures.js`, `js/textures.js`):** `Jungle` (bamboo + **Jungle Temple**), `Savanna` (acacia), `Badlands` (terracotta canyons + red sand), and `Cherry Grove` (blossom-pink untinted cherry leaves, pink petals, falling petal particles).
+- **v6.0 Engine, Audio & HUD (`js/noise.js`, `js/mesher-core.js`, `js/audio.js`, `js/ui.js`, `sw.js`):** 4x4x4 trilinear `fillChunkCaveMask()`, hoisted zero-GC AO scratch arrays, `Q_CAP = 98304` lighting queue, `206/256` atlas slots used, 5 new v6.0 SFX (`playSculkShriek`, `playWardenHeartbeat`, `playSonicBoom`, `playTridentThrow`, `playBarter`), `#darkness-overlay`, `.warden-boss` Boss Bar, live-coordinate `#compass-bar`, `/livingkit`, expanded `/locate`, and `SHELL_CACHE = 'mc-neon-shell-v8'`.
 
 ## What's New in v5.0 — Endgame & Vertical Progression
 - **Offhand Slot & Dual-Wielding (`js/inventory.js`, `js/controls.js`, `js/main.js`, `js/ui.js`):** Dedicated `#offhand-slot` next to the hotbar and inside the Inventory (`F` key or tap to swap). Supports 3D left-hand viewmodel (`Shield` raises to block, `Torch`/`Lantern`/`Glowstone`/`Lava Bucket` dynamic held light, `Totem of Undying` death revival, `Firework Rocket` boost, fallback block placement, and `Arrow` supply).
@@ -56,12 +64,12 @@ Browser-based 3D voxel sandbox and survival game built with **Three.js (`0.170.0
 | ![Enderman](assets/gallery/enderman.webp) | ![Iron Golem](assets/gallery/iron_golem.webp) | ![Slime](assets/gallery/slime.webp) | ![Villager](assets/gallery/villager.webp) | ![Wolf and Fox](assets/gallery/wolf_fox.webp) |
 
 ## Project Structure
-- `index.html`, `css/style.css`, `manifest.webmanifest`, `sw.js` — entry point, v5.0 HUD (offhand + glide + Wither bar), modals (Smithing, Beacon), responsive touch styling, dual-cache PWA (`mc-neon-shell-v7`)
-- `js/` — `37` ES modules (incl. new `endgame.js`, plus `main.js`, `world.js`, `noise.js`, `lighting.js`, `fluids.js`, `redstone.js`, `structures.js`, `dimensions.js`, `enchanting.js`, `projectiles.js`, `vehicles.js`, `boss.js`, `hud-icons.js`, `mesher-core.js`, `mesher.js`, `mesh-worker.js`, `distant-horizons.js`, `textures.js`, `sky.js`, `blocks.js`, `crafting.js`, `inventory.js`, `physics.js`, `entities.js`, `mob-assets.js`, `remote-players.js`, `worldmap.js`, `builder.js`, `net.js`, `net-protocol.js`, `controls.js`, `ui.js`, `audio.js`, `storage.js`, `constants.js`, `firebase-config.js`)
+- `index.html`, `css/style.css`, `manifest.webmanifest`, `sw.js` — entry point, v6.0 HUD (offhand + glide + Darkness overlay + Warden/Wither bars), modals (Smithing, Beacon), responsive touch styling, dual-cache PWA (`mc-neon-shell-v8`)
+- `js/` — `38` ES modules (incl. new `living-world.js`, plus `endgame.js`, `main.js`, `world.js`, `noise.js`, `lighting.js`, `fluids.js`, `redstone.js`, `structures.js`, `dimensions.js`, `enchanting.js`, `projectiles.js`, `vehicles.js`, `boss.js`, `hud-icons.js`, `mesher-core.js`, `mesher.js`, `mesh-worker.js`, `distant-horizons.js`, `textures.js`, `sky.js`, `blocks.js`, `crafting.js`, `inventory.js`, `physics.js`, `entities.js`, `mob-assets.js`, `remote-players.js`, `worldmap.js`, `builder.js`, `net.js`, `net-protocol.js`, `controls.js`, `ui.js`, `audio.js`, `storage.js`, `constants.js`, `firebase-config.js`)
 - `assets/models/` — `15` binary glTF 2.0 `.glb` rigs generated by `tools/generate_mob_glbs.py`
 - `assets/audio/` — `44` MIT MP3 sound/music clips + `LICENSE-MIT.txt`
 - `database.rules.json`, `firebase.json` — Firebase RTDB rules and Hosting headers/ignores
-- `tests/` — `core.test.mjs` (`21` tests), `multiplayer.test.mjs` (`8` tests), `models.test.mjs` (`15` tests)
+- `tests/` — `core.test.mjs` (`22` tests), `multiplayer.test.mjs` (`8` tests), `models.test.mjs` (`15` tests)
 - `tools/` — `generate_mob_glbs.py`, `bench.mjs`, `audit.mjs`
 
 ## Run Locally
@@ -79,4 +87,4 @@ node tools/audit.mjs --live  # also checks Firebase Hosting & GitHub Pages HTTP/
 
 ## Keybinds & Slash Commands
 - **Keys:** `WASD` Move · `F` Swap Offhand · `Space` (mid-air w/ Elytra) Glide · `LMB` Mine/Attack · `RMB` Place/Use/Firework/Tame/Trade/Draw Bow/Shield/Zoom · `X`/`MMB` Pick Block · `E` Inventory · `M` World Map · `K` Command Palette · `Ctrl+Z` Undo · `T`/`/` Chat · `TAB` Players · `F3` Debug · `Esc` Pause
-- **Commands:** `/kit`, `/bosskit`, `/redstonekit`, `/dimension` (`/dim`), `/enchant`, `/effect`, `/locate`, `/summon <mob>` (incl. `wither`, `shulker`, `wither_skeleton`, `blaze`, `ghast`, `piglin`, `ender_dragon`), `/fill`, `/sphere <r> <block>`, `/pyramid <r> <block>`, `/undo`, `/waypoint <name>`, `/list`, `/msg`, `/tpa`, `/tpaccept`, `/kick`, `/pvp`, `/gamemode` (`/gm`), `/time set`, `/weather`, `/tp`, `/give`, `/seed`, `/heal`, `/kill`, `/help`
+- **Commands:** `/kit`, `/livingkit`, `/bosskit`, `/redstonekit`, `/dimension` (`/dim`), `/enchant`, `/effect`, `/locate <structure|biome>`, `/summon <mob>` (incl. `warden`, `axolotl`, `drowned`, `squid`, `dolphin`, `guardian`, `elder_guardian`, `piglin_brute`, `wither`, `shulker`, `wither_skeleton`, `blaze`, `ghast`, `piglin`, `ender_dragon`), `/fill`, `/sphere <r> <block>`, `/pyramid <r> <block>`, `/undo`, `/waypoint <name>`, `/list`, `/msg`, `/tpa`, `/tpaccept`, `/kick`, `/pvp`, `/gamemode` (`/gm`), `/time set`, `/weather`, `/tp`, `/give`, `/seed`, `/heal`, `/kill`, `/help`

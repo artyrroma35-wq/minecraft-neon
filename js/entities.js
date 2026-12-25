@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { BIOME, BLOCK, CHUNK_HEIGHT, DIMENSION, ITEM } from './constants.js';
-import { getDef, isLiquid, isSolid } from './blocks.js';
+import { BIOME, BLOCK, CHUNK_HEIGHT, DIMENSION, ITEM, SEA_LEVEL } from './constants.js';
+import { getDef, isLiquid, isSolid, WATERLOGGED_LUT } from './blocks.js';
 import { instantiateMobRig, preloadAllModels } from './mob-assets.js';
+import { rollPiglinBarter } from './living-world.js';
 
 const MOB_SPECS = {
   pig: {
@@ -69,8 +70,12 @@ const MOB_SPECS = {
     drops: [{ id: ITEM.GHAST_TEAR, min: 1, max: 1 }, { id: ITEM.GUNPOWDER, min: 1, max: 2 }], xp: 10,
   },
   piglin: {
-    hostile: true, hp: 16, speed: 2.65, dmg: 4, width: 0.65, height: 1.95, shadowScale: 1.18,
+    hostile: true, neutralWithGold: true, hp: 16, speed: 2.65, dmg: 4, width: 0.65, height: 1.95, shadowScale: 1.18,
     drops: [{ id: ITEM.GOLD_INGOT, min: 0, max: 2 }], xp: 5,
+  },
+  piglin_brute: {
+    hostile: true, hp: 40, speed: 2.95, dmg: 9, width: 0.72, height: 1.95, shadowScale: 1.24,
+    drops: [{ id: ITEM.GOLD_INGOT, min: 1, max: 3 }], xp: 14,
   },
   wither_skeleton: {
     hostile: true, isWitherSkeleton: true, hp: 20, speed: 2.75, dmg: 6, width: 0.68, height: 2.35, shadowScale: 1.22,
@@ -79,6 +84,31 @@ const MOB_SPECS = {
   shulker: {
     hostile: true, isShulker: true, stationary: true, hp: 30, speed: 0, dmg: 0, width: 1.0, height: 1.05, shadowScale: 1.18,
     drops: [{ id: ITEM.SHULKER_SHELL, min: 1, max: 2 }], xp: 5,
+  },
+  // v6.0 Living World Mobs
+  axolotl: {
+    hostile: false, aquatic: true, isAxolotl: true, hp: 14, speed: 2.2, dmg: 2, width: 0.75, height: 0.45, shadowScale: 1.1,
+    drops: [], xp: 2,
+  },
+  drowned: {
+    hostile: true, aquatic: true, isDrowned: true, hp: 20, speed: 2.1, dmg: 4, width: 0.6, height: 1.95, shadowScale: 1.15,
+    drops: [{ id: ITEM.ROTTEN_FLESH, min: 0, max: 2 }], xp: 5,
+  },
+  squid: {
+    hostile: false, aquatic: true, isSquid: true, hp: 10, speed: 1.6, dmg: 0, width: 0.8, height: 0.85, shadowScale: 1.1,
+    drops: [{ id: ITEM.INK_SAC, min: 1, max: 3 }], xp: 2,
+  },
+  dolphin: {
+    hostile: false, aquatic: true, isDolphin: true, hp: 10, speed: 3.1, dmg: 0, width: 0.9, height: 0.65, shadowScale: 1.15,
+    drops: [], xp: 2,
+  },
+  guardian: {
+    hostile: true, aquatic: true, isGuardian: true, hp: 30, speed: 2.3, dmg: 6, width: 0.95, height: 0.95, shadowScale: 1.2,
+    drops: [{ id: ITEM.PRISMARINE_SHARD, min: 0, max: 2 }, { id: ITEM.PRISMARINE_CRYSTALS, min: 0, max: 1 }], xp: 10,
+  },
+  elder_guardian: {
+    hostile: true, aquatic: true, isGuardian: true, isElder: true, hp: 80, speed: 1.9, dmg: 8, width: 1.9, height: 1.9, shadowScale: 1.35,
+    drops: [{ id: BLOCK.SPONGE, min: 1, max: 1 }, { id: ITEM.PRISMARINE_SHARD, min: 2, max: 4 }, { id: ITEM.PRISMARINE_CRYSTALS, min: 1, max: 2 }], xp: 20,
   },
 };
 
@@ -218,17 +248,25 @@ function animateMobRig(m, dt, spd, inAir = false) {
       setRotZ(rig.wings[0], -flap);
       setRotZ(rig.wings[1], flap);
     }
-  } else if (m.type === 'zombie' || m.type === 'skeleton' || m.type === 'enderman' || m.type === 'iron_golem' || m.type === 'wither_skeleton' || m.type === 'piglin') {
+  } else if (m.type === 'zombie' || m.type === 'skeleton' || m.type === 'enderman' || m.type === 'iron_golem' || m.type === 'wither_skeleton' || m.type === 'piglin' || m.type === 'piglin_brute' || m.type === 'drowned') {
     const legAmp = moving ? (m.type === 'iron_golem' ? 0.38 : 0.62) : 0;
     rig.legs.forEach((leg, idx) => {
       setRotX(leg, Math.sin(m.walkPhase + idx * Math.PI) * legAmp);
     });
     if (rig.arms.length === 2) {
       const sway = Math.sin(m.idlePhase * 2.1 + m.id) * 0.06;
-      const swing = moving && (m.type === 'enderman' || m.type === 'iron_golem' || m.type === 'wither_skeleton' || m.type === 'piglin') ? Math.sin(m.walkPhase) * 0.5 : 0;
+      const swing = moving && (m.type === 'enderman' || m.type === 'iron_golem' || m.type === 'wither_skeleton' || m.type === 'piglin' || m.type === 'piglin_brute') ? Math.sin(m.walkPhase) * 0.5 : 0;
       const attackKick = m.attackCooldown > 0.72 ? Math.sin(((m.attackCooldown - 0.72) / 0.33) * Math.PI) * 0.55 : 0;
       setRotX(rig.arms[0], sway + swing - attackKick);
       setRotX(rig.arms[1], -sway - swing - attackKick);
+    }
+  } else if (m.type === 'dolphin' || m.type === 'guardian' || m.type === 'elder_guardian' || m.type === 'axolotl') {
+    if (rig.tail) {
+      setRotX(rig.tail, m.type === 'dolphin' ? Math.sin(m.idlePhase * 6.0 + m.id) * 0.28 : 0);
+      setRotY(rig.tail, m.type !== 'dolphin' ? Math.sin(m.idlePhase * 6.2 + m.id) * 0.38 : 0);
+    }
+    if (rig.legs.length > 0) {
+      rig.legs.forEach((leg, idx) => setRotX(leg, Math.sin(m.walkPhase + idx * Math.PI) * (moving ? 0.4 : 0.06)));
     }
   } else if (m.type === 'shulker' && rig.lid) {
     const peek = m.shulkerOpen ? 0.48 : 0.0;
@@ -367,6 +405,10 @@ export class MobManager {
     };
 
     attachRigToMob(mob);
+    if (type === 'drowned') {
+      mob.hasTrident = opts?.hasTrident != null ? Boolean(opts.hasTrident) : Math.random() < 0.32;
+      if (mob.rig?.tridentMesh) mob.rig.tridentMesh.visible = mob.hasTrident;
+    }
     if (mob.baby) {
       mob.group.scale.setScalar(0.56);
       if (mob.rig?.head) mob.rig.head.scale.setScalar(1.45);
@@ -502,8 +544,11 @@ export class MobManager {
         const cnt = d.min + Math.floor(Math.random() * (d.max - d.min + 1));
         if (cnt > 0) this.callbacks.onDrop?.(d.id, cnt, mob.pos.x, mob.pos.y + 0.4, mob.pos.z);
       }
-      if (mob.spec.isWitherSkeleton && Math.random() < 0.28 + lootingLvl * 0.10) {
+      if (m.spec.isWitherSkeleton && Math.random() < 0.28 + lootingLvl * 0.10) {
         this.callbacks.onDrop?.(BLOCK.WITHER_SKULL, 1, mob.pos.x, mob.pos.y + 0.5, mob.pos.z);
+      }
+      if (mob.spec.isDrowned && mob.hasTrident && Math.random() < 0.42 + lootingLvl * 0.10) {
+        this.callbacks.onDrop?.(ITEM.TRIDENT, 1, mob.pos.x, mob.pos.y + 0.5, mob.pos.z);
       }
       if (this.callbacks.onXPOrb) this.callbacks.onXPOrb(mob.pos.x, mob.pos.y + 0.5, mob.pos.z, mob.spec.xp);
       else this.callbacks.onXP?.(mob.spec.xp);
@@ -571,7 +616,11 @@ export class MobManager {
         const biome = this.world.getBiome(sx, sz);
         if (sy > 2 && sy < CHUNK_HEIGHT - 3 && isSolid(ground) && !isLiquid(this.world.getBlock(sx, sy, sz))) {
           if (this.world.dimension === DIMENSION.NETHER) {
-            const types = ['blaze', 'piglin', 'piglin', 'wither_skeleton', 'ghast'];
+            let types = ['blaze', 'piglin', 'piglin', 'wither_skeleton', 'ghast'];
+            if (biome === BIOME.CRIMSON_FOREST) types = ['piglin', 'piglin', 'piglin', 'piglin_brute'];
+            else if (biome === BIOME.WARPED_FOREST) types = ['enderman', 'enderman', 'enderman'];
+            else if (biome === BIOME.SOUL_SAND_VALLEY) types = ['skeleton', 'ghast', 'skeleton', 'wither_skeleton'];
+            else if (biome === BIOME.BASALT_DELTAS) types = ['blaze', 'ghast', 'magma_cube'.replace('magma_cube', 'slime')];
             const pick = types[Math.floor(Math.random() * types.length)];
             this.spawnMob(pick, sx + 0.5, pick === 'ghast' ? sy + 8 : sy, sz + 0.5);
           } else if (this.world.dimension === DIMENSION.END) {
@@ -591,6 +640,13 @@ export class MobManager {
               else if (biome === BIOME.PLAINS && Math.random() < 0.04) types = ['iron_golem'];
               this.spawnMob(types[Math.floor(Math.random() * types.length)], sx + 0.5, sy, sz + 0.5);
             }
+          }
+        } else if (this.world.dimension === DIMENSION.OVERWORLD && biome === BIOME.OCEAN) {
+          const wy = SEA_LEVEL - 4 - Math.floor(Math.random() * 6);
+          const wb = this.world.getBlock(sx, wy, sz);
+          if (wb === BLOCK.WATER || WATERLOGGED_LUT[wb]) {
+            const aq = isNight ? ['drowned', 'squid', 'dolphin'] : ['squid', 'dolphin', 'squid', 'drowned'];
+            this.spawnMob(aq[Math.floor(Math.random() * aq.length)], sx + 0.5, wy, sz + 0.5);
           }
         }
       }
@@ -683,7 +739,53 @@ export class MobManager {
       let moveAngle = m.yaw;
       m.attackCooldown = Math.max(0, m.attackCooldown - dt);
 
-      // Guardian / Tamed Wolf hunting nearest hostile mob
+      // Piglin bartering admiration timer (pauses, sparkles, drops loot!)
+      if (m.admireTimer > 0) {
+        m.admireTimer -= dt;
+        if (Math.random() < dt * 4) this.callbacks.onParticle?.('sparkle', m.pos.x, m.pos.y + 1.3, m.pos.z, 1);
+        if (m.admireTimer <= 0) {
+          const loot = rollPiglinBarter();
+          this.callbacks.onDrop?.(loot.id, loot.count, m.pos.x, m.pos.y + 0.9, m.pos.z);
+          this.callbacks.onBarterComplete?.(m, loot);
+        }
+        m.group.position.copy(m.pos);
+        animateMobRig(m, dt, 0, false);
+        continue;
+      }
+
+      // Guardian / Elder Guardian laser & Mining Fatigue aura
+      if (m.spec.isGuardian && player.mode === 'survival' && dist < 18) {
+        m.laserTimer = (m.laserTimer || 0) + dt;
+        if (m.laserTimer >= 2.2) {
+          m.laserTimer = 0;
+          this.callbacks.onPlayerDamage?.(m.spec.dmg, m.pos.x, m.pos.z);
+          this.callbacks.onParticle?.('sparkle', player.pos.x, player.pos.y + 1.1, player.pos.z, 8);
+        }
+      } else {
+        m.laserTimer = 0;
+      }
+      if (m.spec.isElder && player.mode === 'survival' && dist < 24) {
+        m.fatigueTimer = (m.fatigueTimer || 0) - dt;
+        if (m.fatigueTimer <= 0) {
+          m.fatigueTimer = 18;
+          this.callbacks.onApplyEffect?.('mining_fatigue', 20, 1);
+        }
+      }
+      if (m.spec.isDolphin && player.inWater && dist < 7) {
+        this.callbacks.onApplyEffect?.('dolphins_grace', 5, 1);
+      }
+      // Drowned ranged Trident throw
+      if (m.spec.isDrowned && m.hasTrident && player.mode === 'survival' && dist > 3.5 && dist < 16) {
+        m.rangedCooldown = (m.rangedCooldown || 2.0) - dt;
+        if (m.rangedCooldown <= 0 && this.callbacks.onShootTrident) {
+          m.rangedCooldown = 3.2;
+          const origin = new THREE.Vector3(m.pos.x, m.pos.y + 1.45, m.pos.z);
+          const aim = new THREE.Vector3(player.pos.x - origin.x, (player.pos.y + 1.0) - origin.y, player.pos.z - origin.z).normalize();
+          this.callbacks.onShootTrident(origin, aim, 'drowned');
+        }
+      }
+
+      // Guardian / Axolotl / Tamed Wolf hunting nearest hostile mob
       if ((m.spec.guardian || (m.tamed && !m.sitting)) && this.mobs.length > 1) {
         let tgt = null;
         let tgtD = 12;
@@ -707,10 +809,20 @@ export class MobManager {
         }
       } else if (m.sitting) {
         moveSpeed = 0;
-      } else if ((m.spec.hostile || m.angry) && player.mode === 'survival' && dist < 18) {
-        m.yaw = Math.atan2(dxp, dzp);
-        moveAngle = m.yaw;
-        moveSpeed = m.spec.speed;
+      } else if ((m.spec.hostile && !(m.spec.neutralWithGold && !m.angry && this.callbacks.isPlayerWearingGold?.())) || m.angry) {
+        if (player.mode === 'survival' && dist < 18) {
+          m.yaw = Math.atan2(dxp, dzp);
+          moveAngle = m.yaw;
+          moveSpeed = m.spec.speed;
+        } else {
+          m.wanderTimer -= dt;
+          if (m.wanderTimer <= 0) {
+            m.wanderTimer = 1.8 + Math.random() * 4.5;
+            if (Math.random() < 0.55) { m.yaw = Math.random() * Math.PI * 2; m.moving = true; } else { m.moving = false; }
+          }
+          moveSpeed = m.moving ? m.spec.speed * 0.55 : 0;
+        }
+        if (player.mode === 'survival' && dist < 18) {
 
         if (m.type === 'skeleton' && dist > 3.2 && dist < 15) {
           m.strafeTimer -= dt;
@@ -755,7 +867,7 @@ export class MobManager {
             m.hissed = false;
             m.group.scale.set(1, 1, 1);
           }
-        } else if (dist < 1.55 && Math.abs(dyp) < 1.8 && m.attackCooldown <= 0 && !m.spec.isShulker) {
+        } else if (dist < 1.55 && Math.abs(dyp) < 1.8 && m.attackCooldown <= 0 && !m.spec.isShulker && !m.spec.isGuardian) {
           m.attackCooldown = 1.05;
           this.callbacks.onPlayerDamage?.(
             m.spec.dmg,
@@ -763,6 +875,7 @@ export class MobManager {
             m.pos.z,
             m.spec.isWitherSkeleton ? { effect: 'wither', duration: 6 } : null
           );
+        }
         }
       } else {
         m.wanderTimer -= dt;
@@ -837,10 +950,16 @@ export class MobManager {
       m.vel.x += (desiredVx - m.vel.x) * Math.min(1, 7 * dt);
       m.vel.z += (desiredVz - m.vel.z) * Math.min(1, 7 * dt);
 
-      const inWater = isLiquid(this.world.getBlock(Math.floor(m.pos.x), Math.floor(m.pos.y + 0.3), Math.floor(m.pos.z)));
+      const curBlock = this.world.getBlock(Math.floor(m.pos.x), Math.floor(m.pos.y + 0.3), Math.floor(m.pos.z));
+      const inWater = isLiquid(curBlock) || WATERLOGGED_LUT[curBlock] === 1;
       if (m.spec.flies) {
         const hoverY = m.spec.isGhast ? Math.max(38, player.pos.y + 9) : Math.max(player.pos.y + 2.2, this.world.getSurfaceY(Math.floor(m.pos.x), Math.floor(m.pos.z)) + 2.2);
         m.vel.y = (hoverY - m.pos.y) * 1.6;
+      } else if (m.spec.aquatic && inWater) {
+        const targetSwimY = m.spec.hostile && player.mode === 'survival' && dist < 18
+          ? Math.min(SEA_LEVEL - 1.5, player.pos.y + 0.6)
+          : Math.min(SEA_LEVEL - 1.8, Math.max(SEA_LEVEL - 12, m.pos.y + Math.sin((m.idlePhase || 0) + m.id) * 1.4));
+        m.vel.y = (targetSwimY - m.pos.y) * 1.2;
       } else if (inWater) {
         m.vel.y = Math.min(2.8, m.vel.y + 12 * dt);
       } else {
@@ -1077,6 +1196,12 @@ export class ParticleManager {
       enchant: { col: 0x4be6ff, grav: -0.6, spd: 0.9, life: 0.8 },
       bubble: { col: 0x70d8ff, grav: -3.0, spd: 1.2, life: 0.5 },
       sweep: { col: 0xffffff, grav: 0, spd: 2.2, life: 0.2 },
+      cherry_petal: { col: 0xffa6d2, grav: 0.85, spd: 1.4, life: 2.6 },
+      sculk_soul: { col: 0x36f8f0, grav: -1.8, spd: 1.2, life: 0.9 },
+      crimson_spore: { col: 0xe63662, grav: -0.4, spd: 0.9, life: 1.8 },
+      warped_spore: { col: 0x2ae6d0, grav: -0.4, spd: 0.9, life: 1.8 },
+      ash: { col: 0x726e78, grav: 0.7, spd: 1.2, life: 2.0 },
+      sonic_boom: { col: 0x56ffff, grav: 0, spd: 5.8, life: 0.45 },
     };
     const sp = specs[kind] || specs.smoke;
     for (let i = 0; i < count; i++) {

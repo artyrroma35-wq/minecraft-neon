@@ -23,10 +23,15 @@ import { stepFluids } from './fluids.js';
 import { tickRedstone, updateRedstoneNetwork } from './redstone.js';
 import {
   generateEndIslandChunk,
+  placeAncientCity,
+  placeBastionRemnant,
   placeDesertTemple,
   placeDungeon,
+  placeJungleTemple,
   placeNetherFortress,
+  placeOceanMonument,
   placeRuinedPortal,
+  placeShipwreck,
   placeStrongholdPortalRoom,
   placeVillage,
 } from './structures.js';
@@ -54,6 +59,8 @@ export function posKey(x, y, z) {
 function blockIndex(lx, y, lz) {
   return (y << 8) | (lz << 4) | lx;
 }
+
+const CHUNK_CAVE_MASK = new Uint8Array(CHUNK_SIZE * CHUNK_HEIGHT * CHUNK_SIZE);
 
 export class Chunk {
   constructor(cx, cz) {
@@ -208,7 +215,8 @@ export class World {
     this.lavaTickAccum = 0;
     this.gravityTickAccum = 0;
     this.randomTickAccum = 0;
-    this.strongholdPos = { x: 6 * 16 + 8, y: 15, z: -5 * 16 + 8 };
+    this.strongholdPos = { x: 6 * 16 + 8, y: 26, z: -5 * 16 + 8 };
+    this.ancientCityPos = { x: -5 * 16 + 8, y: 12, z: 6 * 16 + 8 };
     this.endCrystals = [];
     this.endPillarsInit = false;
     this.dragonDefeated = false;
@@ -390,7 +398,7 @@ export class World {
         const biome = this.noise.getBiome(sx, sz);
         if (biome === BIOME.OCEAN) continue;
         const h = this.noise.getHeight(sx, sz, biome);
-        if (h >= SEA_LEVEL + 1 && h <= 64) {
+        if (h >= SEA_LEVEL + 1 && h <= SEA_LEVEL + 30) {
           return { x: sx + 0.5, y: h + 2, z: sz + 0.5 };
         }
       }
@@ -456,6 +464,20 @@ export class World {
       this.getOrCreateChest(wx, wy, wz);
     } else if (id === BLOCK.BREWING_STAND) {
       this.getOrCreateBrewingStand(wx, wy, wz);
+    } else if (id === BLOCK.SPONGE) {
+      // Absorb surrounding water blocks within radius 3
+      for (let dy = -3; dy <= 3; dy++) {
+        for (let dz = -3; dz <= 3; dz++) {
+          for (let dx = -3; dx <= 3; dx++) {
+            if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) > 4) continue;
+            const nx = wx + dx, ny = wy + dy, nz = wz + dz;
+            if (this.getBlock(nx, ny, nz) === BLOCK.WATER) {
+              const nch = this.chunkGrid.get(packChunkKey(nx >> 4, nz >> 4));
+              if (nch) nch.setBlock(nx & 15, ny, nz & 15, BLOCK.AIR, recordDelta);
+            }
+          }
+        }
+      }
     }
 
     // Mark neighbor chunks dirty on chunk border
@@ -554,37 +576,88 @@ export class World {
     if (this.dimension === DIMENSION.END) {
       generateEndIslandChunk(this, chunk, cx, cz, rng);
     } else if (this.dimension === DIMENSION.NETHER) {
+      const netherFloors = new Int16Array(CHUNK_SIZE * CHUNK_SIZE);
+      const netherCeils = new Int16Array(CHUNK_SIZE * CHUNK_SIZE);
       for (let lz = 0; lz < CHUNK_SIZE; lz++) {
         for (let lx = 0; lx < CHUNK_SIZE; lx++) {
           const wx = wx0 + lx;
           const wz = wz0 + lz;
-          chunk.biomes[lz * CHUNK_SIZE + lx] = BIOME.DESERT;
+          const ci = (lz << 4) | lx;
+          const nb = this.noise.getNetherBiome(wx, wz);
+          chunk.biomes[ci] = nb;
+          chunk.biomeIdx[ci] = BIOME_TO_IDX[nb] ?? 0;
           chunk.setBlock(lx, 0, lz, BLOCK.BEDROCK);
           chunk.setBlock(lx, 87, lz, BLOCK.BEDROCK);
           const floorH = 26 + Math.round(this.noise.fbm2D(this.noise.terrain, wx * 0.02, wz * 0.02, 3) * 14);
           const ceilH = 68 + Math.round(this.noise.fbm2D(this.noise.detail, wx * 0.02, wz * 0.02, 2) * 10);
+          netherFloors[ci] = floorH;
+          netherCeils[ci] = ceilH;
           for (let y = 1; y <= floorH; y++) {
             const cval = this.noise.caveA(wx * 0.045, y * 0.06, wz * 0.045);
             if (y > 22 && y <= floorH - 2 && cval > 0.58) continue;
             const ore = rng();
-            if (y <= floorH && ore < 0.024) chunk.setBlock(lx, y, lz, BLOCK.NETHER_QUARTZ_ORE);
-            else if (y >= 8 && y <= 22 && y < floorH && ore < 0.030) chunk.setBlock(lx, y, lz, BLOCK.ANCIENT_DEBRIS);
-            else if (y === floorH && y <= 25) chunk.setBlock(lx, y, lz, rng() < 0.55 ? BLOCK.SOUL_SAND : BLOCK.MAGMA_BLOCK);
-            else chunk.setBlock(lx, y, lz, BLOCK.NETHERRACK);
+            if (y <= floorH && ore < 0.024) {
+              chunk.setBlock(lx, y, lz, BLOCK.NETHER_QUARTZ_ORE);
+            } else if (y >= 8 && y <= 22 && y < floorH && ore < 0.030) {
+              chunk.setBlock(lx, y, lz, BLOCK.ANCIENT_DEBRIS);
+            } else if (y === floorH && floorH > 24) {
+              if (nb === BIOME.CRIMSON_FOREST) chunk.setBlock(lx, y, lz, BLOCK.CRIMSON_NYLIUM);
+              else if (nb === BIOME.WARPED_FOREST) chunk.setBlock(lx, y, lz, BLOCK.WARPED_NYLIUM);
+              else if (nb === BIOME.SOUL_SAND_VALLEY) chunk.setBlock(lx, y, lz, rng() < 0.5 ? BLOCK.SOUL_SOIL : BLOCK.SOUL_SAND);
+              else if (nb === BIOME.BASALT_DELTAS) chunk.setBlock(lx, y, lz, rng() < 0.55 ? BLOCK.BLACKSTONE : BLOCK.BASALT);
+              else chunk.setBlock(lx, y, lz, BLOCK.NETHERRACK);
+            } else if (y === floorH && y <= 25) {
+              chunk.setBlock(lx, y, lz, rng() < 0.55 ? BLOCK.SOUL_SAND : BLOCK.MAGMA_BLOCK);
+            } else if (nb === BIOME.BASALT_DELTAS && y >= floorH - 3) {
+              chunk.setBlock(lx, y, lz, rng() < 0.25 ? BLOCK.BLACKSTONE : BLOCK.BASALT);
+            } else if (nb === BIOME.SOUL_SAND_VALLEY && y >= floorH - 2) {
+              chunk.setBlock(lx, y, lz, rng() < 0.5 ? BLOCK.SOUL_SOIL : BLOCK.SOUL_SAND);
+            } else {
+              chunk.setBlock(lx, y, lz, BLOCK.NETHERRACK);
+            }
           }
           for (let y = ceilH; y <= 86; y++) {
-            chunk.setBlock(lx, y, lz, rng() < 0.015 && y === ceilH ? BLOCK.GLOWSTONE : BLOCK.NETHERRACK);
+            const ceilMat = nb === BIOME.BASALT_DELTAS ? BLOCK.BASALT : BLOCK.NETHERRACK;
+            chunk.setBlock(lx, y, lz, rng() < 0.015 && y === ceilH ? BLOCK.GLOWSTONE : ceilMat);
           }
           for (let y = floorH + 1; y <= 24; y++) {
             if (chunk.getBlock(lx, y, lz) === BLOCK.AIR) chunk.setBlock(lx, y, lz, BLOCK.LAVA);
           }
-          if (rng() < 0.008 && floorH >= 24 && ceilH - floorH > 20) {
+          // Biome-specific basalt pillars
+          if (nb === BIOME.BASALT_DELTAS && rng() < 0.045 && floorH >= 24 && ceilH - floorH > 14) {
+            const pH = Math.min(ceilH - floorH - 2, 4 + Math.floor(rng() * 14));
+            for (let y = floorH + 1; y <= floorH + pH; y++) {
+              chunk.setBlock(lx, y, lz, rng() < 0.22 ? BLOCK.MAGMA_BLOCK : BLOCK.BASALT);
+            }
+          } else if (rng() < 0.006 && floorH >= 24 && ceilH - floorH > 20) {
             for (let y = floorH + 1; y < ceilH; y++) chunk.setBlock(lx, y, lz, BLOCK.BASALT);
           }
         }
       }
-      if ((Math.abs(cx) >= 1 || Math.abs(cz) >= 1) && rng() < 0.085) {
-        placeNetherFortress(this, chunk, wx0, wz0, rng);
+      // Huge Crimson/Warped Fungi & Soul Sand Valley Fossils
+      for (let lz = 2; lz < CHUNK_SIZE - 2; lz++) {
+        for (let lx = 2; lx < CHUNK_SIZE - 2; lx++) {
+          const ci = (lz << 4) | lx;
+          const nb = chunk.biomes[ci];
+          const fh = netherFloors[ci];
+          const ch = netherCeils[ci];
+          if (fh <= 25 || ch - fh < 10) continue;
+          const r = rng();
+          if (nb === BIOME.CRIMSON_FOREST && r < 0.032) {
+            this._placeNetherFungus(chunk, lx, fh + 1, lz, true, rng);
+          } else if (nb === BIOME.WARPED_FOREST && r < 0.032) {
+            this._placeNetherFungus(chunk, lx, fh + 1, lz, false, rng);
+          } else if (nb === BIOME.SOUL_SAND_VALLEY && r < 0.012 && lx >= 3 && lx <= 12) {
+            for (let y = fh + 1; y <= fh + 4; y++) chunk.setBlock(lx, y, lz, BLOCK.BONE_BLOCK);
+            for (let dx = 0; dx <= 3; dx++) chunk.setBlock(lx + dx, fh + 4, lz, BLOCK.BONE_BLOCK);
+            chunk.setBlock(lx + 1, fh + 1, lz, BLOCK.SOUL_LANTERN);
+          }
+        }
+      }
+      if (Math.abs(cx) >= 1 || Math.abs(cz) >= 1) {
+        const sr = rng();
+        if (sr < 0.075) placeNetherFortress(this, chunk, wx0, wz0, rng);
+        else if (sr < 0.140) placeBastionRemnant(this, chunk, wx0, wz0, rng);
       }
     } else if (this.worldType === 'superflat') {
       for (let lz = 0; lz < CHUNK_SIZE; lz++) {
@@ -621,21 +694,53 @@ export class World {
       }
     } else {
       const heights = new Int16Array(CHUNK_SIZE * CHUNK_SIZE);
+      const caveBiomes = new Array(CHUNK_SIZE * CHUNK_SIZE);
+      const deepFlags = new Uint8Array(CHUNK_SIZE * CHUNK_SIZE);
       const blocks = chunk.blocks;
       const bIdxs = chunk.biomeIdx;
+      const TERRA_BANDS = [
+        BLOCK.TERRACOTTA,
+        BLOCK.ORANGE_TERRACOTTA,
+        BLOCK.YELLOW_TERRACOTTA,
+        BLOCK.RED_TERRACOTTA,
+        BLOCK.ORANGE_TERRACOTTA,
+        BLOCK.TERRACOTTA,
+      ];
+      // Sample caveBiome & deepDark on 4x4 subgrid (16 calls/chunk instead of 256)
+      for (let gz = 0; gz < 4; gz++) {
+        for (let gx = 0; gx < 4; gx++) {
+          const sx = wx0 + gx * 4 + 2;
+          const sz = wz0 + gz * 4 + 2;
+          const cb = this.noise.getCaveBiome(sx, sz);
+          const dd = this.noise.isDeepDarkColumn(sx, sz) ? 1 : 0;
+          for (let dz = 0; dz < 4; dz++) {
+            for (let dx = 0; dx < 4; dx++) {
+              const ci = ((gz * 4 + dz) << 4) | (gx * 4 + dx);
+              caveBiomes[ci] = cb;
+              deepFlags[ci] = dd;
+            }
+          }
+        }
+      }
+      for (let lz = 0; lz < CHUNK_SIZE; lz++) {
+        for (let lx = 0; lx < CHUNK_SIZE; lx++) {
+          const col = this.noise.sampleColumn(wx0 + lx, wz0 + lz);
+          const ci = (lz << 4) | lx;
+          chunk.biomes[ci] = col.biome;
+          bIdxs[ci] = col.biomeIdx;
+          heights[ci] = col.height;
+        }
+      }
+      this.noise.fillChunkCaveMask(wx0, wz0, heights, deepFlags, CHUNK_CAVE_MASK);
+
       for (let lz = 0; lz < CHUNK_SIZE; lz++) {
         for (let lx = 0; lx < CHUNK_SIZE; lx++) {
           const wx = wx0 + lx;
-          const wz = wz0 + lz;
-          const col = this.noise.sampleColumn(wx, wz);
-          const biome = col.biome;
-          const h = col.height;
           const ci = (lz << 4) | lx;
-          chunk.biomes[ci] = biome;
-          bIdxs[ci] = col.biomeIdx;
-          heights[ci] = h;
+          const biome = chunk.biomes[ci];
+          const h = heights[ci];
 
-          // Bedrock floor (y=0 solid + jagged y=1..2)
+          // Bedrock floor (y=0 solid + jagged y=1)
           blocks[ci] = BLOCK.BEDROCK;
           if (rng() < 0.65) blocks[256 | ci] = BLOCK.BEDROCK;
 
@@ -647,11 +752,13 @@ export class World {
             if (y === h) {
               if (biome === BIOME.DESERT || biome === BIOME.BEACH) {
                 blocks[idx] = BLOCK.SAND;
+              } else if (biome === BIOME.BADLANDS) {
+                blocks[idx] = h <= SEA_LEVEL + 6 ? BLOCK.RED_SAND : TERRA_BANDS[(y + ((wx >> 4) & 1)) % TERRA_BANDS.length];
               } else if (biome === BIOME.OCEAN && h < SEA_LEVEL - 2) {
                 blocks[idx] = rng() < 0.25 ? BLOCK.GRAVEL : (rng() < 0.15 ? BLOCK.CLAY : BLOCK.SAND);
-              } else if (biome === BIOME.MOUNTAINS && h >= 58) {
+              } else if (biome === BIOME.MOUNTAINS && h >= SEA_LEVEL + 26) {
                 blocks[idx] = BLOCK.SNOW_BLOCK;
-              } else if (biome === BIOME.MOUNTAINS && h >= 50) {
+              } else if (biome === BIOME.MOUNTAINS && h >= SEA_LEVEL + 18) {
                 blocks[idx] = BLOCK.STONE;
               } else if (h < SEA_LEVEL - 1) {
                 blocks[idx] = rng() < 0.35 ? BLOCK.SAND : BLOCK.DIRT;
@@ -661,27 +768,41 @@ export class World {
             } else if (y >= h - 3) {
               if (biome === BIOME.DESERT) {
                 blocks[idx] = y >= h - 2 ? BLOCK.SAND : BLOCK.SANDSTONE;
+              } else if (biome === BIOME.BADLANDS) {
+                blocks[idx] = TERRA_BANDS[y % TERRA_BANDS.length];
               } else if (biome === BIOME.BEACH) {
                 blocks[idx] = BLOCK.SAND;
-              } else if (biome === BIOME.MOUNTAINS && h >= 52) {
+              } else if (biome === BIOME.MOUNTAINS && h >= SEA_LEVEL + 20) {
                 blocks[idx] = BLOCK.STONE;
               } else {
                 blocks[idx] = BLOCK.DIRT;
               }
+            } else if (biome === BIOME.BADLANDS && y >= SEA_LEVEL - 2 && CHUNK_CAVE_MASK[idx] === 0) {
+              blocks[idx] = rng() < 0.018 ? BLOCK.GOLD_ORE : TERRA_BANDS[y % TERRA_BANDS.length];
             } else {
-              // Stone with stratified ores
-              let block = BLOCK.STONE;
-              if (!this.noise.isCave(wx, y, wz, h)) {
+              // Stone above y=24, Deepslate below y=24 (smooth blend at y=23..26)
+              if (CHUNK_CAVE_MASK[idx] === 0) {
+                const isDeep = y <= 23 || (y <= 26 && rng() < (27 - y) * 0.25);
                 const oreRoll = rng();
-                if (y <= 15 && oreRoll < 0.0045) block = BLOCK.DIAMOND_ORE;
-                else if (y <= 20 && oreRoll < 0.011) block = BLOCK.REDSTONE_ORE;
-                else if (y <= 26 && oreRoll < 0.015) block = BLOCK.LAPIS_ORE;
-                else if (y <= 32 && biome === BIOME.MOUNTAINS && oreRoll < 0.0175) block = BLOCK.EMERALD_ORE;
-                else if (y <= 28 && oreRoll < 0.023) block = BLOCK.GOLD_ORE;
-                else if (y <= 52 && oreRoll < 0.040) block = BLOCK.IRON_ORE;
-                else if (y <= 68 && oreRoll < 0.060) block = BLOCK.COAL_ORE;
-                else if (oreRoll > 0.985) block = BLOCK.GRAVEL;
-                else if (oreRoll > 0.972) block = BLOCK.DIRT;
+                let block = isDeep ? BLOCK.DEEPSLATE : BLOCK.STONE;
+                if (isDeep) {
+                  if (y <= 20 && oreRoll < 0.0085) block = BLOCK.DEEPSLATE_DIAMOND_ORE;
+                  else if (y <= 24 && oreRoll < 0.013) block = BLOCK.DEEPSLATE_REDSTONE_ORE;
+                  else if (oreRoll < 0.020) block = BLOCK.DEEPSLATE_LAPIS_ORE;
+                  else if (oreRoll < 0.030) block = BLOCK.DEEPSLATE_GOLD_ORE;
+                  else if (oreRoll < 0.046) block = BLOCK.DEEPSLATE_IRON_ORE;
+                  else if (oreRoll < 0.058) block = BLOCK.DEEPSLATE_COAL_ORE;
+                } else {
+                  if (y <= 32 && oreRoll < 0.003) block = BLOCK.DIAMOND_ORE;
+                  else if (y <= 36 && oreRoll < 0.010) block = BLOCK.REDSTONE_ORE;
+                  else if (y <= 46 && oreRoll < 0.016) block = BLOCK.LAPIS_ORE;
+                  else if (y <= 48 && biome === BIOME.MOUNTAINS && oreRoll < 0.020) block = BLOCK.EMERALD_ORE;
+                  else if (y <= 44 && oreRoll < 0.026) block = BLOCK.GOLD_ORE;
+                  else if (y <= 78 && oreRoll < 0.044) block = BLOCK.IRON_ORE;
+                  else if (y <= 96 && oreRoll < 0.064) block = BLOCK.COAL_ORE;
+                  else if (oreRoll > 0.985) block = BLOCK.GRAVEL;
+                  else if (oreRoll > 0.972) block = BLOCK.DIRT;
+                }
                 blocks[idx] = block;
               } else if (y <= 7) {
                 blocks[idx] = BLOCK.LAVA;
@@ -703,6 +824,109 @@ export class World {
         }
       }
 
+      // Underground Cave Biome decoration (Lush Caves, Dripstone Caves, Deep Dark)
+      for (let lz = 1; lz < CHUNK_SIZE - 1; lz++) {
+        for (let lx = 1; lx < CHUNK_SIZE - 1; lx++) {
+          const ci = (lz << 4) | lx;
+          const h = heights[ci];
+          const cb = caveBiomes[ci];
+          const isDD = deepFlags[ci] === 1;
+          if (cb === 'standard' && !isDD) continue;
+          const maxCaveY = Math.min(h - 6, 52);
+          for (let y = 8; y <= maxCaveY; y++) {
+            const idx = (y << 8) | ci;
+            if (blocks[idx] !== BLOCK.AIR) continue;
+            const below = blocks[((y - 1) << 8) | ci];
+            const above = blocks[((y + 1) << 8) | ci];
+            const floorSolid = below !== BLOCK.AIR && below !== BLOCK.WATER && below !== BLOCK.LAVA && below !== BLOCK.BEDROCK;
+            const ceilSolid = above !== BLOCK.AIR && above !== BLOCK.WATER && above !== BLOCK.LAVA;
+
+            if (isDD && y <= 22) {
+              if (floorSolid && (below === BLOCK.DEEPSLATE || below === BLOCK.STONE)) {
+                blocks[((y - 1) << 8) | ci] = BLOCK.SCULK;
+                const r = rng();
+                if (r < 0.006) blocks[idx] = BLOCK.SCULK_SHRIEKER;
+                else if (r < 0.025) blocks[idx] = BLOCK.SCULK_SENSOR;
+                else if (r < 0.14) blocks[idx] = BLOCK.SCULK_VEIN;
+              }
+            } else if (cb === 'lush_caves' && y >= 20) {
+              if (floorSolid && (below === BLOCK.STONE || below === BLOCK.DEEPSLATE || below === BLOCK.DIRT)) {
+                blocks[((y - 1) << 8) | ci] = BLOCK.MOSS_BLOCK;
+                if (rng() < 0.025) chunk.structureSpawns.push({ type: 'axolotl', x: wx0 + lx + 0.5, y, z: wz0 + lz + 0.5 });
+              }
+              if (ceilSolid && (above === BLOCK.STONE || above === BLOCK.DEEPSLATE)) {
+                blocks[((y + 1) << 8) | ci] = BLOCK.MOSS_BLOCK;
+                if (rng() < 0.032) {
+                  const vLen = 1 + Math.floor(rng() * 3);
+                  for (let k = 0; k < vLen && y - k > 9; k++) {
+                    const vi = ((y - k) << 8) | ci;
+                    if (blocks[vi] === BLOCK.AIR) blocks[vi] = BLOCK.GLOW_BERRIES_VINE;
+                    else break;
+                  }
+                }
+              }
+            } else if (cb === 'dripstone_caves' && y >= 14) {
+              if (ceilSolid && (above === BLOCK.STONE || above === BLOCK.DEEPSLATE)) {
+                blocks[((y + 1) << 8) | ci] = BLOCK.DRIPSTONE_BLOCK;
+                if (rng() < 0.12) {
+                  const dLen = 1 + Math.floor(rng() * 3);
+                  for (let k = 0; k < dLen && y - k > 9; k++) {
+                    const di = ((y - k) << 8) | ci;
+                    if (blocks[di] === BLOCK.AIR) {
+                      blocks[di] = BLOCK.POINTED_DRIPSTONE;
+                      chunk.meta[di] = 1; // hanging stalactite
+                    } else break;
+                  }
+                }
+              }
+              if (floorSolid && (below === BLOCK.STONE || below === BLOCK.DEEPSLATE)) {
+                blocks[((y - 1) << 8) | ci] = BLOCK.DRIPSTONE_BLOCK;
+                if (rng() < 0.10) {
+                  const dLen = 1 + Math.floor(rng() * 2);
+                  for (let k = 0; k < dLen && y + k < maxCaveY; k++) {
+                    const di = ((y + k) << 8) | ci;
+                    if (blocks[di] === BLOCK.AIR) {
+                      blocks[di] = BLOCK.POINTED_DRIPSTONE;
+                      chunk.meta[di] = 0; // rising stalagmite
+                    } else break;
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+
+      // Underwater World decoration (Kelp, Seagrass & Warm Coral Reefs)
+      const CORALS = [BLOCK.CORAL_PINK, BLOCK.CORAL_BLUE, BLOCK.CORAL_YELLOW, BLOCK.CORAL_RED];
+      for (let lz = 1; lz < CHUNK_SIZE - 1; lz++) {
+        for (let lx = 1; lx < CHUNK_SIZE - 1; lx++) {
+          const ci = (lz << 4) | lx;
+          if (chunk.biomes[ci] !== BIOME.OCEAN) continue;
+          const h = heights[ci];
+          if (h >= SEA_LEVEL - 2 || h < 20) continue;
+          const r = rng();
+          const warm = ((cx * 7 + cz * 13) & 3) === 0;
+          if (warm && h >= SEA_LEVEL - 12 && r < 0.16) {
+            const cBlock = CORALS[Math.floor(rng() * CORALS.length)];
+            const ch = 1 + Math.floor(rng() * 2);
+            for (let dy = 1; dy <= ch && h + dy < SEA_LEVEL - 1; dy++) {
+              chunk.setBlock(lx, h + dy, lz, cBlock);
+            }
+            if (h + ch + 1 < SEA_LEVEL && rng() < 0.55) {
+              chunk.setBlock(lx, h + ch + 1, lz, BLOCK.CORAL_FAN);
+            }
+          } else if (r < 0.14) {
+            const kLen = 2 + Math.floor(rng() * 5);
+            for (let dy = 1; dy <= kLen && h + dy < SEA_LEVEL - 1; dy++) {
+              chunk.setBlock(lx, h + dy, lz, BLOCK.KELP);
+            }
+          } else if (r < 0.36) {
+            chunk.setBlock(lx, h + 1, lz, BLOCK.SEAGRASS);
+          }
+        }
+      }
+
       // Surface flora & trees (safe interior placement to avoid heavy border tearing)
       for (let lz = 2; lz < CHUNK_SIZE - 2; lz++) {
         for (let lx = 2; lx < CHUNK_SIZE - 2; lx++) {
@@ -718,6 +942,10 @@ export class World {
             else if (biome === BIOME.BIRCH_FOREST) treeChance = 0.042;
             else if (biome === BIOME.TAIGA) treeChance = 0.042;
             else if (biome === BIOME.SWAMP) treeChance = 0.024;
+            else if (biome === BIOME.JUNGLE) treeChance = 0.055;
+            else if (biome === BIOME.SAVANNA) treeChance = 0.020;
+            else if (biome === BIOME.CHERRY_GROVE) treeChance = 0.048;
+            else if (biome === BIOME.PALE_GARDEN) treeChance = 0.040;
             else if (biome === BIOME.PLAINS) treeChance = 0.006;
 
             if (roll < treeChance) {
@@ -727,15 +955,28 @@ export class World {
                 this._placeSpruceTree(chunk, lx, h + 1, lz, rng);
               } else if (biome === BIOME.PALE_GARDEN) {
                 this._placePaleOakTree(chunk, lx, h + 1, lz, rng);
+              } else if (biome === BIOME.JUNGLE) {
+                this._placeJungleTree(chunk, lx, h + 1, lz, rng);
+              } else if (biome === BIOME.SAVANNA) {
+                this._placeAcaciaTree(chunk, lx, h + 1, lz, rng);
+              } else if (biome === BIOME.CHERRY_GROVE) {
+                this._placeCherryTree(chunk, lx, h + 1, lz, rng);
               } else {
                 this._placeOakTree(chunk, lx, h + 1, lz, rng);
               }
+            } else if (biome === BIOME.JUNGLE && roll < treeChance + 0.10) {
+              const bh = 4 + Math.floor(rng() * 5);
+              for (let dy = 1; dy <= bh && h + dy < CHUNK_HEIGHT - 1; dy++) {
+                chunk.setBlock(lx, h + dy, lz, BLOCK.BAMBOO);
+              }
+            } else if (biome === BIOME.CHERRY_GROVE && roll < treeChance + 0.22) {
+              chunk.setBlock(lx, h + 1, lz, BLOCK.PINK_PETALS);
             } else if (roll < treeChance + 0.14) {
               chunk.setBlock(lx, h + 1, lz, BLOCK.TALL_GRASS);
             } else if (roll < treeChance + 0.156) {
               chunk.setBlock(lx, h + 1, lz, rng() < 0.5 ? BLOCK.POPPY : BLOCK.DANDELION);
             }
-          } else if (surface === BLOCK.SAND && biome === BIOME.DESERT) {
+          } else if ((surface === BLOCK.SAND && biome === BIOME.DESERT) || (surface === BLOCK.RED_SAND && biome === BIOME.BADLANDS)) {
             if (roll < 0.012) {
               const cactusH = 2 + Math.floor(rng() * 2);
               for (let dy = 1; dy <= cactusH; dy++) {
@@ -767,7 +1008,7 @@ export class World {
         const hz = 6;
         const groundY = heights[hz * CHUNK_SIZE + hx];
         const biome = chunk.getBiomeAt(hx, hz);
-        if (groundY >= SEA_LEVEL + 2 && groundY <= 48 && biome !== BIOME.OCEAN && biome !== BIOME.MOUNTAINS) {
+        if (groundY >= SEA_LEVEL + 2 && groundY <= SEA_LEVEL + 16 && biome !== BIOME.OCEAN && biome !== BIOME.MOUNTAINS) {
           this._placeStarterHut(chunk, wx0, wz0, hx, groundY, hz, rng);
         }
       }
@@ -778,24 +1019,34 @@ export class World {
         const hz = 7;
         const gy = heights[hz * CHUNK_SIZE + hx];
         const biome = chunk.getBiomeAt(hx, hz);
-        if (gy >= SEA_LEVEL + 2 && gy <= 46 && biome !== BIOME.OCEAN && biome !== BIOME.DESERT) {
+        if (gy >= SEA_LEVEL + 2 && gy <= SEA_LEVEL + 14 && biome !== BIOME.OCEAN && biome !== BIOME.DESERT) {
           this._placeCampsite(chunk, wx0, wz0, hx, gy, hz, rng);
         }
       }
 
       // Underground glowing Amethyst Geode
       if (rng() < 0.045) {
-        this._placeAmethystGeode(chunk, 8, 13 + Math.floor(rng() * 8), 8, rng);
+        this._placeAmethystGeode(chunk, 8, 22 + Math.floor(rng() * 14), 8, rng);
       }
 
-      // v4.0 Procedural Overworld Structures (Village, Desert Temple, Dungeon, Ruined Portal, Stronghold)
+      // v4.0 + v6.0 Procedural Overworld Structures
       if (cx === 6 && cz === -5) {
         placeStrongholdPortalRoom(this, chunk, wx0, wz0);
+      } else if (cx === -5 && cz === 6) {
+        placeAncientCity(this, chunk, wx0, wz0, rng);
       } else if (Math.abs(cx) + Math.abs(cz) >= 2) {
         const sRoll = rng();
         const centerH = heights[7 * CHUNK_SIZE + 7];
         const centerBiome = chunk.getBiomeAt(7, 7);
-        if (sRoll < 0.025) {
+        if (centerBiome === BIOME.OCEAN) {
+          if (centerH <= SEA_LEVEL - 10 && sRoll < 0.045) {
+            placeOceanMonument(this, chunk, wx0, wz0, centerH, rng);
+          } else if (centerH <= SEA_LEVEL - 7 && sRoll < 0.115) {
+            placeShipwreck(this, chunk, wx0, wz0, centerH, rng);
+          }
+        } else if (centerBiome === BIOME.JUNGLE && sRoll < 0.065) {
+          placeJungleTemple(this, chunk, wx0, wz0, centerH, rng);
+        } else if (sRoll < 0.025) {
           placeVillage(this, chunk, wx0, wz0, heights, rng);
         } else if (centerBiome === BIOME.DESERT && sRoll < 0.05) {
           placeDesertTemple(this, chunk, wx0, wz0, centerH, rng);
@@ -838,11 +1089,6 @@ export class World {
         chunk.meta[idx] = mv;
         chunk.modifiedMeta.set(idx, mv);
       }
-    }
-
-    // Sync Nether biomeIdx cleanly
-    if (this.dimension === DIMENSION.NETHER) {
-      chunk.biomeIdx.fill(BIOME_TO_IDX[BIOME.DESERT] ?? 4);
     }
 
     chunk.recalcMaxNonAirY();
@@ -985,6 +1231,88 @@ export class World {
           const ny = y0 + trunkH - 1 + dy;
           if (nx < 0 || nx >= CHUNK_SIZE || nz < 0 || nz >= CHUNK_SIZE || ny >= CHUNK_HEIGHT) continue;
           if (chunk.getBlock(nx, ny, nz) === BLOCK.AIR) chunk.setBlock(nx, ny, nz, BLOCK.PALE_OAK_LEAVES);
+        }
+      }
+    }
+  }
+
+  _placeJungleTree(chunk, lx, y0, lz, rng) {
+    const trunkH = 7 + Math.floor(rng() * 5);
+    if (y0 + trunkH + 2 >= CHUNK_HEIGHT) return;
+    for (let y = 0; y < trunkH; y++) chunk.setBlock(lx, y0 + y, lz, BLOCK.JUNGLE_LOG);
+    for (let dy = -1; dy <= 2; dy++) {
+      const r = dy >= 1 ? 2 : 3;
+      for (let dz = -r; dz <= r; dz++) {
+        for (let dx = -r; dx <= r; dx++) {
+          if (Math.abs(dx) === r && Math.abs(dz) === r && rng() < 0.55) continue;
+          const nx = lx + dx, nz = lz + dz, ny = y0 + trunkH - 1 + dy;
+          if (nx < 0 || nx >= CHUNK_SIZE || nz < 0 || nz >= CHUNK_SIZE || ny >= CHUNK_HEIGHT) continue;
+          if (chunk.getBlock(nx, ny, nz) === BLOCK.AIR) chunk.setBlock(nx, ny, nz, BLOCK.JUNGLE_LEAVES);
+        }
+      }
+    }
+  }
+
+  _placeAcaciaTree(chunk, lx, y0, lz, rng) {
+    const trunkH = 4 + Math.floor(rng() * 2);
+    if (y0 + trunkH + 4 >= CHUNK_HEIGHT) return;
+    const dirX = rng() < 0.5 ? 1 : -1;
+    let tx = lx;
+    for (let y = 0; y < trunkH; y++) {
+      if (y === trunkH - 2 && tx + dirX >= 1 && tx + dirX < CHUNK_SIZE - 1) tx += dirX;
+      chunk.setBlock(tx, y0 + y, lz, BLOCK.ACACIA_LOG);
+    }
+    for (let dy = 0; dy <= 1; dy++) {
+      const r = dy === 0 ? 3 : 2;
+      for (let dz = -r; dz <= r; dz++) {
+        for (let dx = -r; dx <= r; dx++) {
+          if (Math.abs(dx) === r && Math.abs(dz) === r) continue;
+          const nx = tx + dx, nz = lz + dz, ny = y0 + trunkH + dy;
+          if (nx < 0 || nx >= CHUNK_SIZE || nz < 0 || nz >= CHUNK_SIZE || ny >= CHUNK_HEIGHT) continue;
+          if (chunk.getBlock(nx, ny, nz) === BLOCK.AIR) chunk.setBlock(nx, ny, nz, BLOCK.ACACIA_LEAVES);
+        }
+      }
+    }
+  }
+
+  _placeCherryTree(chunk, lx, y0, lz, rng) {
+    const trunkH = 5 + Math.floor(rng() * 2);
+    if (y0 + trunkH + 4 >= CHUNK_HEIGHT) return;
+    const lean = rng() < 0.5 ? 1 : -1;
+    let tx = lx;
+    for (let y = 0; y < trunkH; y++) {
+      if (y === 2 && tx + lean >= 2 && tx + lean < CHUNK_SIZE - 2) tx += lean;
+      chunk.setBlock(tx, y0 + y, lz, BLOCK.CHERRY_LOG);
+    }
+    for (let dy = -1; dy <= 2; dy++) {
+      const r = dy === 2 ? 1 : (dy === -1 ? 2 : 3);
+      for (let dz = -r; dz <= r; dz++) {
+        for (let dx = -r; dx <= r; dx++) {
+          if (Math.abs(dx) === r && Math.abs(dz) === r && rng() < 0.5) continue;
+          const nx = tx + dx, nz = lz + dz, ny = y0 + trunkH - 1 + dy;
+          if (nx < 0 || nx >= CHUNK_SIZE || nz < 0 || nz >= CHUNK_SIZE || ny >= CHUNK_HEIGHT) continue;
+          if (chunk.getBlock(nx, ny, nz) === BLOCK.AIR) chunk.setBlock(nx, ny, nz, BLOCK.CHERRY_LEAVES);
+        }
+      }
+    }
+  }
+
+  _placeNetherFungus(chunk, lx, y0, lz, isCrimson, rng) {
+    const stem = isCrimson ? BLOCK.CRIMSON_STEM : BLOCK.WARPED_STEM;
+    const cap = isCrimson ? BLOCK.NETHER_WART_BLOCK : BLOCK.WARPED_WART_BLOCK;
+    const h = 4 + Math.floor(rng() * 3);
+    if (y0 + h + 2 >= 86) return;
+    for (let y = 0; y < h; y++) chunk.setBlock(lx, y0 + y, lz, stem);
+    for (let dy = -1; dy <= 1; dy++) {
+      const r = dy === 1 ? 1 : 2;
+      for (let dz = -r; dz <= r; dz++) {
+        for (let dx = -r; dx <= r; dx++) {
+          const nx = lx + dx, nz = lz + dz, ny = y0 + h + dy;
+          if (nx < 0 || nx >= CHUNK_SIZE || nz < 0 || nz >= CHUNK_SIZE || ny >= 86) continue;
+          if (Math.abs(dx) === r && Math.abs(dz) === r && rng() < 0.35) continue;
+          if (chunk.getBlock(nx, ny, nz) === BLOCK.AIR) {
+            chunk.setBlock(nx, ny, nz, dy === -1 && rng() < 0.08 ? BLOCK.SHROOMLIGHT : cap);
+          }
         }
       }
     }

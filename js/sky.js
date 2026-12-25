@@ -291,6 +291,7 @@ export class SkySystem {
     const isUnderwater = Boolean(opts?.isUnderwater);
     const nightVision = Boolean(opts?.nightVision);
     const world = opts?.world || null;
+    const biome = opts?.biome || null;
 
     if (this.dimension === 'nether' || this.dimension === 'end') {
       const isEnd = this.dimension === 'end';
@@ -301,9 +302,31 @@ export class SkySystem {
       this.rainPoints.visible = false;
       this.starMat.opacity = isEnd ? 0.85 : 0;
       this.sunGlowMat.opacity = 0;
-      this.zenithColor.setRGB(isEnd ? 0.015 : 0.14, isEnd ? 0.008 : 0.025, isEnd ? 0.032 : 0.015);
-      this.horizonColor.setRGB(isEnd ? 0.055 : 0.28, isEnd ? 0.024 : 0.055, isEnd ? 0.095 : 0.025);
-      this.sunColor.setRGB(isEnd ? 0.65 : 1.0, isEnd ? 0.48 : 0.45, isEnd ? 0.92 : 0.2);
+      if (isEnd) {
+        this.zenithColor.setRGB(0.015, 0.008, 0.032);
+        this.horizonColor.setRGB(0.055, 0.024, 0.095);
+        this.sunColor.setRGB(0.65, 0.48, 0.92);
+      } else if (biome === 'crimson_forest') {
+        this.zenithColor.setRGB(0.18, 0.018, 0.024);
+        this.horizonColor.setRGB(0.36, 0.045, 0.055);
+        this.sunColor.setRGB(1.0, 0.36, 0.26);
+      } else if (biome === 'warped_forest') {
+        this.zenithColor.setRGB(0.022, 0.08, 0.10);
+        this.horizonColor.setRGB(0.055, 0.17, 0.19);
+        this.sunColor.setRGB(0.35, 0.92, 0.88);
+      } else if (biome === 'soul_sand_valley') {
+        this.zenithColor.setRGB(0.035, 0.08, 0.11);
+        this.horizonColor.setRGB(0.09, 0.18, 0.24);
+        this.sunColor.setRGB(0.45, 0.84, 0.98);
+      } else if (biome === 'basalt_deltas') {
+        this.zenithColor.setRGB(0.09, 0.085, 0.10);
+        this.horizonColor.setRGB(0.20, 0.18, 0.21);
+        this.sunColor.setRGB(0.75, 0.65, 0.62);
+      } else {
+        this.zenithColor.setRGB(0.14, 0.025, 0.015);
+        this.horizonColor.setRGB(0.28, 0.055, 0.025);
+        this.sunColor.setRGB(1.0, 0.45, 0.2);
+      }
       this.lightColor.copy(this.sunColor);
       this.skyColor.copy(this.horizonColor);
       this.skyIntensity = nightVision ? 0.92 : (isEnd ? 0.56 : 0.42);

@@ -11,7 +11,7 @@ import {
 // Zero-GC packed pooled BFS queues (1 Int32 per entry!)
 // Sky / Block entry: (idx << 4) | level   (idx <= 24575 -> 15 bits)
 // RGB entry:         (idx << 12) | (r << 8) | (g << 4) | b (27 bits < 2^31)
-const Q_CAP = 65536;
+const Q_CAP = 98304;
 const POOLED_SKY_Q = new Int32Array(Q_CAP);
 const POOLED_BLK_Q = new Int32Array(Q_CAP);
 const POOLED_RGB_Q = new Int32Array(Q_CAP);
@@ -31,6 +31,7 @@ export function computeChunkLighting(world, chunk) {
   let rgbTail = 0;
   const isNether = world.dimension === DIMENSION.NETHER;
 
+  const maxNonAir = Math.min(MAX_Y, (chunk.maxNonAirY || 0) + 1);
   // 1. Vertical skylight column seed & block emission seed (direct byte arrays)
   for (let col = 0; col < 256; col++) {
     let sky = MAX_LIGHT;
@@ -47,7 +48,7 @@ export function computeChunkLighting(world, chunk) {
           sky = 0;
         }
         skyVal = sky;
-        if (skyVal > 1 && skyTail < Q_CAP) {
+        if (skyVal > 1 && y <= maxNonAir && skyTail < Q_CAP) {
           POOLED_SKY_Q[skyTail++] = (idx << 4) | skyVal;
         }
       }

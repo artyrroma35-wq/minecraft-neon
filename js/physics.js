@@ -13,7 +13,7 @@ import {
   SWIM_SPEED,
   WALK_SPEED,
 } from './constants.js';
-import { BLOCK_DEFS, isLiquid, isSolid } from './blocks.js';
+import { BLOCK_DEFS, WATERLOGGED_LUT, isLiquid, isSolid } from './blocks.js';
 
 const HALF_W = PLAYER_WIDTH / 2;
 
@@ -80,8 +80,11 @@ function isInLiquid(world, x, y, z, targetId = null) {
   const bz = Math.floor(z);
   const foot = world.getBlock(bx, Math.floor(y + 0.25), bz);
   const waist = world.getBlock(bx, Math.floor(y + 0.9), bz);
+  if (targetId === BLOCK.WATER) {
+    return foot === BLOCK.WATER || waist === BLOCK.WATER || WATERLOGGED_LUT[foot] === 1 || WATERLOGGED_LUT[waist] === 1;
+  }
   if (targetId != null) return foot === targetId || waist === targetId;
-  return isLiquid(foot) || isLiquid(waist);
+  return isLiquid(foot) || isLiquid(waist) || WATERLOGGED_LUT[foot] === 1 || WATERLOGGED_LUT[waist] === 1;
 }
 
 export function stepPlayerPhysics(player, input, world, dt) {
@@ -114,14 +117,15 @@ export function stepPlayerPhysics(player, input, world, dt) {
 
   player.inWater = isInLiquid(world, player.pos.x, player.pos.y, player.pos.z, BLOCK.WATER);
   player.inLava = isInLiquid(world, player.pos.x, player.pos.y, player.pos.z, BLOCK.LAVA);
-  player.headUnderwater = headBlock === BLOCK.WATER;
+  player.headUnderwater = headBlock === BLOCK.WATER || WATERLOGGED_LUT[headBlock] === 1;
   player.headInLava = headBlock === BLOCK.LAVA;
 
   if (!prevInWater && player.inWater) events.enteredWater = true;
   if (prevInWater && !player.inWater) events.exitedWater = true;
 
-  // Oxygen handling
-  if (player.headUnderwater && player.mode === 'survival') {
+  // Oxygen handling (Water Breathing cancels oxygen drain)
+  const hasWaterBreath = Boolean(player.effects?.water_breathing > 0);
+  if (player.headUnderwater && player.mode === 'survival' && !hasWaterBreath) {
     player.air = Math.max(0, player.air - dt * 0.85);
     if (player.air <= 0) {
       player.drownTimer = (player.drownTimer || 0) + dt;
@@ -186,7 +190,7 @@ export function stepPlayerPhysics(player, input, world, dt) {
   if (player.flying) speed = isSprinting ? FLY_SPEED * 1.45 : FLY_SPEED;
   else if (isSneaking) speed = SNEAK_SPEED;
   else if (isSprinting) speed = SPRINT_SPEED;
-  if (player.inWater) speed *= 0.65;
+  if (player.inWater) speed *= (player.effects?.dolphins_grace > 0 ? 1.8 : 0.65);
   if (player.inLava) speed *= 0.42;
   if (inCobweb) speed *= 0.28;
   else if (player.onGround && groundDef?.walkMult) speed *= groundDef.walkMult;
@@ -373,8 +377,9 @@ export function stepPlayerPhysics(player, input, world, dt) {
           const fallDist = player.fallStartY - player.pos.y;
           if (fallDist > 3.2) {
             const mult = landedDef?.fallMult != null ? landedDef.fallMult : 1.0;
+            const dripMult = landedOn === BLOCK.POINTED_DRIPSTONE && (world.getMeta(Math.floor(player.pos.x), Math.floor(player.pos.y - 0.08), Math.floor(player.pos.z)) & 1) === 0 ? 2.0 : 1.0;
             const ffMult = Math.max(0.2, 1 - (player.featherFallingLvl || 0) * 0.12);
-            events.fallDamage = Math.floor((fallDist - 3.0) * mult * ffMult);
+            events.fallDamage = Math.floor((fallDist - 3.0) * mult * dripMult * ffMult);
           }
         }
         player.onGround = true;

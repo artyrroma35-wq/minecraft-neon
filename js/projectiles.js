@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { BLOCK, ITEM } from './constants.js';
 import { BLOCK_DEFS, isSolid } from './blocks.js';
+import { AQUATIC_MOBS, getTridentDamage } from './living-world.js';
 
 export class ProjectileManager {
   constructor(scene, world, cb = {}) {
@@ -31,6 +32,7 @@ export class ProjectileManager {
       witherSkullBlue: new THREE.MeshBasicMaterial({ color: 0x3ec8ff }),
       shulkerBullet: new THREE.MeshBasicMaterial({ color: 0xf4ecff }),
       firework: new THREE.MeshBasicMaterial({ color: 0xff5a5a }),
+      trident: new THREE.MeshBasicMaterial({ color: 0x58f0ea }),
     };
   }
 
@@ -135,6 +137,34 @@ export class ProjectileManager {
       kind: 'firework', mesh, mat: null, pos: origin.clone(),
       vel: dir.clone().normalize().multiplyScalar(14),
       owner: 'player', age: 0, maxAge: 1.1,
+    });
+  }
+
+  spawnTrident(origin, dir, opts = {}) {
+    const group = new THREE.Group();
+    const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 1.35), this.sharedMats.trident);
+    const prongBar = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.08, 0.14), this.sharedMats.trident);
+    prongBar.position.z = 0.56;
+    const tipC = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.28), this.sharedMats.trident);
+    tipC.position.z = 0.78;
+    const tipL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.22), this.sharedMats.trident);
+    tipL.position.set(-0.15, 0, 0.72);
+    const tipR = tipL.clone(); tipR.position.x = 0.15;
+    group.add(shaft, prongBar, tipC, tipL, tipR);
+    group.position.copy(origin);
+    const vel = dir.clone().normalize().multiplyScalar(opts.speed || 26);
+    group.lookAt(origin.clone().add(vel));
+    return this._spawn({
+      kind: 'trident', mesh: group, mat: null, pos: origin.clone(), vel,
+      owner: opts.owner || 'player',
+      enchants: opts.enchants || null,
+      durability: opts.durability ?? 250,
+      customName: opts.customName || null,
+      loyalty: opts.enchants?.loyalty || 0,
+      channeling: Boolean(opts.enchants?.channeling),
+      returning: false,
+      stuck: false,
+      age: 0, maxAge: 36,
     });
   }
 
@@ -331,21 +361,38 @@ export class ProjectileManager {
         continue;
       }
 
-      if (e.kind === 'arrow' && e.stuck) {
-        if (e.owner === 'player' && e.pos.distanceTo(pCenter) < 1.35) {
-          this.cb.onPickupArrow?.(ITEM.ARROW, e.pos.x, e.pos.y, e.pos.z);
+      if (e.kind === 'trident' && e.returning) {
+        const pull = pCenter.clone().sub(e.pos).normalize().multiplyScalar(24);
+        e.vel.copy(pull);
+        e.pos.addScaledVector(e.vel, dt);
+        e.mesh.position.copy(e.pos);
+        e.mesh.lookAt(pCenter);
+        if (e.pos.distanceTo(pCenter) < 1.25) {
+          this.cb.onReturnTrident?.({ id: ITEM.TRIDENT, count: 1, durability: e.durability, enchants: e.enchants, customName: e.customName });
           this._removeAt(i);
         }
         continue;
       }
 
-      // Ballistic integration for arrow, pearl, snowball, egg, fireball, wither_skull
+      if ((e.kind === 'arrow' || e.kind === 'trident') && e.stuck) {
+        if (e.owner === 'player' && e.pos.distanceTo(pCenter) < 1.35) {
+          if (e.kind === 'trident') {
+            this.cb.onReturnTrident?.({ id: ITEM.TRIDENT, count: 1, durability: e.durability, enchants: e.enchants, customName: e.customName });
+          } else {
+            this.cb.onPickupArrow?.(ITEM.ARROW, e.pos.x, e.pos.y, e.pos.z);
+          }
+          this._removeAt(i);
+        }
+        continue;
+      }
+
+      // Ballistic integration for arrow, trident, pearl, snowball, egg, fireball, wither_skull
       const grav = (e.kind === 'fireball' || e.kind === 'wither_skull') ? 0 : 18;
       e.vel.y -= grav * dt;
       const prev = e.pos.clone();
       e.pos.addScaledVector(e.vel, dt);
       e.mesh.position.copy(e.pos);
-      if (e.kind === 'arrow') {
+      if (e.kind === 'arrow' || e.kind === 'trident') {
         e.mesh.lookAt(e.pos.clone().add(e.vel));
         if (e.crit && Math.random() < dt * 24) this.cb.onParticle?.('crit', e.pos.x, e.pos.y, e.pos.z, 1);
         if (e.flame && Math.random() < dt * 24) this.cb.onParticle?.('flame', e.pos.x, e.pos.y, e.pos.z, 1);
@@ -355,9 +402,13 @@ export class ProjectileManager {
         this.cb.onParticle?.('smoke', e.pos.x, e.pos.y, e.pos.z, 1);
       }
 
-      // Check End Boss / Crystals & Wither hits
-      if (e.owner === 'player' && (this.cb.onHitBoss?.(e.pos, e.dmg || 6) || this.cb.onHitWither?.(e.pos, e.dmg || 6))) {
-        this._removeAt(i);
+      // Check End Boss / Crystals, Wither & Warden hits
+      if (e.owner === 'player' && (this.cb.onHitBoss?.(e.pos, e.dmg || 10) || this.cb.onHitWither?.(e.pos, e.dmg || 10) || this.cb.onHitWarden?.(e.pos, e.dmg || 10))) {
+        if (e.kind === 'trident' && e.loyalty > 0) {
+          e.returning = true;
+        } else {
+          this._removeAt(i);
+        }
         continue;
       }
 
@@ -366,25 +417,37 @@ export class ProjectileManager {
       for (const m of mobs) {
         const mc = new THREE.Vector3(m.pos.x, m.pos.y + m.spec.height * 0.55, m.pos.z);
         if (e.pos.distanceTo(mc) <= Math.max(0.65, m.spec.width * 0.65)) {
-          if (e.kind === 'arrow' && e.owner === 'skeleton') continue;
-          const d = e.kind === 'snowball' ? (m.type === 'blaze' ? 3 : 0.1) : (e.kind === 'egg' ? 0.1 : (e.dmg || 4));
+          if ((e.kind === 'arrow' && e.owner === 'skeleton') || (e.kind === 'trident' && e.owner === 'drowned')) continue;
+          let d = e.kind === 'snowball' ? (m.type === 'blaze' ? 3 : 0.1) : (e.kind === 'egg' ? 0.1 : (e.dmg || 4));
+          if (e.kind === 'trident') {
+            d = getTridentDamage(e.enchants, AQUATIC_MOBS.has(m.type), true);
+            if (e.channeling && this.cb.isRaining?.()) {
+              d += 6;
+              this.cb.onParticle?.('crit', m.pos.x, m.pos.y + 1.5, m.pos.z, 18);
+              this.cb.onSound?.('thunder');
+            }
+          }
           this.cb.onHitMob?.(m, d, e.vel.clone().normalize(), e.flame);
           if (e.kind === 'fireball' && e.explosive) this.cb.onExplode?.(e.pos.x, e.pos.y, e.pos.z, 2.2);
           if (e.kind === 'egg' && Math.random() < 0.125) this.cb.onHatchChicken?.(e.pos.x, e.pos.y, e.pos.z);
-          this._removeAt(i);
+          if (e.kind === 'trident' && e.loyalty > 0 && e.owner === 'player') {
+            e.returning = true;
+          } else {
+            this._removeAt(i);
+          }
           hitMob = true;
           break;
         }
       }
       if (hitMob) continue;
 
-      // Check player hit (enemy arrows / fireballs / wither skulls)
+      // Check player hit (enemy arrows / tridents / fireballs / wither skulls)
       if (e.owner !== 'player' && e.pos.distanceTo(pCenter) < 0.85) {
         if (e.kind === 'wither_skull') {
           this.cb.onHitPlayer?.(e.dmg || 6, e.pos.x, e.pos.z, { effect: 'wither', duration: 8 });
           this.cb.onExplode?.(e.pos.x, e.pos.y, e.pos.z, e.blue ? 2.4 : 1.5);
         } else {
-          this.cb.onHitPlayer?.(e.dmg || 3, e.pos.x, e.pos.z, e.kind === 'fireball');
+          this.cb.onHitPlayer?.(e.kind === 'trident' ? 6 : (e.dmg || 3), e.pos.x, e.pos.z, e.kind === 'fireball');
           if (e.kind === 'fireball' && e.explosive) this.cb.onExplode?.(e.pos.x, e.pos.y, e.pos.z, 2.2);
         }
         this._removeAt(i);
@@ -394,7 +457,17 @@ export class ProjectileManager {
       // Solid block collision
       const bx = Math.floor(e.pos.x), by = Math.floor(e.pos.y), bz = Math.floor(e.pos.z);
       if (by < 0 || isSolid(this.world.getBlock(bx, by, bz))) {
-        if (e.kind === 'arrow') {
+        this.cb.onVibration?.(prev.x, prev.y, prev.z, 20, false);
+        if (e.kind === 'trident') {
+          if (e.loyalty > 0 && e.owner === 'player') {
+            e.returning = true;
+          } else {
+            e.pos.copy(prev);
+            e.mesh.position.copy(e.pos);
+            e.stuck = true;
+            e.vel.set(0, 0, 0);
+          }
+        } else if (e.kind === 'arrow') {
           e.pos.copy(prev);
           e.mesh.position.copy(e.pos);
           e.stuck = true;

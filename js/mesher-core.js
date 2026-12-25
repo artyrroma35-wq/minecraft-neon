@@ -22,6 +22,7 @@ import {
   OCCLUDES_AO_LUT,
   SOLID_LUT,
   TRANSPARENT_LUT,
+  WATERLOGGED_LUT,
 } from './blocks.js';
 
 const PAD = 18; // CHUNK_SIZE + 2
@@ -114,6 +115,17 @@ const MASK_K1 = new Int32Array(MAX_SLICE); // (tileIdx << 16) | (flag << 8) | bl
 const MASK_K2 = new Int32Array(MAX_SLICE); // (r8 << 24) | (g8 << 16) | (b8 << 8) | sky8
 const MASK_K3 = new Int32Array(MAX_SLICE); // (blk8 << 24) | (lr8 << 16) | (lg8 << 8) | lb8
 const MASK_K4 = new Int32Array(MAX_SLICE); // (ovR8 << 16) | (ovG8 << 8) | ovB8
+
+// Zero-GC module-level scratch buffers for 4-corner smooth AO/light evaluation
+const SCR_CR = new Uint8Array(4);
+const SCR_CG = new Uint8Array(4);
+const SCR_CB = new Uint8Array(4);
+const SCR_CS = new Uint8Array(4);
+const SCR_CK = new Uint8Array(4);
+const SCR_CLR = new Uint8Array(4);
+const SCR_CLG = new Uint8Array(4);
+const SCR_CLB = new Uint8Array(4);
+const SCR_AOS = new Float32Array(4);
 
 class MeshBuilder {
   constructor(initQuads = 2048) {
@@ -298,6 +310,7 @@ function pIdx(px, y, pz) {
 function shouldRenderFace(blockId, neighborId) {
   if (neighborId === BLOCK.AIR) return true;
   if (LIQUID_LUT[blockId]) {
+    if (blockId === BLOCK.WATER && WATERLOGGED_LUT[neighborId]) return false;
     return neighborId !== blockId && TRANSPARENT_LUT[neighborId] === 1 && !LIQUID_LUT[neighborId];
   }
   if (blockId === BLOCK.GLASS && neighborId === BLOCK.GLASS) return false;
@@ -778,8 +791,13 @@ function meshFromVolumeArrays(cx, cz, volH, blocks, meta, power, light, rgbArr, 
           pushQuadArr(TRANS_BUILDER, [[wx + 0.82, y + 0.24, wz + 0.18], [wx + 0.18, y + 0.24, wz + 0.82], [wx + 0.18, y + 0.98, wz + 0.82], [wx + 0.82, y + 0.98, wz + 0.18]], [0, 1, 0], fUvs, fCols, fLts, true, 6, [1, 0.6, 0.2], null, -1);
           pushQuadArr(TRANS_BUILDER, [[wx + 0.18, y + 0.24, wz + 0.82], [wx + 0.82, y + 0.24, wz + 0.18], [wx + 0.82, y + 0.98, wz + 0.18], [wx + 0.18, y + 0.98, wz + 0.82]], [0, 1, 0], fUvs, fCols, fLts, true, 6, [1, 0.6, 0.2], null, -1);
         } else if (m === 'lantern') {
+          const isSoul = id === BLOCK.SOUL_LANTERN;
           const cols = [[1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1]];
-          pushSubBox(TRANS_BUILDER, wx, y, wz, 0.3125, 0, 0.3125, 0.6875, 0.5, 0.6875, tileUVFn('lantern'), cols, [Math.max(0.85, sl), 1], [1, 0.8, 0.4], 6);
+          pushSubBox(
+            TRANS_BUILDER, wx, y, wz, 0.3125, 0, 0.3125, 0.6875, 0.5, 0.6875,
+            tileUVFn(isSoul ? 'soul_lantern' : 'lantern'),
+            cols, [Math.max(0.85, sl), 1], isSoul ? [0.25, 0.92, 1.0] : [1, 0.8, 0.4], 6
+          );
         } else if (m === 'ladder') {
           const uv = tileUVFn('ladder');
           const qUvs = [[uv.u0, uv.v0], [uv.u1, uv.v0], [uv.u1, uv.v1], [uv.u0, uv.v1]];
@@ -917,6 +935,41 @@ function meshFromVolumeArrays(cx, cz, volH, blocks, meta, power, light, rgbArr, 
         } else if (m === 'end_gateway') {
           const c = [[0.75, 0.42, 0.98], [0.75, 0.42, 0.98], [0.75, 0.42, 0.98], [0.75, 0.42, 0.98]];
           pushSubBox(TRANS_BUILDER, wx, y, wz, 0.08, 0.08, 0.08, 0.92, 0.92, 0.92, tileUVFn('end_portal'), c, [1, 1], [0.72, 0.25, 0.98], 6);
+        } else if (m === 'dripstone') {
+          const c = [[1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1]];
+          const uv = tileUVFn('pointed_dripstone');
+          const hanging = (meta[pi] & 1) === 1;
+          if (hanging) {
+            pushSubBox(TRANS_BUILDER, wx, y, wz, 0.22, 0.62, 0.22, 0.78, 1.0, 0.78, uv, c, [sl, bl], [0, 0, 0]);
+            pushSubBox(TRANS_BUILDER, wx, y, wz, 0.34, 0.28, 0.34, 0.66, 0.62, 0.66, uv, c, [sl, bl], [0, 0, 0]);
+            pushSubBox(TRANS_BUILDER, wx, y, wz, 0.43, 0.0, 0.43, 0.57, 0.28, 0.57, uv, c, [sl, bl], [0, 0, 0]);
+          } else {
+            pushSubBox(TRANS_BUILDER, wx, y, wz, 0.22, 0.0, 0.22, 0.78, 0.38, 0.78, uv, c, [sl, bl], [0, 0, 0]);
+            pushSubBox(TRANS_BUILDER, wx, y, wz, 0.34, 0.38, 0.34, 0.66, 0.72, 0.66, uv, c, [sl, bl], [0, 0, 0]);
+            pushSubBox(TRANS_BUILDER, wx, y, wz, 0.43, 0.72, 0.43, 0.57, 1.0, 0.57, uv, c, [sl, bl], [0, 0, 0]);
+          }
+        } else if (m === 'sculk_sensor') {
+          const active = (meta[pi] & 1) === 1 || power[pi] > 0;
+          const c = [[1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1]];
+          pushSubBox(TRANS_BUILDER, wx, y, wz, 0, 0, 0, 1, 0.5, 1, tileUVFn('sculk_sensor'), c, [sl, Math.max(0.35, bl)], [0.1, 0.7, 0.8]);
+          const tUv = tileUVFn('sculk_vein');
+          const tf = active ? 6 : 0;
+          pushSubBox(TRANS_BUILDER, wx, y, wz, 0.12, 0.5, 0.12, 0.28, 0.94, 0.28, tUv, c, [sl, active ? 1 : 0.6], [0.15, 0.95, 1.0], tf);
+          pushSubBox(TRANS_BUILDER, wx, y, wz, 0.72, 0.5, 0.12, 0.88, 0.94, 0.28, tUv, c, [sl, active ? 1 : 0.6], [0.15, 0.95, 1.0], tf);
+          pushSubBox(TRANS_BUILDER, wx, y, wz, 0.12, 0.5, 0.72, 0.28, 0.94, 0.88, tUv, c, [sl, active ? 1 : 0.6], [0.15, 0.95, 1.0], tf);
+          pushSubBox(TRANS_BUILDER, wx, y, wz, 0.72, 0.5, 0.72, 0.88, 0.94, 0.88, tUv, c, [sl, active ? 1 : 0.6], [0.15, 0.95, 1.0], tf);
+        } else if (m === 'sculk_shrieker') {
+          const c = [[1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1]];
+          pushSubBox(TRANS_BUILDER, wx, y, wz, 0, 0, 0, 1, 0.5, 1, tileUVFn('sculk_shrieker'), c, [sl, Math.max(0.35, bl)], [0.1, 0.8, 0.9]);
+          const bUv = tileUVFn('bone_block_side');
+          pushSubBox(TRANS_BUILDER, wx, y, wz, 0.08, 0.5, 0.08, 0.28, 0.86, 0.28, bUv, c, [sl, 0.5], [0.2, 0.8, 0.9]);
+          pushSubBox(TRANS_BUILDER, wx, y, wz, 0.72, 0.5, 0.08, 0.92, 0.86, 0.28, bUv, c, [sl, 0.5], [0.2, 0.8, 0.9]);
+          pushSubBox(TRANS_BUILDER, wx, y, wz, 0.08, 0.5, 0.72, 0.28, 0.86, 0.92, bUv, c, [sl, 0.5], [0.2, 0.8, 0.9]);
+          pushSubBox(TRANS_BUILDER, wx, y, wz, 0.72, 0.5, 0.72, 0.92, 0.86, 0.92, bUv, c, [sl, 0.5], [0.2, 0.8, 0.9]);
+        } else if (m === 'bamboo') {
+          const c = [[1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1]];
+          const uv = tileUVFn('bamboo');
+          pushSubBox(TRANS_BUILDER, wx, y, wz, 0.36, 0, 0.36, 0.64, 1.0, 0.64, uv, c, [sl, bl], [0, 0, 0]);
         }
       }
     }
@@ -989,8 +1042,10 @@ function meshFromVolumeArrays(cx, cz, volH, blocks, meta, power, light, rgbArr, 
           } else if (isLava) {
             flag = 2;
           } else if (isLeaf) {
-            if (smoothAO) { tr = FOLIAGE_BLENDED[bOff]; tg = FOLIAGE_BLENDED[bOff + 1]; tb = FOLIAGE_BLENDED[bOff + 2]; }
-            else { const bi = biomeIdx[(lz + 1) * PAD + (lx + 1)] * 3; tr = BC_FOLIAGE[bi]; tg = BC_FOLIAGE[bi + 1]; tb = BC_FOLIAGE[bi + 2]; }
+            if (tintKind === 2) {
+              if (smoothAO) { tr = FOLIAGE_BLENDED[bOff]; tg = FOLIAGE_BLENDED[bOff + 1]; tb = FOLIAGE_BLENDED[bOff + 2]; }
+              else { const bi = biomeIdx[(lz + 1) * PAD + (lx + 1)] * 3; tr = BC_FOLIAGE[bi]; tg = BC_FOLIAGE[bi + 1]; tb = BC_FOLIAGE[bi + 2]; }
+            }
             flag = 4;
           } else if (tintKind === 1 && f === 0) {
             if (smoothAO) { tr = GRASS_BLENDED[bOff]; tg = GRASS_BLENDED[bOff + 1]; tb = GRASS_BLENDED[bOff + 2]; }
@@ -1030,10 +1085,10 @@ function meshFromVolumeArrays(cx, cz, volH, blocks, meta, power, light, rgbArr, 
           let flipDiag = false;
 
           if (computeAO) {
-            const cR = [0, 0, 0, 0], cG = [0, 0, 0, 0], cB = [0, 0, 0, 0];
-            const cS = [0, 0, 0, 0], cK = [0, 0, 0, 0];
-            const cLR = [0, 0, 0, 0], cLG = [0, 0, 0, 0], cLB = [0, 0, 0, 0];
-            const aos = [1, 1, 1, 1];
+            const cR = SCR_CR, cG = SCR_CG, cB = SCR_CB;
+            const cS = SCR_CS, cK = SCR_CK;
+            const cLR = SCR_CLR, cLG = SCR_CLG, cLB = SCR_CLB;
+            const aos = SCR_AOS;
             const px = lx + 1, pz = lz + 1;
 
             for (let ci = 0; ci < 4; ci++) {

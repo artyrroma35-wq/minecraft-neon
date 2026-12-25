@@ -1,7 +1,7 @@
 import { BLOCK, ITEM } from './constants.js';
 import { getDef } from './blocks.js';
 
-const ANY_PLANKS = [BLOCK.OAK_PLANKS, BLOCK.BIRCH_PLANKS, BLOCK.SPRUCE_PLANKS];
+const ANY_PLANKS = [BLOCK.OAK_PLANKS, BLOCK.BIRCH_PLANKS, BLOCK.SPRUCE_PLANKS, BLOCK.CHERRY_PLANKS];
 const ANY_FUEL_COAL = [ITEM.COAL, ITEM.CHARCOAL];
 
 function matchesCell(expected, actual) {
@@ -759,6 +759,117 @@ export const RECIPES = [
   { id: 'sandstone_from_chiseled', shapeless: [BLOCK.CHISELED_SANDSTONE], output: { id: BLOCK.SANDSTONE, count: 1 } },
   { id: 'fire_res_cream', shapeless: [ITEM.MAGMA_CREAM, ITEM.IRON_INGOT], output: { id: BLOCK.MAGMA_BLOCK, count: 1 } },
   { id: 'spawner_deco_note', shapeless: [BLOCK.MOSSY_COBBLESTONE, ITEM.IRON_INGOT], output: { id: BLOCK.LANTERN, count: 1 } },
+  // v6.0 Living World Recipes
+  { id: 'cherry_planks', shapeless: [BLOCK.CHERRY_LOG], output: { id: BLOCK.CHERRY_PLANKS, count: 4 } },
+  { id: 'jungle_planks', shapeless: [BLOCK.JUNGLE_LOG], output: { id: BLOCK.OAK_PLANKS, count: 4 } },
+  { id: 'acacia_planks', shapeless: [BLOCK.ACACIA_LOG], output: { id: BLOCK.OAK_PLANKS, count: 4 } },
+  { id: 'crimson_planks', shapeless: [BLOCK.CRIMSON_STEM], output: { id: BLOCK.OAK_PLANKS, count: 4 } },
+  { id: 'warped_planks', shapeless: [BLOCK.WARPED_STEM], output: { id: BLOCK.OAK_PLANKS, count: 4 } },
+  { id: 'bamboo_sticks', pattern: [[BLOCK.BAMBOO], [BLOCK.BAMBOO]], output: { id: ITEM.STICK, count: 1 } },
+  {
+    id: 'deepslate_bricks',
+    pattern: [
+      [BLOCK.DEEPSLATE, BLOCK.DEEPSLATE],
+      [BLOCK.DEEPSLATE, BLOCK.DEEPSLATE],
+    ],
+    output: { id: BLOCK.DEEPSLATE_BRICKS, count: 4 },
+  },
+  {
+    id: 'prismarine',
+    pattern: [
+      [ITEM.PRISMARINE_SHARD, ITEM.PRISMARINE_SHARD],
+      [ITEM.PRISMARINE_SHARD, ITEM.PRISMARINE_SHARD],
+    ],
+    output: { id: BLOCK.PRISMARINE, count: 1 },
+  },
+  {
+    id: 'dark_prismarine',
+    pattern: [
+      [ITEM.PRISMARINE_SHARD, ITEM.PRISMARINE_SHARD, ITEM.PRISMARINE_SHARD],
+      [ITEM.PRISMARINE_SHARD, ITEM.INK_SAC, ITEM.PRISMARINE_SHARD],
+      [ITEM.PRISMARINE_SHARD, ITEM.PRISMARINE_SHARD, ITEM.PRISMARINE_SHARD],
+    ],
+    output: { id: BLOCK.DARK_PRISMARINE, count: 1 },
+  },
+  {
+    id: 'sea_lantern_craft',
+    pattern: [
+      [ITEM.PRISMARINE_SHARD, ITEM.PRISMARINE_CRYSTALS, ITEM.PRISMARINE_SHARD],
+      [ITEM.PRISMARINE_CRYSTALS, ITEM.PRISMARINE_CRYSTALS, ITEM.PRISMARINE_CRYSTALS],
+      [ITEM.PRISMARINE_SHARD, ITEM.PRISMARINE_CRYSTALS, ITEM.PRISMARINE_SHARD],
+    ],
+    output: { id: BLOCK.SEA_LANTERN, count: 1 },
+  },
+  {
+    id: 'soul_lantern',
+    pattern: [
+      [null, ITEM.IRON_INGOT, null],
+      [ITEM.IRON_INGOT, BLOCK.TORCH, ITEM.IRON_INGOT],
+      [null, BLOCK.SOUL_SAND, null],
+    ],
+    output: { id: BLOCK.SOUL_LANTERN, count: 1 },
+  },
+  {
+    id: 'recovery_compass',
+    pattern: [
+      [ITEM.ECHO_SHARD, ITEM.ECHO_SHARD, ITEM.ECHO_SHARD],
+      [ITEM.ECHO_SHARD, ITEM.GOLD_INGOT, ITEM.ECHO_SHARD],
+      [ITEM.ECHO_SHARD, ITEM.ECHO_SHARD, ITEM.ECHO_SHARD],
+    ],
+    output: { id: ITEM.RECOVERY_COMPASS, count: 1 },
+  },
+  {
+    id: 'terracotta_craft',
+    pattern: [
+      [ITEM.CLAY_BALL, ITEM.CLAY_BALL],
+      [ITEM.CLAY_BALL, ITEM.CLAY_BALL],
+    ],
+    output: { id: BLOCK.TERRACOTTA, count: 1 },
+  },
+  {
+    id: 'bone_block',
+    pattern: [
+      [ITEM.BONE, ITEM.BONE, ITEM.BONE],
+      [ITEM.BONE, ITEM.BONE, ITEM.BONE],
+      [ITEM.BONE, ITEM.BONE, ITEM.BONE],
+    ],
+    output: { id: BLOCK.BONE_BLOCK, count: 1 },
+  },
+  { id: 'bones_from_block', shapeless: [BLOCK.BONE_BLOCK], output: { id: ITEM.BONE, count: 9 } },
+  {
+    id: 'gold_helmet',
+    pattern: [
+      [ITEM.GOLD_INGOT, ITEM.GOLD_INGOT, ITEM.GOLD_INGOT],
+      [ITEM.GOLD_INGOT, null, ITEM.GOLD_INGOT],
+    ],
+    output: { id: ITEM.GOLD_HELMET, count: 1 },
+  },
+  {
+    id: 'gold_chestplate',
+    pattern: [
+      [ITEM.GOLD_INGOT, null, ITEM.GOLD_INGOT],
+      [ITEM.GOLD_INGOT, ITEM.GOLD_INGOT, ITEM.GOLD_INGOT],
+      [ITEM.GOLD_INGOT, ITEM.GOLD_INGOT, ITEM.GOLD_INGOT],
+    ],
+    output: { id: ITEM.GOLD_CHESTPLATE, count: 1 },
+  },
+  {
+    id: 'gold_leggings',
+    pattern: [
+      [ITEM.GOLD_INGOT, ITEM.GOLD_INGOT, ITEM.GOLD_INGOT],
+      [ITEM.GOLD_INGOT, null, ITEM.GOLD_INGOT],
+      [ITEM.GOLD_INGOT, null, ITEM.GOLD_INGOT],
+    ],
+    output: { id: ITEM.GOLD_LEGGINGS, count: 1 },
+  },
+  {
+    id: 'gold_boots',
+    pattern: [
+      [ITEM.GOLD_INGOT, null, ITEM.GOLD_INGOT],
+      [ITEM.GOLD_INGOT, null, ITEM.GOLD_INGOT],
+    ],
+    output: { id: ITEM.GOLD_BOOTS, count: 1 },
+  },
 ];
 
 function trimGrid(grid, size) {

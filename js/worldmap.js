@@ -77,8 +77,12 @@ export class WorldMapSystem {
         const wx = px + (sx - half) * this.zoom;
         let r, g, b;
         if (world.dimension === 'nether') {
-          const b = world.getBlock(wx, 34, wz);
-          if (b === 101) { r = 108; g = 42; b = 46; }
+          const nb = world.noise.getNetherBiome?.(wx, wz) || 'nether_wastes';
+          if (world.getBlock(wx, 34, wz) === 101) { r = 108; g = 42; b = 46; }
+          else if (nb === BIOME.CRIMSON_FOREST) { r = 158; g = 28; b = 38; }
+          else if (nb === BIOME.WARPED_FOREST) { r = 24; g = 132; b = 122; }
+          else if (nb === BIOME.SOUL_SAND_VALLEY) { r = 74; g = 98; b = 112; }
+          else if (nb === BIOME.BASALT_DELTAS) { r = 82; g = 80; b = 88; }
           else { r = 136; g = 34; b = 26; }
         } else if (world.dimension === 'end') {
           const dist = Math.hypot(wx, wz);
@@ -97,15 +101,23 @@ export class WorldMapSystem {
           const slope = Math.max(-0.22, Math.min(0.22, (h - prevH) * 0.06));
           prevH = h;
           if (h < SEA_LEVEL) {
-            const depth = Math.min(1, (SEA_LEVEL - h) / 14);
+            const depth = Math.min(1, (SEA_LEVEL - h) / 16);
             r = Math.round(52 - depth * 28);
             g = Math.round(134 - depth * 56);
             b = Math.round(224 - depth * 42);
           } else if (biome === BIOME.DESERT || biome === BIOME.BEACH) {
             r = 212; g = 194; b = 132;
-          } else if (biome === BIOME.MOUNTAINS && h >= 58) {
+          } else if (biome === BIOME.BADLANDS) {
+            r = 198; g = 108; b = 62;
+          } else if (biome === BIOME.CHERRY_GROVE) {
+            r = 232; g = 166; b = 196;
+          } else if (biome === BIOME.SAVANNA) {
+            r = 174; g = 164; b = 82;
+          } else if (biome === BIOME.JUNGLE) {
+            r = 72; g = 178; b = 52;
+          } else if (biome === BIOME.MOUNTAINS && h >= SEA_LEVEL + 26) {
             r = 236; g = 242; b = 250;
-          } else if (biome === BIOME.MOUNTAINS && h >= 50) {
+          } else if (biome === BIOME.MOUNTAINS && h >= SEA_LEVEL + 18) {
             r = 128; g = 132; b = 138;
           } else {
             const bc = BIOME_COLORS[biome] || BIOME_COLORS.plains;

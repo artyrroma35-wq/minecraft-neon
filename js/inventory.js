@@ -58,6 +58,14 @@ export class Inventory {
     return Boolean(chest && chest.id === ITEM.ELYTRA && (chest.durability == null || chest.durability > 1));
   }
 
+  isWearingGoldArmor() {
+    for (const key of Object.keys(this.armor)) {
+      const s = this.armor[key];
+      if (s && getDef(s.id)?.isGoldArmor) return true;
+    }
+    return false;
+  }
+
   damageElytra(amount = 1) {
     const chest = this.armor.chestplate;
     if (!chest || chest.id !== ITEM.ELYTRA || chest.durability == null) return false;

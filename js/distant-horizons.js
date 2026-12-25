@@ -90,8 +90,12 @@ export class DistantHorizons {
       return [bc.water[0] * 0.62, bc.water[1] * 0.74, bc.water[2] * 0.94];
     }
     if (biome === BIOME.DESERT || biome === BIOME.BEACH) return [0.76, 0.70, 0.48];
-    if (biome === BIOME.MOUNTAINS && h >= 58) return [0.90, 0.93, 0.96];
-    if (biome === BIOME.MOUNTAINS && h >= 50) return [0.46, 0.48, 0.50];
+    if (biome === BIOME.BADLANDS) return [0.74, 0.42, 0.24];
+    if (biome === BIOME.CHERRY_GROVE) return [0.88, 0.66, 0.76];
+    if (biome === BIOME.SAVANNA) return [0.68, 0.64, 0.30];
+    if (biome === BIOME.JUNGLE) return [0.28, 0.68, 0.22];
+    if (biome === BIOME.MOUNTAINS && h >= SEA_LEVEL + 26) return [0.90, 0.93, 0.96];
+    if (biome === BIOME.MOUNTAINS && h >= SEA_LEVEL + 18) return [0.46, 0.48, 0.50];
     const bc = BIOME_COLORS[biome] || BIOME_COLORS.plains;
     return [bc.grass[0] * 0.88, bc.grass[1] * 0.90, bc.grass[2] * 0.84];
   }

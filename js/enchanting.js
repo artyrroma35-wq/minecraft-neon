@@ -7,7 +7,7 @@ export const ENCHANTS = {
   fire_aspect: { name: 'Fire Aspect', max: 2, cat: ['sword'] },
   looting: { name: 'Looting', max: 3, cat: ['sword'] },
   efficiency: { name: 'Efficiency', max: 5, cat: ['tool'] },
-  unbreaking: { name: 'Unbreaking', max: 3, cat: ['sword', 'tool', 'bow', 'armor', 'mace', 'shield', 'elytra'] },
+  unbreaking: { name: 'Unbreaking', max: 3, cat: ['sword', 'tool', 'bow', 'armor', 'mace', 'shield', 'elytra', 'trident'] },
   fortune: { name: 'Fortune', max: 3, cat: ['tool'] },
   power: { name: 'Power', max: 5, cat: ['bow'] },
   flame: { name: 'Flame', max: 1, cat: ['bow'] },
@@ -15,6 +15,10 @@ export const ENCHANTS = {
   protection: { name: 'Protection', max: 4, cat: ['armor'] },
   feather_falling: { name: 'Feather Falling', max: 4, cat: ['boots'] },
   thorns: { name: 'Thorns', max: 3, cat: ['armor'] },
+  impaling: { name: 'Impaling', max: 5, cat: ['trident'] },
+  loyalty: { name: 'Loyalty', max: 3, cat: ['trident'] },
+  riptide: { name: 'Riptide', max: 3, cat: ['trident'] },
+  channeling: { name: 'Channeling', max: 1, cat: ['trident'] },
 };
 
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
@@ -25,6 +29,7 @@ export function getEnchantCategory(itemId) {
   if (def.toolType === 'sword') return 'sword';
   if (def.toolType === 'mace') return 'mace';
   if (def.toolType === 'bow') return 'bow';
+  if (def.toolType === 'trident') return 'trident';
   if (def.toolType === 'shield') return 'shield';
   if (def.isElytra) return 'elytra';
   if (def.toolType === 'pickaxe' || def.toolType === 'axe' || def.toolType === 'shovel' || def.toolType === 'hoe') return 'tool';
@@ -102,7 +107,9 @@ function getRepairMaterial(itemId) {
   if (name.startsWith('Stone')) return BLOCK.COBBLESTONE;
   if (name.startsWith('Iron')) return ITEM.IRON_INGOT;
   if (name.startsWith('Diamond')) return ITEM.DIAMOND;
+  if (name.startsWith('Gold')) return ITEM.GOLD_INGOT;
   if (name.startsWith('Netherite')) return ITEM.NETHERITE_INGOT;
+  if (itemId === ITEM.TRIDENT) return ITEM.PRISMARINE_SHARD;
   if (itemId === ITEM.ELYTRA) return ITEM.SHULKER_SHELL;
   if (itemId === ITEM.BOW) return ITEM.STRING;
   if (itemId === ITEM.MACE) return ITEM.IRON_INGOT;
@@ -193,6 +200,8 @@ export const BREW_RECIPES = [
   { ingredient: ITEM.GHAST_TEAR, from: ITEM.AWKWARD_POTION, to: ITEM.POTION_REGEN },
   { ingredient: ITEM.GLOWSTONE_DUST, from: ITEM.AWKWARD_POTION, to: ITEM.POTION_NIGHT_VISION },
   { ingredient: BLOCK.AMETHYST_BLOCK, from: ITEM.AWKWARD_POTION, to: ITEM.POTION_NIGHT_VISION },
+  { ingredient: ITEM.KELP, from: ITEM.AWKWARD_POTION, to: ITEM.POTION_WATER_BREATHING },
+  { ingredient: ITEM.PRISMARINE_CRYSTALS, from: ITEM.AWKWARD_POTION, to: ITEM.POTION_WATER_BREATHING },
 ];
 
 export function tickBrewingStand(stand, dt) {

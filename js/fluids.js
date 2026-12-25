@@ -1,5 +1,5 @@
 import { BLOCK, CHUNK_HEIGHT, DIMENSION } from './constants.js';
-import { isSolid } from './blocks.js';
+import { isSolid, WATERLOGGED_LUT } from './blocks.js';
 
 export const FLUID_MAX_WATER = 7;
 export const FLUID_MAX_LAVA_OVERWORLD = 3;
@@ -8,6 +8,7 @@ export const FLUID_MAX_LAVA_NETHER = 7;
 const HORIZ_DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
 function isReplaceableByFluid(id) {
+  if (WATERLOGGED_LUT[id]) return false;
   return (
     id === BLOCK.AIR ||
     id === BLOCK.TALL_GRASS ||

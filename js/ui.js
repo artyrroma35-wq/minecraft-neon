@@ -19,6 +19,7 @@ import {
   computeSmithingResult,
   evaluateBeaconPyramid,
 } from './endgame.js';
+import { locateFeature } from './living-world.js';
 
 export class UIManager {
   constructor(app) {
@@ -87,6 +88,7 @@ export class UIManager {
       lavaOverlay: document.getElementById('lava-overlay'),
       portalOverlay: document.getElementById('portal-overlay'),
       sleepOverlay: document.getElementById('sleep-overlay'),
+      darknessOverlay: document.getElementById('darkness-overlay'),
       bossBar: document.getElementById('boss-bar'),
       bossBarTitle: document.getElementById('boss-bar-title'),
       bossBarFill: document.getElementById('boss-bar-fill'),
@@ -749,8 +751,26 @@ export class UIManager {
 
     switch (cmd) {
       case 'help':
-        this.addChat('/kit, /bosskit, /redstonekit, /dimension <overworld|nether|end>, /enchant <name> [lvl], /effect <name|clear>, /locate <stronghold|village>, /summon <mob>, /time, /weather, /tp, /give', 'sys');
+        this.addChat('/livingkit, /kit, /bosskit, /redstonekit, /dimension <overworld|nether|end>, /enchant <name> [lvl], /effect <name|clear>, /locate <structure|biome>, /summon <mob>, /time, /weather, /tp, /give', 'sys');
         break;
+      case 'livingkit': {
+        this.app.inventory.armor.helmet = { id: ITEM.GOLD_HELMET, count: 1, durability: 77 };
+        const items = [
+          [ITEM.TRIDENT, 1, 250, { loyalty: 3, impaling: 3, channeling: 1 }],
+          [ITEM.GOLD_INGOT, 16],
+          [ITEM.SNOWBALL, 16],
+          [ITEM.TREASURE_MAP, 1],
+          [ITEM.POTION_WATER_BREATHING, 1],
+          [ITEM.RECOVERY_COMPASS, 1],
+          [ITEM.GLOW_BERRIES, 8],
+          [BLOCK.WOOL_BLUE, 16],
+          [BLOCK.SCULK_SENSOR, 2],
+        ];
+        for (const [id, cnt, dur, ench] of items) this.app.inventory.addItem(id, cnt, dur ?? null, ench ?? null);
+        this.lastHotbarHash = '';
+        this.addChat('Granted v6.0 Living World Kit!', 'sys');
+        break;
+      }
       case 'kit': {
         const items = [
           [ITEM.BOW, 1], [ITEM.ARROW, 32], [ITEM.SHIELD, 1], [ITEM.MACE, 1], [ITEM.DIAMOND_HOE, 1],
@@ -828,12 +848,13 @@ export class UIManager {
       }
       case 'locate': {
         const q = (args[0] || 'stronghold').toLowerCase();
-        if (q === 'stronghold') {
-          const sp = this.app.world.strongholdPos;
-          const dist = Math.round(Math.hypot(sp.x - this.app.player.pos.x, sp.z - this.app.player.pos.z));
-          this.addChat(`Stronghold Portal Room is at (${sp.x}, ${sp.y}, ${sp.z}) — ${dist}m away.`, 'sys');
+        const found = locateFeature(this.app.world, q, this.app.player.pos.x, this.app.player.pos.z);
+        if (found) {
+          const dist = Math.round(Math.hypot(found.x - this.app.player.pos.x, found.z - this.app.player.pos.z));
+          this.app.worldMap.addWaypoint(found.label, found.x, found.z, '#5ef2eb');
+          this.addChat(`${found.label} is at (${found.x}, ${found.y}, ${found.z}) — ${dist}m away. Waypoint pinned!`, 'sys');
         } else {
-          this.addChat('Try: /locate stronghold (or throw an Eye of Ender!)', 'sys');
+          this.addChat(`Could not locate "${q}". Try: stronghold, ancient_city, monument, shipwreck, jungle_temple, bastion, fortress, village, cherry_grove, badlands, jungle, savanna, crimson_forest, warped_forest, soul_sand_valley, basalt_deltas, lush_caves, dripstone_caves.`, 'err');
         }
         break;
       }
@@ -852,8 +873,13 @@ export class UIManager {
           this.addChat('The Wither has been summoned!', 'sys');
           break;
         }
+        if (mobType === 'warden') {
+          this.app.warden.summon(this.app.world, px + 0.5, py, pz + 0.5);
+          this.addChat('A Warden has emerged from the Deep Dark!', 'sys');
+          break;
+        }
         const ok = this.app.mobs.spawnMob(mobType, px + 0.5, mobType === 'ghast' ? py + 8 : py, pz + 0.5);
-        this.addChat(ok ? `Summoned ${mobType}.` : `Unknown mob: ${mobType}. Try: wither, shulker, wither_skeleton, blaze, ghast, piglin, wolf, villager, enderman, slime, fox, iron_golem, pig, creeper.`, ok ? 'sys' : 'err');
+        this.addChat(ok ? `Summoned ${mobType}.` : `Unknown mob: ${mobType}. Try: warden, wither, shulker, wither_skeleton, axolotl, drowned, squid, dolphin, guardian, elder_guardian, piglin_brute, blaze, ghast, piglin, wolf, villager, enderman, slime, fox, iron_golem, pig, creeper.`, ok ? 'sys' : 'err');
         break;
       }
       case 'waypoint': {
@@ -1491,6 +1517,13 @@ export class UIManager {
   renderPaletteModal(filter = '') {
     if (!this.els.paletteList) return;
     const actions = [
+      { label: 'Give v6.0 Living World Kit (Trident + Gold Armor)', run: () => this.handleChatSubmit('/livingkit') },
+      { label: 'Locate Ancient City (Deep Dark)', run: () => this.handleChatSubmit('/locate ancient_city') },
+      { label: 'Locate Ocean Monument', run: () => this.handleChatSubmit('/locate monument') },
+      { label: 'Locate Cherry Grove', run: () => this.handleChatSubmit('/locate cherry_grove') },
+      { label: 'Summon: Warden (Deep Dark Boss)', run: () => this.handleChatSubmit('/summon warden') },
+      { label: 'Summon: Elder Guardian', run: () => this.handleChatSubmit('/summon elder_guardian') },
+      { label: 'Summon: Axolotl', run: () => this.handleChatSubmit('/summon axolotl') },
       { label: 'Give v4.0 Complete Sandbox Kit', run: () => this.handleChatSubmit('/kit') },
       { label: 'Give Dragon Slayer Boss Kit (Enchanted)', run: () => this.handleChatSubmit('/bosskit') },
       { label: 'Give Redstone & Rail Kit', run: () => this.handleChatSubmit('/redstonekit') },
@@ -1843,26 +1876,47 @@ export class UIManager {
         }
       }
     }
+    if (this.els.darknessOverlay) {
+      const hasDark = Boolean(player.effects?.darkness > 0);
+      if (hasDark !== this._prevDarkVis) {
+        this._prevDarkVis = hasDark;
+        this.els.darknessOverlay.classList.toggle('hidden', !hasDark);
+      }
+      if (hasDark) {
+        const pulse = 0.62 + Math.sin(performance.now() * 0.0028) * 0.28;
+        this.els.darknessOverlay.style.opacity = pulse.toFixed(2);
+      }
+    }
     const dOp = player.damageFlash > 0 ? Math.min(0.65, player.damageFlash * 1.5).toFixed(2) : '0';
     if (dOp !== this._prevDmgOp) {
       this._prevDmgOp = dOp;
       this.els.damageFlash.style.opacity = dOp;
     }
 
-    // Boss bar (Wither takes priority over Ender Dragon if both active)
+    // Boss bar (Warden > Wither > Ender Dragon)
+    const wds = this.app.warden?.getState?.();
     const ws = this.app.wither?.getState?.();
     const bs = this.app.boss?.getState?.();
     if (this.els.bossBar) {
-      const showWither = Boolean(ws?.active);
-      const showDragon = !showWither && Boolean(bs?.active);
-      const showBoss = showWither || showDragon;
+      const showWarden = Boolean(wds?.active);
+      const showWither = !showWarden && Boolean(ws?.active);
+      const showDragon = !showWarden && !showWither && Boolean(bs?.active);
+      const showBoss = showWarden || showWither || showDragon;
       if (showBoss !== this._prevBossVis) {
         this._prevBossVis = showBoss;
         this.els.bossBar.classList.toggle('hidden', !showBoss);
       }
       if (showBoss) {
+        this.els.bossBar.classList.toggle('warden-boss', showWarden);
         this.els.bossBar.classList.toggle('wither-boss', showWither);
-        if (showWither) {
+        if (showWarden) {
+          const bHash = `WD|${wds.hp}|${wds.anger}`;
+          if (bHash !== this.lastBossHash) {
+            this.lastBossHash = bHash;
+            this.els.bossBarTitle.textContent = `Warden • ${wds.hp}/${wds.maxHp} HP • Anger ${wds.anger}`;
+            this.els.bossBarFill.style.width = `${Math.max(0, Math.round((wds.hp / wds.maxHp) * 100))}%`;
+          }
+        } else if (showWither) {
           const bHash = `W|${ws.hp}|${ws.phase}|${ws.charging}`;
           if (bHash !== this.lastBossHash) {
             this.lastBossHash = bHash;
@@ -2058,10 +2112,12 @@ export class UIManager {
     const card = degC < 22.5 || degC >= 337.5 ? 'N' : degC < 67.5 ? 'NW' : degC < 112.5 ? 'W' : degC < 157.5 ? 'SW' : degC < 202.5 ? 'S' : degC < 247.5 ? 'SE' : degC < 292.5 ? 'E' : 'NE';
     const nearWp = this.app.worldMap.getNearestWaypoint(player.pos.x, player.pos.z);
     const wpTxt = nearWp ? ` • ${nearWp.name} ${Math.round(nearWp.dist)}m` : '';
-    const cHash = `${card}|${wpTxt}`;
+    const pxI = Math.floor(player.pos.x);
+    const pzI = Math.floor(player.pos.z);
+    const cHash = `${card}|${pxI},${pzI}|${wpTxt}`;
     if (this.els.compassBar && cHash !== this.lastCompassHash) {
       this.lastCompassHash = cHash;
-      this.els.compassBar.textContent = `${card} • ${Math.floor(player.pos.x)}, ${Math.floor(player.pos.z)}${wpTxt}`;
+      this.els.compassBar.textContent = `${card} • ${pxI}, ${pzI}${wpTxt}`;
     }
 
     // WAILA targeted block / mob pill
@@ -2100,12 +2156,12 @@ export class UIManager {
         const calls = this.app._lastSceneCalls ?? this.app.renderer?.info?.render?.calls ?? 0;
         const tris = this.app._lastSceneTris ?? this.app.renderer?.info?.render?.triangles ?? 0;
         this.els.debugOverlay.innerHTML = [
-          `Minecraft Neon v5.0 • ${fps} FPS • Dim: ${world.dimension} (${this.app.worldMeta.worldType})`,
+          `Minecraft Neon v6.0 • ${fps} FPS • Dim: ${world.dimension} (${this.app.worldMeta.worldType})`,
           `Calls: ${calls} | Tris: ${tris} | Workers: ${this.app._meshWorkers?.length || 0}`,
           `XYZ: ${player.pos.x.toFixed(1)} / ${player.pos.y.toFixed(1)} / ${player.pos.z.toFixed(1)}`,
           `Chunk: ${Math.floor(bx / 16)}, ${Math.floor(bz / 16)} (${((bx % 16) + 16) % 16}, ${by}, ${((bz % 16) + 16) % 16})`,
           `Facing: ${facing} (yaw ${deg.toFixed(0)}° pitch ${(player.pitch * 180 / Math.PI).toFixed(0)}°)`,
-          `Biome: ${BIOME_LABELS[biome] || biome} | Acoustic: ${this.app.sound.currentZone}`,
+          `Biome: ${BIOME_LABELS[biome] || biome}${by < 44 && world.dimension === 'overworld' ? ` (Cave: ${world.noise.getCaveBiome?.(bx, bz) || 'std'})` : ''} | Acoustic: ${this.app.sound.currentZone}`,
           `Light: sky ${lt.sky} / blk ${lt.block} | RGB: ${rgb[0]},${rgb[1]},${rgb[2]}`,
           `Chunks: ${world.chunks.size} | Mobs: ${this.app.mobs.mobs.length} | Drops: ${this.app.drops.drops.length}`,
           `Mode: ${player.mode}${player.flying ? ' (flying)' : ''} | Time: ${Math.round(sky.dayTime)} | Seed: ${this.app.worldMeta.seed}`,

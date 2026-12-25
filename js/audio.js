@@ -420,6 +420,32 @@ export class SoundEngine {
     this._noise(160, 0.6, 0.6, 0.18);
   }
 
+  playSculkShriek() {
+    this._tone('sawtooth', 780, 190, 0.85, 0.22);
+    this._tone('sine', 1120, 260, 0.72, 0.14);
+    this._noise(1400, 1.5, 0.55, 0.12);
+  }
+
+  playWardenHeartbeat() {
+    this._tone('sine', 64, 38, 0.14, 0.22);
+    setTimeout(() => this._tone('sine', 54, 32, 0.16, 0.18), 160);
+  }
+
+  playSonicBoom() {
+    this._tone('sawtooth', 520, 52, 0.55, 0.26);
+    this._noise(420, 1.0, 0.45, 0.20);
+  }
+
+  playTridentThrow() {
+    this._tone('triangle', 680, 220, 0.16, 0.16);
+    this._noise(2600, 2.2, 0.14, 0.10);
+  }
+
+  playBarter() {
+    this._tone('sine', 420, 620, 0.10, 0.14);
+    setTimeout(() => this._tone('sine', 680, 880, 0.12, 0.14), 100);
+  }
+
   _setLoop(name, wantOn, targetGain = 0.25) {
     if (!this._ready()) return;
     const active = this.activeLoops.get(name);
@@ -459,7 +485,7 @@ export class SoundEngine {
           );
           if (isSolid(b)) {
             hits++;
-            if (b === BLOCK.STONE || b === BLOCK.COBBLESTONE || b === BLOCK.OBSIDIAN || b === BLOCK.AMETHYST_BLOCK) stoneHits++;
+            if (b === BLOCK.STONE || b === BLOCK.COBBLESTONE || b === BLOCK.OBSIDIAN || b === BLOCK.AMETHYST_BLOCK || b === BLOCK.DEEPSLATE || b === BLOCK.SCULK || b === BLOCK.PRISMARINE || b === BLOCK.BLACKSTONE) stoneHits++;
             if (b === BLOCK.OAK_PLANKS || b === BLOCK.OAK_LOG || b === BLOCK.BIRCH_PLANKS || b === BLOCK.SPRUCE_PLANKS) woodHits++;
             break;
           }
@@ -470,7 +496,7 @@ export class SoundEngine {
         this.currentZone = 'underwater';
         this.targetCutoff = 480;
         this.targetReverb = 0.30;
-      } else if (enclosure > 0.72 && pos.y < 28 && stoneHits > hits * 0.45) {
+      } else if (enclosure > 0.72 && pos.y < 42 && stoneHits > hits * 0.45) {
         this.currentZone = 'deep_cavern';
         this.targetCutoff = 11000;
         this.targetReverb = 0.54;
@@ -482,7 +508,7 @@ export class SoundEngine {
         this.currentZone = 'wood_room';
         this.targetCutoff = weather === 'rain' ? 4200 : 16500;
         this.targetReverb = 0.22;
-      } else if (biome === BIOME.FOREST || biome === BIOME.BIRCH_FOREST || biome === BIOME.TAIGA || biome === BIOME.PALE_GARDEN) {
+      } else if (biome === BIOME.FOREST || biome === BIOME.BIRCH_FOREST || biome === BIOME.TAIGA || biome === BIOME.PALE_GARDEN || biome === BIOME.JUNGLE || biome === BIOME.CHERRY_GROVE) {
         this.currentZone = 'forest';
         this.targetCutoff = 20000;
         this.targetReverb = 0.08;

@@ -45,4 +45,8 @@ export const EFFECT_LABELS = {
   haste: { label: 'Haste', color: '#ffd84a' },
   resistance: { label: 'Resist', color: '#9ea8bd' },
   jump_boost: { label: 'Jump+', color: '#58f288' },
+  darkness: { label: 'Darkness', color: '#246670' },
+  mining_fatigue: { label: 'Fatigue', color: '#8c9482' },
+  dolphins_grace: { label: 'Dolphin', color: '#5ae0ff' },
+  water_breathing: { label: 'Water Br', color: '#3898ff' },
 };

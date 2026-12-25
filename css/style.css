@@ -1325,6 +1325,27 @@ html, body {
 #boss-bar.wither-boss #boss-bar-fill {
   background: linear-gradient(90deg, #3264a8, #5ee8ff);
 }
+#darkness-overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 21;
+  background: radial-gradient(circle, rgba(2, 10, 14, 0.25) 18%, rgba(1, 5, 8, 0.94) 82%);
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+#boss-bar.warden-boss #boss-bar-title {
+  color: #4ef6f0;
+  text-shadow: 1px 1px 0 #04161a;
+}
+#boss-bar.warden-boss #boss-bar-track {
+  background: rgba(6, 22, 26, 0.92);
+  border-color: #164c54;
+  box-shadow: 0 0 14px rgba(46, 240, 232, 0.42);
+}
+#boss-bar.warden-boss #boss-bar-fill {
+  background: linear-gradient(90deg, #106c74, #46fff8);
+}
 .smithing-layout {
   display: flex;
   align-items: center;

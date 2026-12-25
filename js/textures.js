@@ -1855,6 +1855,261 @@ function drawTile(s, ox, oy, name) {
       }
       break;
     }
+    // v6.0 Living World 1.18-1.21 Procedural Tiles
+    case 'deepslate_top': {
+      drawStoneBase(s, 610, [[66, 68, 76], [76, 78, 88], [86, 88, 98], [98, 100, 110], [54, 56, 64]], 228);
+      break;
+    }
+    case 'deepslate_side': {
+      drawStoneBase(s, 611, [[62, 64, 72], [74, 76, 84], [84, 86, 96], [96, 98, 108], [52, 54, 62]], 228);
+      for (let y = 0; y < 16; y += 4) for (let x = 0; x < 16; x++) s.blend(x, y, 42, 44, 50, 0.35, 0.34, 212);
+      break;
+    }
+    case 'deepslate_bricks': {
+      drawStoneBase(s, 612, [[64, 66, 74], [76, 78, 86], [88, 90, 98], [96, 98, 108], [56, 58, 66]], 224);
+      for (let y = 0; y < 16; y++) {
+        for (let x = 0; x < 16; x++) {
+          const mortar = (y % 8 === 0) || ((y < 8 ? x : x + 4) % 8 === 0);
+          if (mortar) s.px(x, y, 40, 42, 48, 255, 0.25, 240, 0, 0, 180);
+        }
+      }
+      break;
+    }
+    case 'reinforced_deepslate_top': {
+      drawStoneBase(s, 613, [[58, 66, 70], [68, 76, 80], [82, 92, 96], [96, 106, 108], [48, 56, 58]], 210);
+      for (let i = 0; i < 16; i++) {
+        s.px(i, 0, 134, 146, 128, 255, 0.72, 190);
+        s.px(i, 15, 134, 146, 128, 255, 0.72, 190);
+        s.px(0, i, 134, 146, 128, 255, 0.72, 190);
+        s.px(15, i, 134, 146, 128, 255, 0.72, 190);
+      }
+      break;
+    }
+    case 'reinforced_deepslate_side': {
+      drawStoneBase(s, 614, [[50, 56, 60], [62, 68, 72], [74, 82, 84], [86, 94, 96], [42, 46, 50]], 205);
+      for (let x = 0; x < 16; x++) { s.px(x, 0, 138, 148, 126, 255, 0.76, 188); s.px(x, 1, 108, 120, 104, 255, 0.65, 198); }
+      for (const bx of [2, 13]) for (let y = 3; y < 14; y++) s.px(bx, y, 128, 140, 124, 255, 0.7, 192);
+      break;
+    }
+    case 'deepslate_coal_ore':
+    case 'deepslate_iron_ore':
+    case 'deepslate_gold_ore':
+    case 'deepslate_diamond_ore':
+    case 'deepslate_redstone_ore':
+    case 'deepslate_lapis_ore': {
+      drawStoneBase(s, 615 + name.length, [[62, 64, 72], [74, 76, 84], [84, 86, 96], [94, 96, 106], [52, 54, 62]], 228);
+      const oreCols = {
+        deepslate_coal_ore: [28, 28, 34, 0],
+        deepslate_iron_ore: [204, 168, 144, 0],
+        deepslate_gold_ore: [248, 206, 62, 24],
+        deepslate_diamond_ore: [84, 238, 234, 48],
+        deepslate_redstone_ore: [228, 42, 34, 96],
+        deepslate_lapis_ore: [44, 88, 212, 16],
+      }[name];
+      const rngO = seededRand(640 + name.charCodeAt(10) * 13);
+      for (let i = 0; i < 6; i++) {
+        const ox = 1 + Math.floor(rngO() * 12);
+        const oy = 1 + Math.floor(rngO() * 12);
+        s.px(ox, oy, oreCols[0], oreCols[1], oreCols[2], 255, 0.82, 140, oreCols[3], 120, 255);
+        s.px(ox + 1, oy, oreCols[0] * 0.82, oreCols[1] * 0.82, oreCols[2] * 0.82, 255, 0.72, 155, oreCols[3] * 0.7, 100, 245);
+        s.px(ox, oy + 1, Math.min(255, oreCols[0] + 28), Math.min(255, oreCols[1] + 28), Math.min(255, oreCols[2] + 28), 255, 0.88, 128, oreCols[3], 130, 255);
+      }
+      break;
+    }
+    case 'moss_block': {
+      drawStoneBase(s, 622, [[76, 118, 44], [88, 132, 52], [98, 146, 58], [112, 158, 66], [64, 100, 36]], 242);
+      break;
+    }
+    case 'glow_berries_vine': {
+      for (let y = 0; y < 16; y++) {
+        const sway = Math.round(Math.sin(y * 0.55));
+        s.px(7 + sway, y, 64, 124, 42, 255, 0.55, 224, 0, 195);
+        s.px(8 + sway, y, 78, 144, 52, 255, 0.6, 224, 0, 195);
+      }
+      for (const [bx, by] of [[5, 4], [10, 8], [6, 12], [9, 14]]) {
+        s.rect(bx, by, 2, 2, 252, 188, 54, 255, 0.78, 110, 255, 0, 255);
+      }
+      break;
+    }
+    case 'dripstone_block': {
+      drawStoneBase(s, 624, [[118, 94, 78], [134, 108, 90], [148, 120, 102], [160, 132, 112], [104, 82, 68]], 230);
+      break;
+    }
+    case 'pointed_dripstone': {
+      drawStoneBase(s, 625, [[122, 98, 82], [138, 112, 94], [152, 124, 104], [166, 138, 118], [108, 86, 72]], 228);
+      break;
+    }
+    case 'sculk': {
+      drawStoneBase(s, 626, [[8, 22, 28], [12, 32, 40], [16, 42, 50], [22, 56, 66], [6, 16, 22]], 210);
+      const rngS = seededRand(627);
+      for (let i = 0; i < 18; i++) {
+        s.px(Math.floor(rngS() * 16), Math.floor(rngS() * 16), 34, 214, 222, 255, 0.65, 130, 180, 0, 255);
+      }
+      break;
+    }
+    case 'sculk_vein': {
+      const rngS = seededRand(628);
+      for (let i = 0; i < 42; i++) {
+        const x = Math.floor(rngS() * 16), y = Math.floor(rngS() * 16);
+        s.px(x, y, rngS() < 0.45 ? 42 : 16, rngS() < 0.45 ? 218 : 68, rngS() < 0.45 ? 228 : 82, 255, 0.55, 150, 140);
+      }
+      break;
+    }
+    case 'sculk_sensor': {
+      drawStoneBase(s, 629, [[10, 28, 34], [14, 42, 50], [20, 58, 68], [26, 72, 82], [8, 20, 26]], 190);
+      for (let x = 2; x < 14; x++) { s.px(x, 2, 48, 226, 232, 255, 0.72, 120, 220); s.px(x, 13, 48, 226, 232, 255, 0.72, 120, 220); }
+      s.rect(6, 6, 4, 4, 62, 246, 250, 255, 0.85, 100, 255);
+      break;
+    }
+    case 'sculk_shrieker': {
+      drawStoneBase(s, 630, [[8, 22, 28], [16, 40, 48], [28, 64, 72], [208, 212, 198], [10, 26, 32]], 196);
+      s.rect(4, 4, 8, 8, 24, 158, 172, 255, 0.55, 120, 195);
+      s.rect(6, 6, 4, 4, 12, 34, 44, 255, 0.35, 160, 80);
+      break;
+    }
+    case 'soul_lantern': {
+      s.rect(4, 3, 8, 10, 52, 56, 66, 255, 0.7, 130, 0, 140);
+      s.rect(5, 4, 6, 8, 72, 232, 246, 255, 0.82, 80, 255, 0);
+      s.rect(6, 6, 4, 4, 178, 255, 255, 255, 0.9, 60, 255, 0);
+      s.rect(6, 1, 4, 2, 72, 76, 88, 255, 0.75, 130, 0, 140);
+      break;
+    }
+    case 'kelp': {
+      for (let y = 0; y < 16; y++) {
+        const sx = Math.round(Math.sin(y * 0.65) * 1.4);
+        s.rect(6 + sx, y, 4, 1, y % 3 === 0 ? 52 : 68, y % 3 === 0 ? 114 : 138, 38, 255, 0.55, 210, 0, 195);
+      }
+      break;
+    }
+    case 'seagrass': {
+      for (const bx of [3, 6, 10, 12]) {
+        const h = 7 + (bx % 5);
+        for (let y = 15; y >= 15 - h; y--) {
+          s.px(bx + ((y >> 2) & 1), y, 48, 144, 64, 255, 0.55, 215, 0, 195);
+        }
+      }
+      break;
+    }
+    case 'coral_pink': drawStoneBase(s, 635, [[204, 86, 144], [224, 106, 166], [238, 128, 184], [182, 68, 126], [244, 154, 198]], 218); break;
+    case 'coral_blue': drawStoneBase(s, 636, [[42, 86, 204], [58, 106, 224], [74, 128, 238], [32, 68, 178], [98, 152, 246]], 218); break;
+    case 'coral_yellow': drawStoneBase(s, 637, [[218, 184, 42], [234, 202, 58], [246, 218, 78], [192, 156, 28], [252, 232, 108]], 218); break;
+    case 'coral_red': drawStoneBase(s, 638, [[192, 48, 52], [216, 62, 66], [234, 78, 82], [164, 34, 38], [246, 106, 102]], 218); break;
+    case 'coral_fan': {
+      for (const [x, y, h] of [[3, 15, 8], [6, 15, 11], [9, 15, 11], [12, 15, 8]]) {
+        for (let k = 0; k < h; k++) s.px(x, y - k, 242, 118, 178, 255, 0.65, 205, 0, 180);
+      }
+      s.rect(3, 12, 10, 3, 228, 92, 158, 255, 0.6, 210);
+      break;
+    }
+    case 'prismarine': {
+      drawStoneBase(s, 640, [[82, 148, 138], [96, 168, 156], [114, 184, 172], [68, 128, 122], [130, 198, 184]], 205);
+      for (let i = 0; i < 16; i += 4) for (let x = 0; x < 16; x += 5) s.blend(x, i, 56, 112, 106, 0.35, 0.35);
+      break;
+    }
+    case 'dark_prismarine': {
+      drawStoneBase(s, 641, [[38, 68, 66], [48, 82, 78], [58, 96, 92], [32, 56, 54], [70, 112, 108]], 200);
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) if ((x % 4 === 0) || (y % 4 === 0)) s.blend(x, y, 22, 42, 40, 0.4, 0.32, 190);
+      break;
+    }
+    case 'sponge': {
+      drawStoneBase(s, 642, [[196, 190, 68], [212, 204, 78], [224, 216, 92], [166, 156, 48], [234, 226, 110]], 240);
+      for (const [px, py] of [[3, 3], [11, 2], [7, 8], [2, 12], [12, 11], [9, 5]]) s.rect(px, py, 2, 2, 136, 124, 34, 255, 0.25, 248, 0, 0, 170);
+      break;
+    }
+    case 'crimson_nylium_top': drawStoneBase(s, 645, [[122, 26, 28], [148, 34, 36], [168, 42, 46], [102, 20, 22], [186, 56, 54]], 222); break;
+    case 'crimson_nylium_side': {
+      drawStoneBase(s, 646, [[92, 34, 32], [104, 38, 36], [116, 44, 42], [78, 28, 26], [128, 48, 46]], 228);
+      for (let x = 0; x < 16; x++) {
+        const d = 3 + (x * 7 % 4);
+        for (let y = 0; y < d; y++) s.px(x, y, 158, 36, 38, 255, 0.65, 218);
+      }
+      break;
+    }
+    case 'warped_nylium_top': drawStoneBase(s, 647, [[26, 112, 108], [34, 136, 130], [44, 158, 150], [22, 92, 88], [58, 178, 166]], 222); break;
+    case 'warped_nylium_side': {
+      drawStoneBase(s, 648, [[92, 34, 32], [104, 38, 36], [116, 44, 42], [78, 28, 26], [128, 48, 46]], 228);
+      for (let x = 0; x < 16; x++) {
+        const d = 3 + (x * 5 % 4);
+        for (let y = 0; y < d; y++) s.px(x, y, 36, 150, 142, 255, 0.65, 218);
+      }
+      break;
+    }
+    case 'crimson_stem_top': drawStoneBase(s, 649, [[104, 46, 62], [124, 56, 74], [84, 34, 48], [142, 66, 86], [70, 26, 38]], 224); break;
+    case 'crimson_stem_side': {
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        const band = ((x + Math.floor(y / 3)) % 4 === 0);
+        s.px(x, y, band ? 152 : 96, band ? 54 : 36, band ? 76 : 52, 255, band ? 0.62 : 0.42, 224);
+      }
+      break;
+    }
+    case 'warped_stem_top': drawStoneBase(s, 650, [[34, 108, 104], [46, 130, 124], [24, 82, 80], [58, 148, 140], [20, 68, 66]], 224); break;
+    case 'warped_stem_side': {
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        const band = ((x + Math.floor(y / 3)) % 4 === 0);
+        s.px(x, y, band ? 48 : 30, band ? 158 : 94, band ? 148 : 92, 255, band ? 0.62 : 0.42, 224);
+      }
+      break;
+    }
+    case 'warped_wart_block': drawStoneBase(s, 651, [[16, 118, 118], [22, 140, 136], [28, 158, 152], [14, 96, 98], [40, 174, 166]], 230); break;
+    case 'shroomlight': {
+      drawStoneBase(s, 652, [[242, 148, 54], [252, 178, 72], [255, 208, 104], [220, 122, 40], [255, 232, 148]], 140);
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) s.emissive[(s.oy + y) * ATLAS_PX + (s.ox + x)] = 255;
+      break;
+    }
+    case 'soul_soil': drawStoneBase(s, 653, [[62, 48, 40], [74, 58, 48], [86, 66, 56], [52, 40, 34], [96, 76, 64]], 240); break;
+    case 'blackstone': drawStoneBase(s, 654, [[36, 32, 38], [46, 42, 48], [56, 52, 60], [66, 60, 68], [28, 24, 30]], 228); break;
+    case 'gilded_blackstone': {
+      drawStoneBase(s, 655, [[38, 34, 40], [48, 44, 50], [58, 54, 62], [30, 26, 32], [68, 62, 70]], 220);
+      for (const [gx, gy] of [[2, 3], [8, 2], [5, 9], [12, 7], [3, 13], [11, 12]]) {
+        s.rect(gx, gy, 2, 2, 244, 198, 52, 255, 0.85, 110, 48, 180);
+      }
+      break;
+    }
+    case 'bone_block_top': drawStoneBase(s, 656, [[218, 212, 192], [230, 224, 206], [198, 192, 174], [240, 234, 218], [184, 178, 160]], 220); break;
+    case 'bone_block_side': {
+      drawStoneBase(s, 657, [[218, 212, 192], [230, 224, 206], [202, 196, 178], [238, 232, 216], [192, 186, 168]], 220);
+      for (let y = 0; y < 16; y++) { s.blend(4, y, 176, 168, 148, 0.45, 0.36); s.blend(11, y, 176, 168, 148, 0.45, 0.36); }
+      break;
+    }
+    case 'jungle_log_top': drawStoneBase(s, 658, [[142, 108, 68], [162, 126, 82], [118, 86, 52], [86, 66, 36], [174, 138, 92]], 228); break;
+    case 'jungle_log_side': drawStoneBase(s, 659, [[76, 60, 32], [88, 70, 38], [64, 52, 28], [102, 82, 46], [56, 46, 24]], 234); break;
+    case 'jungle_leaves': drawStoneBase(s, 660, [[118, 164, 84], [136, 184, 96], [154, 202, 112], [96, 138, 68], [172, 218, 128]], 215); break;
+    case 'bamboo': {
+      drawStoneBase(s, 661, [[92, 142, 44], [108, 164, 52], [124, 182, 62], [78, 122, 36], [142, 198, 76]], 208);
+      for (const y of [4, 10, 15]) for (let x = 0; x < 16; x++) s.blend(x, y, 64, 96, 26, 0.5, 0.35);
+      break;
+    }
+    case 'acacia_log_top': drawStoneBase(s, 662, [[168, 98, 56], [186, 112, 68], [138, 78, 44], [106, 100, 92], [198, 122, 78]], 228); break;
+    case 'acacia_log_side': drawStoneBase(s, 663, [[96, 92, 84], [112, 106, 96], [82, 78, 72], [124, 118, 108], [68, 64, 58]], 232); break;
+    case 'acacia_leaves': drawStoneBase(s, 664, [[132, 168, 98], [148, 184, 112], [164, 198, 124], [114, 146, 82], [180, 212, 140]], 218); break;
+    case 'red_sand': drawStoneBase(s, 665, [[184, 102, 48], [198, 112, 54], [212, 126, 62], [170, 92, 42], [224, 138, 72]], 236); break;
+    case 'terracotta': drawStoneBase(s, 666, [[146, 88, 64], [156, 94, 68], [164, 102, 74], [134, 80, 58], [172, 110, 80]], 228); break;
+    case 'orange_terracotta': drawStoneBase(s, 667, [[156, 80, 36], [168, 88, 40], [180, 98, 46], [142, 72, 30], [190, 106, 52]], 228); break;
+    case 'yellow_terracotta': drawStoneBase(s, 668, [[180, 130, 36], [192, 140, 42], [204, 152, 50], [164, 116, 30], [214, 162, 58]], 228); break;
+    case 'red_terracotta': drawStoneBase(s, 669, [[136, 58, 46], [148, 64, 52], [160, 72, 58], [122, 50, 40], [170, 80, 64]], 228); break;
+    case 'cherry_log_top': drawStoneBase(s, 670, [[216, 158, 148], [228, 174, 164], [182, 122, 118], [76, 48, 56], [238, 188, 178]], 226); break;
+    case 'cherry_log_side': {
+      drawStoneBase(s, 671, [[56, 36, 44], [68, 44, 54], [80, 52, 62], [46, 28, 36], [92, 60, 72]], 230);
+      for (const [hx, hy] of [[3, 2], [9, 6], [2, 10], [11, 13]]) s.rect(hx, hy, 4, 1, 126, 86, 98, 255, 0.65, 224);
+      break;
+    }
+    case 'cherry_leaves': {
+      drawStoneBase(s, 672, [[242, 164, 198], [248, 184, 212], [252, 206, 226], [224, 134, 176], [255, 224, 238]], 218);
+      for (let i = 0; i < 6; i++) s.px((i * 5 + 2) % 16, (i * 7 + 1) % 16, 255, 232, 244, 255, 0.85, 190, 0, 195);
+      break;
+    }
+    case 'cherry_planks': {
+      drawStoneBase(s, 673, [[222, 162, 158], [232, 176, 172], [210, 148, 144], [240, 188, 184], [198, 136, 134]], 218);
+      for (let y = 0; y < 16; y += 4) for (let x = 0; x < 16; x++) s.blend(x, y, 162, 102, 102, 0.42, 0.34, 202);
+      break;
+    }
+    case 'pink_petals': {
+      for (const [px, py] of [[2, 12], [5, 10], [8, 13], [11, 11], [13, 14], [4, 14], [9, 11]]) {
+        s.rect(px, py, 2, 2, 248, 176, 208, 255, 0.62, 200, 0, 185);
+        s.px(px, py, 255, 218, 236, 255, 0.72, 190, 0, 185);
+      }
+      break;
+    }
     default:
       for (let y = 0; y < 16; y++) {
         for (let x = 0; x < 16; x++) {
@@ -1950,6 +2205,7 @@ function renderItemPixels16(id) {
     iron: { hi: '#f6f8fb', mid: '#d0d6dc', lo: '#929aa4', out: '#40464e' },
     diamond: { hi: '#c8ffff', mid: '#52e8e2', lo: '#24aba8', out: '#15595e' },
     netherite: { hi: '#827886', mid: '#574e59', lo: '#3b353c', out: '#221d24' },
+    gold: { hi: '#fff288', mid: '#f2c230', lo: '#b88418', out: '#5a3a08' },
   };
 
   const addOutline = (color) => {
@@ -2387,6 +2643,81 @@ function renderItemPixels16(id) {
       rect(2, 7, 2, 2, '#f4ca4c'); rect(12, 7, 2, 2, '#f4ca4c');
       set(6, 5, '#28c852'); set(9, 5, '#28c852'); set(7, 8, '#ffe678'); set(8, 8, '#ffe678');
       addOutline('#6c4608');
+      break;
+    // v6.0 Living World Item Sprites
+    case ITEM.GLOW_BERRIES:
+      set(8, 2, '#5a9436'); set(8, 3, '#5a9436'); set(7, 4, '#4c802e'); set(9, 4, '#4c802e');
+      rect(5, 5, 4, 4, '#f6a828'); rect(6, 6, 2, 2, '#ffe878');
+      rect(8, 8, 4, 4, '#f6a828'); rect(9, 9, 2, 2, '#ffe878');
+      addOutline('#7c4608');
+      break;
+    case ITEM.TRIDENT:
+      for (let i = 2; i <= 11; i++) set(i, 15 - i, '#4ea8a6');
+      set(11, 3, '#6cf2ec'); set(12, 2, '#aafffa');
+      set(9, 3, '#6cf2ec'); set(9, 2, '#aafffa');
+      set(12, 6, '#6cf2ec'); set(13, 6, '#aafffa');
+      rect(10, 4, 2, 2, '#348888');
+      addOutline('#133a3c');
+      break;
+    case ITEM.PRISMARINE_SHARD:
+      rect(5, 4, 6, 8, '#5eb4a8'); rect(6, 3, 4, 10, '#88d6ca'); set(7, 4, '#c4fff6');
+      addOutline('#244e4a');
+      break;
+    case ITEM.PRISMARINE_CRYSTALS:
+      rect(5, 4, 6, 8, '#a6ece4'); rect(4, 6, 8, 4, '#c8fff8'); rect(6, 6, 4, 4, '#ffffff');
+      addOutline('#467c76');
+      break;
+    case ITEM.HEART_OF_THE_SEA:
+      rect(4, 4, 8, 8, '#1e84d8'); rect(5, 3, 6, 10, '#2ca8f6'); rect(5, 5, 4, 4, '#8ee8ff'); set(6, 5, '#ffffff');
+      addOutline('#0e325c');
+      break;
+    case ITEM.TREASURE_MAP:
+      rect(2, 2, 12, 12, '#e8d8b0'); rect(3, 3, 10, 10, '#d8c494');
+      rect(4, 5, 8, 5, '#6cb0d8'); rect(6, 6, 3, 3, '#e2c874');
+      set(9, 5, '#d82828'); set(11, 7, '#d82828'); set(10, 6, '#d82828'); set(9, 7, '#d82828'); set(11, 5, '#d82828');
+      addOutline('#584828');
+      break;
+    case ITEM.KELP:
+      rect(7, 2, 2, 12, '#4a8a34'); rect(5, 5, 2, 3, '#62a846'); rect(9, 8, 2, 3, '#62a846');
+      addOutline('#1e3a14');
+      break;
+    case ITEM.DRIED_KELP:
+      rect(3, 4, 10, 8, '#384828'); rect(4, 5, 8, 6, '#4a5c34'); rect(5, 6, 6, 2, '#627848');
+      addOutline('#1c2414');
+      break;
+    case ITEM.INK_SAC:
+      rect(5, 3, 6, 10, '#262432'); rect(6, 4, 3, 5, '#3e3a4c'); set(6, 5, '#5a566c');
+      addOutline('#100e18');
+      break;
+    case ITEM.ECHO_SHARD:
+      rect(5, 3, 6, 10, '#143844'); rect(6, 4, 4, 8, '#28b8c8'); set(7, 5, '#82ffff');
+      addOutline('#081a22');
+      break;
+    case ITEM.RECOVERY_COMPASS:
+      rect(4, 4, 8, 8, '#46525c'); rect(5, 3, 6, 10, '#5a6874'); rect(5, 5, 6, 6, '#122228');
+      rect(7, 6, 2, 4, '#42f6ff'); set(8, 5, '#b8ffff');
+      addOutline('#1e242a');
+      break;
+    case ITEM.GOLD_HELMET:
+      rect(4, 4, 8, 7, '#e2b224'); rect(5, 5, 6, 3, '#ffe868'); rect(5, 8, 6, 3, null); set(5, 8, '#b88212'); set(10, 8, '#b88212');
+      addOutline('#5c3e08');
+      break;
+    case ITEM.GOLD_CHESTPLATE:
+      rect(3, 3, 10, 10, '#e2b224'); rect(5, 3, 6, 2, null); rect(5, 5, 6, 5, '#ffe868'); rect(3, 10, 10, 3, '#b88212');
+      addOutline('#5c3e08');
+      break;
+    case ITEM.GOLD_LEGGINGS:
+      rect(4, 3, 8, 4, '#e2b224'); rect(4, 7, 3, 6, '#b88212'); rect(9, 7, 3, 6, '#b88212'); rect(5, 4, 6, 2, '#ffe868');
+      addOutline('#5c3e08');
+      break;
+    case ITEM.GOLD_BOOTS:
+      rect(3, 8, 4, 5, '#e2b224'); rect(9, 8, 4, 5, '#e2b224'); rect(4, 9, 2, 2, '#ffe868'); rect(10, 9, 2, 2, '#ffe868');
+      addOutline('#5c3e08');
+      break;
+    case ITEM.POTION_WATER_BREATHING:
+      rect(6, 2, 4, 2, '#a88652'); rect(5, 4, 6, 2, '#dce8f4');
+      rect(4, 6, 8, 7, '#2c78e8'); rect(5, 7, 6, 5, '#46a8ff'); set(6, 8, '#b8f0ff');
+      addOutline('#14284c');
       break;
     default:
       rect(4, 4, 8, 8, '#ff00ff');

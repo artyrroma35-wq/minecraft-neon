@@ -29,9 +29,18 @@ import {
 import { scheduleRedstoneTimer, updateRedstoneNetwork } from './redstone.js';
 import { tickBrewingStand } from './enchanting.js';
 import { detectWitherSummonPattern } from './endgame.js';
+import {
+  detectSculkTrigger,
+  ensureBuriedTreasureChest,
+  getBuriedTreasureCoords,
+  getTridentDamage,
+  AQUATIC_MOBS,
+  isVibrationSilent,
+  locateFeature,
+} from './living-world.js';
 import { ProjectileManager } from './projectiles.js';
 import { VehicleManager } from './vehicles.js';
-import { BeaconBeamManager, EndBossManager, WitherBossManager } from './boss.js';
+import { BeaconBeamManager, EndBossManager, WardenBossManager, WitherBossManager } from './boss.js';
 import { createTextureAtlas } from './textures.js';
 import { buildChunkMeshes, buffersToMeshes, createChunkMaterials, packChunkVolume } from './mesher.js';
 import { aabbIntersectsBlock, raycastVoxel, stepPlayerPhysics } from './physics.js';
@@ -193,6 +202,14 @@ class MinecraftNeonApp {
       },
       onHitBoss: (pos, dmg) => this.boss.checkProjectileHit(pos, dmg),
       onHitWither: (pos, dmg) => this.wither.checkProjectileHit(pos, dmg),
+      onHitWarden: (pos, dmg) => this.warden.checkProjectileHit(pos, dmg),
+      onVibration: (x, y, z, strength, fromPlayer) => this.emitVibration(x, y, z, strength, fromPlayer),
+      isRaining: () => this.sky.weather === 'rain',
+      onReturnTrident: (stack) => {
+        const rem = this.inventory.addItem(stack.id, 1, stack.durability ?? 250, stack.enchants || null, stack.customName || null);
+        if (rem > 0) this.drops.spawn(stack.id, 1, this.player.pos.x, this.player.pos.y + 0.5, this.player.pos.z, null, true, stack);
+        else this.sound.playPickup();
+      },
       onExplode: (x, y, z, r) => this.triggerExplosion(x, y, z, r),
       onTeleport: (x, y, z) => {
         this.particles.emit('portal', this.player.pos.x, this.player.pos.y + 1, this.player.pos.z, 12);
@@ -212,6 +229,7 @@ class MinecraftNeonApp {
       onSound: (s) => {
         if (s === 'ignite') this.sound.playIgnite();
         else if (s === 'shield') this.sound.playShieldBlock();
+        else if (s === 'thunder') this.sound.playThunder();
       },
       getBlockMaterials: (bid) => this.atlas.getBlockCubeMaterials(bid),
     });
@@ -251,6 +269,28 @@ class MinecraftNeonApp {
       onDefeated: () => this.ui.addChat('The Wither was defeated! Claim the Nether Star to build a Beacon!', 'sys'),
     });
     this.beaconBeams = new BeaconBeamManager(this.scene);
+    this.warden = new WardenBossManager(this.scene, this.world, {
+      onPlayerDamage: (dmg, sx, sz) => {
+        this.damagePlayer(dmg);
+        const dx = this.player.pos.x - sx, dz = this.player.pos.z - sz;
+        const d = Math.max(0.1, Math.hypot(dx, dz));
+        this.player.vel.x += (dx / d) * 7.5; this.player.vel.z += (dz / d) * 7.5;
+        this.player.vel.y = Math.max(this.player.vel.y, 4.2);
+      },
+      onApplyEffect: (ef, dur, lvl) => this.applyEffect(ef, dur, lvl),
+      onDrop: (id, cnt, x, y, z) => this.drops.spawn(id, cnt, x, y, z),
+      onXP: (x, y, z, val) => this.projectiles.spawnXPOrb(x, y, z, val),
+      onParticle: (kind, x, y, z, cnt) => this.particles.emit(kind, x, y, z, cnt),
+      onSound: (s) => {
+        if (s === 'roar') this.sound.playSculkShriek();
+        else if (s === 'heartbeat') this.sound.playWardenHeartbeat();
+        else if (s === 'sonic_boom') this.sound.playSonicBoom();
+        else if (s === 'attack') this.sound.playAttack();
+      },
+      onDefeated: () => this.ui.addChat('The Warden was defeated! Claim its Echo Shards and Sculk Sensor.', 'sys'),
+    });
+    this.sculkWarnings = 0;
+    this.lastDeathPos = null;
     this.remotePlayers = new RemotePlayerManager(
       this.scene,
       (id) => this.atlas.getItemIcon(id),
@@ -440,6 +480,22 @@ class MinecraftNeonApp {
         this._teleportOuterEnd(true);
       },
       openModal: (name, payload = null) => this.ui.openModal(name, payload),
+      summonWarden: (x, y, z) => this.warden.summon(this.world, x, y, z),
+      getWardenState: () => this.warden.getState(),
+      emitVibration: (x, y, z, strength = 25, fromPlayer = true) => this.emitVibration(x, y, z, strength, fromPlayer),
+      locate: (q) => locateFeature(this.world, q, this.player.pos.x, this.player.pos.z),
+      giveTrident: (enchants = { loyalty: 3, impaling: 3, channeling: 1 }) => {
+        this.inventory.addItem(ITEM.TRIDENT, 1, 250, enchants);
+        this.ui.lastHotbarHash = '';
+      },
+      triggerPiglinBarter: () => {
+        const pig = this.mobs.mobs.find((m) => m.type === 'piglin');
+        if (!pig) return false;
+        pig.admireTimer = 0.25;
+        this.sound.playBarter();
+        return true;
+      },
+      getBiomeAt: (x, z) => this.world.getBiome(Math.floor(x), Math.floor(z)),
       getPerfStats: () => {
         const n = this._frameFilled;
         let sum = 0;
@@ -506,6 +562,16 @@ class MinecraftNeonApp {
       },
       onShulkerShot: (origin) => {
         this.projectiles.spawnShulkerBullet(origin, { owner: 'shulker', dmg: 4 });
+      },
+      onShootTrident: (origin, dir, owner) => {
+        this.sound.playTridentThrow();
+        this.projectiles.spawnTrident(origin, dir, { owner, speed: 20 });
+      },
+      onApplyEffect: (ef, dur, lvl) => this.applyEffect(ef, dur, lvl),
+      isPlayerWearingGold: () => this.inventory.isWearingGoldArmor(),
+      onBarterComplete: (_m, loot) => {
+        this.sound.playBarter();
+        this.ui?.addChat(`Piglin bartered: ${getDef(loot.id)?.name || 'Item'} x${loot.count}`, 'sys');
       },
     };
   }
@@ -936,6 +1002,31 @@ class MinecraftNeonApp {
     if (id === 'absorption') this.player.absorption = 4;
   }
 
+  emitVibration(x, y, z, strength = 25, fromPlayer = true) {
+    if (isVibrationSilent(this.world, x, y, z, fromPlayer && this.player.sneaking)) return false;
+    const trig = detectSculkTrigger(this.world, x, y, z, 8);
+    if (trig.sensor) {
+      this.world.setMeta(trig.sensor.x, trig.sensor.y, trig.sensor.z, 1, true);
+      updateRedstoneNetwork(this.world, trig.sensor.x, trig.sensor.y, trig.sensor.z);
+      this.particles.emit('sculk_soul', trig.sensor.x + 0.5, trig.sensor.y + 0.8, trig.sensor.z + 0.5, 6);
+    }
+    if (trig.shrieker && fromPlayer) {
+      this.sculkWarnings++;
+      this.sound.playSculkShriek();
+      this.applyEffect('darkness', 8, 1);
+      this.particles.emit('sculk_soul', trig.shrieker.x + 0.5, trig.shrieker.y + 0.9, trig.shrieker.z + 0.5, 16);
+      if (this.sculkWarnings >= 3 && !this.warden.active) {
+        this.sculkWarnings = 0;
+        this.warden.summon(this.world, trig.shrieker.x + 0.5, trig.shrieker.y + 0.5, trig.shrieker.z + 0.5);
+        this.ui?.addChat('A Warden emerges from the darkness!', 'sys');
+      } else {
+        this.ui?.addChat(`Sculk Shrieker warns you (${this.sculkWarnings}/3)...`, 'sys');
+      }
+    }
+    this.warden.notifyVibration(x, y, z, strength, fromPlayer);
+    return Boolean(trig.sensor || trig.shrieker);
+  }
+
   _damageBlockingShield() {
     if (this.inventory.getSelected()?.id === ITEM.SHIELD) this.inventory.damageSelectedTool(1);
     else if (this.inventory.getOffhand()?.id === ITEM.SHIELD) this.inventory.damageOffhandTool(1);
@@ -984,6 +1075,7 @@ class MinecraftNeonApp {
     this.vehicles.clearAll();
     this.boss.clear();
     this.wither.clear();
+    this.warden?.clear();
     this.beaconBeams.clear();
     while (this.drops.drops.length > 0) {
       const d = this.drops.drops.pop();
@@ -997,6 +1089,7 @@ class MinecraftNeonApp {
     this.vehicles.world = this.world;
     this.boss.world = this.world;
     this.wither.world = this.world;
+    if (this.warden) this.warden.world = this.world;
     this.sky.setDimension(dim);
     this.distantHorizons.dispose();
     this.worldMap.setWorld(`${this.worldMeta?.id || 'world'}-${dim}`);
@@ -1322,6 +1415,7 @@ class MinecraftNeonApp {
     this.vehicles.clearAll();
     this.boss.clear();
     this.wither.clear();
+    this.warden?.clear();
     this.beaconBeams.clear();
     while (this.drops.drops.length > 0) {
       const d = this.drops.drops.pop();
@@ -1336,6 +1430,7 @@ class MinecraftNeonApp {
     this.vehicles.world = this.world;
     this.boss.world = this.world;
     this.wither.world = this.world;
+    if (this.warden) this.warden.world = this.world;
     this.sky.setDimension(DIMENSION.OVERWORLD);
     this.distantHorizons.dispose();
     this.worldMap.setWorld(this.worldMeta?.id || `${seed}-${worldType}`);
@@ -1481,6 +1576,7 @@ class MinecraftNeonApp {
         if (attackerName) this.mp.sendChat(`${this.mp.playerName} was slain by ${attackerName}`);
         else this.mp.sendDeath();
       }
+      this.lastDeathPos = { x: Math.round(this.player.pos.x), y: Math.round(this.player.pos.y), z: Math.round(this.player.pos.z), dim: this.world.dimension };
       this.ui.openModal('death');
     }
   }
@@ -1579,8 +1675,8 @@ class MinecraftNeonApp {
       return true;
     }
 
-    // Hit End Crystals, Ender Dragon, or Wither
-    if (this.boss.raycastHit(origin, dir, 5.5) || this.wither.raycastHit(origin, dir, 5.5)) {
+    // Hit End Crystals, Ender Dragon, Wither, or Warden
+    if (this.boss.raycastHit(origin, dir, 5.5) || this.wither.raycastHit(origin, dir, 5.5) || this.warden.raycastHit(origin, dir, 5.5)) {
       if (this.player.mode === 'survival') this.inventory.damageSelectedTool(1);
       this.attackCooldown = 0.28;
       return true;
@@ -1622,6 +1718,7 @@ class MinecraftNeonApp {
     // 2. Check mob hit
     const mob = this.mobs.raycastHitMob(origin, dir, 4.2);
     if (mob) {
+      if (sel?.id === ITEM.TRIDENT) dmg = getTridentDamage(sel.enchants, AQUATIC_MOBS.has(mob.type), false);
       if (isCrit) this.particles.emit('crit', mob.pos.x, mob.pos.y + mob.spec.height, mob.pos.z, 8);
       if (sel?.enchants?.fire_aspect > 0) mob.fireTimer = 3.5 * sel.enchants.fire_aspect;
       const kb = 1 + (sel?.enchants?.knockback || 0) * 0.7;
@@ -1650,8 +1747,26 @@ class MinecraftNeonApp {
     const sel = this.inventory.getSelected();
     const selDef = sel ? getDef(sel.id) : null;
 
-    // 0. Continuous hold items (Spyglass, Bow, Shield, Drinkable/Food) handled in _loop
-    if (sel?.id === ITEM.SPYGLASS || sel?.id === ITEM.BOW || sel?.id === ITEM.SHIELD) return;
+    // 0. Continuous hold items (Spyglass, Bow, Trident, Shield, Drinkable/Food) handled in _loop
+    if (sel?.id === ITEM.SPYGLASS || sel?.id === ITEM.BOW || sel?.id === ITEM.TRIDENT || sel?.id === ITEM.SHIELD) return;
+
+    // 0.05 Buried Treasure Map & Recovery Compass
+    if (sel?.id === ITEM.TREASURE_MAP) {
+      const coords = getBuriedTreasureCoords(this.world.seed, this.player.pos.x, this.player.pos.z);
+      const placed = ensureBuriedTreasureChest(this.world, coords.x, coords.z);
+      this.worldMap.addWaypoint('Treasure', placed.x, placed.z, '#ff5050');
+      this.ui.addChat(`Buried Treasure marked at (${placed.x}, ${placed.y}, ${placed.z})! Check your map (M).`, 'sys');
+      this.sound.playLevelUp();
+      return;
+    }
+    if (sel?.id === ITEM.RECOVERY_COMPASS) {
+      if (this.lastDeathPos) {
+        this.ui.addChat(`Last death location: (${this.lastDeathPos.x}, ${this.lastDeathPos.y}, ${this.lastDeathPos.z}) [${this.lastDeathPos.dim}]`, 'sys');
+      } else {
+        this.ui.addChat('No recent death recorded in this session.', 'sys');
+      }
+      return;
+    }
 
     // 0.1 Firework Rocket (Elytra boost OR decorative sky launch!)
     const oh = this.inventory.getOffhand();
@@ -1690,6 +1805,15 @@ class MinecraftNeonApp {
     // 0.5. Mob interaction: milk Cow, breed animals, tame/sit Wolf, trade with Villager
     const hitMob = this.mobs.raycastHitMob(origin, lookVec, 4.0);
     if (hitMob) {
+      if (hitMob.type === 'piglin' && sel?.id === ITEM.GOLD_INGOT) {
+        if (this.player.mode === 'survival') this.inventory.consumeSelected(1);
+        hitMob.admireTimer = 2.2;
+        hitMob.angry = false;
+        this.particles.emit('sparkle', hitMob.pos.x, hitMob.pos.y + 1.4, hitMob.pos.z, 10);
+        this.sound.playBarter();
+        this.ui.addChat('Piglin is admiring your Gold Ingot...', 'sys');
+        return;
+      }
       if (hitMob.type === 'cow' && sel?.id === ITEM.BUCKET) {
         if (this.player.mode === 'survival') this.inventory.consumeSelected(1);
         this.inventory.addItem(ITEM.MILK_BUCKET, 1);
@@ -2060,9 +2184,16 @@ class MinecraftNeonApp {
                 if (useOffPlace) this.inventory.consumeOffhand(1);
                 else this.inventory.consumeSelected(1);
               }
+              this.emitVibration(px + 0.5, py + 0.5, pz + 0.5, 22, true);
             }
           }
         }
+      }
+      if (sel?.id === ITEM.GLOW_BERRIES && ny === -1 && this.world.getBlock(px, py, pz) === BLOCK.AIR) {
+        this.world.setBlock(px, py, pz, BLOCK.GLOW_BERRIES_VINE, true);
+        if (this.player.mode === 'survival') this.inventory.consumeSelected(1);
+        this.sound.playPlace('grass');
+        return;
       }
     }
   }
@@ -2287,7 +2418,10 @@ class MinecraftNeonApp {
         this.sound.playFallLand(Math.min(1, physEv.landedSpeed / 18));
       }
       if (physEv.steppedUp > 0) this.camPolish.stepOff -= physEv.steppedUp;
-      if (physEv.steppedBlock) this.sound.playStep(getDef(physEv.steppedBlock)?.sound || 'grass');
+      if (physEv.steppedBlock) {
+        this.sound.playStep(getDef(physEv.steppedBlock)?.sound || 'grass');
+        if (!this.player.sneaking) this.emitVibration(this.player.pos.x, this.player.pos.y, this.player.pos.z, 14, true);
+      }
       if (physEv.steppedPlate) {
         const sp = physEv.steppedPlate;
         if (!(this.world.getMeta(sp.x, sp.y, sp.z) & 1)) {
@@ -2362,14 +2496,38 @@ class MinecraftNeonApp {
       this.player.portalProgress = Math.max(0, (this.player.portalProgress || 0) - dt * 2);
     }
 
-    // Bow draw & release + Shield blocking (main hand OR offhand!)
+    // Bow & Trident charge/release + Shield blocking (main hand OR offhand!)
     const selActive = this.inventory.getSelected();
     const ohActive = this.inventory.getOffhand();
-    this.player.blocking = Boolean((selActive?.id === ITEM.SHIELD || ohActive?.id === ITEM.SHIELD) && input.use && !this.ui.activeModal && selActive?.id !== ITEM.BOW);
-    if (selActive?.id === ITEM.BOW && input.use && !this.ui.activeModal) {
+    this.player.blocking = Boolean((selActive?.id === ITEM.SHIELD || ohActive?.id === ITEM.SHIELD) && input.use && !this.ui.activeModal && selActive?.id !== ITEM.BOW && selActive?.id !== ITEM.TRIDENT);
+    if ((selActive?.id === ITEM.BOW || selActive?.id === ITEM.TRIDENT) && input.use && !this.ui.activeModal) {
       this.player.bowCharge = Math.min(1, (this.player.bowCharge || 0) + dt * 1.35);
     } else {
-      if (this.prevUseHeld && (this.player.bowCharge || 0) > 0.15 && selActive?.id === ITEM.BOW) {
+      if (this.prevUseHeld && (this.player.bowCharge || 0) > 0.25 && selActive?.id === ITEM.TRIDENT) {
+        const origin = new THREE.Vector3(this.player.pos.x, this.player.pos.y + PLAYER_EYE_HEIGHT, this.player.pos.z);
+        const d = this._lookDir();
+        const dir = new THREE.Vector3(d.x, d.y, d.z);
+        const rip = selActive.enchants?.riptide || 0;
+        if (rip > 0 && (this.player.inWater || this.sky.weather === 'rain')) {
+          const boost = 16 + rip * 4;
+          this.player.vel.x = dir.x * boost;
+          this.player.vel.y = Math.max(5.5, dir.y * boost);
+          this.player.vel.z = dir.z * boost;
+          this.particles.emit('bubble', this.player.pos.x, this.player.pos.y + 1, this.player.pos.z, 16);
+          this.sound.playTridentThrow();
+        } else {
+          const thrown = this.inventory.cloneStack(selActive);
+          this.projectiles.spawnTrident(origin.addScaledVector(dir, 0.7), dir, {
+            owner: 'player',
+            speed: 18 + this.player.bowCharge * 12,
+            enchants: thrown.enchants || null,
+            durability: thrown.durability ?? 250,
+            customName: thrown.customName || null,
+          });
+          if (this.player.mode === 'survival') this.inventory.consumeSelected(1);
+          this.sound.playTridentThrow();
+        }
+      } else if (this.prevUseHeld && (this.player.bowCharge || 0) > 0.15 && selActive?.id === ITEM.BOW) {
         const hasInf = Boolean(selActive.enchants?.infinity);
         const canFire = this.player.mode === 'creative' || hasInf || this.inventory.countItem(ITEM.ARROW) > 0;
         if (canFire) {
@@ -2469,10 +2627,11 @@ class MinecraftNeonApp {
     // Sky, water optics, roof-aware weather & Distant Horizons
     const biome = this.world.getBiome(Math.floor(this.player.pos.x), Math.floor(this.player.pos.z));
     this.sky.update(dt, this.player.pos, this.chunkMats.uniforms, this.settings.renderDistance, biome === BIOME.TAIGA, {
-      isDesert: biome === BIOME.DESERT,
+      isDesert: biome === BIOME.DESERT || biome === BIOME.BADLANDS,
       isUnderwater: this.player.headUnderwater,
       nightVision: Boolean(this.player.effects?.night_vision > 0),
       world: this.world,
+      biome,
     });
     this.distantHorizons.update(this.world, this.player.pos, this.settings.renderDistance, this.sky);
     this.sound.updateAcoustics(this.world, this.player.pos, this.player.headUnderwater, this.sky.weather, biome, dt, this.sky.isNight());
@@ -2504,6 +2663,9 @@ class MinecraftNeonApp {
       if (breakTime !== Infinity && this.player.effects?.haste > 0) {
         breakTime /= (1 + 0.35 * (this.player.effectLevels?.haste || 1));
       }
+      if (breakTime !== Infinity && this.player.effects?.mining_fatigue > 0) {
+        breakTime *= 2.8;
+      }
       if (breakTime !== Infinity) {
         this.miningProgress += dt / breakTime;
         this.swingTime = Math.max(this.swingTime, 0.14);
@@ -2532,6 +2694,7 @@ class MinecraftNeonApp {
             this.world.beacons.delete(`${x},${y},${z}`);
           }
           this.world.setBlock(x, y, z, BLOCK.AIR, true);
+          this.emitVibration(x + 0.5, y + 0.5, z + 0.5, 25, true);
           if (this.mp.isClient()) this.mp.sendBlockEdit(x, y, z, BLOCK.AIR);
           this.mp.sendSwing();
           if (this.player.mode === 'survival') {
@@ -2567,6 +2730,7 @@ class MinecraftNeonApp {
     this.projectiles.update(dt, this.player, this.mobs.mobs);
     this.boss.update(dt, this.player);
     this.wither.update(dt, this.player);
+    this.warden.update(dt, this.player);
     this.beaconBeams.update(dt, this.world, this.player, (ef, dur, lvl) => this.applyEffect(ef, dur, lvl));
     this.drops.update(
       dt,
@@ -2603,6 +2767,17 @@ class MinecraftNeonApp {
         else if (b === BLOCK.CAMPFIRE) { this.particles.emit('smoke', tx + 0.5, ty + 0.85, tz + 0.5, 1); this.particles.emit('flame', tx + 0.5, ty + 0.55, tz + 0.5, 1); }
         else if (b === BLOCK.NETHER_PORTAL || b === BLOCK.END_PORTAL) this.particles.emit('portal', tx + 0.5, ty + 0.5, tz + 0.5, 1);
         else if (b === BLOCK.ENCHANTING_TABLE) this.particles.emit('enchant', tx + 0.5, ty + 1.0, tz + 0.5, 1);
+        else if (b === BLOCK.SOUL_LANTERN) this.particles.emit('sculk_soul', tx + 0.5, ty + 0.6, tz + 0.5, 1);
+        else if (b === BLOCK.KELP && Math.random() < 0.35) this.particles.emit('bubble', tx + 0.5, ty + 0.8, tz + 0.5, 1);
+      }
+      if (biome === BIOME.CHERRY_GROVE) {
+        this.particles.emit('cherry_petal', this.player.pos.x + (Math.random() - 0.5) * 18, this.player.pos.y + 5 + Math.random() * 6, this.player.pos.z + (Math.random() - 0.5) * 18, 4);
+      } else if (biome === BIOME.CRIMSON_FOREST) {
+        this.particles.emit('crimson_spore', this.player.pos.x + (Math.random() - 0.5) * 16, this.player.pos.y + 2 + Math.random() * 4, this.player.pos.z + (Math.random() - 0.5) * 16, 3);
+      } else if (biome === BIOME.WARPED_FOREST) {
+        this.particles.emit('warped_spore', this.player.pos.x + (Math.random() - 0.5) * 16, this.player.pos.y + 2 + Math.random() * 4, this.player.pos.z + (Math.random() - 0.5) * 16, 3);
+      } else if (biome === BIOME.BASALT_DELTAS) {
+        this.particles.emit('ash', this.player.pos.x + (Math.random() - 0.5) * 16, this.player.pos.y + 4 + Math.random() * 5, this.player.pos.z + (Math.random() - 0.5) * 16, 4);
       }
     }
 

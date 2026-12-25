@@ -647,4 +647,119 @@ test('v5.0 Endgame: Offhand, Shulker metadata, Smithing, Wither pattern, Beacon,
   }
 });
 
+const {
+  isWearingGoldArmor,
+  rollPiglinBarter,
+  isVibrationSilent,
+  detectSculkTrigger,
+  getTridentDamage,
+  ensureBuriedTreasureChest,
+  locateFeature,
+} = await import('../js/living-world.js');
+const { SEA_LEVEL } = await import('../js/constants.js');
+const { WATERLOGGED_LUT } = await import('../js/blocks.js');
+
+test('v6.0 Living World: Height 128, Deepslate, Biomes, Structures, Waterlogged Kelp, Stealth & Barter', () => {
+  // 1. World height & sea level expansion
+  assert.equal(CHUNK_HEIGHT, 128, 'CHUNK_HEIGHT must be 128');
+  assert.equal(SEA_LEVEL, 58, 'SEA_LEVEL must be 58');
+
+  // 2. Deepslate layer & Deepslate ores in Overworld
+  const ow = new World({ seed: 1337, worldType: 'default' });
+  const c0 = ow.ensureChunk(0, 0);
+  let deepslateCount = 0;
+  let deepslateOreCount = 0;
+  for (let y = 2; y <= 20; y++) {
+    for (let lz = 0; lz < 16; lz++) {
+      for (let lx = 0; lx < 16; lx++) {
+        const b = c0.getBlock(lx, y, lz);
+        if (b === BLOCK.DEEPSLATE) deepslateCount++;
+        if (b >= BLOCK.DEEPSLATE_COAL_ORE && b <= BLOCK.DEEPSLATE_LAPIS_ORE) deepslateOreCount++;
+      }
+    }
+  }
+  assert.ok(deepslateCount > 2000, `Expected Deepslate layer below y=24, got ${deepslateCount}`);
+  assert.ok(deepslateOreCount > 40, `Expected Deepslate ores below y=24, got ${deepslateOreCount}`);
+
+  // 3. All 4 new Overworld biomes & 5 Nether biomes reachable across noise field
+  const owBiomes = new Set();
+  const nBiomes = new Set();
+  for (let x = -1200; x <= 1200; x += 48) {
+    for (let z = -1200; z <= 1200; z += 48) {
+      owBiomes.add(ow.noise.getBiome(x, z));
+      nBiomes.add(ow.noise.getNetherBiome(x, z));
+    }
+  }
+  for (const req of ['jungle', 'savanna', 'badlands', 'cherry_grove', 'ocean']) {
+    assert.ok(owBiomes.has(req), `Missing Overworld biome ${req}; saw ${[...owBiomes].join(',')}`);
+  }
+  for (const req of ['crimson_forest', 'warped_forest', 'soul_sand_valley', 'basalt_deltas', 'nether_wastes']) {
+    assert.ok(nBiomes.has(req), `Missing Nether biome ${req}; saw ${[...nBiomes].join(',')}`);
+  }
+
+  // 4. Guaranteed Ancient City at chunk (-5, 6)
+  ow.ensureChunk(-5, 6);
+  let reinforced = 0;
+  let shrieker = 0;
+  for (let y = 6; y <= 20; y++) {
+    for (let lz = 0; lz < 16; lz++) {
+      for (let lx = 0; lx < 16; lx++) {
+        const b = ow.getBlock(-5 * 16 + lx, y, 6 * 16 + lz);
+        if (b === BLOCK.REINFORCED_DEEPSLATE) reinforced++;
+        if (b === BLOCK.SCULK_SHRIEKER) shrieker++;
+      }
+    }
+  }
+  assert.ok(reinforced >= 10, `Ancient City must have Reinforced Deepslate portal frame (got ${reinforced})`);
+  assert.ok(shrieker >= 1, 'Ancient City must have Sculk Shrieker');
+
+  // 5. Waterlogged Kelp mesher face culling (zero underwater air pockets!)
+  assert.equal(WATERLOGGED_LUT[BLOCK.KELP], 1, 'KELP must be waterlogged');
+  assert.equal(WATERLOGGED_LUT[BLOCK.SEAGRASS], 1, 'SEAGRASS must be waterlogged');
+  const sf = new World({ seed: 601, worldType: 'superflat' });
+  sf.ensureChunk(0, 0);
+  sf.setBlock(5, 5, 5, BLOCK.WATER, true);
+  sf.setBlock(6, 5, 5, BLOCK.KELP, true);
+  sf.setBlock(7, 5, 5, BLOCK.WATER, true);
+  const uv = () => ({ u0: 0, v0: 0, u1: 0.0625, v1: 0.0625 });
+  const mWater = buildChunkMeshData(sf, 0, 0, uv);
+  // Two water blocks adjacent to waterlogged Kelp: neither renders a side face into Kelp!
+  assert.ok(mWater.trans.idx.length / 6 > 0 && mWater.trans.idx.length / 6 < 18, `Expected culled Kelp-water boundary, got ${mWater.trans.idx.length / 6} quads`);
+
+  // 6. Gold Armor neutrality, Piglin Barter, Vibration Stealth, Sculk Trigger & Trident Impaling
+  const inv = new Inventory();
+  assert.equal(isWearingGoldArmor(inv), false);
+  inv.armor.helmet = { id: ITEM.GOLD_HELMET, count: 1, durability: 77 };
+  assert.equal(isWearingGoldArmor(inv), true);
+  assert.equal(inv.isWearingGoldArmor(), true);
+  const barter = rollPiglinBarter(() => 0.01);
+  assert.ok(barter.id && barter.count >= 1, 'Piglin barter must return valid loot stack');
+
+  sf.setBlock(10, 5, 10, BLOCK.WOOL_BLUE, true);
+  sf.setBlock(11, 6, 10, BLOCK.SCULK_SENSOR, true);
+  sf.setBlock(13, 6, 10, BLOCK.SCULK_SHRIEKER, true);
+  assert.equal(isVibrationSilent(sf, 10.5, 6, 10.5, false), true, 'Wool floor must silence vibrations');
+  assert.equal(isVibrationSilent(sf, 4.5, 6, 4.5, true), true, 'Sneaking must silence vibrations');
+  assert.equal(isVibrationSilent(sf, 4.5, 6, 4.5, false), false);
+  const trig = detectSculkTrigger(sf, 11, 6, 9, 8);
+  assert.ok(trig.sensor && trig.shrieker, 'Sculk Sensor + linked Shrieker must detect nearby vibration');
+
+  assert.equal(getTridentDamage({ impaling: 3 }, true, false), 16.5);
+  assert.equal(getTridentDamage({ impaling: 3 }, false, false), 9);
+
+  // 7. Buried Treasure & /locate
+  const chestPos = ensureBuriedTreasureChest(ow, 40, 40);
+  assert.equal(ow.chests.get(`${chestPos.x},${chestPos.y},${chestPos.z}`)?.[0]?.id, ITEM.HEART_OF_THE_SEA);
+  const locCity = locateFeature(ow, 'ancient_city', 0, 0);
+  assert.ok(locCity && locCity.x === -72 && locCity.z === 104);
+  const locCherry = locateFeature(ow, 'cherry_grove', 0, 0);
+  assert.ok(locCherry, 'locateFeature must find Cherry Grove biome');
+
+  // 8. Key v6.0 crafting recipes
+  const recipeIds = new Set(RECIPES.map((r) => r.id));
+  for (const rid of ['deepslate_bricks', 'prismarine', 'dark_prismarine', 'soul_lantern', 'recovery_compass', 'gold_helmet']) {
+    assert.ok(recipeIds.has(rid), `Missing v6.0 recipe: ${rid}`);
+  }
+});
+
 console.log(`ALL_TESTS_PASSED: ${passed}/${passed}`);

@@ -1,6 +1,6 @@
 export const CHUNK_SIZE = 16;
-export const CHUNK_HEIGHT = 96;
-export const SEA_LEVEL = 34;
+export const CHUNK_HEIGHT = 128;
+export const SEA_LEVEL = 58;
 export const MAX_LIGHT = 15;
 
 export const GRAVITY = 28.0;
@@ -39,6 +39,10 @@ export const STATUS_EFFECT = Object.freeze({
   HASTE: 'haste',
   RESISTANCE: 'resistance',
   JUMP_BOOST: 'jump_boost',
+  DARKNESS: 'darkness',
+  MINING_FATIGUE: 'mining_fatigue',
+  DOLPHINS_GRACE: 'dolphins_grace',
+  WATER_BREATHING: 'water_breathing',
 });
 
 export const BLOCK = Object.freeze({
@@ -171,6 +175,59 @@ export const BLOCK = Object.freeze({
   END_GATEWAY: 121,
   END_ROD: 122,
   WITHER_SKULL: 123,
+  // v6.0 Living World 1.18-1.21 (Deep Caves, Deep Dark, Oceans, Nether & Overworld Biomes)
+  DEEPSLATE: 124,
+  DEEPSLATE_BRICKS: 125,
+  DEEPSLATE_COAL_ORE: 126,
+  DEEPSLATE_IRON_ORE: 127,
+  DEEPSLATE_GOLD_ORE: 128,
+  DEEPSLATE_DIAMOND_ORE: 129,
+  DEEPSLATE_REDSTONE_ORE: 130,
+  DEEPSLATE_LAPIS_ORE: 131,
+  MOSS_BLOCK: 132,
+  GLOW_BERRIES_VINE: 133,
+  DRIPSTONE_BLOCK: 134,
+  POINTED_DRIPSTONE: 135,
+  SCULK: 136,
+  SCULK_VEIN: 137,
+  SCULK_SENSOR: 138,
+  SCULK_SHRIEKER: 139,
+  REINFORCED_DEEPSLATE: 140,
+  KELP: 141,
+  SEAGRASS: 142,
+  CORAL_PINK: 143,
+  CORAL_BLUE: 144,
+  CORAL_YELLOW: 145,
+  CORAL_RED: 146,
+  CORAL_FAN: 147,
+  PRISMARINE: 148,
+  DARK_PRISMARINE: 149,
+  SPONGE: 150,
+  CRIMSON_NYLIUM: 151,
+  WARPED_NYLIUM: 152,
+  CRIMSON_STEM: 153,
+  WARPED_STEM: 154,
+  WARPED_WART_BLOCK: 155,
+  SHROOMLIGHT: 156,
+  SOUL_SOIL: 157,
+  BLACKSTONE: 158,
+  GILDED_BLACKSTONE: 159,
+  BONE_BLOCK: 160,
+  JUNGLE_LOG: 161,
+  JUNGLE_LEAVES: 162,
+  BAMBOO: 163,
+  ACACIA_LOG: 164,
+  ACACIA_LEAVES: 165,
+  RED_SAND: 166,
+  TERRACOTTA: 167,
+  ORANGE_TERRACOTTA: 168,
+  YELLOW_TERRACOTTA: 169,
+  RED_TERRACOTTA: 170,
+  CHERRY_LOG: 171,
+  CHERRY_LEAVES: 172,
+  CHERRY_PLANKS: 173,
+  PINK_PETALS: 174,
+  SOUL_LANTERN: 175,
 });
 
 export const ITEM = Object.freeze({
@@ -301,6 +358,23 @@ export const ITEM = Object.freeze({
   SHULKER_SHELL: 340,
   NETHER_STAR: 341,
   TOTEM_OF_UNDYING: 342,
+  // v6.0 Living World Items
+  GLOW_BERRIES: 343,
+  TRIDENT: 344,
+  PRISMARINE_SHARD: 345,
+  PRISMARINE_CRYSTALS: 346,
+  HEART_OF_THE_SEA: 347,
+  TREASURE_MAP: 348,
+  KELP: 349,
+  DRIED_KELP: 350,
+  INK_SAC: 351,
+  ECHO_SHARD: 352,
+  RECOVERY_COMPASS: 353,
+  GOLD_HELMET: 354,
+  GOLD_CHESTPLATE: 355,
+  GOLD_LEGGINGS: 356,
+  GOLD_BOOTS: 357,
+  POTION_WATER_BREATHING: 358,
 });
 
 export const BIOME = Object.freeze({
@@ -314,6 +388,15 @@ export const BIOME = Object.freeze({
   OCEAN: 'ocean',
   BEACH: 'beach',
   PALE_GARDEN: 'pale_garden',
+  JUNGLE: 'jungle',
+  SAVANNA: 'savanna',
+  BADLANDS: 'badlands',
+  CHERRY_GROVE: 'cherry_grove',
+  NETHER_WASTES: 'nether_wastes',
+  CRIMSON_FOREST: 'crimson_forest',
+  WARPED_FOREST: 'warped_forest',
+  SOUL_SAND_VALLEY: 'soul_sand_valley',
+  BASALT_DELTAS: 'basalt_deltas',
 });
 
 export const BIOME_LIST = Object.freeze([
@@ -327,6 +410,15 @@ export const BIOME_LIST = Object.freeze([
   BIOME.OCEAN,
   BIOME.BEACH,
   BIOME.PALE_GARDEN,
+  BIOME.JUNGLE,
+  BIOME.SAVANNA,
+  BIOME.BADLANDS,
+  BIOME.CHERRY_GROVE,
+  BIOME.NETHER_WASTES,
+  BIOME.CRIMSON_FOREST,
+  BIOME.WARPED_FOREST,
+  BIOME.SOUL_SAND_VALLEY,
+  BIOME.BASALT_DELTAS,
 ]);
 
 export const BIOME_TO_IDX = Object.freeze(
@@ -344,6 +436,15 @@ export const BIOME_COLORS = Object.freeze({
   [BIOME.OCEAN]: { grass: [0.52, 0.74, 0.35], foliage: [0.42, 0.66, 0.24], water: [0.18, 0.42, 0.86] },
   [BIOME.BEACH]: { grass: [0.58, 0.78, 0.36], foliage: [0.46, 0.70, 0.26], water: [0.22, 0.54, 0.90] },
   [BIOME.PALE_GARDEN]: { grass: [0.47, 0.50, 0.46], foliage: [0.42, 0.45, 0.43], water: [0.30, 0.39, 0.45] },
+  [BIOME.JUNGLE]: { grass: [0.36, 0.80, 0.22], foliage: [0.24, 0.74, 0.14], water: [0.16, 0.52, 0.86] },
+  [BIOME.SAVANNA]: { grass: [0.74, 0.70, 0.32], foliage: [0.68, 0.66, 0.24], water: [0.22, 0.54, 0.84] },
+  [BIOME.BADLANDS]: { grass: [0.62, 0.54, 0.28], foliage: [0.62, 0.50, 0.22], water: [0.26, 0.52, 0.76] },
+  [BIOME.CHERRY_GROVE]: { grass: [0.66, 0.82, 0.46], foliage: [0.96, 0.68, 0.80], water: [0.28, 0.58, 0.92] },
+  [BIOME.NETHER_WASTES]: { grass: [0.56, 0.32, 0.24], foliage: [0.56, 0.28, 0.22], water: [0.22, 0.44, 0.80] },
+  [BIOME.CRIMSON_FOREST]: { grass: [0.64, 0.18, 0.22], foliage: [0.62, 0.16, 0.20], water: [0.24, 0.40, 0.78] },
+  [BIOME.WARPED_FOREST]: { grass: [0.18, 0.60, 0.56], foliage: [0.16, 0.56, 0.52], water: [0.20, 0.48, 0.82] },
+  [BIOME.SOUL_SAND_VALLEY]: { grass: [0.34, 0.42, 0.46], foliage: [0.32, 0.40, 0.44], water: [0.18, 0.42, 0.74] },
+  [BIOME.BASALT_DELTAS]: { grass: [0.36, 0.36, 0.40], foliage: [0.34, 0.34, 0.38], water: [0.20, 0.38, 0.72] },
 });
 
 export const BIOME_LABELS = Object.freeze({
@@ -357,6 +458,15 @@ export const BIOME_LABELS = Object.freeze({
   [BIOME.OCEAN]: 'Ocean',
   [BIOME.BEACH]: 'Beach',
   [BIOME.PALE_GARDEN]: 'Pale Garden',
+  [BIOME.JUNGLE]: 'Jungle',
+  [BIOME.SAVANNA]: 'Savanna',
+  [BIOME.BADLANDS]: 'Badlands',
+  [BIOME.CHERRY_GROVE]: 'Cherry Grove',
+  [BIOME.NETHER_WASTES]: 'Nether Wastes',
+  [BIOME.CRIMSON_FOREST]: 'Crimson Forest',
+  [BIOME.WARPED_FOREST]: 'Warped Forest',
+  [BIOME.SOUL_SAND_VALLEY]: 'Soul Sand Valley',
+  [BIOME.BASALT_DELTAS]: 'Basalt Deltas',
 });
 
 export const WORLD_PRESETS = Object.freeze(['default', 'amplified', 'islands', 'skyblock', 'superflat']);

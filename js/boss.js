@@ -502,8 +502,8 @@ export class BeaconBeamManager {
   constructor(scene) {
     this.scene = scene;
     this.beams = new Map(); // posKey -> { group, core, halo }
-    this.coreGeo = new THREE.CylinderGeometry(0.16, 0.16, 76, 8, 1, true);
-    this.haloGeo = new THREE.CylinderGeometry(0.36, 0.36, 76, 8, 1, true);
+    this.coreGeo = new THREE.CylinderGeometry(0.16, 0.16, 96, 8, 1, true);
+    this.haloGeo = new THREE.CylinderGeometry(0.36, 0.36, 96, 8, 1, true);
     this.buffTimer = 0;
   }
 
@@ -542,7 +542,7 @@ export class BeaconBeamManager {
       const tint = this._getBeamColor(world, b.x, b.y, b.z);
       if (!entry) {
         const group = new THREE.Group();
-        group.position.set(b.x + 0.5, b.y + 38.5, b.z + 0.5);
+        group.position.set(b.x + 0.5, b.y + 48.5, b.z + 0.5);
         const core = new THREE.Mesh(
           this.coreGeo,
           new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false })
@@ -584,6 +584,247 @@ export class BeaconBeamManager {
           if (b.level >= 4 && b.secondary === 'regen') applyEffect('regen', dur, 1);
         }
       }
+    }
+  }
+}
+
+function createWardenRig() {
+  const root = new THREE.Group();
+  const bodyMat = new THREE.MeshLambertMaterial({ color: 0x0b2029 });
+  const boneMat = new THREE.MeshLambertMaterial({ color: 0x9fa89c });
+  const glowMat = new THREE.MeshBasicMaterial({ color: 0x2cf2ec, transparent: true, opacity: 0.9 });
+  const coreMat = new THREE.MeshBasicMaterial({ color: 0x56ffff });
+
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.32, 0.72), bodyMat);
+  torso.position.y = 1.65;
+  const heart = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.62, 0.78), coreMat);
+  heart.position.y = 1.62;
+  const head = new THREE.Group();
+  head.position.set(0, 2.58, 0);
+  head.add(new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.62, 0.62), bodyMat));
+  const tendrilL = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.54, 0.14), glowMat);
+  tendrilL.position.set(-0.62, 0.20, 0);
+  const tendrilR = tendrilL.clone();
+  tendrilR.position.x = 0.62;
+  const brow = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.14, 0.66), boneMat);
+  brow.position.y = 0.22;
+  head.add(tendrilL, tendrilR, brow);
+
+  const armL = new THREE.Group(); armL.position.set(-0.82, 2.15, 0);
+  const aL = new THREE.Mesh(new THREE.BoxGeometry(0.46, 1.65, 0.46), bodyMat); aL.position.y = -0.68; armL.add(aL);
+  const armR = new THREE.Group(); armR.position.set(0.82, 2.15, 0);
+  const aR = new THREE.Mesh(new THREE.BoxGeometry(0.46, 1.65, 0.46), bodyMat); aR.position.y = -0.68; armR.add(aR);
+  const legL = new THREE.Group(); legL.position.set(-0.34, 1.0, 0);
+  const lL = new THREE.Mesh(new THREE.BoxGeometry(0.44, 1.0, 0.44), bodyMat); lL.position.y = -0.5; legL.add(lL);
+  const legR = new THREE.Group(); legR.position.set(0.34, 1.0, 0);
+  const lR = new THREE.Mesh(new THREE.BoxGeometry(0.44, 1.0, 0.44), bodyMat); lR.position.y = -0.5; legR.add(lR);
+
+  root.add(torso, heart, head, armL, armR, legL, legR);
+  return { root, head, heart, tendrilL, tendrilR, armL, armR, legL, legR, bodyMat, coreMat };
+}
+
+export class WardenBossManager {
+  constructor(scene, world, cb = {}) {
+    this.scene = scene;
+    this.world = world;
+    this.cb = cb; // { onPlayerDamage, onApplyEffect, onDrop, onXP, onParticle, onSound, onDefeated }
+    this.active = false;
+    this.hp = 500;
+    this.maxHp = 500;
+    this.anger = 0;
+    this.pos = new THREE.Vector3(0, 12, 0);
+    this.investigatePos = null;
+    this.attackCooldown = 0;
+    this.sonicCooldown = 4.5;
+    this.darknessTimer = 0;
+    this.heartbeatTimer = 0;
+    this.hitFlash = 0;
+    this.walkPhase = 0;
+    this.rig = null;
+    this.sonicBeam = null;
+    this.sonicBeamTimer = 0;
+  }
+
+  summon(world, x, y, z) {
+    this.world = world;
+    this.clear();
+    this.active = true;
+    this.hp = this.maxHp;
+    this.anger = 90;
+    this.pos.set(x, y, z);
+    this.investigatePos = new THREE.Vector3(x, y, z);
+    this.sonicCooldown = 4.5;
+    this.darknessTimer = 0;
+    this.rig = createWardenRig();
+    this.rig.root.position.copy(this.pos);
+    this.scene.add(this.rig.root);
+    this.cb.onSound?.('roar');
+    this.cb.onApplyEffect?.('darkness', 8, 1);
+    this.cb.onParticle?.('sculk_soul', x, y + 1.5, z, 28);
+  }
+
+  clear() {
+    this.active = false;
+    if (this.rig) { this.scene.remove(this.rig.root); this.rig = null; }
+    if (this.sonicBeam) { this.scene.remove(this.sonicBeam); this.sonicBeam.geometry?.dispose(); this.sonicBeam = null; }
+  }
+
+  getState() {
+    return {
+      active: this.active,
+      hp: Math.ceil(this.hp),
+      maxHp: this.maxHp,
+      anger: Math.round(this.anger),
+      investigating: Boolean(this.investigatePos),
+      x: Number(this.pos.x.toFixed(1)),
+      y: Number(this.pos.y.toFixed(1)),
+      z: Number(this.pos.z.toFixed(1)),
+    };
+  }
+
+  notifyVibration(x, y, z, angerAdd = 25, isPlayerSource = true) {
+    if (!this.active) return;
+    const d = Math.hypot(x - this.pos.x, y - this.pos.y, z - this.pos.z);
+    if (d > 26) return;
+    this.investigatePos = new THREE.Vector3(x, y, z);
+    if (isPlayerSource) {
+      this.anger = Math.min(150, this.anger + angerAdd);
+    } else {
+      // Decoy snowballs/arrows lure the Warden without angering it toward the player!
+      this.anger = Math.max(0, this.anger - 12);
+    }
+    this.cb.onParticle?.('sculk_soul', this.pos.x, this.pos.y + 2.6, this.pos.z, 6);
+  }
+
+  damageWarden(amount) {
+    if (!this.active || this.hp <= 0) return false;
+    this.hp = Math.max(0, this.hp - amount);
+    this.anger = Math.min(150, this.anger + 35);
+    this.hitFlash = 0.25;
+    this.cb.onSound?.('attack');
+    this.cb.onParticle?.('crit', this.pos.x, this.pos.y + 1.5, this.pos.z, 8);
+    if (this.hp <= 0) {
+      const { x, y, z } = this.pos;
+      this.clear();
+      this.cb.onDrop?.(BLOCK.SCULK_SENSOR, 1, x, y + 0.5, z);
+      this.cb.onDrop?.(ITEM.ECHO_SHARD, 2, x, y + 0.5, z);
+      this.cb.onXP?.(x, y + 0.5, z, 50);
+      this.cb.onParticle?.('sculk_soul', x, y + 1.2, z, 36);
+      this.cb.onDefeated?.();
+    }
+    return true;
+  }
+
+  raycastHit(origin, dir, maxDist = 5.5) {
+    if (!this.active) return false;
+    const tmp = new THREE.Vector3(this.pos.x, this.pos.y + 1.5, this.pos.z).sub(origin);
+    const proj = tmp.dot(dir);
+    if (proj >= 0 && proj <= maxDist && tmp.lengthSq() - proj * proj <= 1.25 * 1.25) {
+      return this.damageWarden(8);
+    }
+    return false;
+  }
+
+  checkProjectileHit(pos, dmg) {
+    if (!this.active) return false;
+    if (pos.distanceTo(new THREE.Vector3(this.pos.x, this.pos.y + 1.5, this.pos.z)) < 1.8) {
+      return this.damageWarden(dmg);
+    }
+    return false;
+  }
+
+  update(dt, player) {
+    if (!this.active || !this.rig) return;
+    const t = performance.now() * 0.001;
+    this.anger = Math.max(0, this.anger - dt * 1.8);
+    this.attackCooldown = Math.max(0, this.attackCooldown - dt);
+    this.sonicCooldown = Math.max(0, this.sonicCooldown - dt);
+
+    // Heartbeat & pulsing darkness
+    const pulseRate = this.anger >= 80 ? 1.0 : 2.2;
+    this.heartbeatTimer -= dt;
+    if (this.heartbeatTimer <= 0) {
+      this.heartbeatTimer = pulseRate;
+      if (this.pos.distanceTo(new THREE.Vector3(player.pos.x, player.pos.y, player.pos.z)) < 24) {
+        this.cb.onSound?.('heartbeat');
+      }
+    }
+    const pulse = 0.55 + Math.abs(Math.sin(t * (this.anger >= 80 ? 5.0 : 2.2))) * 0.45;
+    this.rig.coreMat.color.setRGB(0.18 * pulse, 0.96 * pulse, 0.92 * pulse);
+    const tWob = Math.sin(t * (this.anger >= 80 ? 16 : 5)) * 0.22;
+    this.rig.tendrilL.rotation.z = tWob;
+    this.rig.tendrilR.rotation.z = -tWob;
+
+    if (this.sonicBeamTimer > 0) {
+      this.sonicBeamTimer -= dt;
+      if (this.sonicBeamTimer <= 0 && this.sonicBeam) {
+        this.scene.remove(this.sonicBeam);
+        this.sonicBeam.geometry?.dispose();
+        this.sonicBeam = null;
+      }
+    }
+
+    const pDist = Math.hypot(player.pos.x - this.pos.x, player.pos.z - this.pos.z);
+    if (pDist < 22) {
+      this.darknessTimer -= dt;
+      if (this.darknessTimer <= 0) {
+        this.darknessTimer = 6.5;
+        this.cb.onApplyEffect?.('darkness', 8, 1);
+      }
+    }
+
+    const chasePlayer = this.anger >= 80 && player.mode === 'survival' && pDist < 28;
+    const goal = chasePlayer
+      ? new THREE.Vector3(player.pos.x, player.pos.y, player.pos.z)
+      : (this.investigatePos || this.pos);
+    const dx = goal.x - this.pos.x;
+    const dz = goal.z - this.pos.z;
+    const gDist = Math.hypot(dx, dz);
+    if (gDist > 1.4) {
+      const spd = chasePlayer ? 3.8 : 2.0;
+      const nx = this.pos.x + (dx / gDist) * spd * dt;
+      const nz = this.pos.z + (dz / gDist) * spd * dt;
+      this.pos.x = nx;
+      this.pos.z = nz;
+      this.walkPhase += dt * spd * 3.0;
+      this.rig.root.rotation.y = Math.atan2(dx, dz);
+      this.rig.legL.rotation.x = Math.sin(this.walkPhase) * 0.55;
+      this.rig.legR.rotation.x = -Math.sin(this.walkPhase) * 0.55;
+      this.rig.armL.rotation.x = -Math.sin(this.walkPhase) * 0.55;
+      this.rig.armR.rotation.x = Math.sin(this.walkPhase) * 0.55;
+    } else if (!chasePlayer) {
+      this.investigatePos = null;
+    }
+
+    // Keep Warden vertically near floor or target
+    const surf = this.world?.getSurfaceY(Math.floor(this.pos.x), Math.floor(this.pos.z)) ?? this.pos.y;
+    if (Math.abs(surf - this.pos.y) < 3.5) this.pos.y += (surf - this.pos.y) * Math.min(1, dt * 6);
+    else if (chasePlayer) this.pos.y += (goal.y - this.pos.y) * Math.min(1, dt * 2.5);
+
+    this.rig.root.position.copy(this.pos);
+    this.rig.bodyMat.color.setHex(this.hitFlash > 0 ? 0x6a1a2a : 0x0b2029);
+    if (this.hitFlash > 0) this.hitFlash -= dt;
+
+    // Melee strike
+    if (chasePlayer && pDist < 2.6 && Math.abs(player.pos.y - this.pos.y) < 2.8 && this.attackCooldown <= 0) {
+      this.attackCooldown = 1.25;
+      this.cb.onPlayerDamage?.(16, this.pos.x, this.pos.z);
+    }
+
+    // Wall-piercing Sonic Boom when player is 4..16m away!
+    if (chasePlayer && pDist >= 4.0 && pDist <= 16.0 && this.sonicCooldown <= 0) {
+      this.sonicCooldown = 5.0;
+      const start = new THREE.Vector3(this.pos.x, this.pos.y + 1.65, this.pos.z);
+      const end = new THREE.Vector3(player.pos.x, player.pos.y + 1.0, player.pos.z);
+      const bGeo = new THREE.BufferGeometry().setFromPoints([start, end]);
+      const bMat = new THREE.LineBasicMaterial({ color: 0x56ffff, linewidth: 3 });
+      if (this.sonicBeam) { this.scene.remove(this.sonicBeam); this.sonicBeam.geometry?.dispose(); }
+      this.sonicBeam = new THREE.Line(bGeo, bMat);
+      this.scene.add(this.sonicBeam);
+      this.sonicBeamTimer = 0.65;
+      this.cb.onSound?.('sonic_boom');
+      this.cb.onParticle?.('sonic_boom', end.x, end.y, end.z, 18);
+      this.cb.onPlayerDamage?.(10, this.pos.x, this.pos.z);
     }
   }
 }
