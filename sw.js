@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'mc-neon-shell-v4';
+const SHELL_CACHE = 'mc-neon-shell-v5';
 const MEDIA_CACHE = 'mc-neon-media-v2';
 
 const SHELL_EXT = /\.(?:html|js|css|webmanifest)$/i;

@@ -209,9 +209,9 @@ export class WorldNoise {
   }
 
   isCave(x, y, z, surfaceY) {
-    if (y <= 2 || y >= surfaceY - 4) return false;
-    // Worm-style intersecting 3D noise tunnels (tapered near surface to avoid sharp flat slab cutouts)
-    const depthFade = Math.min(1, (surfaceY - 4 - y) / 4);
+    if (y <= 2 || y >= surfaceY - 5) return false;
+    // Worm-style intersecting 3D noise tunnels (steeply tapered near surface to prevent flat overhangs under sand)
+    const depthFade = Math.min(1, (surfaceY - 5 - y) / 5);
     const a = this.caveA(x * 0.048, y * 0.068, z * 0.048);
     const b = this.caveB(x * 0.048, y * 0.068, z * 0.048);
     const worm = a * a + b * b;

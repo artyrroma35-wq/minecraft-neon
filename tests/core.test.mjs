@@ -339,7 +339,150 @@ test('v3.0 New crafting recipes (mace, spyglass, sea lantern, campfire, oak door
   assert.ok(RECIPES.some((r) => r.id === 'campfire'));
   assert.ok(RECIPES.some((r) => r.id === 'oak_door'));
   assert.ok(RECIPES.some((r) => r.id === 'golden_apple'));
-  assert.ok(RECIPES.length >= 60, `Expected >=60 recipes, got ${RECIPES.length}`);
+  assert.ok(RECIPES.length >= 100, `Expected >=100 recipes, got ${RECIPES.length}`);
+});
+
+const { ENCHANTS, countNearbyBookshelves, generateEnchantOffers, applyEnchantOffer, computeAnvilResult, tickBrewingStand } = await import('../js/enchanting.js');
+const { validateAndLightNetherPortal, checkAndActivateEndPortal, DimensionManager } = await import('../js/dimensions.js');
+const { updateRedstoneNetwork, tickRedstone } = await import('../js/redstone.js');
+const { getBlockDrops, getAttackDamage } = await import('../js/blocks.js');
+
+test('v4.0 Cross-chunk lighting propagation & smooth per-vertex mesher', () => {
+  const w = new World({ seed: 400, worldType: 'superflat' });
+  w.ensureChunk(0, 0);
+  w.ensureChunk(1, 0);
+  // Place torch near chunk border (15, 6, 4) -> must bleed across to (16, 6, 4) in chunk (1,0)
+  w.setBlock(15, 6, 4, BLOCK.TORCH, true);
+  assert.equal(w.getBlockLight(15, 6, 4), 14);
+  assert.equal(w.getBlockLight(16, 6, 4), 13, 'Torch light must cross chunk border to chunk (1,0)');
+
+  const mockUV = () => ({ u0: 0, v0: 0, u1: 0.0625, v1: 0.0625 });
+  const m = buildChunkMeshData(w, 0, 0, mockUV, { smoothAO: true });
+  assert.ok(m.opaque.light.length > 0 && m.opaque.lightRgb.length > 0);
+});
+
+test('v4.0 Flowing water levels, infinite source, decay & lava reaction', () => {
+  const w = new World({ seed: 401, worldType: 'superflat' });
+  w.ensureChunk(0, 0);
+  // Enclosed 3x1 channel -> 2 water sources promote center to infinite source
+  w.setBlockWithMeta(4, 5, 4, BLOCK.WATER, 0, true);
+  w.setBlockWithMeta(6, 5, 4, BLOCK.WATER, 0, true);
+  for (let i = 0; i < 40; i++) w.tick(0.05);
+  assert.equal(w.getBlock(5, 5, 4), BLOCK.WATER);
+  assert.equal(w.getMeta(5, 5, 4), 0, 'Center between 2 sources must become infinite water source (meta 0)');
+
+  // Water + Lava source -> Obsidian
+  w.setBlockWithMeta(10, 5, 10, BLOCK.LAVA, 0, true);
+  w.setBlockWithMeta(10, 5, 11, BLOCK.WATER, 0, true);
+  for (let i = 0; i < 30; i++) w.tick(0.05);
+  assert.equal(w.getBlock(10, 5, 10), BLOCK.OBSIDIAN, 'Water meeting lava source must form Obsidian');
+});
+
+test('v4.0 Farming, enchant-scaled mining/drops/combat & Brewing Stand', () => {
+  const w = new World({ seed: 402, worldType: 'superflat' });
+  w.ensureChunk(0, 0);
+  // Mature wheat yields BOTH Wheat and Wheat Seeds
+  const wheatDrops = getBlockDrops(BLOCK.WHEAT_3, 0, () => 0.5);
+  assert.ok(wheatDrops.some((d) => d.id === ITEM.WHEAT), 'Mature wheat must drop Wheat');
+  assert.ok(wheatDrops.some((d) => d.id === ITEM.WHEAT_SEEDS), 'Mature wheat must drop Seeds');
+
+  // Enchantment bonuses & backwards compat with numeric ID
+  const baseBreak = getBreakTime(BLOCK.STONE, ITEM.DIAMOND_PICKAXE, false);
+  const effBreak = getBreakTime(BLOCK.STONE, { id: ITEM.DIAMOND_PICKAXE, enchants: { efficiency: 5 } }, false);
+  assert.ok(effBreak < baseBreak * 0.4, `Efficiency V must speed mining dramatically: ${effBreak} vs ${baseBreak}`);
+  assert.ok(getAttackDamage({ id: ITEM.DIAMOND_SWORD, enchants: { sharpness: 5 } }) > getAttackDamage(ITEM.DIAMOND_SWORD));
+
+  // Bookshelf count + Enchant offers + Anvil merge
+  w.setBlock(8, 5, 8, BLOCK.ENCHANTING_TABLE, true);
+  w.setBlock(6, 5, 8, BLOCK.BOOKSHELF, true);
+  w.setBlock(10, 5, 8, BLOCK.BOOKSHELF, true);
+  assert.equal(countNearbyBookshelves(w, 8, 5, 8), 2);
+  const offers = generateEnchantOffers(ITEM.DIAMOND_SWORD, 15, 7);
+  assert.equal(offers.length, 3);
+  const s1 = applyEnchantOffer({ id: ITEM.DIAMOND_SWORD, count: 1, durability: 1000 }, { enchants: { sharpness: 2 } });
+  const s2 = { id: ITEM.DIAMOND_SWORD, count: 1, durability: 800, enchants: { sharpness: 2 } };
+  const merged = computeAnvilResult(s1, s2, 'Excalibur');
+  assert.equal(merged.output.enchants.sharpness, 3, 'Anvil must combine Sharpness II + II -> III');
+  assert.equal(merged.output.customName, 'Excalibur');
+
+  // Brewing Stand: Water -> Awkward -> Healing
+  const stand = { ingredient: { id: ITEM.NETHER_WART, count: 1 }, fuel: { id: ITEM.BLAZE_POWDER, count: 1 }, bottles: [{ id: ITEM.WATER_BOTTLE, count: 1 }, null, null], brewTime: 0, brewTotal: 4.0, fuelCharges: 0 };
+  for (let i = 0; i < 45; i++) tickBrewingStand(stand, 0.1);
+  assert.equal(stand.bottles[0].id, ITEM.AWKWARD_POTION);
+  stand.ingredient = { id: ITEM.GOLDEN_APPLE, count: 1 };
+  for (let i = 0; i < 45; i++) tickBrewingStand(stand, 0.1);
+  assert.equal(stand.bottles[0].id, ITEM.POTION_HEALING);
+});
+
+test('v4.0 Redstone circuit: Lever -> Wire decay -> Lamp + Sticky Piston', () => {
+  const w = new World({ seed: 403, worldType: 'superflat' });
+  w.ensureChunk(0, 0);
+  w.setBlock(2, 5, 2, BLOCK.LEVER, true);
+  w.setBlock(3, 5, 2, BLOCK.REDSTONE_WIRE, true);
+  w.setBlock(4, 5, 2, BLOCK.REDSTONE_WIRE, true);
+  w.setBlock(5, 5, 2, BLOCK.REDSTONE_LAMP, true);
+  w.setBlockWithMeta(3, 5, 3, BLOCK.STICKY_PISTON, 2, true); // facing +Z
+  w.setBlock(3, 5, 4, BLOCK.STONE, true);
+
+  // Flip lever ON
+  w.setMeta(2, 5, 2, 1, true);
+  updateRedstoneNetwork(w, 2, 5, 2);
+  assert.equal(w.getPower(3, 5, 2), 15);
+  assert.equal(w.getPower(4, 5, 2), 14);
+  assert.equal(w.getBlock(5, 5, 2), BLOCK.REDSTONE_LAMP_LIT, 'Powered Redstone Lamp must light up');
+  assert.equal(w.getBlock(3, 5, 4), BLOCK.PISTON_HEAD, 'Sticky Piston must extend head');
+  assert.equal(w.getBlock(3, 5, 5), BLOCK.STONE, 'Sticky Piston must push Stone forward');
+
+  // Flip lever OFF -> lamp off & sticky piston retracts stone!
+  w.setMeta(2, 5, 2, 0, true);
+  updateRedstoneNetwork(w, 2, 5, 2);
+  tickRedstone(w, 0.2);
+  assert.equal(w.getBlock(5, 5, 2), BLOCK.REDSTONE_LAMP, 'Lamp must turn off');
+  assert.equal(w.getBlock(3, 5, 4), BLOCK.STONE, 'Sticky Piston must pull Stone back');
+});
+
+test('v4.0 Portals, Nether ceiling/lava, End island & DimensionManager round-trip', () => {
+  const dm = new DimensionManager({ seed: 404, worldType: 'superflat' });
+  const ow = dm.activeWorld;
+  ow.ensureChunk(0, 0);
+
+  // Build valid 4x5 Obsidian frame at x=2..5, y=5..9, z=2
+  for (let y = 5; y <= 9; y++) {
+    for (let x = 2; x <= 5; x++) {
+      if (x === 2 || x === 5 || y === 5 || y === 9) ow.setBlock(x, y, 2, BLOCK.OBSIDIAN, true);
+    }
+  }
+  const lit = validateAndLightNetherPortal(ow, 3, 6, 2);
+  assert.equal(lit.ok, true, 'Closed 4x5 obsidian frame must ignite Nether Portal');
+  assert.equal(ow.getBlock(3, 6, 2), BLOCK.NETHER_PORTAL);
+
+  // End Portal activation
+  const ring = [
+    [7, 6], [8, 6], [9, 6], [7, 10], [8, 10], [9, 10],
+    [6, 7], [6, 8], [6, 9], [10, 7], [10, 8], [10, 9],
+  ];
+  for (const [rx, rz] of ring) ow.setBlock(rx, 5, rz, BLOCK.END_PORTAL_FRAME_EYE, true);
+  assert.equal(checkAndActivateEndPortal(ow, 8, 5, 6), true, '12 Eye frames must activate End Portal');
+  assert.equal(ow.getBlock(8, 5, 8), BLOCK.END_PORTAL);
+
+  // Nether & End generation
+  const nether = dm.getWorld('nether');
+  const nc = nether.ensureChunk(0, 0);
+  assert.equal(nc.getBlock(0, 87, 0), BLOCK.BEDROCK, 'Nether must have bedrock ceiling at y=87');
+  const netherSurface = nether.getSurfaceY(0, 0);
+  assert.ok(netherSurface < 87, `Nether getSurfaceY must stay below bedrock roof (got ${netherSurface})`);
+  assert.ok(nc.getSkyLight(0, 50, 0) > 0, 'Open Nether cavern air cell must have ambient skyLight > 0');
+  const end = dm.getWorld('end');
+  const ec = end.ensureChunk(0, 0);
+  assert.ok(ec.getBlock(0, 46, 0) === BLOCK.BEDROCK, 'End fountain bedrock must exist');
+  assert.ok(end.endCrystals.length === 8, 'End must spawn 8 End Crystal pillar coords');
+
+  // Multi-dimension export/import
+  const dump = dm.exportAll();
+  const dm2 = new DimensionManager({ seed: 404, worldType: 'superflat' });
+  dm2.importAll(dump);
+  dm2.activeWorld.ensureChunk(0, 0);
+  assert.equal(dm2.activeWorld.getBlock(3, 6, 2), BLOCK.NETHER_PORTAL);
 });
 
 console.log(`ALL_TESTS_PASSED: ${passed}/${passed}`);

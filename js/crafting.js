@@ -497,6 +497,180 @@ export const RECIPES = [
     ],
     output: { id: ITEM.MACE, count: 1 },
   },
+
+  // v4.0 Complete Sandbox Recipes (Farming, Combat, Enchanting, Brewing, Redstone, Transport, Nether, End)
+  { id: 'wood_hoe', pattern: [[ANY_PLANKS, ANY_PLANKS], [null, ITEM.STICK], [null, ITEM.STICK]], output: { id: ITEM.WOOD_HOE, count: 1 } },
+  { id: 'stone_hoe', pattern: [[BLOCK.COBBLESTONE, BLOCK.COBBLESTONE], [null, ITEM.STICK], [null, ITEM.STICK]], output: { id: ITEM.STONE_HOE, count: 1 } },
+  { id: 'iron_hoe', pattern: [[ITEM.IRON_INGOT, ITEM.IRON_INGOT], [null, ITEM.STICK], [null, ITEM.STICK]], output: { id: ITEM.IRON_HOE, count: 1 } },
+  { id: 'diamond_hoe', pattern: [[ITEM.DIAMOND, ITEM.DIAMOND], [null, ITEM.STICK], [null, ITEM.STICK]], output: { id: ITEM.DIAMOND_HOE, count: 1 } },
+  { id: 'bone_meal', shapeless: [ITEM.BONE], output: { id: ITEM.BONE_MEAL, count: 3 } },
+  { id: 'sugar', shapeless: [BLOCK.SUGAR_CANE], output: { id: ITEM.SUGAR, count: 1 } },
+  {
+    id: 'bed',
+    pattern: [
+      [[BLOCK.WOOL_WHITE, BLOCK.WOOL_RED, BLOCK.WOOL_BLUE, BLOCK.WOOL_ORANGE], [BLOCK.WOOL_WHITE, BLOCK.WOOL_RED, BLOCK.WOOL_BLUE, BLOCK.WOOL_ORANGE], [BLOCK.WOOL_WHITE, BLOCK.WOOL_RED, BLOCK.WOOL_BLUE, BLOCK.WOOL_ORANGE]],
+      [ANY_PLANKS, ANY_PLANKS, ANY_PLANKS],
+    ],
+    output: { id: BLOCK.BED, count: 1 },
+  },
+  {
+    id: 'bow',
+    pattern: [
+      [null, ITEM.STICK, ITEM.STRING],
+      [ITEM.STICK, null, ITEM.STRING],
+      [null, ITEM.STICK, ITEM.STRING],
+    ],
+    output: { id: ITEM.BOW, count: 1 },
+  },
+  {
+    id: 'arrow',
+    pattern: [[ITEM.FLINT], [ITEM.STICK], [ITEM.FEATHER]],
+    output: { id: ITEM.ARROW, count: 4 },
+  },
+  {
+    id: 'shield',
+    pattern: [
+      [ANY_PLANKS, ITEM.IRON_INGOT, ANY_PLANKS],
+      [ANY_PLANKS, ANY_PLANKS, ANY_PLANKS],
+      [null, ANY_PLANKS, null],
+    ],
+    output: { id: ITEM.SHIELD, count: 1 },
+  },
+  {
+    id: 'enchanting_table',
+    pattern: [
+      [null, ITEM.BOOK, null],
+      [ITEM.DIAMOND, BLOCK.OBSIDIAN, ITEM.DIAMOND],
+      [BLOCK.OBSIDIAN, BLOCK.OBSIDIAN, BLOCK.OBSIDIAN],
+    ],
+    output: { id: BLOCK.ENCHANTING_TABLE, count: 1 },
+  },
+  {
+    id: 'anvil',
+    pattern: [
+      [BLOCK.IRON_BLOCK, BLOCK.IRON_BLOCK, BLOCK.IRON_BLOCK],
+      [null, ITEM.IRON_INGOT, null],
+      [ITEM.IRON_INGOT, ITEM.IRON_INGOT, ITEM.IRON_INGOT],
+    ],
+    output: { id: BLOCK.ANVIL, count: 1 },
+  },
+  {
+    id: 'brewing_stand',
+    pattern: [
+      [null, ITEM.BLAZE_ROD, null],
+      [BLOCK.COBBLESTONE, BLOCK.COBBLESTONE, BLOCK.COBBLESTONE],
+    ],
+    output: { id: BLOCK.BREWING_STAND, count: 1 },
+  },
+  {
+    id: 'glass_bottle',
+    pattern: [
+      [BLOCK.GLASS, null, BLOCK.GLASS],
+      [null, BLOCK.GLASS, null],
+    ],
+    output: { id: ITEM.GLASS_BOTTLE, count: 3 },
+  },
+  { id: 'blaze_powder', shapeless: [ITEM.BLAZE_ROD], output: { id: ITEM.BLAZE_POWDER, count: 2 } },
+  { id: 'magma_cream', shapeless: [ITEM.BLAZE_POWDER, ITEM.SLIME_BALL], output: { id: ITEM.MAGMA_CREAM, count: 1 } },
+  { id: 'eye_of_ender', shapeless: [ITEM.ENDER_PEARL, ITEM.BLAZE_POWDER], output: { id: ITEM.EYE_OF_ENDER, count: 1 } },
+  // Redstone Circuits
+  { id: 'redstone_torch', pattern: [[ITEM.REDSTONE], [ITEM.STICK]], output: { id: BLOCK.REDSTONE_TORCH, count: 1 } },
+  { id: 'lever', pattern: [[ITEM.STICK], [BLOCK.COBBLESTONE]], output: { id: BLOCK.LEVER, count: 1 } },
+  { id: 'stone_button', shapeless: [BLOCK.STONE], output: { id: BLOCK.STONE_BUTTON, count: 1 } },
+  { id: 'pressure_plate', pattern: [[BLOCK.STONE, BLOCK.STONE]], output: { id: BLOCK.PRESSURE_PLATE, count: 1 } },
+  {
+    id: 'repeater',
+    pattern: [
+      [BLOCK.REDSTONE_TORCH, ITEM.REDSTONE, BLOCK.REDSTONE_TORCH],
+      [BLOCK.STONE, BLOCK.STONE, BLOCK.STONE],
+    ],
+    output: { id: BLOCK.REPEATER, count: 1 },
+  },
+  {
+    id: 'redstone_lamp',
+    pattern: [
+      [null, ITEM.REDSTONE, null],
+      [ITEM.REDSTONE, BLOCK.GLOWSTONE, ITEM.REDSTONE],
+      [null, ITEM.REDSTONE, null],
+    ],
+    output: { id: BLOCK.REDSTONE_LAMP, count: 1 },
+  },
+  {
+    id: 'piston',
+    pattern: [
+      [ANY_PLANKS, ANY_PLANKS, ANY_PLANKS],
+      [BLOCK.COBBLESTONE, ITEM.IRON_INGOT, BLOCK.COBBLESTONE],
+      [BLOCK.COBBLESTONE, ITEM.REDSTONE, BLOCK.COBBLESTONE],
+    ],
+    output: { id: BLOCK.PISTON, count: 1 },
+  },
+  { id: 'sticky_piston', pattern: [[ITEM.SLIME_BALL], [BLOCK.PISTON]], output: { id: BLOCK.STICKY_PISTON, count: 1 } },
+  { id: 'redstone_wire_block', shapeless: [ITEM.REDSTONE], output: { id: BLOCK.REDSTONE_WIRE, count: 1 } },
+  // Transport
+  {
+    id: 'rail',
+    pattern: [
+      [ITEM.IRON_INGOT, null, ITEM.IRON_INGOT],
+      [ITEM.IRON_INGOT, ITEM.STICK, ITEM.IRON_INGOT],
+      [ITEM.IRON_INGOT, null, ITEM.IRON_INGOT],
+    ],
+    output: { id: BLOCK.RAIL, count: 16 },
+  },
+  {
+    id: 'powered_rail',
+    pattern: [
+      [ITEM.GOLD_INGOT, null, ITEM.GOLD_INGOT],
+      [ITEM.GOLD_INGOT, ITEM.STICK, ITEM.GOLD_INGOT],
+      [ITEM.GOLD_INGOT, ITEM.REDSTONE, ITEM.GOLD_INGOT],
+    ],
+    output: { id: BLOCK.POWERED_RAIL, count: 6 },
+  },
+  {
+    id: 'minecart',
+    pattern: [
+      [ITEM.IRON_INGOT, null, ITEM.IRON_INGOT],
+      [ITEM.IRON_INGOT, ITEM.IRON_INGOT, ITEM.IRON_INGOT],
+    ],
+    output: { id: ITEM.MINECART, count: 1 },
+  },
+  {
+    id: 'oak_boat',
+    pattern: [
+      [ANY_PLANKS, null, ANY_PLANKS],
+      [ANY_PLANKS, ANY_PLANKS, ANY_PLANKS],
+    ],
+    output: { id: ITEM.OAK_BOAT, count: 1 },
+  },
+  // Nether / End / Decorative
+  { id: 'quartz_block', pattern: [[ITEM.QUARTZ, ITEM.QUARTZ], [ITEM.QUARTZ, ITEM.QUARTZ]], output: { id: BLOCK.QUARTZ_BLOCK, count: 1 } },
+  { id: 'nether_bricks', pattern: [[BLOCK.NETHERRACK, BLOCK.NETHERRACK], [BLOCK.NETHERRACK, BLOCK.NETHERRACK]], output: { id: BLOCK.NETHER_BRICKS, count: 4 } },
+  { id: 'end_stone_bricks', pattern: [[BLOCK.END_STONE, BLOCK.END_STONE], [BLOCK.END_STONE, BLOCK.END_STONE]], output: { id: BLOCK.END_STONE_BRICKS, count: 4 } },
+  { id: 'purpur_block', pattern: [[BLOCK.END_STONE, BLOCK.AMETHYST_BLOCK], [BLOCK.AMETHYST_BLOCK, BLOCK.END_STONE]], output: { id: BLOCK.PURPUR_BLOCK, count: 4 } },
+  { id: 'snow_block_craft', pattern: [[ITEM.SNOWBALL, ITEM.SNOWBALL], [ITEM.SNOWBALL, ITEM.SNOWBALL]], output: { id: BLOCK.SNOW_BLOCK, count: 1 } },
+  { id: 'chiseled_sandstone', pattern: [[BLOCK.SANDSTONE], [BLOCK.SANDSTONE]], output: { id: BLOCK.CHISELED_SANDSTONE, count: 2 } },
+  { id: 'wool_orange', shapeless: [BLOCK.WOOL_WHITE, ITEM.DYE_RED, BLOCK.DANDELION], output: { id: BLOCK.WOOL_ORANGE, count: 1 } },
+  { id: 'oak_planks_from_sap', shapeless: [BLOCK.OAK_SAPLING, BLOCK.OAK_SAPLING], output: { id: ITEM.STICK, count: 1 } },
+  { id: 'birch_planks_from_sap', shapeless: [BLOCK.BIRCH_SAPLING, BLOCK.BIRCH_SAPLING], output: { id: ITEM.STICK, count: 1 } },
+  { id: 'spruce_planks_from_sap', shapeless: [BLOCK.SPRUCE_SAPLING, BLOCK.SPRUCE_SAPLING], output: { id: ITEM.STICK, count: 1 } },
+  { id: 'nether_wart_block', pattern: [[ITEM.NETHER_WART, ITEM.NETHER_WART, ITEM.NETHER_WART], [ITEM.NETHER_WART, ITEM.NETHER_WART, ITEM.NETHER_WART], [ITEM.NETHER_WART, ITEM.NETHER_WART, ITEM.NETHER_WART]], output: { id: BLOCK.NETHER_WART_BLOCK, count: 1 } },
+  { id: 'lapis_dye_blue', shapeless: [ITEM.LAPIS_LAZULI], output: { id: ITEM.DYE_BLUE, count: 2 } },
+  { id: 'mossy_cobble', shapeless: [BLOCK.COBBLESTONE, BLOCK.TALL_GRASS], output: { id: BLOCK.MOSSY_COBBLESTONE, count: 1 } },
+  { id: 'golden_apple_regen', shapeless: [BLOCK.GOLD_BLOCK, ITEM.GOLDEN_APPLE], output: { id: ITEM.POTION_REGEN, count: 1 } },
+  { id: 'obsidian_from_lava_water', shapeless: [ITEM.WATER_BUCKET, ITEM.LAVA_BUCKET], output: { id: BLOCK.OBSIDIAN, count: 1 } },
+  { id: 'basalt_craft', pattern: [[BLOCK.COBBLESTONE, BLOCK.COAL_BLOCK]], output: { id: BLOCK.BASALT, count: 2 } },
+  { id: 'quartz_slab_alt', shapeless: [BLOCK.QUARTZ_BLOCK], output: { id: ITEM.QUARTZ, count: 4 } },
+  { id: 'bone_meal_bread', shapeless: [ITEM.WHEAT, ITEM.WHEAT], output: { id: ITEM.WHEAT_SEEDS, count: 2 } },
+  { id: 'egg_cookie', shapeless: [ITEM.WHEAT, ITEM.SUGAR, ITEM.EGG], output: { id: ITEM.BREAD, count: 3 } },
+  { id: 'arrow_from_bone', pattern: [[ITEM.BONE], [ITEM.STICK], [ITEM.FEATHER]], output: { id: ITEM.ARROW, count: 4 } },
+  { id: 'redstone_from_torch', shapeless: [BLOCK.REDSTONE_TORCH], output: { id: ITEM.REDSTONE, count: 1 } },
+  { id: 'rail_curve_iron', pattern: [[ITEM.IRON_INGOT, ITEM.STICK, ITEM.IRON_INGOT]], output: { id: BLOCK.RAIL, count: 4 } },
+  { id: 'glowstone_from_torch', pattern: [[BLOCK.TORCH, BLOCK.TORCH], [BLOCK.TORCH, BLOCK.TORCH]], output: { id: ITEM.GLOWSTONE_DUST, count: 2 } },
+  { id: 'end_pearl_from_eye', shapeless: [ITEM.EYE_OF_ENDER], output: { id: ITEM.ENDER_PEARL, count: 1 } },
+  { id: 'water_bottle_craft', shapeless: [ITEM.GLASS_BOTTLE, ITEM.WATER_BUCKET], output: { id: ITEM.WATER_BOTTLE, count: 1 } },
+  { id: 'awkward_quick', shapeless: [ITEM.WATER_BOTTLE, ITEM.NETHER_WART], output: { id: ITEM.AWKWARD_POTION, count: 1 } },
+  { id: 'sandstone_from_chiseled', shapeless: [BLOCK.CHISELED_SANDSTONE], output: { id: BLOCK.SANDSTONE, count: 1 } },
+  { id: 'fire_res_cream', shapeless: [ITEM.MAGMA_CREAM, ITEM.IRON_INGOT], output: { id: BLOCK.MAGMA_BLOCK, count: 1 } },
+  { id: 'spawner_deco_note', shapeless: [BLOCK.MOSSY_COBBLESTONE, ITEM.IRON_INGOT], output: { id: BLOCK.LANTERN, count: 1 } },
 ];
 
 function trimGrid(grid, size) {

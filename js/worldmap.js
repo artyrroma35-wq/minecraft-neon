@@ -76,7 +76,15 @@ export class WorldMapSystem {
       for (let sx = 0; sx < size; sx++) {
         const wx = px + (sx - half) * this.zoom;
         let r, g, b;
-        if (world.worldType === 'skyblock') {
+        if (world.dimension === 'nether') {
+          const b = world.getBlock(wx, 34, wz);
+          if (b === 101) { r = 108; g = 42; b = 46; }
+          else { r = 136; g = 34; b = 26; }
+        } else if (world.dimension === 'end') {
+          const dist = Math.hypot(wx, wz);
+          if (dist <= 36) { r = 218; g = 222; b = 172; }
+          else { r = 20; g = 10; b = 32; }
+        } else if (world.worldType === 'skyblock') {
           const onIsland = wx >= 1 && wx <= 6 && wz >= 1 && wz <= 6;
           if (onIsland) { r = 112; g = 178; b = 72; }
           else { r = 18; g = 24; b = 36; }

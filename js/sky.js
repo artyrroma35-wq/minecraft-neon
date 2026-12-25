@@ -80,6 +80,7 @@ export class SkySystem {
 
     this.dayTime = 3600; // bright golden morning
     this.weather = 'clear'; // 'clear' | 'rain'
+    this.dimension = 'overworld'; // 'overworld' | 'nether' | 'end'
     this.sunDir = new THREE.Vector3(0.55, 0.72, -0.42).normalize();
     this.zenithColor = new THREE.Color(0.28, 0.56, 0.94);
     this.horizonColor = new THREE.Color(0.68, 0.84, 0.98);
@@ -264,14 +265,63 @@ export class SkySystem {
   }
 
   isNight() {
-    return this.getDayFactor() < -0.1;
+    return this.dimension === 'overworld' && this.getDayFactor() < -0.1;
+  }
+
+  setDimension(dim) {
+    this.dimension = dim || 'overworld';
   }
 
   update(dt, playerPos, chunkUniforms, renderDistanceChunks, isSnowBiome = false, opts = null) {
     this._elapsed += dt;
     const isDesert = Boolean(opts?.isDesert);
     const isUnderwater = Boolean(opts?.isUnderwater);
+    const nightVision = Boolean(opts?.nightVision);
     const world = opts?.world || null;
+
+    if (this.dimension === 'nether' || this.dimension === 'end') {
+      const isEnd = this.dimension === 'end';
+      this.group.position.set(playerPos.x, Math.max(24, playerPos.y), playerPos.z);
+      this.sun.visible = false;
+      this.moon.visible = false;
+      this.cloudGroup.visible = false;
+      this.rainPoints.visible = false;
+      this.starMat.opacity = isEnd ? 0.85 : 0;
+      this.sunGlowMat.opacity = 0;
+      this.zenithColor.setRGB(isEnd ? 0.015 : 0.14, isEnd ? 0.008 : 0.025, isEnd ? 0.032 : 0.015);
+      this.horizonColor.setRGB(isEnd ? 0.055 : 0.28, isEnd ? 0.024 : 0.055, isEnd ? 0.095 : 0.025);
+      this.sunColor.setRGB(isEnd ? 0.65 : 1.0, isEnd ? 0.48 : 0.45, isEnd ? 0.92 : 0.2);
+      this.lightColor.copy(this.sunColor);
+      this.skyColor.copy(this.horizonColor);
+      this.skyIntensity = nightVision ? 0.92 : (isEnd ? 0.56 : 0.42);
+      this.scene.background = this.horizonColor;
+      const fogNear = isEnd ? 32 : 18;
+      const fogFar = isEnd ? 96 : 54;
+      this.fog.color.copy(this.horizonColor);
+      this.fog.near = fogNear;
+      this.fog.far = fogFar;
+      this.domeUniforms.uZenithColor.value.copy(this.zenithColor);
+      this.domeUniforms.uHorizonColor.value.copy(this.horizonColor);
+      this.domeUniforms.uGlowStrength.value = 0.08;
+      this.domeUniforms.uUnderwater.value = 0.0;
+      if (chunkUniforms) {
+        chunkUniforms.uSkyLightColor.value.copy(this.lightColor);
+        chunkUniforms.uFogColor.value.copy(this.horizonColor);
+        chunkUniforms.uFogNear.value = fogNear;
+        chunkUniforms.uFogFar.value = fogFar;
+        chunkUniforms.uSkyIntensity.value = this.skyIntensity;
+        if (chunkUniforms.uTime) chunkUniforms.uTime.value = this._elapsed;
+        if (chunkUniforms.uSunDir) chunkUniforms.uSunDir.value.set(0.2, 0.9, 0.2).normalize();
+        if (chunkUniforms.uZenithColor) chunkUniforms.uZenithColor.value.copy(this.zenithColor);
+        if (chunkUniforms.uHorizonColor) chunkUniforms.uHorizonColor.value.copy(this.horizonColor);
+        if (chunkUniforms.uSunColor) chunkUniforms.uSunColor.value.copy(this.sunColor);
+        if (chunkUniforms.uWetness) chunkUniforms.uWetness.value = 0.0;
+        if (chunkUniforms.uUnderwater) chunkUniforms.uUnderwater.value = 0.0;
+      }
+      return;
+    }
+
+    this.cloudGroup.visible = true;
     const targetWet = this.weather === 'rain' && !isDesert && !isSnowBiome ? 1.0 : 0.0;
     this.wetness += (targetWet - this.wetness) * Math.min(1, dt * 0.45);
     this.dayTime = (this.dayTime + dt * 40) % DAY_TICKS;
@@ -342,6 +392,7 @@ export class SkySystem {
     this.lightColor.copy(this.sunColor);
     this.skyColor.copy(this.horizonColor);
     this.skyIntensity *= this.weather === 'rain' ? 0.76 : 1.0;
+    if (nightVision) this.skyIntensity = Math.max(this.skyIntensity, 0.92);
 
     // Update sky dome shader
     this.domeUniforms.uZenithColor.value.copy(this.zenithColor);

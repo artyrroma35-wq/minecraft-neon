@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BIOME, BLOCK, CHUNK_HEIGHT, ITEM } from './constants.js';
+import { BIOME, BLOCK, CHUNK_HEIGHT, DIMENSION, ITEM } from './constants.js';
 import { getDef, isLiquid, isSolid } from './blocks.js';
 import { instantiateMobRig, preloadAllModels } from './mob-assets.js';
 
@@ -59,6 +59,18 @@ const MOB_SPECS = {
   iron_golem: {
     hostile: false, guardian: true, hp: 60, speed: 1.6, dmg: 10, width: 1.2, height: 2.7, shadowScale: 1.32,
     drops: [{ id: ITEM.IRON_INGOT, min: 2, max: 4 }], xp: 8,
+  },
+  blaze: {
+    hostile: true, flies: true, isBlaze: true, hp: 20, speed: 2.2, dmg: 5, width: 0.72, height: 1.9, shadowScale: 1.15,
+    drops: [{ id: ITEM.BLAZE_ROD, min: 1, max: 2 }], xp: 10,
+  },
+  ghast: {
+    hostile: true, flies: true, isGhast: true, hp: 14, speed: 1.8, dmg: 0, width: 2.6, height: 3.0, shadowScale: 1.35,
+    drops: [{ id: ITEM.GHAST_TEAR, min: 1, max: 1 }, { id: ITEM.GUNPOWDER, min: 1, max: 2 }], xp: 10,
+  },
+  piglin: {
+    hostile: true, hp: 16, speed: 2.65, dmg: 4, width: 0.65, height: 1.95, shadowScale: 1.18,
+    drops: [{ id: ITEM.GOLD_INGOT, min: 0, max: 2 }], xp: 5,
   },
 };
 
@@ -159,6 +171,17 @@ function animateMobRig(m, dt, spd, inAir = false) {
   }
   if (rig.collar) {
     rig.collar.visible = Boolean(m.tamed);
+  }
+  if (rig.rods?.length) {
+    rig.body.rotation.y += dt * 1.4;
+    rig.rods.forEach((r, i) => {
+      r.position.y = (i % 2 === 0 ? 0.2 : -0.25) + Math.sin(m.idlePhase * 3.5 + i) * 0.12;
+    });
+  }
+  if (rig.tentacles?.length) {
+    rig.tentacles.forEach((t, i) => {
+      t.rotation.x = Math.sin(m.idlePhase * 2.6 + i * 0.9) * 0.18;
+    });
   }
 
   if (m.type === 'spider') {
@@ -323,11 +346,34 @@ export class MobManager {
       strafeTimer: 2.0,
       hopTimer: 0.8 + Math.random() * 1.2,
       headLookYaw: null,
+      baby: Boolean(opts?.baby),
+      growTimer: opts?.baby ? 180 : 0,
+      loveTimer: 0,
+      breedCooldown: 0,
+      fireTimer: 0,
+      rangedCooldown: 1.8 + Math.random(),
     };
 
     attachRigToMob(mob);
+    if (mob.baby) {
+      mob.group.scale.setScalar(0.56);
+      if (mob.rig?.head) mob.rig.head.scale.setScalar(1.45);
+    }
     this.mobs.push(mob);
     return mob;
+  }
+
+  feedMobForBreeding(mob, itemId) {
+    if (!mob || mob.baby || mob.breedCooldown > 0) return false;
+    const ok =
+      ((mob.type === 'cow' || mob.type === 'sheep') && itemId === ITEM.WHEAT) ||
+      (mob.type === 'pig' && (itemId === ITEM.WHEAT || itemId === ITEM.APPLE || itemId === ITEM.BREAD)) ||
+      (mob.type === 'chicken' && itemId === ITEM.WHEAT_SEEDS) ||
+      (mob.type === 'wolf' && (itemId === ITEM.RAW_BEEF || itemId === ITEM.COOKED_BEEF || itemId === ITEM.RAW_PORK || itemId === ITEM.COOKED_PORK));
+    if (!ok) return false;
+    mob.loveTimer = 18;
+    this.callbacks.onParticle?.('heart', mob.pos.x, mob.pos.y + mob.spec.height, mob.pos.z, 6);
+    return true;
   }
 
   getMobById(id) {
@@ -440,7 +486,8 @@ export class MobManager {
         const cnt = d.min + Math.floor(Math.random() * (d.max - d.min + 1));
         if (cnt > 0) this.callbacks.onDrop?.(d.id, cnt, mob.pos.x, mob.pos.y + 0.4, mob.pos.z);
       }
-      this.callbacks.onXP?.(mob.spec.xp);
+      if (this.callbacks.onXPOrb) this.callbacks.onXPOrb(mob.pos.x, mob.pos.y + 0.5, mob.pos.z, mob.spec.xp);
+      else this.callbacks.onXP?.(mob.spec.xp);
       this._removeMob(mob);
     }
   }
@@ -504,19 +551,27 @@ export class MobManager {
         const ground = this.world.getBlock(sx, sy - 1, sz);
         const biome = this.world.getBiome(sx, sz);
         if (sy > 2 && sy < CHUNK_HEIGHT - 3 && isSolid(ground) && !isLiquid(this.world.getBlock(sx, sy, sz))) {
-          const light = this.world.getLight(sx, sy, sz);
-          if (isNight || (light.sky <= 7 && light.block <= 7)) {
-            const types = biome === BIOME.SWAMP
-              ? ['slime', 'slime', 'zombie', 'skeleton']
-              : ['zombie', 'skeleton', 'creeper', 'spider', 'enderman', 'slime'];
-            this.spawnMob(types[Math.floor(Math.random() * types.length)], sx + 0.5, sy, sz + 0.5);
-          } else if (ground === BLOCK.GRASS) {
-            let types = ['pig', 'cow', 'sheep', 'chicken'];
-            if (biome === BIOME.TAIGA || biome === BIOME.FOREST) types = ['wolf', 'fox', 'sheep', 'pig', 'chicken'];
-            else if (biome === BIOME.SWAMP) types = ['slime', 'pig', 'chicken'];
-            else if (biome === BIOME.PLAINS && Math.random() < 0.08) types = ['villager'];
-            else if (biome === BIOME.PLAINS && Math.random() < 0.04) types = ['iron_golem'];
-            this.spawnMob(types[Math.floor(Math.random() * types.length)], sx + 0.5, sy, sz + 0.5);
+          if (this.world.dimension === DIMENSION.NETHER) {
+            const types = ['blaze', 'piglin', 'piglin', 'ghast'];
+            const pick = types[Math.floor(Math.random() * types.length)];
+            this.spawnMob(pick, sx + 0.5, pick === 'ghast' ? sy + 8 : sy, sz + 0.5);
+          } else if (this.world.dimension === DIMENSION.END) {
+            this.spawnMob('enderman', sx + 0.5, sy, sz + 0.5);
+          } else {
+            const light = this.world.getLight(sx, sy, sz);
+            if (isNight || (light.sky <= 7 && light.block <= 7)) {
+              const types = biome === BIOME.SWAMP
+                ? ['slime', 'slime', 'zombie', 'skeleton']
+                : ['zombie', 'skeleton', 'creeper', 'spider', 'enderman', 'slime'];
+              this.spawnMob(types[Math.floor(Math.random() * types.length)], sx + 0.5, sy, sz + 0.5);
+            } else if (ground === BLOCK.GRASS) {
+              let types = ['pig', 'cow', 'sheep', 'chicken'];
+              if (biome === BIOME.TAIGA || biome === BIOME.FOREST) types = ['wolf', 'fox', 'sheep', 'pig', 'chicken'];
+              else if (biome === BIOME.SWAMP) types = ['slime', 'pig', 'chicken'];
+              else if (biome === BIOME.PLAINS && Math.random() < 0.08) types = ['villager'];
+              else if (biome === BIOME.PLAINS && Math.random() < 0.04) types = ['iron_golem'];
+              this.spawnMob(types[Math.floor(Math.random() * types.length)], sx + 0.5, sy, sz + 0.5);
+            }
           }
         }
       }
@@ -536,8 +591,40 @@ export class MobManager {
         continue;
       }
 
+      // Baby growth, breeding love timer & fire DoT
+      if (m.baby) {
+        m.growTimer -= dt;
+        if (m.growTimer <= 0) {
+          m.baby = false;
+          m.group.scale.setScalar(1);
+          if (m.rig?.head) m.rig.head.scale.setScalar(1);
+        }
+      }
+      if (m.breedCooldown > 0) m.breedCooldown -= dt;
+      if (m.loveTimer > 0) {
+        m.loveTimer -= dt;
+        if (Math.random() < dt * 2.5) this.callbacks.onParticle?.('heart', m.pos.x, m.pos.y + m.spec.height, m.pos.z, 1);
+        for (const o of this.mobs) {
+          if (o === m || o.type !== m.type || o.loveTimer <= 0 || o.baby) continue;
+          if (m.pos.distanceTo(o.pos) < 3.4) {
+            m.loveTimer = 0; o.loveTimer = 0;
+            m.breedCooldown = 45; o.breedCooldown = 45;
+            this.spawnMob(m.type, (m.pos.x + o.pos.x) * 0.5, m.pos.y, (m.pos.z + o.pos.z) * 0.5, null, { baby: true });
+            if (this.callbacks.onXPOrb) this.callbacks.onXPOrb(m.pos.x, m.pos.y + 0.6, m.pos.z, 3);
+            else this.callbacks.onXP?.(3);
+            break;
+          }
+        }
+      }
+      if (m.fireTimer > 0) {
+        m.fireTimer -= dt;
+        if (Math.random() < dt * 6) this.callbacks.onParticle?.('flame', m.pos.x, m.pos.y + 0.8, m.pos.z, 1);
+        m.hp -= dt * 1.4;
+        if (m.hp <= 0) { this.damageMob(m, 1); continue; }
+      }
+
       // Daylight burn for zombies/skeletons
-      if (m.spec.burnsInDay && !isNight && this.world.getSkyLight(Math.floor(m.pos.x), Math.floor(m.pos.y + 1), Math.floor(m.pos.z)) >= 14) {
+      if (m.spec.burnsInDay && !isNight && this.world.dimension === DIMENSION.OVERWORLD && this.world.getSkyLight(Math.floor(m.pos.x), Math.floor(m.pos.y + 1), Math.floor(m.pos.z)) >= 14) {
         m.hitFlash = 0.2;
         m.hp -= dt * 2.2;
         if (m.hp <= 0) {
@@ -606,10 +693,26 @@ export class MobManager {
         moveAngle = m.yaw;
         moveSpeed = m.spec.speed;
 
-        if (m.type === 'skeleton' && dist > 3.5 && dist < 12) {
+        if (m.type === 'skeleton' && dist > 3.2 && dist < 15) {
           m.strafeTimer -= dt;
           if (m.strafeTimer <= 0) { m.strafeTimer = 1.6 + Math.random(); m.strafeDir *= -1; }
           moveAngle = m.yaw + m.strafeDir * 1.05;
+          m.rangedCooldown -= dt;
+          if (m.rangedCooldown <= 0 && this.callbacks.onShootArrow) {
+            m.rangedCooldown = 2.1;
+            const origin = new THREE.Vector3(m.pos.x, m.pos.y + 1.45, m.pos.z);
+            const aim = new THREE.Vector3(player.pos.x - m.pos.x, (player.pos.y + 1.0) - origin.y + dist * 0.08, player.pos.z - m.pos.z).normalize();
+            this.callbacks.onShootArrow(origin, aim, 'skeleton');
+          }
+        }
+        if ((m.spec.isBlaze || m.spec.isGhast) && dist < 24) {
+          m.rangedCooldown -= dt;
+          if (m.rangedCooldown <= 0 && this.callbacks.onShootFireball) {
+            m.rangedCooldown = m.spec.isGhast ? 3.4 : 2.3;
+            const origin = new THREE.Vector3(m.pos.x, m.pos.y + m.spec.height * 0.55, m.pos.z);
+            const aim = new THREE.Vector3(player.pos.x - origin.x, (player.pos.y + 1.1) - origin.y, player.pos.z - origin.z).normalize();
+            this.callbacks.onShootFireball(origin, aim, Boolean(m.spec.isGhast));
+          }
         }
 
         if (m.spec.isCreeper) {
@@ -688,7 +791,10 @@ export class MobManager {
       m.vel.z += (desiredVz - m.vel.z) * Math.min(1, 7 * dt);
 
       const inWater = isLiquid(this.world.getBlock(Math.floor(m.pos.x), Math.floor(m.pos.y + 0.3), Math.floor(m.pos.z)));
-      if (inWater) {
+      if (m.spec.flies) {
+        const hoverY = m.spec.isGhast ? Math.max(38, player.pos.y + 9) : Math.max(player.pos.y + 2.2, this.world.getSurfaceY(Math.floor(m.pos.x), Math.floor(m.pos.z)) + 2.2);
+        m.vel.y = (hoverY - m.pos.y) * 1.6;
+      } else if (inWater) {
         m.vel.y = Math.min(2.8, m.vel.y + 12 * dt);
       } else {
         m.vel.y = Math.max(-30, m.vel.y - 26 * dt);
@@ -880,7 +986,7 @@ export class ParticleManager {
   burst(x, y, z, colorHex = 0xaaaaaa, count = 10, speed = 3.5) {
     const mat = new THREE.MeshBasicMaterial({ color: colorHex });
     for (let i = 0; i < count; i++) {
-      if (this.particles.length > 160) break;
+      if (this.particles.length > 220) break;
       const mesh = new THREE.Mesh(this.geom, mat);
       mesh.position.set(
         x + (Math.random() - 0.5) * 0.6,
@@ -889,13 +995,40 @@ export class ParticleManager {
       );
       this.scene.add(mesh);
       this.particles.push({
-        mesh, mat,
+        mesh, mat, gravity: 16,
         vel: new THREE.Vector3(
           (Math.random() - 0.5) * speed * 1.4,
           Math.random() * speed + 1.2,
           (Math.random() - 0.5) * speed * 1.4
         ),
         life: 0.35 + Math.random() * 0.35,
+      });
+    }
+  }
+
+  emit(kind, x, y, z, count = 6) {
+    const specs = {
+      heart: { col: 0xff3b6e, grav: -2.5, spd: 1.0, life: 0.75 },
+      crit: { col: 0xffe45c, grav: 8, spd: 3.4, life: 0.35 },
+      smoke: { col: 0x424448, grav: -2.8, spd: 0.7, life: 1.1 },
+      flame: { col: 0xff8a1a, grav: -3.2, spd: 0.8, life: 0.45 },
+      sparkle: { col: 0x56ff68, grav: -1.4, spd: 1.6, life: 0.6 },
+      portal: { col: 0xc248ff, grav: -1.2, spd: 1.8, life: 0.65 },
+      enchant: { col: 0x4be6ff, grav: -0.6, spd: 0.9, life: 0.8 },
+      bubble: { col: 0x70d8ff, grav: -3.0, spd: 1.2, life: 0.5 },
+      sweep: { col: 0xffffff, grav: 0, spd: 2.2, life: 0.2 },
+    };
+    const sp = specs[kind] || specs.smoke;
+    const mat = new THREE.MeshBasicMaterial({ color: sp.col });
+    for (let i = 0; i < count; i++) {
+      if (this.particles.length > 240) break;
+      const mesh = new THREE.Mesh(this.geom, mat);
+      mesh.position.set(x + (Math.random() - 0.5) * 0.5, y + (Math.random() - 0.5) * 0.4, z + (Math.random() - 0.5) * 0.5);
+      this.scene.add(mesh);
+      this.particles.push({
+        mesh, mat, gravity: sp.grav,
+        vel: new THREE.Vector3((Math.random() - 0.5) * sp.spd, Math.abs(sp.grav < 0 ? 1.2 : 0.8) + Math.random() * 0.8, (Math.random() - 0.5) * sp.spd),
+        life: sp.life * (0.7 + Math.random() * 0.5),
       });
     }
   }
@@ -923,7 +1056,7 @@ export class ParticleManager {
         this.particles.splice(i, 1);
         continue;
       }
-      p.vel.y -= 16 * dt;
+      p.vel.y -= (p.gravity ?? 16) * dt;
       p.mesh.position.addScaledVector(p.vel, dt);
       const s = Math.max(0.2, p.life * 2);
       p.mesh.scale.setScalar(s);

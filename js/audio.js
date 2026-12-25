@@ -373,6 +373,53 @@ export class SoundEngine {
     this._tone('square', 680, 480, 0.035, 0.05);
   }
 
+  playBow() {
+    if (this._playSample('bow_shoot', { gain: 0.55, rate: 0.95 + Math.random() * 0.1 })) return;
+    this._noise(1100, 1.5, 0.08, 0.14);
+  }
+
+  playEnchant() {
+    if (this._playSample('enchant', { gain: 0.62 })) return;
+    this._tone('sine', 520, 1040, 0.25, 0.14);
+  }
+
+  playShieldBlock() {
+    if (this._playSample('metal_clang', { gain: 0.58 })) return;
+    this._tone('square', 220, 140, 0.1, 0.12);
+  }
+
+  playIgnite() {
+    if (this._playSample('tnt_ignite', { gain: 0.56 })) return;
+    this._noise(3000, 2.0, 0.25, 0.14);
+  }
+
+  playThunder() {
+    if (this._playSample('thunder_boom', { gain: 0.68 })) return;
+    this._noise(90, 0.5, 0.8, 0.25);
+  }
+
+  playFizz() {
+    this._noise(4200, 1.2, 0.18, 0.16);
+  }
+
+  playPiston() {
+    this._tone('triangle', 120, 62, 0.12, 0.14);
+    this._noise(480, 1.8, 0.08, 0.1);
+  }
+
+  playLever() {
+    this._tone('square', 480, 320, 0.04, 0.06);
+  }
+
+  playBrew() {
+    [440, 587, 740].forEach((f, i) => setTimeout(() => this._tone('sine', f, f * 1.05, 0.12, 0.09), i * 85));
+  }
+
+  playDragonRoar() {
+    this._tone('sawtooth', 98, 42, 0.65, 0.22);
+    this._noise(160, 0.6, 0.6, 0.18);
+  }
+
   _setLoop(name, wantOn, targetGain = 0.25) {
     if (!this._ready()) return;
     const active = this.activeLoops.get(name);

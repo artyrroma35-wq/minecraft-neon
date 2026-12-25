@@ -25,21 +25,24 @@ export class Inventory {
     if (!stack) return null;
     const out = { id: stack.id, count: stack.count };
     if (stack.durability != null) out.durability = stack.durability;
+    if (stack.enchants && Object.keys(stack.enchants).length > 0) out.enchants = { ...stack.enchants };
+    if (stack.customName) out.customName = stack.customName;
     return out;
   }
 
-  addItem(id, count = 1, durability = null) {
+  addItem(id, count = 1, durability = null, enchants = null, customName = null) {
     if (!id || count <= 0) return count;
     const def = getDef(id);
     if (!def) return count;
     const maxStack = getMaxStack(id);
+    const hasMeta = Boolean((enchants && Object.keys(enchants).length > 0) || customName);
     let remaining = count;
 
-    // 1. Merge into existing matching stacks
-    if (maxStack > 1) {
+    // 1. Merge into existing matching plain stacks
+    if (maxStack > 1 && !hasMeta) {
       for (let i = 0; i < this.slots.length && remaining > 0; i++) {
         const s = this.slots[i];
-        if (s && s.id === id && s.count < maxStack) {
+        if (s && s.id === id && s.count < maxStack && !s.enchants && !s.customName) {
           const take = Math.min(remaining, maxStack - s.count);
           s.count += take;
           remaining -= take;
@@ -55,6 +58,8 @@ export class Inventory {
         if (def.maxDurability != null) {
           item.durability = durability != null ? durability : def.maxDurability;
         }
+        if (enchants && Object.keys(enchants).length > 0) item.enchants = { ...enchants };
+        if (customName) item.customName = customName;
         this.slots[i] = item;
         remaining -= take;
       }
@@ -95,6 +100,8 @@ export class Inventory {
   damageSelectedTool(amount = 1) {
     const s = this.slots[this.selectedSlot];
     if (!s || s.durability == null) return false;
+    const unb = s.enchants?.unbreaking || 0;
+    if (unb > 0 && Math.random() < unb / (unb + 1)) return false;
     s.durability -= amount;
     if (s.durability <= 0) {
       this.slots[this.selectedSlot] = null;
@@ -108,6 +115,8 @@ export class Inventory {
     for (const key of Object.keys(this.armor)) {
       const s = this.armor[key];
       if (!s || s.durability == null) continue;
+      const unb = s.enchants?.unbreaking || 0;
+      if (unb > 0 && Math.random() < unb / (unb + 1)) continue;
       s.durability -= amount;
       if (s.durability <= 0) {
         this.armor[key] = null;
@@ -115,6 +124,15 @@ export class Inventory {
       }
     }
     return brokeAny;
+  }
+
+  getArmorEnchantLevel(enchantId) {
+    let sum = 0;
+    for (const key of Object.keys(this.armor)) {
+      const s = this.armor[key];
+      if (s?.enchants?.[enchantId]) sum += s.enchants[enchantId];
+    }
+    return sum;
   }
 
   getArmorDefense() {
@@ -133,7 +151,7 @@ export class Inventory {
     const src = fromArr[fromIdx];
     const dst = toArr[toIdx];
     if (!src && !dst) return;
-    if (src && dst && src.id === dst.id && getMaxStack(src.id) > 1) {
+    if (src && dst && src.id === dst.id && getMaxStack(src.id) > 1 && !src.enchants && !dst.enchants && !src.customName && !dst.customName) {
       const space = getMaxStack(dst.id) - dst.count;
       if (space > 0) {
         const move = Math.min(space, src.count);

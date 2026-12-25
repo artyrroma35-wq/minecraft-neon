@@ -147,6 +147,7 @@ function pushQuad(acc, verts, normal, uvs, colors, lights, flipDiag = false, ext
   const ovTint = extra?.ovTint || [1, 1, 1];
   const flag = extra?.flag || 0;
   const rgb = extra?.rgb || [0, 0, 0];
+  const rgbs = extra?.rgbs || null;
   const wDepth = extra?.waterDepth || 0;
   for (let i = 0; i < 4; i++) {
     acc.pos.push(verts[i][0], verts[i][1], verts[i][2]);
@@ -157,7 +158,8 @@ function pushQuad(acc, verts, normal, uvs, colors, lights, flipDiag = false, ext
     acc.tint.push(ovTint[0], ovTint[1], ovTint[2]);
     acc.col.push(colors[i][0], colors[i][1], colors[i][2]);
     acc.light.push(lights[i][0], lights[i][1]);
-    acc.lightRgb.push(rgb[0], rgb[1], rgb[2]);
+    const crgb = rgbs ? rgbs[i] : rgb;
+    acc.lightRgb.push(crgb[0], crgb[1], crgb[2]);
     acc.waterDepth.push(wDepth);
     acc.flags.push(flag);
   }
@@ -166,6 +168,37 @@ function pushQuad(acc, verts, normal, uvs, colors, lights, flipDiag = false, ext
   } else {
     acc.idx.push(base + 1, base + 2, base + 3, base + 1, base + 3, base);
   }
+}
+
+function fluidCornerHeight(world, fluidId, vx, vy, vz) {
+  // Average min level across 4 blocks meeting at vertical corner (vx, vz) at layer vy
+  let minLevel = 9;
+  for (const [dx, dz] of [[0, 0], [-1, 0], [0, -1], [-1, -1]]) {
+    const bx = vx + dx, bz = vz + dz;
+    const b = world.getBlock(bx, vy, bz);
+    if (b === fluidId) {
+      if (world.getBlock(bx, vy + 1, bz) === fluidId) return 1.0;
+      const m = world.getMeta ? world.getMeta(bx, vy, bz) : 0;
+      if (m === 8) return 0.94;
+      if (m < minLevel) minLevel = m;
+    }
+  }
+  if (minLevel > 7) return 0.88;
+  return Math.max(0.14, 0.88 - minLevel * 0.105);
+}
+
+function getBlendedBiomeColor(world, wx, wz, channel) {
+  let r = 0, g = 0, b = 0, n = 0;
+  for (let dz = -1; dz <= 1; dz++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      const bio = world.getBiome(wx + dx, wz + dz);
+      const bc = BIOME_COLORS[bio] || BIOME_COLORS.plains;
+      const arr = bc[channel];
+      if (!arr) continue;
+      r += arr[0]; g += arr[1]; b += arr[2]; n++;
+    }
+  }
+  return n > 0 ? [r / n, g / n, b / n] : [0.5, 0.75, 0.35];
 }
 
 function getWorldLightRGBNorm(world, wx, wy, wz, def = null) {
@@ -396,6 +429,190 @@ export function buildChunkMeshData(world, cx, cz, tileUV, { smoothAO = true } = 
           continue;
         }
 
+        // v4.0 Custom 3D Block Models
+        if (def.model === 'bed') {
+          const sl = chunk.getSkyLight(lx, y, lz) / 15, bl = chunk.getBlockLight(lx, y, lz) / 15;
+          const rgb = getWorldLightRGBNorm(world, wx, y, wz);
+          const woodUv = tileUV('oak_planks');
+          const redUv = tileUV('bed_top');
+          const pilUv = tileUV('wool_white');
+          const wCol = [[0.92, 0.92, 0.92], [0.92, 0.92, 0.92], [0.92, 0.92, 0.92], [0.92, 0.92, 0.92]];
+          pushSubBox(trans, wx, y, wz, 0.04, 0.0, 0.04, 0.16, 0.22, 0.16, woodUv, wCol, [sl, bl], rgb);
+          pushSubBox(trans, wx, y, wz, 0.84, 0.0, 0.04, 0.96, 0.22, 0.16, woodUv, wCol, [sl, bl], rgb);
+          pushSubBox(trans, wx, y, wz, 0.04, 0.0, 0.84, 0.16, 0.22, 0.96, woodUv, wCol, [sl, bl], rgb);
+          pushSubBox(trans, wx, y, wz, 0.84, 0.0, 0.84, 0.96, 0.22, 0.96, woodUv, wCol, [sl, bl], rgb);
+          pushSubBox(trans, wx, y, wz, 0.0, 0.20, 0.0, 1.0, 0.56, 0.72, redUv, wCol, [sl, bl], rgb);
+          pushSubBox(trans, wx, y, wz, 0.0, 0.20, 0.72, 1.0, 0.56, 1.0, pilUv, wCol, [sl, bl], rgb);
+          continue;
+        }
+        if (def.model === 'enchant_table') {
+          const sl = chunk.getSkyLight(lx, y, lz) / 15, bl = Math.max(0.55, chunk.getBlockLight(lx, y, lz) / 15);
+          const rgb = getWorldLightRGBNorm(world, wx, y, wz, def);
+          const sUv = tileUV('enchant_side'), tUv = tileUV('enchant_top');
+          const c = [[1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1]];
+          pushSubBox(trans, wx, y, wz, 0, 0, 0, 1, 0.70, 1, sUv, c, [sl, bl], rgb);
+          pushSubBox(trans, wx, y, wz, 0, 0.70, 0, 1, 0.75, 1, tUv, c, [sl, bl], rgb);
+          pushSubBox(trans, wx, y, wz, 0.30, 0.76, 0.34, 0.70, 0.86, 0.66, tileUV('poppy'), c, [sl, bl], rgb, 6.0);
+          continue;
+        }
+        if (def.model === 'anvil') {
+          const sl = chunk.getSkyLight(lx, y, lz) / 15, bl = chunk.getBlockLight(lx, y, lz) / 15;
+          const rgb = getWorldLightRGBNorm(world, wx, y, wz);
+          const uv = tileUV('anvil');
+          const c = [[0.9, 0.9, 0.9], [0.9, 0.9, 0.9], [0.9, 0.9, 0.9], [0.9, 0.9, 0.9]];
+          pushSubBox(trans, wx, y, wz, 0.125, 0.0, 0.125, 0.875, 0.25, 0.875, uv, c, [sl, bl], rgb);
+          pushSubBox(trans, wx, y, wz, 0.31, 0.25, 0.25, 0.69, 0.625, 0.75, uv, c, [sl, bl], rgb);
+          pushSubBox(trans, wx, y, wz, 0.06, 0.625, 0.1875, 0.94, 1.0, 0.8125, uv, c, [sl, bl], rgb);
+          continue;
+        }
+        if (def.model === 'brewing_stand') {
+          const sl = chunk.getSkyLight(lx, y, lz) / 15, bl = Math.max(0.4, chunk.getBlockLight(lx, y, lz) / 15);
+          const rgb = getWorldLightRGBNorm(world, wx, y, wz, def);
+          const c = [[1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1]];
+          pushSubBox(trans, wx, y, wz, 0.06, 0, 0.06, 0.94, 0.125, 0.94, tileUV('stone'), c, [sl, bl], rgb);
+          pushSubBox(trans, wx, y, wz, 0.43, 0.125, 0.43, 0.57, 0.88, 0.57, tileUV('gold_block'), c, [sl, bl], rgb, 6.0);
+          pushSubBox(trans, wx, y, wz, 0.15, 0.52, 0.46, 0.85, 0.62, 0.54, tileUV('iron_block'), c, [sl, bl], rgb);
+          pushSubBox(trans, wx, y, wz, 0.12, 0.13, 0.36, 0.30, 0.42, 0.64, tileUV('glass'), c, [sl, bl], rgb);
+          pushSubBox(trans, wx, y, wz, 0.70, 0.13, 0.36, 0.88, 0.42, 0.64, tileUV('glass'), c, [sl, bl], rgb);
+          continue;
+        }
+        if (def.model === 'redstone_wire') {
+          const pwr = world.getPower ? world.getPower(wx, y, wz) : 0;
+          const intensity = 0.25 + (pwr / 15) * 0.75;
+          const rCol = [intensity * 1.0, pwr > 0 ? 0.12 : 0.02, pwr > 0 ? 0.06 : 0.02];
+          const cols = [rCol, rCol, rCol, rCol];
+          const uv = tileUV('redstone_wire');
+          const lts = [[chunk.getSkyLight(lx, y, lz) / 15, pwr / 15], [chunk.getSkyLight(lx, y, lz) / 15, pwr / 15], [chunk.getSkyLight(lx, y, lz) / 15, pwr / 15], [chunk.getSkyLight(lx, y, lz) / 15, pwr / 15]];
+          const qUvs = [[uv.u0, uv.v0], [uv.u1, uv.v0], [uv.u1, uv.v1], [uv.u0, uv.v1]];
+          const ex = { flag: pwr > 0 ? 6.0 : 0.0, rgb: [pwr / 15, 0, 0] };
+          const yy = y + 0.035;
+          const conn = (dx, dz) => {
+            const nb = world.getBlock(wx + dx, y, wz + dz);
+            const nUp = world.getBlock(wx + dx, y + 1, wz + dz);
+            const nDn = world.getBlock(wx + dx, y - 1, wz + dz);
+            return BLOCK_DEFS[nb]?.redstone || nUp === BLOCK.REDSTONE_WIRE || nDn === BLOCK.REDSTONE_WIRE;
+          };
+          pushQuad(trans, [[wx + 0.34, yy, wz + 0.66], [wx + 0.66, yy, wz + 0.66], [wx + 0.66, yy, wz + 0.34], [wx + 0.34, yy, wz + 0.34]], [0, 1, 0], qUvs, cols, lts, true, ex);
+          if (conn(1, 0)) pushQuad(trans, [[wx + 0.66, yy, wz + 0.6], [wx + 1, yy, wz + 0.6], [wx + 1, yy, wz + 0.4], [wx + 0.66, yy, wz + 0.4]], [0, 1, 0], qUvs, cols, lts, true, ex);
+          if (conn(-1, 0)) pushQuad(trans, [[wx, yy, wz + 0.6], [wx + 0.34, yy, wz + 0.6], [wx + 0.34, yy, wz + 0.4], [wx, yy, wz + 0.4]], [0, 1, 0], qUvs, cols, lts, true, ex);
+          if (conn(0, 1)) pushQuad(trans, [[wx + 0.4, yy, wz + 1], [wx + 0.6, yy, wz + 1], [wx + 0.6, yy, wz + 0.66], [wx + 0.4, yy, wz + 0.66]], [0, 1, 0], qUvs, cols, lts, true, ex);
+          if (conn(0, -1)) pushQuad(trans, [[wx + 0.4, yy, wz + 0.34], [wx + 0.6, yy, wz + 0.34], [wx + 0.6, yy, wz], [wx + 0.4, yy, wz]], [0, 1, 0], qUvs, cols, lts, true, ex);
+          continue;
+        }
+        if (def.model === 'redstone_torch' || def.model === 'redstone_torch_off') {
+          const lit = def.model === 'redstone_torch';
+          const sl = chunk.getSkyLight(lx, y, lz) / 15;
+          const cols = [[1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1]];
+          pushSubBox(trans, wx, y, wz, 0.44, 0, 0.44, 0.56, 0.5, 0.56, tileUV('oak_log_side'), cols, [sl, lit ? 0.5 : 0], [0, 0, 0]);
+          pushSubBox(trans, wx, y, wz, 0.40, 0.5, 0.40, 0.60, 0.68, 0.60, tileUV(lit ? 'redstone_torch' : 'redstone_torch_off'), cols, [sl, lit ? 1.0 : 0], lit ? [0.85, 0.12, 0.1] : [0, 0, 0], lit ? 6.0 : 0);
+          continue;
+        }
+        if (def.model === 'lever') {
+          const on = Boolean(world.getMeta ? (world.getMeta(wx, y, wz) & 1) : 0);
+          const sl = chunk.getSkyLight(lx, y, lz) / 15;
+          const c = [[1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1]];
+          pushSubBox(trans, wx, y, wz, 0.31, 0, 0.25, 0.69, 0.19, 0.75, tileUV('cobblestone'), c, [sl, 0], [0, 0, 0]);
+          pushSubBox(trans, wx, y, wz, 0.44, 0.18, on ? 0.24 : 0.62, 0.56, 0.64, on ? 0.38 : 0.76, tileUV(on ? 'redstone_torch' : 'oak_log_side'), c, [sl, on ? 0.8 : 0], on ? [0.8, 0.1, 0.1] : [0, 0, 0], on ? 6.0 : 0);
+          continue;
+        }
+        if (def.model === 'button') {
+          const pressed = Boolean(world.getMeta ? (world.getMeta(wx, y, wz) & 1) : 0);
+          const sl = chunk.getSkyLight(lx, y, lz) / 15;
+          const c = [[0.9, 0.9, 0.9], [0.9, 0.9, 0.9], [0.9, 0.9, 0.9], [0.9, 0.9, 0.9]];
+          pushSubBox(trans, wx, y, wz, 0.32, 0, 0.38, 0.68, pressed ? 0.05 : 0.13, 0.62, tileUV('stone'), c, [sl, 0], [0, 0, 0]);
+          continue;
+        }
+        if (def.model === 'pressure_plate') {
+          const pressed = Boolean(world.getMeta ? (world.getMeta(wx, y, wz) & 1) : 0);
+          const sl = chunk.getSkyLight(lx, y, lz) / 15;
+          const c = [[0.92, 0.92, 0.92], [0.92, 0.92, 0.92], [0.92, 0.92, 0.92], [0.92, 0.92, 0.92]];
+          pushSubBox(trans, wx, y, wz, 0.06, 0, 0.06, 0.94, pressed ? 0.025 : 0.07, 0.94, tileUV('stone'), c, [sl, 0], [0, 0, 0]);
+          continue;
+        }
+        if (def.model === 'repeater') {
+          const m = world.getMeta ? world.getMeta(wx, y, wz) : 0;
+          const lit = Boolean(m & 16);
+          const sl = chunk.getSkyLight(lx, y, lz) / 15;
+          const c = [[1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1]];
+          pushSubBox(trans, wx, y, wz, 0, 0, 0, 1, 0.125, 1, tileUV('repeater'), c, [sl, lit ? 0.6 : 0], [0, 0, 0]);
+          const peg = tileUV(lit ? 'redstone_torch' : 'redstone_torch_off');
+          pushSubBox(trans, wx, y, wz, 0.44, 0.125, 0.62, 0.56, 0.40, 0.74, peg, c, [sl, lit ? 1 : 0], [0, 0, 0], lit ? 6.0 : 0);
+          pushSubBox(trans, wx, y, wz, 0.44, 0.125, 0.24 + ((m >> 2) & 3) * 0.08, 0.56, 0.40, 0.36 + ((m >> 2) & 3) * 0.08, peg, c, [sl, lit ? 1 : 0], [0, 0, 0], lit ? 6.0 : 0);
+          continue;
+        }
+        if (def.model === 'piston_head') {
+          const sl = chunk.getSkyLight(lx, y, lz) / 15;
+          const c = [[0.92, 0.92, 0.92], [0.92, 0.92, 0.92], [0.92, 0.92, 0.92], [0.92, 0.92, 0.92]];
+          pushSubBox(trans, wx, y, wz, 0.375, 0, 0.375, 0.625, 0.75, 0.625, tileUV('oak_planks'), c, [sl, 0], [0, 0, 0]);
+          pushSubBox(trans, wx, y, wz, 0, 0.75, 0, 1, 1, 1, tileUV('piston_top'), c, [sl, 0], [0, 0, 0]);
+          continue;
+        }
+        if (def.model === 'rail') {
+          const pwr = world.getPower ? world.getPower(wx, y, wz) : 0;
+          const tName = def.poweredRail ? (pwr > 0 ? 'powered_rail_on' : 'powered_rail') : 'rail';
+          const uv = tileUV(tName);
+          const sl = chunk.getSkyLight(lx, y, lz) / 15, bl = chunk.getBlockLight(lx, y, lz) / 15;
+          const rEast = BLOCK_DEFS[world.getBlock(wx + 1, y, wz)]?.rail || BLOCK_DEFS[world.getBlock(wx - 1, y, wz)]?.rail;
+          const qUvs = rEast
+            ? [[uv.u0, uv.v1], [uv.u0, uv.v0], [uv.u1, uv.v0], [uv.u1, uv.v1]]
+            : [[uv.u0, uv.v0], [uv.u1, uv.v0], [uv.u1, uv.v1], [uv.u0, uv.v1]];
+          const c = [[1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1]];
+          const lts = [[sl, bl], [sl, bl], [sl, bl], [sl, bl]];
+          const yy = y + 0.04;
+          pushQuad(trans, [[wx, yy, wz + 1], [wx + 1, yy, wz + 1], [wx + 1, yy, wz], [wx, yy, wz]], [0, 1, 0], qUvs, c, lts, true, { flag: pwr > 0 && def.poweredRail ? 6.0 : 0 });
+          continue;
+        }
+        if (def.model === 'portal') {
+          const axisZ = Boolean(world.getMeta ? (world.getMeta(wx, y, wz) & 1) : 0);
+          const uv = tileUV('nether_portal');
+          const qUvs = [[uv.u0, uv.v0], [uv.u1, uv.v0], [uv.u1, uv.v1], [uv.u0, uv.v1]];
+          const c = [[0.92, 0.56, 1.0], [0.92, 0.56, 1.0], [0.92, 0.56, 1.0], [0.92, 0.56, 1.0]];
+          const lts = [[1, 1], [1, 1], [1, 1], [1, 1]];
+          const ex = { flag: 6.0, rgb: [0.85, 0.25, 1.0] };
+          if (axisZ) {
+            pushQuad(trans, [[wx + 0.45, y, wz], [wx + 0.45, y, wz + 1], [wx + 0.45, y + 1, wz + 1], [wx + 0.45, y + 1, wz]], [1, 0, 0], qUvs, c, lts, true, ex);
+            pushQuad(trans, [[wx + 0.55, y, wz + 1], [wx + 0.55, y, wz], [wx + 0.55, y + 1, wz], [wx + 0.55, y + 1, wz + 1]], [-1, 0, 0], qUvs, c, lts, true, ex);
+          } else {
+            pushQuad(trans, [[wx, y, wz + 0.45], [wx + 1, y, wz + 0.45], [wx + 1, y + 1, wz + 0.45], [wx, y + 1, wz + 0.45]], [0, 0, 1], qUvs, c, lts, true, ex);
+            pushQuad(trans, [[wx + 1, y, wz + 0.55], [wx, y, wz + 0.55], [wx, y + 1, wz + 0.55], [wx + 1, y + 1, wz + 0.55]], [0, 0, -1], qUvs, c, lts, true, ex);
+          }
+          continue;
+        }
+        if (def.model === 'end_frame' || def.model === 'end_frame_eye') {
+          const sl = chunk.getSkyLight(lx, y, lz) / 15, bl = Math.max(0.25, chunk.getBlockLight(lx, y, lz) / 15);
+          const rgb = getWorldLightRGBNorm(world, wx, y, wz, def);
+          const c = [[1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1]];
+          pushSubBox(trans, wx, y, wz, 0, 0, 0, 1, 0.8125, 1, tileUV('end_frame_side'), c, [sl, bl], rgb);
+          if (def.model === 'end_frame_eye') {
+            pushSubBox(trans, wx, y, wz, 0.25, 0.8125, 0.25, 0.75, 1.0, 0.75, tileUV('end_eye'), c, [sl, 1.0], [0.25, 0.9, 0.75], 6.0);
+          }
+          continue;
+        }
+        if (def.model === 'end_portal') {
+          const uv = tileUV('end_portal');
+          const qUvs = [[uv.u0, uv.v0], [uv.u1, uv.v0], [uv.u1, uv.v1], [uv.u0, uv.v1]];
+          const c = [[0.2, 0.55, 0.75], [0.2, 0.55, 0.75], [0.2, 0.55, 0.75], [0.2, 0.55, 0.75]];
+          pushQuad(trans, [[wx, y + 0.75, wz + 1], [wx + 1, y + 0.75, wz + 1], [wx + 1, y + 0.75, wz], [wx, y + 0.75, wz]], [0, 1, 0], qUvs, c, [[1, 1], [1, 1], [1, 1], [1, 1]], true, { flag: 6.0, rgb: [0.3, 0.7, 0.9] });
+          continue;
+        }
+        if (def.model === 'dragon_egg') {
+          const sl = chunk.getSkyLight(lx, y, lz) / 15;
+          const c = [[1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1]];
+          const uv = tileUV('dragon_egg');
+          pushSubBox(trans, wx, y, wz, 0.125, 0, 0.125, 0.875, 0.35, 0.875, uv, c, [sl, 0.6], [0.7, 0.2, 0.9]);
+          pushSubBox(trans, wx, y, wz, 0.06, 0.35, 0.06, 0.94, 0.68, 0.94, uv, c, [sl, 0.6], [0.7, 0.2, 0.9]);
+          pushSubBox(trans, wx, y, wz, 0.22, 0.68, 0.22, 0.78, 0.92, 0.78, uv, c, [sl, 0.6], [0.7, 0.2, 0.9]);
+          pushSubBox(trans, wx, y, wz, 0.34, 0.92, 0.34, 0.66, 1.0, 0.66, uv, c, [sl, 0.6], [0.7, 0.2, 0.9]);
+          continue;
+        }
+        if (def.model === 'spawner') {
+          const sl = chunk.getSkyLight(lx, y, lz) / 15;
+          const c = [[1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1]];
+          pushSubBox(trans, wx, y, wz, 0, 0, 0, 1, 1, 1, tileUV('spawner'), c, [sl, 0.5], [0.8, 0.4, 0.1]);
+          pushSubBox(trans, wx, y, wz, 0.32, 0.28, 0.32, 0.68, 0.72, 0.68, tileUV('lava'), c, [1, 1], [1.0, 0.45, 0.1], 6.0);
+          continue;
+        }
+
         const isWaterOrLava = isLiquid(id);
         const topLiquidAir = isWaterOrLava && world.getBlock(wx, y + 1, wz) === BLOCK.AIR;
         const acc = def.transparent ? trans : opaque;
@@ -432,21 +649,26 @@ export function buildChunkMeshData(world, cx, cz, tileUV, { smoothAO = true } = 
           let ovTint = [1, 1, 1];
 
           if (id === BLOCK.WATER) {
-            tr = bc.water[0]; tg = bc.water[1]; tb = bc.water[2];
+            const wCol = smoothAO ? getBlendedBiomeColor(world, wx, wz, 'water') : bc.water;
+            tr = wCol[0]; tg = wCol[1]; tb = wCol[2];
             flag = 1.0;
           } else if (id === BLOCK.LAVA) {
             flag = 2.0;
           } else if (isLeaves) {
-            tr = bc.foliage[0]; tg = bc.foliage[1]; tb = bc.foliage[2];
+            const fCol = smoothAO ? getBlendedBiomeColor(world, wx, wz, 'foliage') : bc.foliage;
+            tr = fCol[0]; tg = fCol[1]; tb = fCol[2];
             flag = 4.0;
           } else if (def.biomeTint === 'grass' && face.name === 'top') {
-            tr = bc.grass[0]; tg = bc.grass[1]; tb = bc.grass[2];
+            const gCol = smoothAO ? getBlendedBiomeColor(world, wx, wz, 'grass') : bc.grass;
+            tr = gCol[0]; tg = gCol[1]; tb = gCol[2];
           } else if (def.biomeTint === 'foliage') {
-            tr = bc.foliage[0]; tg = bc.foliage[1]; tb = bc.foliage[2];
+            const fCol = smoothAO ? getBlendedBiomeColor(world, wx, wz, 'foliage') : bc.foliage;
+            tr = fCol[0]; tg = fCol[1]; tb = fCol[2];
           } else if (id === BLOCK.GRASS && face.name !== 'top' && face.name !== 'bottom') {
             // Single-pass biome-tinted side grass overlay (zero extra geometry / z-fighting!)
+            const gCol = smoothAO ? getBlendedBiomeColor(world, wx, wz, 'grass') : bc.grass;
             flag = 5.0;
-            ovTint = [bc.grass[0], bc.grass[1], bc.grass[2]];
+            ovTint = [gCol[0], gCol[1], gCol[2]];
             ovUvs = [];
           }
 
@@ -464,13 +686,16 @@ export function buildChunkMeshData(world, cx, cz, tileUV, { smoothAO = true } = 
           const cols = [];
           const lts = [];
           const aos = [];
+          const rgbs = [];
 
           for (let ci = 0; ci < 4; ci++) {
             const c = face.corners[ci];
             let vy = y + c[1];
-            if (topLiquidAir && c[1] === 1) vy = y + 0.88;
             let vx = wx + c[0];
             let vz = wz + c[2];
+            if (topLiquidAir && c[1] === 1) {
+              vy = y + fluidCornerHeight(world, id, vx, y, vz);
+            }
             if (id === BLOCK.CACTUS && face.name !== 'top' && face.name !== 'bottom') {
               if (face.dir[0] !== 0) vx += face.dir[0] > 0 ? -0.06 : 0.06;
               if (face.dir[2] !== 0) vz += face.dir[2] > 0 ? -0.06 : 0.06;
@@ -484,22 +709,44 @@ export function buildChunkMeshData(world, cx, cz, tileUV, { smoothAO = true } = 
             }
 
             let ao = 1.0;
+            let vSky = nSky;
+            let vBlk = nBlk;
+            let vRgb = rgbNorm;
             if (smoothAO && !isWaterOrLava && !def.light) {
               const an = face.aoNeighbors[ci];
-              const s1 = occludesAO(world.getBlock(wx + an[0][0], y + an[0][1], wz + an[0][2]));
-              const s2 = occludesAO(world.getBlock(wx + an[1][0], y + an[1][1], wz + an[1][2]));
-              const cn = occludesAO(world.getBlock(wx + an[2][0], y + an[2][1], wz + an[2][2]));
+              const s1x = wx + an[0][0], s1y = y + an[0][1], s1z = wz + an[0][2];
+              const s2x = wx + an[1][0], s2y = y + an[1][1], s2z = wz + an[1][2];
+              const cnx = wx + an[2][0], cny = y + an[2][1], cnz = wz + an[2][2];
+              const s1 = occludesAO(world.getBlock(s1x, s1y, s1z));
+              const s2 = occludesAO(world.getBlock(s2x, s2y, s2z));
+              const cn = occludesAO(world.getBlock(cnx, cny, cnz));
               ao = vertexAO(s1, s2, cn);
+
+              // True per-vertex smooth light interpolation across coplanar face neighbors
+              let sumS = nSky, sumB = nBlk, sumR = rgbNorm[0], sumG = rgbNorm[1], sumBl = rgbNorm[2], cnt = 1;
+              const addSample = (sx, sy, sz) => {
+                sumS += world.getSkyLight(sx, sy, sz) / 15;
+                sumB += world.getBlockLight(sx, sy, sz) / 15;
+                const sRgb = world.getLightRGB ? world.getLightRGB(sx, sy, sz) : [0, 0, 0];
+                sumR += sRgb[0] / 15; sumG += sRgb[1] / 15; sumBl += sRgb[2] / 15;
+                cnt++;
+              };
+              if (!s1) addSample(s1x, s1y, s1z);
+              if (!s2) addSample(s2x, s2y, s2z);
+              if (!(s1 && s2) && !cn) addSample(cnx, cny, cnz);
+              vSky = sumS / cnt;
+              vBlk = sumB / cnt;
+              vRgb = [sumR / cnt, sumG / cnt, sumBl / cnt];
             }
             aos.push(ao);
-            // Store AO + subtle face contrast inside vertex color; sun/normal shader handles dynamic directional light!
             const shade = face.shade * ao;
             cols.push([tr * shade, tg * shade, tb * shade]);
-            lts.push([nSky, nBlk]);
+            lts.push([vSky, vBlk]);
+            rgbs.push(vRgb);
           }
 
           const flipDiag = aos[0] + aos[2] > aos[1] + aos[3];
-          pushQuad(acc, verts, face.dir, uvs, cols, lts, flipDiag, { flag, ovUvs, ovTint, rgb: rgbNorm, waterDepth: waterDepthNorm });
+          pushQuad(acc, verts, face.dir, uvs, cols, lts, flipDiag, { flag, ovUvs, ovTint, rgb: rgbNorm, rgbs, waterDepth: waterDepthNorm });
         }
       }
     }

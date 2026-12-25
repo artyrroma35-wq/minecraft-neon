@@ -127,9 +127,94 @@ function findNode(root, name) {
   return found;
 }
 
+function buildProceduralMobRig(type) {
+  const root = new THREE.Group();
+  const allMats = [];
+  const matStates = [];
+  const makeMat = (color, emissive = 0x000000, emissiveIntensity = 0) => {
+    const m = new THREE.MeshLambertMaterial({ color, emissive, emissiveIntensity });
+    allMats.push(m);
+    matStates.push({ mat: m, baseEmissive: new THREE.Color(emissive), baseEmissiveIntensity: emissiveIntensity });
+    return m;
+  };
+  let head = null, body = null, legs = [], arms = [], rods = [], tentacles = [];
+
+  if (type === 'blaze') {
+    const headMat = makeMat(0xffd236, 0xff8c00, 0.72);
+    const rodMat = makeMat(0xffae1e, 0xff5a00, 0.85);
+    const eyeMat = makeMat(0x281202, 0x000000, 0);
+    head = new THREE.Group(); head.position.set(0, 1.55, 0);
+    head.add(new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.56, 0.56), headMat));
+    const el = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.08, 0.04), eyeMat); el.position.set(-0.14, 0.04, 0.28);
+    const er = el.clone(); er.position.x = 0.14;
+    head.add(el, er);
+    root.add(head);
+    body = new THREE.Group(); body.position.set(0, 1.0, 0);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const rod = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.56, 0.12), rodMat);
+      rod.position.set(Math.cos(a) * (i % 2 === 0 ? 0.52 : 0.36), i % 2 === 0 ? 0.2 : -0.25, Math.sin(a) * (i % 2 === 0 ? 0.52 : 0.36));
+      body.add(rod);
+      rods.push(rod);
+    }
+    root.add(body);
+  } else if (type === 'ghast') {
+    const white = makeMat(0xf0eef0, 0x221010, 0.08);
+    const dark = makeMat(0x4a4246, 0x000000, 0);
+    const mouth = makeMat(0x3a1010, 0xff2211, 0.35);
+    body = new THREE.Group(); body.position.set(0, 2.2, 0);
+    body.add(new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.6, 2.6), white));
+    const el = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.18, 0.08), dark); el.position.set(-0.62, 0.2, 1.31);
+    const er = el.clone(); er.position.x = 0.62;
+    const mMesh = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.08), mouth); mMesh.position.set(0, -0.45, 1.31);
+    body.add(el, er, mMesh);
+    for (let i = 0; i < 9; i++) {
+      const tx = ((i % 3) - 1) * 0.72;
+      const tz = (Math.floor(i / 3) - 1) * 0.72;
+      const t = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.3 + (i % 3) * 0.25, 0.24), white);
+      t.position.set(tx, -1.85, tz);
+      body.add(t);
+      tentacles.push(t);
+    }
+    root.add(body);
+  } else if (type === 'piglin') {
+    const skin = makeMat(0xd6967a);
+    const tunic = makeMat(0x523428);
+    const gold = makeMat(0xf2c230, 0x443000, 0.15);
+    body = new THREE.Group(); body.position.set(0, 1.05, 0);
+    body.add(new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.72, 0.30), tunic));
+    const belt = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.12, 0.32), gold); belt.position.y = -0.22;
+    body.add(belt);
+    head = new THREE.Group(); head.position.set(0, 1.66, 0);
+    head.add(new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.54, 0.50), skin));
+    const snout = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.18, 0.14), skin); snout.position.set(0, -0.06, 0.30);
+    const earL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.32, 0.22), skin); earL.position.set(-0.30, 0.06, 0); earL.rotation.z = 0.25;
+    const earR = earL.clone(); earR.position.x = 0.30; earR.rotation.z = -0.25;
+    head.add(snout, earL, earR);
+    const armL = new THREE.Group(); armL.position.set(-0.40, 1.32, 0);
+    const aL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.68, 0.24), skin); aL.position.y = -0.28; armL.add(aL);
+    const armR = new THREE.Group(); armR.position.set(0.40, 1.32, 0);
+    const aR = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.68, 0.24), skin); aR.position.y = -0.28;
+    const sword = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.68, 0.12), gold); sword.position.set(0, -0.58, 0.32); sword.rotation.x = Math.PI * 0.32;
+    armR.add(aR, sword);
+    const legL = new THREE.Group(); legL.position.set(-0.15, 0.68, 0);
+    const lL = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.68, 0.26), tunic); lL.position.y = -0.34; legL.add(lL);
+    const legR = new THREE.Group(); legR.position.set(0.15, 0.68, 0);
+    const lR = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.68, 0.26), tunic); lR.position.y = -0.34; legR.add(lR);
+    arms = [armL, armR]; legs = [legL, legR];
+    root.add(body, head, armL, armR, legL, legR);
+  } else {
+    return null;
+  }
+
+  const restRot = new Map();
+  [head, body, ...legs, ...arms].filter(Boolean).forEach((n) => restRot.set(n, n.rotation.clone()));
+  return { modelRoot: root, allMats, matStates, head, body, tail: null, collar: null, legs, arms, wings: [], spiderLeftLegs: [], spiderRightLegs: [], rods, tentacles, restRot, bow: null, isGlb: false };
+}
+
 export function instantiateMobRig(type) {
   const template = templateCache.get(type);
-  if (!template) return null;
+  if (!template) return buildProceduralMobRig(type);
 
   const { clone, allMats, matStates } = cloneTemplateWithInstanceMaterials(template);
 

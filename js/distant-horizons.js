@@ -155,7 +155,7 @@ export class DistantHorizons {
 
   update(world, playerPos, renderDistChunks, sky) {
     this.world = world;
-    const unsupported = !world || world.worldType === 'superflat' || world.worldType === 'skyblock';
+    const unsupported = !world || world.dimension !== 'overworld' || world.worldType === 'superflat' || world.worldType === 'skyblock';
     this.group.visible = this.enabled && !unsupported;
     if (!this.group.visible) return;
 

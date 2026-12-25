@@ -16,7 +16,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png" />
   <link rel="manifest" href="manifest.webmanifest" />
-  <title>Minecraft Neon Edition v3.0</title>
+  <title>Minecraft Neon Edition v4.0</title>
   <link rel="stylesheet" href="css/style.css" />
   <script type="importmap">
     {
@@ -36,7 +36,7 @@
     <div class="logo-wrap">
       <h1 class="sr-only">Minecraft Neon Edition v3.0</h1>
       <img class="mc-logo-img" src="assets/logo.webp" alt="Minecraft Neon Edition v3.0" width="920" height="310" decoding="async" />
-      <div class="splash-text">Overworld Evolved • RGB Light • 15 GLB Mobs • Audio 2.0!</div>
+      <div class="splash-text">v4.0 Complete Sandbox • Nether • End • Redstone • Enchanting!</div>
     </div>
     <div class="title-menu">
       <button id="btn-play-survival" class="mc-btn green">Quick Play Survival</button>
@@ -60,10 +60,18 @@
     <div id="damage-flash"></div>
     <div id="underwater-overlay" class="hidden"></div>
     <div id="lava-overlay" class="hidden"></div>
+    <div id="portal-overlay" class="hidden"></div>
+    <div id="sleep-overlay" class="hidden"></div>
     <div id="spyglass-overlay" class="hidden"></div>
+    <div id="boss-bar" class="hidden">
+      <div id="boss-bar-title">Ender Dragon</div>
+      <div id="boss-bar-track"><div id="boss-bar-fill"></div></div>
+    </div>
+    <div id="effects-bar"></div>
     <div id="compass-bar"></div>
     <div id="waila-pill" class="hidden"></div>
     <div id="mine-bar-wrap" class="hidden"><div id="mine-bar-fill"></div></div>
+    <div id="charge-bar-wrap" class="hidden"><div id="charge-bar-fill"></div></div>
     <div id="debug-overlay" class="hidden"></div>
     <button id="mp-hud-badge" class="hidden" title="Show player list (TAB)"></button>
     <div id="player-list-overlay" class="hidden"></div>
@@ -428,6 +436,87 @@
         <button class="mc-btn sm" data-close-modal>Done</button>
       </div>
       <div id="trade-list" class="trade-list"></div>
+    </div>
+  </div>
+
+  <!-- Enchanting Table Modal -->
+  <div id="enchant-modal" class="modal-backdrop hidden">
+    <div class="mc-panel" style="width:min(460px,95vw);">
+      <div class="panel-head">
+        <h2>Enchanting Table <span id="enchant-books" class="mp-badge">0/15 Books</span></h2>
+        <button class="mc-btn sm" data-close-modal>Done</button>
+      </div>
+      <div class="enchant-layout">
+        <div class="enchant-slots">
+          <div style="font-size:10px;font-weight:800;">ITEM</div>
+          <div id="enchant-item-slot"></div>
+          <div style="font-size:10px;font-weight:800;">LAPIS</div>
+          <div id="enchant-lapis-slot"></div>
+        </div>
+        <div id="enchant-offers" class="enchant-offers"></div>
+      </div>
+      <div id="enchant-inv" style="margin-top:10px;"></div>
+    </div>
+  </div>
+
+  <!-- Anvil Modal -->
+  <div id="anvil-modal" class="modal-backdrop hidden">
+    <div class="mc-panel" style="width:min(460px,95vw);">
+      <div class="panel-head">
+        <h2>Repair &amp; Name</h2>
+        <button class="mc-btn sm" data-close-modal>Done</button>
+      </div>
+      <input id="anvil-rename" class="mc-input" type="text" maxlength="28" placeholder="Rename item..." />
+      <div class="furnace-layout" style="gap:14px;">
+        <div id="anvil-left-slot"></div>
+        <div class="craft-arrow">+</div>
+        <div id="anvil-right-slot"></div>
+        <div class="craft-arrow">➜</div>
+        <div id="anvil-out-slot"></div>
+      </div>
+      <div id="anvil-cost" style="text-align:center;font-size:12px;font-weight:900;color:#1e6e18;margin-bottom:8px;"></div>
+      <div id="anvil-inv"></div>
+    </div>
+  </div>
+
+  <!-- Brewing Stand Modal -->
+  <div id="brewing-modal" class="modal-backdrop hidden">
+    <div class="mc-panel" style="width:min(460px,95vw);">
+      <div class="panel-head">
+        <h2>Brewing Stand <span id="brew-fuel-charges" class="mp-badge">0/20</span></h2>
+        <button class="mc-btn sm" data-close-modal>Done</button>
+      </div>
+      <div class="brew-layout">
+        <div class="furnace-col">
+          <div style="font-size:10px;font-weight:800;">FUEL</div>
+          <div id="brew-fuel-slot"></div>
+        </div>
+        <div class="furnace-col">
+          <div style="font-size:10px;font-weight:800;">INGREDIENT</div>
+          <div id="brew-ing-slot"></div>
+          <div class="arrow-box"><div id="brew-progress-fill"></div></div>
+          <div class="brew-bottles">
+            <div id="brew-b0"></div>
+            <div id="brew-b1"></div>
+            <div id="brew-b2"></div>
+          </div>
+        </div>
+      </div>
+      <div id="brew-inv" style="margin-top:10px;"></div>
+    </div>
+  </div>
+
+  <!-- End Victory Modal -->
+  <div id="end-victory-modal" class="modal-backdrop hidden">
+    <div class="mc-panel" style="width:min(480px,94vw);text-align:center;background:#100c1e;color:#eef2ff;border-color:#c868ff;">
+      <h2 style="color:#e682ff;margin-top:0;">The End Is Free</h2>
+      <p style="font-size:13px;line-height:1.5;color:#cfd4e8;">
+        You defeated the Ender Dragon and claimed the Dragon Egg.<br />
+        "And the universe said I love you, because you are love."
+      </p>
+      <div id="end-victory-stats" style="font-size:13px;font-weight:800;color:#7ef2eb;margin:12px 0;"></div>
+      <button id="btn-end-return" class="mc-btn neon-btn">Return to Overworld</button>
+      <button id="btn-end-stay" class="mc-btn sm" style="margin-left:8px;">Keep Exploring</button>
     </div>
   </div>
 

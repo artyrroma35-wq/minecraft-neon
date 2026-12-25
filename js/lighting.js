@@ -1,4 +1,4 @@
-import { BLOCK, CHUNK_HEIGHT, CHUNK_SIZE, MAX_LIGHT } from './constants.js';
+import { BLOCK, CHUNK_HEIGHT, CHUNK_SIZE, DIMENSION, MAX_LIGHT } from './constants.js';
 import { BLOCK_DEFS, getLightRGB, isTransparent } from './blocks.js';
 
 // Zero-GC pooled BFS buffers reused across all chunk lighting passes
@@ -52,19 +52,26 @@ export function computeChunkLighting(world, chunk) {
     POOLED_RGB_Q[rgbTail++] = ((r & 0xf) << 8) | ((g & 0xf) << 4) | (b & 0xf);
   };
 
+  const isNether = world.dimension === DIMENSION.NETHER;
+
   // 1. Vertical skylight column seed & block emission seed
   for (let lz = 0; lz < CHUNK_SIZE; lz++) {
     for (let lx = 0; lx < CHUNK_SIZE; lx++) {
       let sky = MAX_LIGHT;
       for (let y = CHUNK_HEIGHT - 1; y >= 0; y--) {
         const b = chunk.getBlock(lx, y, lz);
-        if (isLeafOrWaterDimmer(b)) {
-          sky = Math.max(0, sky - 2);
-        } else if (!isTransparent(b)) {
-          sky = 0;
+        if (isNether) {
+          sky = isTransparent(b) ? 11 : 0;
+          chunk.setSkyLight(lx, y, lz, sky);
+        } else {
+          if (isLeafOrWaterDimmer(b)) {
+            sky = Math.max(0, sky - 2);
+          } else if (!isTransparent(b)) {
+            sky = 0;
+          }
+          chunk.setSkyLight(lx, y, lz, sky);
+          if (sky > 1) pushSky(lx, y, lz, sky);
         }
-        chunk.setSkyLight(lx, y, lz, sky);
-        if (sky > 1) pushSky(lx, y, lz, sky);
 
         const rgb = getLightRGB(b);
         if (rgb) {
@@ -81,16 +88,26 @@ export function computeChunkLighting(world, chunk) {
     }
   }
 
-  // 2. Seed colored light bleed from immediate loaded neighbor chunk border cells
-  if (chunk.lightRGB) {
-    const nW = world.getChunk(chunk.cx - 1, chunk.cz);
-    const nE = world.getChunk(chunk.cx + 1, chunk.cz);
-    const nN = world.getChunk(chunk.cx, chunk.cz - 1);
-    const nS = world.getChunk(chunk.cx, chunk.cz + 1);
-    const seedBorder = (nc, nlx, nlz, lx, lz) => {
-      if (!nc || !nc.lightRGB) return;
-      for (let y = 0; y < CHUNK_HEIGHT; y++) {
-        if (!isTransparent(chunk.getBlock(lx, y, lz))) continue;
+  // 2. Seed sky, block, and colored RGB light bleed from loaded neighbor chunk border cells
+  const nW = world.getChunk(chunk.cx - 1, chunk.cz);
+  const nE = world.getChunk(chunk.cx + 1, chunk.cz);
+  const nN = world.getChunk(chunk.cx, chunk.cz - 1);
+  const nS = world.getChunk(chunk.cx, chunk.cz + 1);
+  const seedBorder = (nc, nlx, nlz, lx, lz) => {
+    if (!nc) return;
+    for (let y = 0; y < CHUNK_HEIGHT; y++) {
+      if (!isTransparent(chunk.getBlock(lx, y, lz))) continue;
+      const ns = nc.getSkyLight(nlx, y, nlz) - 1;
+      if (ns > chunk.getSkyLight(lx, y, lz)) {
+        chunk.setSkyLight(lx, y, lz, ns);
+        pushSky(lx, y, lz, ns);
+      }
+      const nbVal = nc.getBlockLight(nlx, y, nlz) - 1;
+      if (nbVal > chunk.getBlockLight(lx, y, lz)) {
+        chunk.setBlockLight(lx, y, lz, nbVal);
+        pushBlk(lx, y, lz, nbVal);
+      }
+      if (chunk.lightRGB && nc.lightRGB) {
         const base = ((y * CHUNK_SIZE + nlz) * CHUNK_SIZE + nlx) * 3;
         const r = nc.lightRGB[base] - 1;
         const g = nc.lightRGB[base + 1] - 1;
@@ -108,13 +125,13 @@ export function computeChunkLighting(world, chunk) {
           }
         }
       }
-    };
-    for (let i = 0; i < CHUNK_SIZE; i++) {
-      seedBorder(nW, CHUNK_SIZE - 1, i, 0, i);
-      seedBorder(nE, 0, i, CHUNK_SIZE - 1, i);
-      seedBorder(nN, i, CHUNK_SIZE - 1, i, 0);
-      seedBorder(nS, i, 0, i, CHUNK_SIZE - 1);
     }
+  };
+  for (let i = 0; i < CHUNK_SIZE; i++) {
+    seedBorder(nW, CHUNK_SIZE - 1, i, 0, i);
+    seedBorder(nE, 0, i, CHUNK_SIZE - 1, i);
+    seedBorder(nN, i, CHUNK_SIZE - 1, i, 0);
+    seedBorder(nS, i, 0, i, CHUNK_SIZE - 1);
   }
 
   // 3. Skylight BFS
@@ -201,4 +218,39 @@ export function computeChunkLighting(world, chunk) {
   }
 
   chunk.lightReady = true;
+}
+
+/**
+ * One-hop border relight after generating a new chunk so caves/torches never show dark seams.
+ */
+export function relightBordersAfterGen(world, chunk) {
+  const neighbors = [
+    [chunk.cx - 1, chunk.cz, 0, CHUNK_SIZE - 1, true],
+    [chunk.cx + 1, chunk.cz, CHUNK_SIZE - 1, 0, true],
+    [chunk.cx, chunk.cz - 1, 0, CHUNK_SIZE - 1, false],
+    [chunk.cx, chunk.cz + 1, CHUNK_SIZE - 1, 0, false],
+  ];
+  for (const [ncx, ncz, sl, nl, isX] of neighbors) {
+    const nc = world.getChunk(ncx, ncz);
+    if (!nc || !nc.lightReady) continue;
+    let needsRelight = false;
+    for (let i = 0; i < CHUNK_SIZE && !needsRelight; i++) {
+      const lx = isX ? sl : i;
+      const lz = isX ? i : sl;
+      const nlx = isX ? nl : i;
+      const nlz = isX ? i : nl;
+      for (let y = 0; y < CHUNK_HEIGHT; y++) {
+        if (!isTransparent(nc.getBlock(nlx, y, nlz))) continue;
+        if (chunk.getSkyLight(lx, y, lz) - 1 > nc.getSkyLight(nlx, y, nlz) ||
+            chunk.getBlockLight(lx, y, lz) - 1 > nc.getBlockLight(nlx, y, nlz)) {
+          needsRelight = true;
+          break;
+        }
+      }
+    }
+    if (needsRelight) {
+      computeChunkLighting(world, nc);
+      nc.dirty = true;
+    }
+  }
 }

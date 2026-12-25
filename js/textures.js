@@ -1424,6 +1424,313 @@ function drawTile(s, ox, oy, name) {
       s.px(7, 3, 255, 255, 218, 255, 1.0, 30, 255, 0, 255);
       break;
     }
+    // v4.0 Farming, Stations, Redstone, Rails, Nether & End Tiles
+    case 'wheat_0': case 'wheat_1': case 'wheat_2': case 'wheat_3': {
+      const stage = Number(name.split('_')[1]);
+      s.begin(ox, oy, 0.5, 220, 195);
+      const h = 4 + stage * 4;
+      const col = stage === 3 ? [218, 178, 52] : stage === 2 ? [168, 178, 54] : [82, 164, 48];
+      for (const sx of [2, 6, 10, 13]) {
+        for (let y = 15; y >= 16 - h; y--) {
+          const d = ((y + sx) % 3) * 10 - 8;
+          s.px(sx, y, col[0] + d, col[1] + d, col[2] + d, 255, 0.65, 215, 0, 195, 255);
+          if (y < 14 && (stage >= 2 || y % 2 === 0)) {
+            s.px(sx + 1, y, col[0] - 18, col[1] - 18, col[2] - 10, 255, 0.55, 220, 0, 195, 235);
+          }
+        }
+      }
+      break;
+    }
+    case 'oak_sapling': case 'birch_sapling': case 'spruce_sapling': {
+      s.begin(ox, oy, 0.5, 220, 200);
+      const trunk = name === 'birch_sapling' ? [228, 226, 218] : name === 'spruce_sapling' ? [76, 52, 34] : [116, 82, 46];
+      const leaf = name === 'spruce_sapling' ? [48, 96, 62] : name === 'birch_sapling' ? [102, 178, 62] : [68, 148, 42];
+      s.rect(7, 8, 2, 8, trunk[0], trunk[1], trunk[2], 255, 0.6, 225, 0, 0, 240);
+      s.rect(4, 5, 8, 4, leaf[0], leaf[1], leaf[2], 255, 0.72, 210, 0, 210, 255);
+      s.rect(5, 3, 6, 3, leaf[0] + 20, leaf[1] + 24, leaf[2] + 10, 255, 0.8, 205, 0, 210, 255);
+      break;
+    }
+    case 'farmland_wet': {
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        const furrow = y % 4 === 0 ? -18 : 6;
+        const n = (hash2(x, y, 401, 16) - 0.5) * 16;
+        s.px(x, y, 72 + furrow + n, 44 + furrow * 0.7 + n, 24 + furrow * 0.5 + n, 255, furrow < 0 ? 0.35 : 0.68, 155, 0, 0, furrow < 0 ? 200 : 255);
+      }
+      break;
+    }
+    case 'bed_top': {
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        const n = (hash2(x, y, 402, 16) - 0.5) * 18;
+        const hem = y >= 13 ? 1 : 0;
+        if (hem) s.px(x, y, 228 + n, 224 + n, 216 + n, 255, 0.6, 225, 0, 0, 250);
+        else s.px(x, y, 194 + n, 42 + n * 0.5, 42 + n * 0.5, 255, 0.55 + n * 0.006, 232, 0, 0, 248);
+      }
+      break;
+    }
+    case 'bed_side': {
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        const n = (hash2(x, y, 403, 16) - 0.5) * 16;
+        if (y < 8) s.px(x, y, 186 + n, 38 + n * 0.5, 38 + n * 0.5, 255, 0.6, 230, 0, 0, 250);
+        else s.px(x, y, 142 + n, 102 + n * 0.7, 56 + n * 0.5, 255, 0.5, 215, 0, 0, 240);
+      }
+      break;
+    }
+    case 'enchant_top': {
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        const corner = (x < 3 || x > 12) && (y < 3 || y > 12);
+        const edge = x === 0 || y === 0 || x === 15 || y === 15;
+        if (corner) s.px(x, y, 82, 238, 228, 255, 0.85, 80, 140, 120, 255);
+        else if (edge) s.px(x, y, 36, 24, 52, 255, 0.7, 160, 0, 0, 220);
+        else s.px(x, y, 152 + ((x ^ y) & 1) * 18, 28, 38, 255, 0.55, 220, 0, 0, 248);
+      }
+      break;
+    }
+    case 'enchant_side': {
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        if (y < 4) s.px(x, y, (x < 3 || x > 12) ? 82 : 162, (x < 3 || x > 12) ? 236 : 32, (x < 3 || x > 12) ? 228 : 42, 255, 0.72, 180, (x < 3 || x > 12) ? 90 : 0, 0, 250);
+        else {
+          const n = (hash2(x, y, 405, 16) - 0.5) * 18;
+          s.px(x, y, 28 + n, 20 + n, 42 + n, 255, 0.5, 140, 0, 0, 230);
+        }
+      }
+      break;
+    }
+    case 'enchant_bottom':
+      drawStoneBase(s, 406, [[24, 18, 36], [30, 22, 46], [38, 28, 56], [46, 34, 68], [56, 42, 80]], 140);
+      break;
+    case 'anvil':
+      drawStoneBase(s, 407, [[48, 50, 56], [62, 66, 72], [74, 78, 86], [86, 92, 100], [98, 104, 114]], 135);
+      break;
+    case 'brewing_stand':
+      drawStoneBase(s, 408, [[76, 78, 84], [92, 94, 100], [112, 114, 120], [134, 136, 140], [156, 152, 142]], 180);
+      break;
+    case 'lapis_ore': {
+      drawStoneBase(s, 409);
+      const spots = [[3, 3, 2, 2], [9, 2, 3, 2], [5, 7, 3, 3], [11, 8, 2, 3], [3, 12, 3, 2], [10, 12, 2, 2]];
+      for (const [sx, sy, w, h] of spots) {
+        s.rect(sx, sy, w, h, 28, 68, 186, 255, 0.78, 120, 10, 90, 255);
+        s.px(sx, sy, 92, 148, 248, 255, 0.88, 90, 24, 110, 255);
+      }
+      break;
+    }
+    case 'mossy_cobblestone': {
+      drawStoneBase(s, 410, [[78, 80, 82], [96, 98, 100], [112, 114, 116], [128, 130, 132], [142, 144, 146]], 224);
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        if (fbmTile(x, y, 411, 4) > 0.56) s.blend(x, y, 74, 124, 52, 0.72, 0.62, 0.94);
+      }
+      break;
+    }
+    case 'spawner': {
+      s.begin(ox, oy, 0.6, 115, 140);
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        const bar = x < 2 || x > 13 || y < 2 || y > 13 || x === 7 || x === 8 || y === 7 || y === 8;
+        if (bar) s.px(x, y, 46, 56, 68, 255, 0.85, 110, 0, 150, 240);
+      }
+      break;
+    }
+    case 'redstone_wire': {
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        const d = (hash2(x, y, 412, 16) - 0.5) * 32;
+        s.px(x, y, 224 + d, 210 + d, 210 + d, 255, 0.5, 180, 0, 0, 255);
+      }
+      break;
+    }
+    case 'redstone_torch': {
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        const core = x >= 4 && x <= 11 && y >= 4 && y <= 11;
+        s.px(x, y, core ? 255 : 210, core ? 96 : 24, core ? 48 : 24, 255, 0.9, 60, 255, 0, 255);
+      }
+      break;
+    }
+    case 'redstone_torch_off': {
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) s.px(x, y, 88, 26, 26, 255, 0.5, 210, 0, 0, 230);
+      break;
+    }
+    case 'lever':
+      drawStoneBase(s, 413);
+      break;
+    case 'repeater': {
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        const track = x >= 6 && x <= 9;
+        const border = x === 0 || y === 0 || x === 15 || y === 15;
+        if (border) s.px(x, y, 108, 108, 112, 255, 0.4, 220, 0, 0, 220);
+        else if (track) s.px(x, y, 152, 42, 42, 255, 0.65, 180, 0, 0, 245);
+        else s.px(x, y, 174, 176, 178, 255, 0.55, 210, 0, 0, 250);
+      }
+      break;
+    }
+    case 'redstone_lamp':
+    case 'redstone_lamp_lit': {
+      const lit = name === 'redstone_lamp_lit';
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        const frame = x < 2 || x > 13 || y < 2 || y > 13 || ((x === 7 || x === 8 || y === 7 || y === 8) && (x < 4 || x > 11 || y < 4 || y > 11));
+        if (frame) s.px(x, y, 76, 52, 34, 255, 0.82, 180, 0, 0, 225);
+        else if (lit) {
+          const glow = 255 - Math.round(Math.hypot(x - 7.5, y - 7.5) * 14);
+          s.px(x, y, 255, clamp255(glow), clamp255(glow * 0.52), 255, 0.6, 65, 255, 0, 255);
+        } else {
+          const dim = 112 - Math.round(Math.hypot(x - 7.5, y - 7.5) * 6);
+          s.px(x, y, dim + 28, dim, dim * 0.52, 255, 0.5, 165, 0, 0, 240);
+        }
+      }
+      break;
+    }
+    case 'piston_top':
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        const plank = (y % 4 === 0) ? -18 : 6;
+        s.px(x, y, 164 + plank, 128 + plank, 78 + plank, 255, 0.62, 210, 0, 0, 248);
+      }
+      break;
+    case 'piston_sticky_top':
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        const inSlime = x >= 2 && x <= 13 && y >= 2 && y <= 13;
+        if (inSlime) s.px(x, y, 118, 208, 86, 255, 0.78, 72, 0, 0, 255);
+        else s.px(x, y, 162, 126, 76, 255, 0.62, 210, 0, 0, 245);
+      }
+      break;
+    case 'piston_side':
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        if (y < 4) s.px(x, y, 158, 122, 74, 255, 0.72, 210, 0, 0, 250);
+        else if (y === 4) s.px(x, y, 64, 66, 70, 255, 0.35, 190, 0, 0, 200);
+        else {
+          const n = (hash2(x, y, 414, 16) - 0.5) * 20;
+          s.px(x, y, 118 + n, 120 + n, 122 + n, 255, 0.55, 220, 0, 0, 242);
+        }
+      }
+      break;
+    case 'piston_bottom':
+      drawStoneBase(s, 415);
+      break;
+    case 'rail':
+    case 'powered_rail':
+    case 'powered_rail_on': {
+      s.begin(ox, oy, 0.4, 140, 120);
+      const isP = name !== 'rail';
+      const isOn = name === 'powered_rail_on';
+      for (let y = 1; y < 16; y += 4) s.rect(1, y, 14, 2, 118, 86, 48, 255, 0.45, 220, 0, 0, 240);
+      s.rect(2, 0, 2, 16, isP ? 228 : 168, isP ? 186 : 172, isP ? 56 : 178, 255, 0.78, 95, 0, 160, 255);
+      s.rect(12, 0, 2, 16, isP ? 228 : 168, isP ? 186 : 172, isP ? 56 : 178, 255, 0.78, 95, 0, 160, 255);
+      if (isP) s.rect(7, 0, 2, 16, isOn ? 255 : 122, isOn ? 46 : 24, isOn ? 38 : 24, 255, 0.65, 90, isOn ? 255 : 0, 0, 255);
+      break;
+    }
+    case 'nether_portal': {
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        const w = Math.sin((x + y) * 0.7) * 0.5 + 0.5;
+        s.px(x, y, 148 + w * 92, 32 + w * 64, 232 + w * 23, 210, 0.5, 45, 235, 0, 255);
+      }
+      break;
+    }
+    case 'nether_bricks': {
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        const off = (y >> 2) & 1 ? 4 : 0;
+        const mortar = (y % 4 === 0) || ((x + off) % 8 === 0);
+        const n = (hash2(x, y, 416, 16) - 0.5) * 14;
+        if (mortar) s.px(x, y, 28, 14, 18, 255, 0.3, 235, 0, 0, 195);
+        else s.px(x, y, 56 + n, 26 + n * 0.5, 32 + n * 0.6, 255, 0.66, 218, 0, 0, 250);
+      }
+      break;
+    }
+    case 'nether_quartz_ore': {
+      drawStoneBase(s, 417, [[76, 30, 30], [92, 38, 36], [108, 44, 42], [118, 50, 48], [128, 56, 52]], 225);
+      for (const [sx, sy] of [[3, 4], [9, 3], [5, 10], [11, 11]]) {
+        s.rect(sx, sy, 3, 2, 238, 230, 222, 255, 0.85, 115, 0, 0, 255);
+        s.px(sx, sy, 255, 252, 248, 255, 0.92, 95, 0, 0, 255);
+      }
+      break;
+    }
+    case 'quartz_block': {
+      drawStoneBase(s, 418, [[222, 218, 210], [230, 226, 220], [238, 235, 230], [244, 242, 238], [250, 249, 246]], 135);
+      break;
+    }
+    case 'basalt_top':
+      drawStoneBase(s, 419, [[48, 48, 54], [62, 62, 68], [76, 76, 82], [92, 92, 98], [106, 106, 112]], 230);
+      break;
+    case 'basalt_side': {
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        const ridge = (x % 3 === 0) ? -14 : 8;
+        const n = (hash2(x, y, 420, 16) - 0.5) * 16;
+        s.px(x, y, 72 + ridge + n, 72 + ridge + n, 80 + ridge + n, 255, ridge < 0 ? 0.3 : 0.72, 230, 0, 0, ridge < 0 ? 200 : 250);
+      }
+      break;
+    }
+    case 'nether_wart': {
+      drawStoneBase(s, 421, [[96, 12, 16], [118, 18, 22], [136, 24, 28], [156, 32, 34], [174, 42, 42]], 215);
+      break;
+    }
+    case 'end_frame_top': {
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        const inner = x >= 4 && x <= 11 && y >= 4 && y <= 11;
+        if (inner) s.px(x, y, 52, 86, 78, 255, 0.35, 195, 0, 0, 215);
+        else s.px(x, y, 92, 146, 126, 255, 0.78, 165, 0, 0, 250);
+      }
+      break;
+    }
+    case 'end_frame_side': {
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        if (y < 5) s.px(x, y, 78, 134, 114, 255, 0.78, 165, 0, 0, 250);
+        else {
+          const n = (hash2(x, y, 422, 16) - 0.5) * 18;
+          s.px(x, y, 222 + n, 224 + n, 174 + n, 255, 0.55, 225, 0, 0, 242);
+        }
+      }
+      break;
+    }
+    case 'end_eye': {
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        const d = Math.hypot(x - 7.5, y - 7.5);
+        if (d < 3.0) s.px(x, y, 18, 26, 32, 255, 0.9, 60, 40, 0, 255);
+        else if (d < 5.5) s.px(x, y, 44, 196, 168, 255, 0.85, 65, 210, 0, 255);
+        else s.px(x, y, 18, 96, 86, 255, 0.75, 80, 120, 0, 255);
+      }
+      break;
+    }
+    case 'end_portal': {
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        const spark = hash2(x, y, 423, 16) > 0.88;
+        s.px(x, y, spark ? 112 : 8, spark ? 240 : 12, spark ? 216 : 28, 255, 0.5, 40, spark ? 255 : 40, 0, 255);
+      }
+      break;
+    }
+    case 'end_stone':
+      drawStoneBase(s, 424, [[204, 206, 152], [216, 218, 164], [226, 228, 176], [234, 236, 186], [242, 244, 198]], 225);
+      break;
+    case 'end_stone_bricks': {
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        const mortar = (y % 8 === 0) || (((x + ((y >> 3) & 1) * 8) % 16) === 0);
+        const n = (hash2(x, y, 425, 16) - 0.5) * 14;
+        if (mortar) s.px(x, y, 164, 166, 118, 255, 0.35, 230, 0, 0, 205);
+        else s.px(x, y, 224 + n, 226 + n, 176 + n, 255, 0.68, 216, 0, 0, 250);
+      }
+      break;
+    }
+    case 'purpur_block': {
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        const seam = x % 8 === 0 || y % 8 === 0;
+        const n = (hash2(x, y, 426, 16) - 0.5) * 14;
+        if (seam) s.px(x, y, 134, 88, 138, 255, 0.4, 220, 0, 0, 210);
+        else s.px(x, y, 172 + n, 124 + n, 174 + n, 255, 0.65, 198, 0, 0, 250);
+      }
+      break;
+    }
+    case 'dragon_egg': {
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        const spot = hash2(x, y, 427, 16) > 0.78;
+        s.px(x, y, spot ? 132 : 18, spot ? 38 : 14, spot ? 168 : 26, 255, 0.6, 140, spot ? 140 : 0, 0, 255);
+      }
+      break;
+    }
+    case 'wool_orange':
+      drawStoneBase(s, 428, [[204, 102, 24], [220, 114, 30], [234, 126, 38], [244, 138, 48], [250, 152, 62]], 242);
+      break;
+    case 'chiseled_sandstone': {
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        const band = y < 2 || y > 13 || (x > 4 && x < 11 && y > 4 && y < 11 && (x === 5 || x === 10 || y === 5 || y === 10));
+        const n = (hash2(x, y, 429, 16) - 0.5) * 14;
+        if (band) s.px(x, y, 194 + n, 172 + n, 118 + n, 255, 0.42, 226, 0, 0, 215);
+        else s.px(x, y, 224 + n, 206 + n, 150 + n, 255, 0.72, 218, 0, 0, 250);
+      }
+      break;
+    }
     default:
       for (let y = 0; y < 16; y++) {
         for (let x = 0; x < 16; x++) {
@@ -1607,6 +1914,14 @@ function renderItemPixels16(id) {
     drawTool('sword', mat);
     return grid;
   }
+  if (name.includes('Hoe')) {
+    const mat = name.startsWith('Wood') ? 'wood' : name.startsWith('Stone') ? 'stone' : name.startsWith('Iron') ? 'iron' : 'diamond';
+    const p = matPal[mat];
+    for (let i = 3; i <= 11; i++) set(i, 15 - i, i % 2 === 0 ? '#8c6132' : '#a87840');
+    rect(7, 3, 6, 2, p.mid); rect(8, 2, 5, 1, p.hi); rect(11, 5, 2, 2, p.lo);
+    addOutline(p.out);
+    return grid;
+  }
   if (name.includes('Helmet') || name.includes('Chestplate') || name.includes('Leggings') || name.includes('Boots')) {
     const p = name.startsWith('Iron') ? matPal.iron : matPal.diamond;
     if (name.includes('Helmet')) {
@@ -1762,6 +2077,113 @@ function renderItemPixels16(id) {
     case ITEM.SLIME_BALL:
       rect(5, 4, 6, 8, '#66be48'); rect(4, 5, 8, 6, '#7ce058'); rect(6, 5, 2, 2, '#c8ffa8');
       addOutline('#264c1a');
+      break;
+    // v4.0 Items
+    case ITEM.WHEAT_SEEDS:
+      set(4, 10, '#6aa832'); set(6, 9, '#88c842'); set(9, 10, '#6aa832'); set(11, 8, '#9cd856');
+      set(5, 6, '#88c842'); set(8, 7, '#589426'); set(10, 11, '#589426');
+      addOutline('#2c4c12');
+      break;
+    case ITEM.BONE_MEAL:
+      rect(4, 6, 8, 6, '#eae8de'); rect(5, 4, 6, 9, '#f6f5ef'); set(6, 6, '#cfcdc2'); set(9, 9, '#cfcdc2');
+      addOutline('#7c7a72');
+      break;
+    case ITEM.MILK_BUCKET:
+      rect(3, 4, 10, 9, '#b8bec6'); rect(4, 5, 8, 7, '#7e848c'); rect(4, 5, 8, 4, '#f8faff');
+      addOutline('#30343a');
+      break;
+    case ITEM.BOW:
+      for (let i = 3; i <= 11; i++) set(i, 15 - i, '#a8a8a8'); // bowstring
+      rect(3, 3, 2, 2, '#9a6e38'); rect(5, 2, 4, 2, '#b88648'); rect(9, 2, 3, 2, '#9a6e38');
+      rect(2, 5, 2, 4, '#b88648'); rect(2, 9, 2, 3, '#7c5628');
+      addOutline('#3b2410');
+      break;
+    case ITEM.ARROW:
+      for (let i = 3; i <= 11; i++) set(i, 15 - i, '#9a6e38');
+      rect(11, 2, 3, 3, '#c8d0d8'); rect(2, 11, 3, 3, '#f0eee8');
+      addOutline('#383a40');
+      break;
+    case ITEM.SHIELD:
+      rect(4, 2, 8, 12, '#a87a42'); rect(3, 3, 10, 10, '#8c6232');
+      rect(3, 2, 10, 1, '#c8d0d8'); rect(3, 13, 10, 1, '#c8d0d8');
+      rect(3, 3, 1, 10, '#c8d0d8'); rect(12, 3, 1, 10, '#c8d0d8');
+      rect(7, 6, 2, 4, '#d8e0e8');
+      addOutline('#34383e');
+      break;
+    case ITEM.SNOWBALL:
+      rect(4, 4, 8, 8, '#e8f0fa'); rect(5, 3, 6, 10, '#f8fbff'); rect(5, 5, 2, 2, '#ffffff');
+      addOutline('#9ab0c8');
+      break;
+    case ITEM.EGG:
+      rect(5, 4, 6, 8, '#eee6d4'); rect(4, 6, 8, 5, '#e2d8c2'); rect(6, 5, 2, 2, '#ffffff');
+      addOutline('#8a806c');
+      break;
+    case ITEM.LAPIS_LAZULI:
+      rect(5, 4, 6, 8, '#2656d8'); rect(4, 6, 8, 5, '#1e42a8'); rect(6, 5, 2, 3, '#6e9eff');
+      addOutline('#0e1c54');
+      break;
+    case ITEM.QUARTZ:
+      rect(5, 4, 6, 8, '#e8e4dc'); rect(4, 6, 8, 4, '#f8f6f2'); rect(6, 5, 2, 2, '#ffffff');
+      addOutline('#8c8478');
+      break;
+    case ITEM.BLAZE_ROD:
+      for (let i = 3; i <= 12; i++) { set(i, 15 - i, i % 2 === 0 ? '#ffbc22' : '#ffe458'); set(i - 1, 15 - i, '#f07c12'); }
+      addOutline('#6c2e08');
+      break;
+    case ITEM.BLAZE_POWDER:
+      rect(5, 5, 6, 6, '#ff981a'); rect(4, 8, 8, 3, '#ffd838'); addOutline('#6c2c06');
+      break;
+    case ITEM.GHAST_TEAR:
+      rect(6, 4, 4, 8, '#e6f6ff'); rect(5, 7, 6, 4, '#c4e6f8'); set(7, 5, '#ffffff'); addOutline('#688ca0');
+      break;
+    case ITEM.MAGMA_CREAM:
+      rect(4, 5, 8, 7, '#d85c18'); rect(5, 4, 6, 8, '#ff8e1e'); rect(6, 6, 2, 2, '#ffe85c'); addOutline('#581e06');
+      break;
+    case ITEM.NETHER_WART:
+      rect(5, 5, 6, 7, '#a61c24'); rect(4, 7, 8, 4, '#c82e36'); set(6, 6, '#ff5e62'); addOutline('#440a0c');
+      break;
+    case ITEM.SUGAR:
+      rect(4, 7, 8, 5, '#f2f2f2'); rect(6, 5, 4, 3, '#ffffff'); addOutline('#a0a0a4');
+      break;
+    case ITEM.EYE_OF_ENDER:
+      rect(4, 4, 8, 8, '#28a894'); rect(5, 3, 6, 10, '#38ccb2'); rect(7, 5, 2, 6, '#141820'); set(6, 5, '#c4fff4'); addOutline('#0c3832');
+      break;
+    case ITEM.GLASS_BOTTLE:
+    case ITEM.WATER_BOTTLE:
+    case ITEM.AWKWARD_POTION:
+    case ITEM.POTION_HEALING:
+    case ITEM.POTION_SWIFTNESS:
+    case ITEM.POTION_FIRE_RES:
+    case ITEM.POTION_STRENGTH:
+    case ITEM.POTION_REGEN:
+    case ITEM.POTION_NIGHT_VISION: {
+      const pCols = {
+        [ITEM.GLASS_BOTTLE]: null,
+        [ITEM.WATER_BOTTLE]: '#3888ff',
+        [ITEM.AWKWARD_POTION]: '#466ee8',
+        [ITEM.POTION_HEALING]: '#f82848',
+        [ITEM.POTION_SWIFTNESS]: '#74e8ff',
+        [ITEM.POTION_FIRE_RES]: '#ff9c28',
+        [ITEM.POTION_STRENGTH]: '#b62436',
+        [ITEM.POTION_REGEN]: '#ff68c4',
+        [ITEM.POTION_NIGHT_VISION]: '#3644d8',
+      };
+      rect(6, 2, 4, 2, '#9a6e38'); // cork
+      rect(6, 4, 4, 2, '#d8eef8');
+      rect(4, 6, 8, 7, '#cce4f0');
+      const fill = pCols[id];
+      if (fill) rect(5, 7, 6, 5, fill);
+      set(5, 7, '#ffffff');
+      addOutline('#465864');
+      break;
+    }
+    case ITEM.OAK_BOAT:
+      rect(2, 7, 12, 4, '#a87840'); rect(3, 11, 10, 2, '#7c5628'); rect(4, 6, 8, 2, '#c89656');
+      addOutline('#402810');
+      break;
+    case ITEM.MINECART:
+      rect(2, 6, 12, 6, '#848a94'); rect(3, 7, 10, 4, '#4e545e'); rect(2, 6, 12, 1, '#cfd5de');
+      addOutline('#26282e');
       break;
     default:
       rect(4, 4, 8, 8, '#ff00ff');

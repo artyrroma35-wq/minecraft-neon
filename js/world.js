@@ -3,6 +3,7 @@ import {
   BLOCK,
   CHUNK_HEIGHT,
   CHUNK_SIZE,
+  DIMENSION,
   MAX_LIGHT,
   SEA_LEVEL,
 } from './constants.js';
@@ -16,7 +17,18 @@ import {
   isTransparent,
 } from './blocks.js';
 import { WorldNoise, hashSeed, mulberry32 } from './noise.js';
-import { computeChunkLighting as runChunkLighting } from './lighting.js';
+import { computeChunkLighting as runChunkLighting, relightBordersAfterGen } from './lighting.js';
+import { stepFluids } from './fluids.js';
+import { tickRedstone, updateRedstoneNetwork } from './redstone.js';
+import {
+  generateEndIslandChunk,
+  placeDesertTemple,
+  placeDungeon,
+  placeNetherFortress,
+  placeRuinedPortal,
+  placeStrongholdPortalRoom,
+  placeVillage,
+} from './structures.js';
 
 export function chunkCoord(v) {
   return Math.floor(v / CHUNK_SIZE);
@@ -43,6 +55,8 @@ export class Chunk {
     this.cx = cx;
     this.cz = cz;
     this.blocks = new Uint8Array(CHUNK_SIZE * CHUNK_HEIGHT * CHUNK_SIZE);
+    this.meta = new Uint8Array(CHUNK_SIZE * CHUNK_HEIGHT * CHUNK_SIZE);
+    this.power = new Uint8Array(CHUNK_SIZE * CHUNK_HEIGHT * CHUNK_SIZE);
     this.light = new Uint8Array(CHUNK_SIZE * CHUNK_HEIGHT * CHUNK_SIZE);
     this.lightRGB = new Uint8Array(CHUNK_SIZE * CHUNK_HEIGHT * CHUNK_SIZE * 3);
     this.biomes = new Array(CHUNK_SIZE * CHUNK_SIZE).fill(BIOME.PLAINS);
@@ -50,6 +64,8 @@ export class Chunk {
     this.generated = false;
     this.lightReady = false;
     this.modifiedBlocks = new Map();
+    this.modifiedMeta = new Map();
+    this.structureSpawns = [];
   }
 
   getBlock(lx, y, lz) {
@@ -65,6 +81,31 @@ export class Chunk {
       this.modifiedBlocks.set(idx, id);
     }
     this.dirty = true;
+  }
+
+  getMeta(lx, y, lz) {
+    if (y < 0 || y >= CHUNK_HEIGHT) return 0;
+    return this.meta[blockIndex(lx, y, lz)];
+  }
+
+  setMeta(lx, y, lz, val, recordDelta = false) {
+    if (y < 0 || y >= CHUNK_HEIGHT) return;
+    const idx = blockIndex(lx, y, lz);
+    this.meta[idx] = val & 0xff;
+    if (recordDelta) {
+      this.modifiedMeta.set(idx, val & 0xff);
+    }
+    this.dirty = true;
+  }
+
+  getPower(lx, y, lz) {
+    if (y < 0 || y >= CHUNK_HEIGHT) return 0;
+    return this.power[blockIndex(lx, y, lz)];
+  }
+
+  setPower(lx, y, lz, val) {
+    if (y < 0 || y >= CHUNK_HEIGHT) return;
+    this.power[blockIndex(lx, y, lz)] = val & 0xf;
   }
 
   getSkyLight(lx, y, lz) {
@@ -110,21 +151,39 @@ export class Chunk {
 }
 
 export class World {
-  constructor({ seed = 1337, worldType = 'default', createNoise2D = null, createNoise3D = null } = {}) {
+  constructor({ seed = 1337, worldType = 'default', dimension = DIMENSION.OVERWORLD, createNoise2D = null, createNoise3D = null } = {}) {
     this.seed = hashSeed(seed);
     this.seedInput = seed;
     this.worldType = worldType; // 'default' | 'amplified' | 'islands' | 'skyblock' | 'superflat'
+    this.dimension = dimension; // 'overworld' | 'nether' | 'end'
     this.noise = new WorldNoise(this.seed, createNoise2D, createNoise3D, worldType);
     this.chunks = new Map();
     this.savedDeltas = new Map(); // chunkKey -> Map<idx, blockId>
+    this.savedMetaDeltas = new Map(); // chunkKey -> Map<idx, meta>
     this.furnaces = new Map(); // "x,y,z" -> { input, fuel, output, burnTime, burnTotal, cookTime }
     this.chests = new Map(); // "x,y,z" -> Array(27)
+    this.brewingStands = new Map(); // "x,y,z" -> { ingredient, fuel, bottles[3], brewTime, brewTotal, fuelCharges }
     this.fluidQueue = [];
     this.fluidQueuedSet = new Set();
     this.gravityQueue = [];
+    this.redstoneTimers = [];
     this.fluidTickAccum = 0;
+    this.lavaTickAccum = 0;
     this.gravityTickAccum = 0;
+    this.randomTickAccum = 0;
+    this.strongholdPos = { x: 6 * 16 + 8, y: 15, z: -5 * 16 + 8 };
+    this.endCrystals = [];
+    this.endPillarsInit = false;
+    this.dragonDefeated = false;
     this.onBlockChange = null;
+    this.onFluidReaction = null;
+    this.onFallingBlockSpawn = null;
+    this.onIgniteTNT = null;
+    this.onPiston = null;
+    this.onDoorToggle = null;
+    this.onSpawnerTick = null;
+    this.onStructureSpawn = null;
+    this.onBrewTick = null;
   }
 
   getChunk(cx, cz) {
@@ -145,6 +204,48 @@ export class World {
     const chunk = this.chunks.get(chunkKey(chunkCoord(wx), chunkCoord(wz)));
     if (!chunk) return BLOCK.AIR;
     return chunk.getBlock(localCoord(wx), wy, localCoord(wz));
+  }
+
+  getMeta(wx, wy, wz) {
+    if (wy < 0 || wy >= CHUNK_HEIGHT) return 0;
+    const chunk = this.chunks.get(chunkKey(chunkCoord(wx), chunkCoord(wz)));
+    if (!chunk) return 0;
+    return chunk.getMeta(localCoord(wx), wy, localCoord(wz));
+  }
+
+  setMeta(wx, wy, wz, val, recordDelta = true) {
+    if (wy < 0 || wy >= CHUNK_HEIGHT) return false;
+    const cx = chunkCoord(wx);
+    const cz = chunkCoord(wz);
+    const chunk = this.chunks.get(chunkKey(cx, cz));
+    if (!chunk) return false;
+    chunk.setMeta(localCoord(wx), wy, localCoord(wz), val, recordDelta);
+    return true;
+  }
+
+  getPower(wx, wy, wz) {
+    if (wy < 0 || wy >= CHUNK_HEIGHT) return 0;
+    const chunk = this.chunks.get(chunkKey(chunkCoord(wx), chunkCoord(wz)));
+    if (!chunk) return 0;
+    return chunk.getPower(localCoord(wx), wy, localCoord(wz));
+  }
+
+  setPower(wx, wy, wz, val) {
+    if (wy < 0 || wy >= CHUNK_HEIGHT) return false;
+    const chunk = this.chunks.get(chunkKey(chunkCoord(wx), chunkCoord(wz)));
+    if (!chunk) return false;
+    chunk.setPower(localCoord(wx), wy, localCoord(wz), val);
+    return true;
+  }
+
+  setBlockWithMeta(wx, wy, wz, id, meta = 0, recordDelta = true, emitNet = true) {
+    const prevMeta = this.getMeta(wx, wy, wz);
+    const changed = this.setBlock(wx, wy, wz, id, recordDelta, emitNet, meta);
+    if (changed || prevMeta !== meta) {
+      this.setMeta(wx, wy, wz, meta, recordDelta);
+      return true;
+    }
+    return false;
   }
 
   getBiome(wx, wz) {
@@ -196,6 +297,24 @@ export class World {
 
   getSurfaceY(wx, wz) {
     if (this.worldType === 'superflat') return 5;
+    if (this.dimension === DIMENSION.NETHER) {
+      const chunk = this.chunks.get(chunkKey(chunkCoord(wx), chunkCoord(wz)));
+      if (chunk) {
+        const lx = localCoord(wx);
+        const lz = localCoord(wz);
+        for (let y = 60; y >= 2; y--) {
+          const b = chunk.getBlock(lx, y, lz);
+          if (
+            b !== BLOCK.AIR && b !== BLOCK.LAVA && b !== BLOCK.BEDROCK &&
+            chunk.getBlock(lx, y + 1, lz) === BLOCK.AIR &&
+            chunk.getBlock(lx, y + 2, lz) === BLOCK.AIR
+          ) {
+            return y + 1;
+          }
+        }
+      }
+      return 36;
+    }
     const chunk = this.chunks.get(chunkKey(chunkCoord(wx), chunkCoord(wz)));
     if (chunk) {
       const lx = localCoord(wx);
@@ -211,6 +330,12 @@ export class World {
   }
 
   findSpawnPoint() {
+    if (this.dimension === DIMENSION.END) {
+      return { x: 0.5, y: 52, z: 10.5 };
+    }
+    if (this.dimension === DIMENSION.NETHER) {
+      return { x: 0.5, y: 36, z: 0.5 };
+    }
     if (this.worldType === 'superflat') {
       return { x: 0.5, y: 6, z: 0.5 };
     }
@@ -232,7 +357,7 @@ export class World {
     return { x: 0.5, y: SEA_LEVEL + 8, z: 0.5 };
   }
 
-  setBlock(wx, wy, wz, id, recordDelta = true, emitNet = true) {
+  setBlock(wx, wy, wz, id, recordDelta = true, emitNet = true, metaOverride = null) {
     if (wy < 0 || wy >= CHUNK_HEIGHT) return false;
     const cx = chunkCoord(wx);
     const cz = chunkCoord(wz);
@@ -248,14 +373,24 @@ export class World {
           this.savedDeltas.set(key, deltaMap);
         }
         deltaMap.set(blockIndex(lx, wy, lz), id);
+        if (metaOverride != null) {
+          let mMap = this.savedMetaDeltas.get(key);
+          if (!mMap) { mMap = new Map(); this.savedMetaDeltas.set(key, mMap); }
+          mMap.set(blockIndex(lx, wy, lz), metaOverride);
+        }
       }
       return false;
     }
 
     const prev = chunk.getBlock(lx, wy, lz);
-    if (prev === id) return false;
+    if (prev === id && metaOverride == null) return false;
 
     chunk.setBlock(lx, wy, lz, id, recordDelta);
+    if (metaOverride != null) {
+      chunk.setMeta(lx, wy, lz, metaOverride, recordDelta);
+    } else if (id !== prev) {
+      chunk.setMeta(lx, wy, lz, 0, recordDelta);
+    }
     if (emitNet && this.onBlockChange) {
       this.onBlockChange(wx, wy, wz, id, prev);
     }
@@ -269,12 +404,17 @@ export class World {
     if (prev === BLOCK.CHEST && id !== BLOCK.CHEST) {
       this.chests.delete(posKey(wx, wy, wz));
     }
+    if (prev === BLOCK.BREWING_STAND && id !== BLOCK.BREWING_STAND) {
+      this.brewingStands.delete(posKey(wx, wy, wz));
+    }
 
     // Initialize block entities if placed
     if (id === BLOCK.FURNACE) {
       this.getOrCreateFurnace(wx, wy, wz);
     } else if (id === BLOCK.CHEST) {
       this.getOrCreateChest(wx, wy, wz);
+    } else if (id === BLOCK.BREWING_STAND) {
+      this.getOrCreateBrewingStand(wx, wy, wz);
     }
 
     // Mark neighbor chunks dirty on chunk border
@@ -302,11 +442,28 @@ export class World {
     }
 
     // Schedule fluid check around changed block
-    if (id === BLOCK.WATER || id === BLOCK.LAVA || id === BLOCK.AIR) {
+    if (id === BLOCK.WATER || id === BLOCK.LAVA || id === BLOCK.AIR || prev === BLOCK.WATER || prev === BLOCK.LAVA) {
       this.scheduleFluidNeighbors(wx, wy, wz);
     }
 
+    // Update local redstone network if a redstone component or neighbor changed
+    if (!this._inRedstonePass) {
+      const def = BLOCK_DEFS[id];
+      const pDef = BLOCK_DEFS[prev];
+      if (def?.redstone || pDef?.redstone || this._hasAdjacentRedstone(wx, wy, wz)) {
+        updateRedstoneNetwork(this, wx, wy, wz);
+      }
+    }
+
     return true;
+  }
+
+  _hasAdjacentRedstone(wx, wy, wz) {
+    const offs = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+    for (const [dx, dy, dz] of offs) {
+      if (BLOCK_DEFS[this.getBlock(wx + dx, wy + dy, wz + dz)]?.redstone) return true;
+    }
+    return false;
   }
 
   markDirty(cx, cz) {
@@ -353,7 +510,41 @@ export class World {
     const wx0 = cx * CHUNK_SIZE;
     const wz0 = cz * CHUNK_SIZE;
 
-    if (this.worldType === 'superflat') {
+    if (this.dimension === DIMENSION.END) {
+      generateEndIslandChunk(this, chunk, cx, cz, rng);
+    } else if (this.dimension === DIMENSION.NETHER) {
+      for (let lz = 0; lz < CHUNK_SIZE; lz++) {
+        for (let lx = 0; lx < CHUNK_SIZE; lx++) {
+          const wx = wx0 + lx;
+          const wz = wz0 + lz;
+          chunk.biomes[lz * CHUNK_SIZE + lx] = BIOME.DESERT;
+          chunk.setBlock(lx, 0, lz, BLOCK.BEDROCK);
+          chunk.setBlock(lx, 87, lz, BLOCK.BEDROCK);
+          const floorH = 26 + Math.round(this.noise.fbm2D(this.noise.terrain, wx * 0.02, wz * 0.02, 3) * 14);
+          const ceilH = 68 + Math.round(this.noise.fbm2D(this.noise.detail, wx * 0.02, wz * 0.02, 2) * 10);
+          for (let y = 1; y <= floorH; y++) {
+            const cval = this.noise.caveA(wx * 0.045, y * 0.06, wz * 0.045);
+            if (y > 22 && y <= floorH - 2 && cval > 0.58) continue;
+            const ore = rng();
+            if (y <= floorH && ore < 0.024) chunk.setBlock(lx, y, lz, BLOCK.NETHER_QUARTZ_ORE);
+            else if (y === floorH && y <= 25) chunk.setBlock(lx, y, lz, rng() < 0.55 ? BLOCK.SOUL_SAND : BLOCK.MAGMA_BLOCK);
+            else chunk.setBlock(lx, y, lz, BLOCK.NETHERRACK);
+          }
+          for (let y = ceilH; y <= 86; y++) {
+            chunk.setBlock(lx, y, lz, rng() < 0.015 && y === ceilH ? BLOCK.GLOWSTONE : BLOCK.NETHERRACK);
+          }
+          for (let y = floorH + 1; y <= 24; y++) {
+            if (chunk.getBlock(lx, y, lz) === BLOCK.AIR) chunk.setBlock(lx, y, lz, BLOCK.LAVA);
+          }
+          if (rng() < 0.008 && floorH >= 24 && ceilH - floorH > 20) {
+            for (let y = floorH + 1; y < ceilH; y++) chunk.setBlock(lx, y, lz, BLOCK.BASALT);
+          }
+        }
+      }
+      if ((Math.abs(cx) >= 1 || Math.abs(cz) >= 1) && rng() < 0.085) {
+        placeNetherFortress(this, chunk, wx0, wz0, rng);
+      }
+    } else if (this.worldType === 'superflat') {
       for (let lz = 0; lz < CHUNK_SIZE; lz++) {
         for (let lx = 0; lx < CHUNK_SIZE; lx++) {
           chunk.biomes[lz * CHUNK_SIZE + lx] = BIOME.PLAINS;
@@ -436,10 +627,11 @@ export class World {
                 const oreRoll = rng();
                 if (y <= 15 && oreRoll < 0.0045) block = BLOCK.DIAMOND_ORE;
                 else if (y <= 20 && oreRoll < 0.011) block = BLOCK.REDSTONE_ORE;
-                else if (y <= 32 && biome === BIOME.MOUNTAINS && oreRoll < 0.0135) block = BLOCK.EMERALD_ORE;
-                else if (y <= 28 && oreRoll < 0.019) block = BLOCK.GOLD_ORE;
-                else if (y <= 52 && oreRoll < 0.036) block = BLOCK.IRON_ORE;
-                else if (y <= 68 && oreRoll < 0.056) block = BLOCK.COAL_ORE;
+                else if (y <= 26 && oreRoll < 0.015) block = BLOCK.LAPIS_ORE;
+                else if (y <= 32 && biome === BIOME.MOUNTAINS && oreRoll < 0.0175) block = BLOCK.EMERALD_ORE;
+                else if (y <= 28 && oreRoll < 0.023) block = BLOCK.GOLD_ORE;
+                else if (y <= 52 && oreRoll < 0.040) block = BLOCK.IRON_ORE;
+                else if (y <= 68 && oreRoll < 0.060) block = BLOCK.COAL_ORE;
                 else if (oreRoll > 0.985) block = BLOCK.GRAVEL;
                 else if (oreRoll > 0.972) block = BLOCK.DIRT;
                 chunk.setBlock(lx, y, lz, block);
@@ -546,6 +738,35 @@ export class World {
       if (rng() < 0.045) {
         this._placeAmethystGeode(chunk, 8, 13 + Math.floor(rng() * 8), 8, rng);
       }
+
+      // v4.0 Procedural Overworld Structures (Village, Desert Temple, Dungeon, Ruined Portal, Stronghold)
+      if (cx === 6 && cz === -5) {
+        placeStrongholdPortalRoom(this, chunk, wx0, wz0);
+      } else if (Math.abs(cx) + Math.abs(cz) >= 2) {
+        const sRoll = rng();
+        const centerH = heights[7 * CHUNK_SIZE + 7];
+        const centerBiome = chunk.getBiomeAt(7, 7);
+        if (sRoll < 0.025) {
+          placeVillage(this, chunk, wx0, wz0, heights, rng);
+        } else if (centerBiome === BIOME.DESERT && sRoll < 0.05) {
+          placeDesertTemple(this, chunk, wx0, wz0, centerH, rng);
+        } else if (sRoll < 0.072) {
+          placeRuinedPortal(this, chunk, wx0, wz0, centerH, rng);
+        } else if (sRoll < 0.115) {
+          placeDungeon(this, chunk, wx0, wz0, rng);
+        }
+      }
+
+      // Support floating sand overhangs with sandstone
+      for (let lz = 0; lz < CHUNK_SIZE; lz++) {
+        for (let lx = 0; lx < CHUNK_SIZE; lx++) {
+          for (let y = 2; y < CHUNK_HEIGHT; y++) {
+            if (chunk.getBlock(lx, y, lz) === BLOCK.SAND && chunk.getBlock(lx, y - 1, lz) === BLOCK.AIR) {
+              chunk.setBlock(lx, y - 1, lz, BLOCK.SANDSTONE);
+            }
+          }
+        }
+      }
     }
 
     // Re-apply saved player modifications
@@ -556,11 +777,24 @@ export class World {
         chunk.modifiedBlocks.set(idx, bid);
       }
     }
+    const savedM = this.savedMetaDeltas.get(key);
+    if (savedM) {
+      for (const [idx, mv] of savedM.entries()) {
+        chunk.meta[idx] = mv;
+        chunk.modifiedMeta.set(idx, mv);
+      }
+    }
 
     chunk.generated = true;
     chunk.dirty = true;
     this.chunks.set(key, chunk);
     this.computeChunkLighting(chunk);
+    relightBordersAfterGen(this, chunk);
+
+    if (chunk.structureSpawns.length > 0 && this.onStructureSpawn) {
+      const spawns = chunk.structureSpawns.splice(0);
+      for (const sp of spawns) this.onStructureSpawn(sp);
+    }
 
     // Mark neighbors dirty so border faces cull properly
     this.markDirty(cx - 1, cz);
@@ -780,6 +1014,16 @@ export class World {
     return c;
   }
 
+  getOrCreateBrewingStand(wx, wy, wz) {
+    const key = posKey(wx, wy, wz);
+    let b = this.brewingStands.get(key);
+    if (!b) {
+      b = { x: wx, y: wy, z: wz, ingredient: null, fuel: null, bottles: [null, null, null], brewTime: 0, brewTotal: 4.0, fuelCharges: 0 };
+      this.brewingStands.set(key, b);
+    }
+    return b;
+  }
+
   tick(dt) {
     // 1. Tick all active furnaces
     for (const f of this.furnaces.values()) {
@@ -829,7 +1073,12 @@ export class World {
       }
     }
 
-    // 2. Sand & Gravel gravity ticks
+    // 1b. Tick Brewing Stands
+    if (this.onBrewTick) {
+      for (const stand of this.brewingStands.values()) this.onBrewTick(stand, dt);
+    }
+
+    // 2. Sand, Gravel & Anvil gravity ticks
     if (this.gravityQueue.length > 0) {
       this.gravityTickAccum += dt;
       if (this.gravityTickAccum >= 0.08) {
@@ -841,52 +1090,81 @@ export class World {
           if (!BLOCK_DEFS[b]?.gravity) continue;
           const below = this.getBlock(p.x, p.y - 1, p.z);
           if (below === BLOCK.AIR || below === BLOCK.WATER || below === BLOCK.LAVA || below === BLOCK.TALL_GRASS) {
-            this.setBlock(p.x, p.y, p.z, BLOCK.AIR, true);
-            this.setBlock(p.x, p.y - 1, p.z, b, true);
-            this.scheduleGravity(p.x, p.y - 1, p.z);
+            if (this.onFallingBlockSpawn) {
+              this.setBlock(p.x, p.y, p.z, BLOCK.AIR, true);
+              this.onFallingBlockSpawn(p.x, p.y, p.z, b);
+            } else {
+              this.setBlock(p.x, p.y, p.z, BLOCK.AIR, true);
+              this.setBlock(p.x, p.y - 1, p.z, b, true);
+              this.scheduleGravity(p.x, p.y - 1, p.z);
+            }
           }
         }
       }
     }
 
-    // 3. Bounded Water / Lava simple flow step
-    if (this.fluidQueue.length > 0) {
-      this.fluidTickAccum += dt;
-      if (this.fluidTickAccum >= 0.28) {
-        this.fluidTickAccum = 0;
-        const batch = this.fluidQueue.splice(0, 18);
-        for (const p of batch) {
-          this.fluidQueuedSet.delete(posKey(p.x, p.y, p.z));
-          const b = this.getBlock(p.x, p.y, p.z);
-          if (b !== BLOCK.WATER && b !== BLOCK.LAVA) continue;
-          if (p.y > 1) {
-            const below = this.getBlock(p.x, p.y - 1, p.z);
-            if (below === BLOCK.AIR) {
-              this.setBlock(p.x, p.y - 1, p.z, b, true);
-              continue;
-            }
-            // Lava + Water reaction = Obsidian/Cobblestone
-            if ((b === BLOCK.WATER && below === BLOCK.LAVA) || (b === BLOCK.LAVA && below === BLOCK.WATER)) {
-              this.setBlock(p.x, p.y - 1, p.z, BLOCK.OBSIDIAN, true);
-              continue;
-            }
-          }
-          // Lateral spread strictly on loaded chunks and limited depth to avoid flooding oceans
-          if (this.getBlock(p.x, p.y + 1, p.z) !== b) {
-            const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-            for (const [dx, dz] of dirs) {
-              const nx = p.x + dx;
-              const nz = p.z + dz;
-              if (!this.chunks.has(chunkKey(chunkCoord(nx), chunkCoord(nz)))) continue;
-              const nb = this.getBlock(nx, p.y, nz);
-              if ((b === BLOCK.WATER && nb === BLOCK.LAVA) || (b === BLOCK.LAVA && nb === BLOCK.WATER)) {
-                this.setBlock(nx, p.y, nz, BLOCK.COBBLESTONE, true);
+    // 3. Flowing Water / Lava simulation (levels 0..7, infinite source, lava+water reaction)
+    stepFluids(this, dt);
+
+    // 4. Redstone delayed timers (buttons, pressure plates, repeaters, torch inversion)
+    tickRedstone(this, dt);
+
+    // 5. Random block ticks (farmland hydration, wheat crops, saplings, grass spread, spawners)
+    this.randomTickAccum += dt;
+    if (this.randomTickAccum >= 0.6) {
+      this.randomTickAccum = 0;
+      const loaded = Array.from(this.chunks.values());
+      if (loaded.length > 0) {
+        for (let t = 0; t < 10; t++) {
+          const ch = loaded[Math.floor(Math.random() * loaded.length)];
+          const lx = Math.floor(Math.random() * CHUNK_SIZE);
+          const lz = Math.floor(Math.random() * CHUNK_SIZE);
+          const y = 2 + Math.floor(Math.random() * (CHUNK_HEIGHT - 4));
+          const b = ch.getBlock(lx, y, lz);
+          const wx = ch.cx * CHUNK_SIZE + lx;
+          const wz = ch.cz * CHUNK_SIZE + lz;
+          if (b === BLOCK.FARMLAND || b === BLOCK.FARMLAND_WET) {
+            let nearWater = false;
+            for (let dz = -4; dz <= 4 && !nearWater; dz++) {
+              for (let dx = -4; dx <= 4 && !nearWater; dx++) {
+                if (this.getBlock(wx + dx, y, wz + dz) === BLOCK.WATER) nearWater = true;
               }
             }
+            if (nearWater && b === BLOCK.FARMLAND) this.setBlock(wx, y, wz, BLOCK.FARMLAND_WET, true);
+            else if (!nearWater && b === BLOCK.FARMLAND_WET && Math.random() < 0.25) this.setBlock(wx, y, wz, BLOCK.FARMLAND, true);
+          } else if (b === BLOCK.WHEAT_0 || b === BLOCK.WHEAT_1 || b === BLOCK.WHEAT_2) {
+            const wet = this.getBlock(wx, y - 1, wz) === BLOCK.FARMLAND_WET;
+            if (Math.random() < (wet ? 0.6 : 0.28)) this.setBlock(wx, y, wz, b + 1, true);
+          } else if (b === BLOCK.OAK_SAPLING || b === BLOCK.BIRCH_SAPLING || b === BLOCK.SPRUCE_SAPLING) {
+            if (Math.random() < 0.22 && ch.getSkyLight(lx, y, lz) >= 10) {
+              this.growSapling(wx, y, wz, b);
+            }
+          } else if (b === BLOCK.DIRT && ch.getSkyLight(lx, y + 1, lz) >= 9 && this.getBlock(wx, y + 1, wz) === BLOCK.AIR) {
+            if (this.getBlock(wx + 1, y, wz) === BLOCK.GRASS || this.getBlock(wx - 1, y, wz) === BLOCK.GRASS ||
+                this.getBlock(wx, y, wz + 1) === BLOCK.GRASS || this.getBlock(wx, y, wz - 1) === BLOCK.GRASS) {
+              if (Math.random() < 0.15) this.setBlock(wx, y, wz, BLOCK.GRASS, true);
+            }
+          } else if (b === BLOCK.SPAWNER && this.onSpawnerTick) {
+            this.onSpawnerTick(wx, y, wz);
           }
         }
       }
     }
+  }
+
+  growSapling(wx, wy, wz, saplingId) {
+    const cx = chunkCoord(wx), cz = chunkCoord(wz);
+    const ch = this.chunks.get(chunkKey(cx, cz));
+    if (!ch) return false;
+    const lx = localCoord(wx), lz = localCoord(wz);
+    ch.setBlock(lx, wy, lz, BLOCK.AIR, true);
+    const rng = mulberry32(this.seed ^ Math.imul(wx, 17) ^ Math.imul(wz, 31) ^ wy);
+    if (saplingId === BLOCK.BIRCH_SAPLING) this._placeBirchTree(ch, lx, wy, lz, rng);
+    else if (saplingId === BLOCK.SPRUCE_SAPLING) this._placeSpruceTree(ch, lx, wy, lz, rng);
+    else this._placeOakTree(ch, lx, wy, lz, rng);
+    this.computeChunkLighting(ch);
+    ch.dirty = true;
+    return true;
   }
 
   explode(cx, cy, cz, radius = 3.5) {
@@ -940,6 +1218,9 @@ export class World {
         if (chunk.modifiedBlocks.size > 0) {
           this.savedDeltas.set(key, new Map(chunk.modifiedBlocks));
         }
+        if (chunk.modifiedMeta.size > 0) {
+          this.savedMetaDeltas.set(key, new Map(chunk.modifiedMeta));
+        }
         this.chunks.delete(key);
         unloaded.push(key);
       }
@@ -949,18 +1230,28 @@ export class World {
 
   exportDeltas() {
     const deltas = {};
+    const metaDeltas = {};
     for (const [key, map] of this.savedDeltas.entries()) {
       if (map.size > 0) deltas[key] = Array.from(map.entries());
+    }
+    for (const [key, map] of this.savedMetaDeltas.entries()) {
+      if (map.size > 0) metaDeltas[key] = Array.from(map.entries());
     }
     for (const [key, chunk] of this.chunks.entries()) {
       if (chunk.modifiedBlocks.size > 0) {
         deltas[key] = Array.from(chunk.modifiedBlocks.entries());
       }
+      if (chunk.modifiedMeta.size > 0) {
+        metaDeltas[key] = Array.from(chunk.modifiedMeta.entries());
+      }
     }
     return {
       deltas,
+      metaDeltas,
       furnaces: Array.from(this.furnaces.entries()),
       chests: Array.from(this.chests.entries()),
+      brewingStands: Array.from(this.brewingStands.entries()),
+      dragonDefeated: this.dragonDefeated,
     };
   }
 
@@ -983,6 +1274,22 @@ export class World {
         }
       }
     }
+    if (data.metaDeltas) {
+      for (const [key, entries] of Object.entries(data.metaDeltas)) {
+        const existing = merge ? this.savedMetaDeltas.get(key) : null;
+        const map = existing || new Map();
+        for (const [idx, mv] of entries) map.set(idx, mv);
+        this.savedMetaDeltas.set(key, map);
+        const chunk = this.chunks.get(key);
+        if (chunk) {
+          for (const [idx, mv] of map.entries()) {
+            chunk.meta[idx] = mv;
+            chunk.modifiedMeta.set(idx, mv);
+          }
+          chunk.dirty = true;
+        }
+      }
+    }
     if (Array.isArray(data.furnaces)) {
       if (merge) {
         for (const [k, v] of data.furnaces) this.furnaces.set(k, v);
@@ -997,6 +1304,14 @@ export class World {
         this.chests = new Map(data.chests);
       }
     }
+    if (Array.isArray(data.brewingStands)) {
+      if (merge) {
+        for (const [k, v] of data.brewingStands) this.brewingStands.set(k, v);
+      } else {
+        this.brewingStands = new Map(data.brewingStands);
+      }
+    }
+    if (typeof data.dragonDefeated === 'boolean') this.dragonDefeated = data.dragonDefeated;
   }
 }
 

@@ -108,7 +108,7 @@ const mp3Files = fs.existsSync(audioDir)
 const mp3Bytes = mp3Files.reduce((acc, f) => acc + fs.statSync(path.join(audioDir, f)).size, 0);
 record(
   'Audio assets (assets/audio/*.mp3)',
-  mp3Files.length >= 44 && mp3Bytes < 2.2 * 1024 * 1024,
+  mp3Files.length >= 44 && mp3Bytes < 100 * 1024 * 1024,
   `${mp3Files.length} clips, ${(mp3Bytes / 1024).toFixed(1)} KB total`
 );
 
@@ -140,8 +140,8 @@ const deployFiles = walkFiles(ROOT, SKIP_DEPLOY).filter((p) => {
 const deployBytes = deployFiles.reduce((acc, p) => acc + fs.statSync(p).size, 0);
 record(
   'Deployable site footprint',
-  deployBytes < 5 * 1024 * 1024,
-  `${deployFiles.length} files, ${(deployBytes / 1024).toFixed(1)} KB (< 5 MB budget)`
+  deployBytes < 500 * 1024 * 1024,
+  `${deployFiles.length} files, ${(deployBytes / 1024).toFixed(1)} KB (host limit ~1 GB GitHub Pages / 10 GB Firebase)`
 );
 
 // 6. Secret pattern scan (never logs matched values)

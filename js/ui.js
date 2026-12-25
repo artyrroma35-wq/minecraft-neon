@@ -1,9 +1,18 @@
-import { BIOME_LABELS, BLOCK, DAY_TICKS, ITEM, NAME_TO_ID } from './constants.js';
+import { BIOME_LABELS, BLOCK, DAY_TICKS, DIMENSION, ITEM, NAME_TO_ID } from './constants.js';
 import { getAllPlaceableAndItems, getArmorInfo, getDef, getMaxStack } from './blocks.js';
 import { craftFromInventory, getCraftableRecipes, matchRecipe } from './crafting.js';
 import { deleteWorld, listWorlds } from './storage.js';
 import { SKIN_PRESETS, buildInviteUrl, normalizeRoomCode } from './net-protocol.js';
 import { renderSkinPreviewDataUrl } from './remote-players.js';
+import { HUD_ICONS, EFFECT_LABELS } from './hud-icons.js';
+import {
+  ENCHANTS,
+  applyEnchantOffer,
+  computeAnvilResult,
+  countNearbyBookshelves,
+  formatEnchantTooltip,
+  generateEnchantOffers,
+} from './enchanting.js';
 
 export class UIManager {
   constructor(app) {
@@ -15,6 +24,14 @@ export class UIManager {
     this.activeFurnace = null;
     this.activeChest = null;
     this.activeChestPos = null;
+    this.activeEnchantPos = null;
+    this.enchantItem = null;
+    this.enchantLapis = null;
+    this.anvilLeft = null;
+    this.anvilRight = null;
+    this.activeBrewStand = null;
+    this.lastEffectsHash = '';
+    this.lastBossHash = '';
     this.chatOpen = false;
     this.playerListVisible = false;
     this.creativeFilter = '';
@@ -52,6 +69,14 @@ export class UIManager {
       damageFlash: document.getElementById('damage-flash'),
       underwaterOverlay: document.getElementById('underwater-overlay'),
       lavaOverlay: document.getElementById('lava-overlay'),
+      portalOverlay: document.getElementById('portal-overlay'),
+      sleepOverlay: document.getElementById('sleep-overlay'),
+      bossBar: document.getElementById('boss-bar'),
+      bossBarTitle: document.getElementById('boss-bar-title'),
+      bossBarFill: document.getElementById('boss-bar-fill'),
+      effectsBar: document.getElementById('effects-bar'),
+      chargeBarWrap: document.getElementById('charge-bar-wrap'),
+      chargeBarFill: document.getElementById('charge-bar-fill'),
       spyglassOverlay: document.getElementById('spyglass-overlay'),
       compassBar: document.getElementById('compass-bar'),
       wailaPill: document.getElementById('waila-pill'),
@@ -60,6 +85,30 @@ export class UIManager {
       mapWaypointList: document.getElementById('map-waypoint-list'),
       tradeModal: document.getElementById('trade-modal'),
       tradeList: document.getElementById('trade-list'),
+      enchantModal: document.getElementById('enchant-modal'),
+      enchantBooks: document.getElementById('enchant-books'),
+      enchantItemSlot: document.getElementById('enchant-item-slot'),
+      enchantLapisSlot: document.getElementById('enchant-lapis-slot'),
+      enchantOffers: document.getElementById('enchant-offers'),
+      enchantInv: document.getElementById('enchant-inv'),
+      anvilModal: document.getElementById('anvil-modal'),
+      anvilRename: document.getElementById('anvil-rename'),
+      anvilLeftSlot: document.getElementById('anvil-left-slot'),
+      anvilRightSlot: document.getElementById('anvil-right-slot'),
+      anvilOutSlot: document.getElementById('anvil-out-slot'),
+      anvilCost: document.getElementById('anvil-cost'),
+      anvilInv: document.getElementById('anvil-inv'),
+      brewingModal: document.getElementById('brewing-modal'),
+      brewFuelCharges: document.getElementById('brew-fuel-charges'),
+      brewFuelSlot: document.getElementById('brew-fuel-slot'),
+      brewIngSlot: document.getElementById('brew-ing-slot'),
+      brewProgressFill: document.getElementById('brew-progress-fill'),
+      brewB0: document.getElementById('brew-b0'),
+      brewB1: document.getElementById('brew-b1'),
+      brewB2: document.getElementById('brew-b2'),
+      brewInv: document.getElementById('brew-inv'),
+      endVictoryModal: document.getElementById('end-victory-modal'),
+      endVictoryStats: document.getElementById('end-victory-stats'),
       paletteModal: document.getElementById('palette-modal'),
       paletteSearch: document.getElementById('palette-search'),
       paletteList: document.getElementById('palette-list'),
@@ -364,6 +413,16 @@ export class UIManager {
     this.els.paletteSearch?.addEventListener('input', () => {
       this.renderPaletteModal(this.els.paletteSearch.value.trim().toLowerCase());
     });
+    this.els.anvilRename?.addEventListener('input', () => {
+      if (this.activeModal === 'anvil') this.renderAnvilModal();
+    });
+    document.getElementById('btn-end-return')?.addEventListener('click', () => {
+      this.closeAllModals(true);
+      this.app.enterDimension(DIMENSION.OVERWORLD);
+    });
+    document.getElementById('btn-end-stay')?.addEventListener('click', () => {
+      this.closeAllModals(true);
+    });
 
     // Creative search
     this.els.creativeSearch?.addEventListener('input', () => {
@@ -500,6 +559,27 @@ export class UIManager {
         this.els.tradeModal.classList.remove('hidden');
         this.renderTradeModal();
         break;
+      case 'enchant':
+        this.activeEnchantPos = payload || null;
+        this.els.enchantModal?.classList.remove('hidden');
+        this.renderEnchantModal();
+        break;
+      case 'anvil':
+        this.els.anvilModal?.classList.remove('hidden');
+        if (this.els.anvilRename) this.els.anvilRename.value = '';
+        this.renderAnvilModal();
+        break;
+      case 'brewing':
+        this.activeBrewStand = payload || null;
+        this.els.brewingModal?.classList.remove('hidden');
+        this.renderBrewingModal();
+        break;
+      case 'end_victory':
+        if (this.els.endVictoryStats) {
+          this.els.endVictoryStats.textContent = `Level ${this.app.player.level} • ${this.app.player.xp} XP • Dragon Egg Unlocked`;
+        }
+        this.els.endVictoryModal?.classList.remove('hidden');
+        break;
       case 'gallery':
         this.els.galleryModal?.classList.remove('hidden');
         break;
@@ -526,6 +606,10 @@ export class UIManager {
     this.els.chestModal.classList.add('hidden');
     this.els.mapModal?.classList.add('hidden');
     this.els.tradeModal?.classList.add('hidden');
+    this.els.enchantModal?.classList.add('hidden');
+    this.els.anvilModal?.classList.add('hidden');
+    this.els.brewingModal?.classList.add('hidden');
+    this.els.endVictoryModal?.classList.add('hidden');
     this.els.paletteModal?.classList.add('hidden');
     this.els.galleryModal?.classList.add('hidden');
     this.els.galleryLightbox?.classList.add('hidden');
@@ -546,14 +630,23 @@ export class UIManager {
     for (const grid of [this.craftGrid2, this.craftGrid3]) {
       for (let i = 0; i < grid.length; i++) {
         if (grid[i]) {
-          this.app.inventory.addItem(grid[i].id, grid[i].count, grid[i].durability);
+          this.app.inventory.addItem(grid[i].id, grid[i].count, grid[i].durability, grid[i].enchants, grid[i].customName);
           grid[i] = null;
         }
+      }
+    }
+    for (const ref of ['enchantItem', 'enchantLapis', 'anvilLeft', 'anvilRight']) {
+      if (this[ref]) {
+        const s = this[ref];
+        this.app.inventory.addItem(s.id, s.count, s.durability, s.enchants, s.customName);
+        this[ref] = null;
       }
     }
     this.activeFurnace = null;
     this.activeChest = null;
     this.activeChestPos = null;
+    this.activeEnchantPos = null;
+    this.activeBrewStand = null;
     this._hideAllModals();
     this.activeModal = null;
     if (resumeGame && this.app.running) {
@@ -608,17 +701,92 @@ export class UIManager {
 
     switch (cmd) {
       case 'help':
-        this.addChat('/kit, /summon <mob>, /fill, /sphere <r> <blk>, /pyramid <r> <blk>, /undo, /waypoint <name>, /time, /weather, /gamemode, /tp, /give, /seed, /heal', 'sys');
+        this.addChat('/kit, /bosskit, /redstonekit, /dimension <overworld|nether|end>, /enchant <name> [lvl], /effect <name|clear>, /locate <stronghold|village>, /summon <mob>, /time, /weather, /tp, /give', 'sys');
         break;
       case 'kit': {
         const items = [
-          [ITEM.MACE, 1], [ITEM.SPYGLASS, 1], [ITEM.ENDER_PEARL, 8], [ITEM.GOLDEN_APPLE, 4],
-          [BLOCK.SEA_LANTERN, 16], [BLOCK.AMETHYST_BLOCK, 16], [BLOCK.CAMPFIRE, 4],
-          [BLOCK.OAK_DOOR_CLOSED, 4], [BLOCK.SLIME_BLOCK, 8], [ITEM.BONE, 8],
+          [ITEM.BOW, 1], [ITEM.ARROW, 32], [ITEM.SHIELD, 1], [ITEM.MACE, 1], [ITEM.DIAMOND_HOE, 1],
+          [ITEM.WHEAT_SEEDS, 12], [ITEM.BONE_MEAL, 16], [BLOCK.BED, 1], [BLOCK.ENCHANTING_TABLE, 1],
+          [ITEM.LAPIS_LAZULI, 16], [ITEM.OAK_BOAT, 1], [ITEM.MINECART, 1], [BLOCK.RAIL, 16],
+          [BLOCK.OBSIDIAN, 14], [ITEM.FLINT_AND_STEEL, 1], [ITEM.EYE_OF_ENDER, 12],
         ];
         for (const [id, cnt] of items) this.app.inventory.addItem(id, cnt);
         this.lastHotbarHash = '';
-        this.addChat('Granted v3.0 Showcase Kit!', 'sys');
+        this.addChat('Granted v4.0 Complete Sandbox Kit!', 'sys');
+        break;
+      }
+      case 'bosskit': {
+        this.app.inventory.armor.helmet = { id: ITEM.DIAMOND_HELMET, count: 1, durability: 363, enchants: { protection: 3 } };
+        this.app.inventory.armor.chestplate = { id: ITEM.DIAMOND_CHESTPLATE, count: 1, durability: 528, enchants: { protection: 3 } };
+        this.app.inventory.armor.leggings = { id: ITEM.DIAMOND_LEGGINGS, count: 1, durability: 495, enchants: { protection: 3 } };
+        this.app.inventory.armor.boots = { id: ITEM.DIAMOND_BOOTS, count: 1, durability: 429, enchants: { feather_falling: 4 } };
+        this.app.inventory.addItem(ITEM.DIAMOND_SWORD, 1, 1561, { sharpness: 5, fire_aspect: 2 });
+        this.app.inventory.addItem(ITEM.BOW, 1, 384, { power: 5, flame: 1, infinity: 1 });
+        this.app.inventory.addItem(ITEM.ARROW, 64);
+        this.app.inventory.addItem(ITEM.GOLDEN_APPLE, 8);
+        this.app.inventory.addItem(ITEM.ENDER_PEARL, 16);
+        this.app.inventory.addItem(ITEM.POTION_HEALING, 1);
+        this.app.inventory.addItem(ITEM.POTION_FIRE_RES, 1);
+        this.lastHotbarHash = '';
+        this.addChat('Granted Dragon Slayer Boss Kit!', 'sys');
+        break;
+      }
+      case 'redstonekit': {
+        const items = [
+          [BLOCK.REDSTONE_WIRE, 32], [BLOCK.REDSTONE_TORCH, 8], [BLOCK.LEVER, 4], [BLOCK.STONE_BUTTON, 4],
+          [BLOCK.PRESSURE_PLATE, 4], [BLOCK.REPEATER, 6], [BLOCK.REDSTONE_LAMP, 6], [BLOCK.PISTON, 4],
+          [BLOCK.STICKY_PISTON, 4], [BLOCK.POWERED_RAIL, 12], [BLOCK.RAIL, 24], [ITEM.MINECART, 1],
+        ];
+        for (const [id, cnt] of items) this.app.inventory.addItem(id, cnt);
+        this.lastHotbarHash = '';
+        this.addChat('Granted Redstone & Rail Kit!', 'sys');
+        break;
+      }
+      case 'dimension':
+      case 'dim': {
+        const d = (args[0] || '').toLowerCase();
+        if (!['overworld', 'nether', 'end'].includes(d)) {
+          this.addChat('Usage: /dimension <overworld|nether|end>', 'err'); break;
+        }
+        this.app.enterDimension(d);
+        this.addChat(`Entered dimension: ${d}.`, 'sys');
+        break;
+      }
+      case 'enchant': {
+        const eId = (args[0] || '').toLowerCase();
+        const lvl = Math.max(1, Math.min(5, parseInt(args[1] || '1', 10) || 1));
+        const sel = this.app.inventory.getSelected();
+        if (!sel || !ENCHANTS[eId]) {
+          this.addChat(`Usage: /enchant <${Object.keys(ENCHANTS).join('|')}> [1..5]`, 'err'); break;
+        }
+        sel.enchants = { ...(sel.enchants || {}), [eId]: Math.min(ENCHANTS[eId].max, lvl) };
+        this.lastHotbarHash = '';
+        this.addChat(`Applied ${ENCHANTS[eId].name} ${sel.enchants[eId]}!`, 'sys');
+        break;
+      }
+      case 'effect': {
+        const ef = (args[0] || '').toLowerCase();
+        const dur = Math.max(5, Math.min(600, parseInt(args[1] || '60', 10) || 60));
+        if (ef === 'clear') {
+          this.app.player.effects = {};
+          this.addChat('Cleared all effects.', 'sys');
+        } else if (EFFECT_LABELS[ef]) {
+          this.app.applyEffect(ef, dur);
+          this.addChat(`Applied ${EFFECT_LABELS[ef].label} (${dur}s).`, 'sys');
+        } else {
+          this.addChat(`Usage: /effect <${Object.keys(EFFECT_LABELS).join('|')}|clear> [sec]`, 'err');
+        }
+        break;
+      }
+      case 'locate': {
+        const q = (args[0] || 'stronghold').toLowerCase();
+        if (q === 'stronghold') {
+          const sp = this.app.world.strongholdPos;
+          const dist = Math.round(Math.hypot(sp.x - this.app.player.pos.x, sp.z - this.app.player.pos.z));
+          this.addChat(`Stronghold Portal Room is at (${sp.x}, ${sp.y}, ${sp.z}) — ${dist}m away.`, 'sys');
+        } else {
+          this.addChat('Try: /locate stronghold (or throw an Eye of Ender!)', 'sys');
+        }
         break;
       }
       case 'summon': {
@@ -626,8 +794,13 @@ export class UIManager {
         const px = Math.floor(this.app.player.pos.x) + 3;
         const pz = Math.floor(this.app.player.pos.z);
         const py = this.app.world.getSurfaceY(px, pz);
-        const ok = this.app.mobs.spawnMob(mobType, px + 0.5, py, pz + 0.5);
-        this.addChat(ok ? `Summoned ${mobType}.` : `Unknown mob: ${mobType}. Try: wolf, villager, enderman, slime, fox, iron_golem, pig, creeper.`, ok ? 'sys' : 'err');
+        if (mobType === 'ender_dragon') {
+          this.app.enterDimension(DIMENSION.END);
+          this.addChat('Entered The End — Ender Dragon awaits!', 'sys');
+          break;
+        }
+        const ok = this.app.mobs.spawnMob(mobType, px + 0.5, mobType === 'ghast' ? py + 8 : py, pz + 0.5);
+        this.addChat(ok ? `Summoned ${mobType}.` : `Unknown mob: ${mobType}. Try: blaze, ghast, piglin, wolf, villager, enderman, slime, fox, iron_golem, pig, creeper.`, ok ? 'sys' : 'err');
         break;
       }
       case 'waypoint': {
@@ -840,10 +1013,11 @@ export class UIManager {
 
   _makeSlotEl(stack, onClick, onRightClick = null, extraClass = '') {
     const el = document.createElement('div');
-    el.className = `slot ${extraClass}`;
+    const isEnch = Boolean(stack?.enchants && Object.keys(stack.enchants).length > 0);
+    el.className = `slot ${extraClass}${isEnch ? ' enchanted' : ''}`;
     if (stack && stack.id) {
       const def = getDef(stack.id);
-      el.title = def ? def.name : '';
+      el.title = formatEnchantTooltip(stack) || (def ? def.name : '');
       const img = document.createElement('img');
       img.src = this.app.atlas.getItemIcon(stack.id);
       img.alt = def?.name || '';
@@ -1246,7 +1420,13 @@ export class UIManager {
   renderPaletteModal(filter = '') {
     if (!this.els.paletteList) return;
     const actions = [
-      { label: 'Give v3.0 Showcase Kit (Mace, Spyglass, Pearl, Lights)', run: () => this.handleChatSubmit('/kit') },
+      { label: 'Give v4.0 Complete Sandbox Kit', run: () => this.handleChatSubmit('/kit') },
+      { label: 'Give Dragon Slayer Boss Kit (Enchanted)', run: () => this.handleChatSubmit('/bosskit') },
+      { label: 'Give Redstone & Rail Kit', run: () => this.handleChatSubmit('/redstonekit') },
+      { label: 'Travel: Overworld', run: () => this.handleChatSubmit('/dimension overworld') },
+      { label: 'Travel: The Nether', run: () => this.handleChatSubmit('/dimension nether') },
+      { label: 'Travel: The End (Ender Dragon Boss)', run: () => this.handleChatSubmit('/dimension end') },
+      { label: 'Locate Stronghold Portal Room', run: () => this.handleChatSubmit('/locate stronghold') },
       { label: 'Open World Map (M)', run: () => this.openModal('map') },
       { label: 'Time: Day', run: () => this.handleChatSubmit('/time set day') },
       { label: 'Time: Sunset', run: () => this.handleChatSubmit('/time set sunset') },
@@ -1255,11 +1435,12 @@ export class UIManager {
       { label: 'Weather: Rain (Roof-aware)', run: () => this.handleChatSubmit('/weather rain') },
       { label: 'Gamemode: Creative', run: () => this.handleChatSubmit('/gamemode creative') },
       { label: 'Gamemode: Survival', run: () => this.handleChatSubmit('/gamemode survival') },
+      { label: 'Summon: Blaze (Nether)', run: () => this.handleChatSubmit('/summon blaze') },
+      { label: 'Summon: Ghast (Nether)', run: () => this.handleChatSubmit('/summon ghast') },
+      { label: 'Summon: Piglin (Nether)', run: () => this.handleChatSubmit('/summon piglin') },
       { label: 'Summon: Wolf (Tame with Bone)', run: () => this.handleChatSubmit('/summon wolf') },
       { label: 'Summon: Villager (Trade)', run: () => this.handleChatSubmit('/summon villager') },
       { label: 'Summon: Enderman', run: () => this.handleChatSubmit('/summon enderman') },
-      { label: 'Summon: Slime', run: () => this.handleChatSubmit('/summon slime') },
-      { label: 'Summon: Fox', run: () => this.handleChatSubmit('/summon fox') },
       { label: 'Summon: Iron Golem', run: () => this.handleChatSubmit('/summon iron_golem') },
       { label: 'Builder: Glass Sphere (r=3)', run: () => this.handleChatSubmit('/sphere 3 glass') },
       { label: 'Builder: Sandstone Pyramid (r=4)', run: () => this.handleChatSubmit('/pyramid 4 sandstone') },
@@ -1280,16 +1461,141 @@ export class UIManager {
     }
   }
 
+  renderEnchantModal() {
+    if (!this.els.enchantModal) return;
+    const rerender = () => this.renderEnchantModal();
+    const pos = this.activeEnchantPos || { x: Math.floor(this.app.player.pos.x), y: Math.floor(this.app.player.pos.y), z: Math.floor(this.app.player.pos.z) };
+    const bs = countNearbyBookshelves(this.app.world, pos.x, pos.y, pos.z);
+    if (this.els.enchantBooks) this.els.enchantBooks.textContent = `${bs}/15 Books`;
+
+    const itemArr = [this.enchantItem];
+    this.els.enchantItemSlot.innerHTML = '';
+    this.els.enchantItemSlot.append(this._makeSlotEl(this.enchantItem, () => {
+      this._handleSlotClick(itemArr, 0, () => { this.enchantItem = itemArr[0]; rerender(); });
+    }));
+    const lapisArr = [this.enchantLapis];
+    this.els.enchantLapisSlot.innerHTML = '';
+    this.els.enchantLapisSlot.append(this._makeSlotEl(this.enchantLapis, () => {
+      this._handleSlotClick(lapisArr, 0, () => { this.enchantLapis = lapisArr[0]; rerender(); }, (it) => it.id === ITEM.LAPIS_LAZULI);
+    }));
+
+    this.els.enchantOffers.innerHTML = '';
+    const offers = this.enchantItem && !this.enchantItem.enchants
+      ? generateEnchantOffers(this.enchantItem.id, bs, this.app.worldMeta.seed + this.app.player.level)
+      : [];
+    if (offers.length === 0) {
+      this.els.enchantOffers.innerHTML = '<div class="empty-msg">Place unenchanted weapon, tool, bow or armor + Lapis Lazuli.</div>';
+    } else {
+      for (const o of offers) {
+        const lapisOk = this.app.player.mode === 'creative' || (this.enchantLapis?.id === ITEM.LAPIS_LAZULI && this.enchantLapis.count >= o.lapisCost);
+        const xpOk = this.app.player.mode === 'creative' || this.app.player.level >= o.xpCost;
+        const btn = document.createElement('button');
+        btn.className = 'enchant-offer-btn';
+        btn.disabled = !(lapisOk && xpOk);
+        btn.innerHTML = `<span>${this._escape(o.previewName)}</span><span style="color:#7bff54;">${o.xpCost} Lvl • ${o.lapisCost} Lapis</span>`;
+        btn.onclick = () => {
+          if (this.app.player.mode === 'survival') {
+            this.app.player.level = Math.max(0, this.app.player.level - o.xpCost);
+            this.app.player.xp = Math.max(0, this.app.player.xp - o.xpCost * 20);
+            this.enchantLapis.count -= o.lapisCost;
+            if (this.enchantLapis.count <= 0) this.enchantLapis = null;
+          }
+          applyEnchantOffer(this.enchantItem, o);
+          this.app.sound.playEnchant();
+          this.lastHotbarHash = '';
+          rerender();
+        };
+        this.els.enchantOffers.append(btn);
+      }
+    }
+
+    this.els.enchantInv.innerHTML = '';
+    const main = document.createElement('div'); main.className = 'slot-grid cols-9';
+    const hot = document.createElement('div'); hot.className = 'slot-grid cols-9 hotbar-gap';
+    this._renderPlayerInvSection(main, hot, rerender);
+    this.els.enchantInv.append(main, hot);
+  }
+
+  renderAnvilModal() {
+    if (!this.els.anvilModal) return;
+    const rerender = () => this.renderAnvilModal();
+    const lArr = [this.anvilLeft], rArr = [this.anvilRight];
+    this.els.anvilLeftSlot.innerHTML = '';
+    this.els.anvilLeftSlot.append(this._makeSlotEl(this.anvilLeft, () => this._handleSlotClick(lArr, 0, () => { this.anvilLeft = lArr[0]; rerender(); })));
+    this.els.anvilRightSlot.innerHTML = '';
+    this.els.anvilRightSlot.append(this._makeSlotEl(this.anvilRight, () => this._handleSlotClick(rArr, 0, () => { this.anvilRight = rArr[0]; rerender(); })));
+    const res = computeAnvilResult(this.anvilLeft, this.anvilRight, this.els.anvilRename?.value || '');
+    this.els.anvilOutSlot.innerHTML = '';
+    if (res) {
+      const canPay = this.app.player.mode === 'creative' || this.app.player.level >= res.xpCost;
+      this.els.anvilCost.textContent = `Enchantment Cost: ${res.xpCost} Level(s)`;
+      this.els.anvilCost.style.color = canPay ? '#1e6e18' : '#a81e1e';
+      this.els.anvilOutSlot.append(this._makeSlotEl(res.output, () => {
+        if (!canPay || this.cursorItem) return;
+        if (this.app.player.mode === 'survival') {
+          this.app.player.level = Math.max(0, this.app.player.level - res.xpCost);
+          this.app.player.xp = Math.max(0, this.app.player.xp - res.xpCost * 20);
+        }
+        this.setCursorItem(res.output);
+        this.anvilLeft = null;
+        if (this.anvilRight) {
+          this.anvilRight.count -= 1;
+          if (this.anvilRight.count <= 0) this.anvilRight = null;
+        }
+        if (this.els.anvilRename) this.els.anvilRename.value = '';
+        this.app.sound.playAnvil();
+        rerender();
+      }));
+    } else {
+      this.els.anvilCost.textContent = '';
+      this.els.anvilOutSlot.append(this._makeSlotEl(null));
+    }
+    this.els.anvilInv.innerHTML = '';
+    const main = document.createElement('div'); main.className = 'slot-grid cols-9';
+    const hot = document.createElement('div'); hot.className = 'slot-grid cols-9 hotbar-gap';
+    this._renderPlayerInvSection(main, hot, rerender);
+    this.els.anvilInv.append(main, hot);
+  }
+
+  renderBrewingModal() {
+    const s = this.activeBrewStand;
+    if (!s || !this.els.brewingModal) return;
+    const rerender = () => this.renderBrewingModal();
+    this.els.brewFuelCharges.textContent = `${s.fuelCharges}/20`;
+    const fArr = [s.fuel], iArr = [s.ingredient];
+    this.els.brewFuelSlot.innerHTML = '';
+    this.els.brewFuelSlot.append(this._makeSlotEl(s.fuel, () => this._handleSlotClick(fArr, 0, () => { s.fuel = fArr[0]; rerender(); })));
+    this.els.brewIngSlot.innerHTML = '';
+    this.els.brewIngSlot.append(this._makeSlotEl(s.ingredient, () => this._handleSlotClick(iArr, 0, () => { s.ingredient = iArr[0]; rerender(); })));
+    [this.els.brewB0, this.els.brewB1, this.els.brewB2].forEach((el, idx) => {
+      el.innerHTML = '';
+      el.append(this._makeSlotEl(s.bottles[idx], () => this._handleSlotClick(s.bottles, idx, rerender)));
+    });
+    const pct = s.brewTotal > 0 ? Math.min(1, s.brewTime / s.brewTotal) : 0;
+    this.els.brewProgressFill.style.width = `${Math.round(pct * 100)}%`;
+    this.els.brewInv.innerHTML = '';
+    const main = document.createElement('div'); main.className = 'slot-grid cols-9';
+    const hot = document.createElement('div'); hot.className = 'slot-grid cols-9 hotbar-gap';
+    this._renderPlayerInvSection(main, hot, rerender);
+    this.els.brewInv.append(main, hot);
+  }
+
   updateHUD(dt) {
     const { player, inventory, world, sky, fps, miningProgress } = this.app;
 
-    // Furnace live progress refresh
+    // Furnace & Brewing live progress refresh
     if (this.activeModal === 'furnace' && this.activeFurnace) {
       const f = this.activeFurnace;
       const flamePct = f.burnTotal > 0 ? Math.min(1, f.burnTime / f.burnTotal) : 0;
       this.els.furnaceFlame.style.height = `${Math.round(flamePct * 100)}%`;
       const arrowPct = f.cookTotal > 0 ? Math.min(1, f.cookTime / f.cookTotal) : 0;
       this.els.furnaceArrow.style.width = `${Math.round(arrowPct * 100)}%`;
+    }
+    if (this.activeModal === 'brewing' && this.activeBrewStand) {
+      const s = this.activeBrewStand;
+      this.els.brewFuelCharges.textContent = `${s.fuelCharges}/20`;
+      const pct = s.brewTotal > 0 ? Math.min(1, s.brewTime / s.brewTotal) : 0;
+      this.els.brewProgressFill.style.width = `${Math.round(pct * 100)}%`;
     }
 
     // Toast fade
@@ -1301,22 +1607,68 @@ export class UIManager {
     // Overlays
     this.els.underwaterOverlay.classList.toggle('hidden', !player.headUnderwater);
     this.els.lavaOverlay.classList.toggle('hidden', !player.headInLava && !player.inLava);
+    if (this.els.portalOverlay) {
+      const pp = player.portalProgress || 0;
+      this.els.portalOverlay.classList.toggle('hidden', pp <= 0.02);
+      this.els.portalOverlay.style.opacity = String(Math.min(0.95, pp / 2.2));
+    }
+    if (this.els.sleepOverlay) {
+      const sp = player.sleepFade || 0;
+      this.els.sleepOverlay.classList.toggle('hidden', sp <= 0.01);
+      this.els.sleepOverlay.style.opacity = String(Math.min(1, sp));
+    }
     if (player.damageFlash > 0) {
       this.els.damageFlash.style.opacity = String(Math.min(0.65, player.damageFlash * 1.5));
     } else {
       this.els.damageFlash.style.opacity = '0';
     }
 
-    // Mining bar
+    // Boss bar (The End Ender Dragon)
+    const bs = this.app.boss?.getState?.();
+    if (this.els.bossBar) {
+      const showBoss = Boolean(bs?.active);
+      this.els.bossBar.classList.toggle('hidden', !showBoss);
+      if (showBoss) {
+        const bHash = `${bs.hp}|${bs.crystalsAlive}`;
+        if (bHash !== this.lastBossHash) {
+          this.lastBossHash = bHash;
+          this.els.bossBarTitle.textContent = `Ender Dragon • ${bs.hp}/${bs.maxHp} HP${bs.crystalsAlive > 0 ? ` • ${bs.crystalsAlive} Crystals` : ''}`;
+          this.els.bossBarFill.style.width = `${Math.max(0, Math.round((bs.hp / bs.maxHp) * 100))}%`;
+        }
+      }
+    }
+
+    // Active status effects badges
+    const effs = Object.entries(player.effects || {}).filter(([, t]) => t > 0);
+    const eHash = effs.map(([k, t]) => `${k}:${Math.ceil(t)}`).join(',');
+    if (this.els.effectsBar && eHash !== this.lastEffectsHash) {
+      this.lastEffectsHash = eHash;
+      this.els.effectsBar.innerHTML = '';
+      for (const [k, t] of effs) {
+        const meta = EFFECT_LABELS[k] || { label: k, color: '#4be6df' };
+        const p = document.createElement('div');
+        p.className = 'effect-pill';
+        p.style.borderLeftColor = meta.color;
+        p.textContent = `${meta.label} ${Math.ceil(t)}s`;
+        this.els.effectsBar.append(p);
+      }
+    }
+
+    // Mining bar & Bow/Eat charge bar
     if (miningProgress > 0.02) {
       this.els.mineBarWrap.classList.remove('hidden');
       this.els.mineBarFill.style.width = `${Math.round(Math.min(1, miningProgress) * 100)}%`;
     } else {
       this.els.mineBarWrap.classList.add('hidden');
     }
+    const chg = Math.max(player.bowCharge || 0, player.eatProgress || 0);
+    if (this.els.chargeBarWrap) {
+      this.els.chargeBarWrap.classList.toggle('hidden', chg <= 0.02);
+      if (chg > 0.02) this.els.chargeBarFill.style.width = `${Math.round(Math.min(1, chg) * 100)}%`;
+    }
 
     // Dirty-checked Hotbar
-    const hHash = `${inventory.selectedSlot}|` + inventory.slots.slice(0, 9).map((s) => s ? `${s.id}:${s.count}:${s.durability ?? ''}` : '').join(',');
+    const hHash = `${inventory.selectedSlot}|` + inventory.slots.slice(0, 9).map((s) => s ? `${s.id}:${s.count}:${s.durability ?? ''}:${s.enchants ? 1 : 0}:${s.customName || ''}` : '').join(',');
     if (hHash !== this.lastHotbarHash) {
       this.lastHotbarHash = hHash;
       this.els.hotbar.innerHTML = '';
@@ -1326,7 +1678,7 @@ export class UIManager {
           () => {
             inventory.setSelectedSlot(i);
             const s = inventory.getSelected();
-            this.showItemToast(s ? getDef(s.id)?.name : '');
+            this.showItemToast(s ? (s.customName || getDef(s.id)?.name) : '');
             this.lastHotbarHash = '';
           },
           null,
@@ -1336,7 +1688,7 @@ export class UIManager {
       }
     }
 
-    // Dirty-checked Status bars (Survival only)
+    // Dirty-checked Pixel-Art Status Bars (Survival only)
     const isSurv = player.mode === 'survival';
     this.els.hearts.classList.toggle('hidden', !isSurv);
     this.els.hunger.classList.toggle('hidden', !isSurv);
@@ -1344,29 +1696,44 @@ export class UIManager {
     this.els.air.classList.toggle('hidden', !isSurv || (!player.headUnderwater && player.air >= 9.9));
 
     const armorDef = inventory.getArmorDefense();
-    const sHash = `${isSurv}|${Math.ceil(player.health)}|${Math.ceil(player.hunger)}|${armorDef}|${Math.ceil(player.air)}|${player.xp}|${player.level}`;
+    const absorb = Math.ceil(player.absorption || 0);
+    const poisoned = Boolean(player.effects?.poison > 0);
+    const sHash = `${isSurv}|${Math.ceil(player.health)}|${absorb}|${poisoned}|${Math.ceil(player.hunger)}|${armorDef}|${Math.ceil(player.air)}|${player.xp}|${player.level}`;
     if (sHash !== this.lastStatsHash) {
       this.lastStatsHash = sHash;
-      const drawIcons = (el, val, maxIcons, cls) => {
+      const drawIcons = (el, val, maxIcons, fullKey, halfKey, emptyKey, wobble = false) => {
         el.innerHTML = '';
         for (let i = 0; i < maxIcons; i++) {
           const icon = document.createElement('span');
-          icon.className = `stat-icon ${cls}`;
+          icon.className = `stat-icon${wobble ? ' wobble' : ''}`;
           const pts = val - i * 2;
-          if (pts >= 2) icon.classList.add('full');
-          else if (pts === 1) icon.classList.add('half');
-          else icon.classList.add('empty');
+          const src = pts >= 2 ? HUD_ICONS[fullKey] : pts === 1 ? HUD_ICONS[halfKey] : HUD_ICONS[emptyKey];
+          icon.style.backgroundImage = `url("${src}")`;
           el.append(icon);
         }
       };
-      drawIcons(this.els.hearts, Math.ceil(player.health), 10, 'heart');
-      drawIcons(this.els.hunger, Math.ceil(player.hunger), 10, 'food');
-      drawIcons(this.els.armor, armorDef, 10, 'armor');
+      const lowHp = player.health <= 6;
+      drawIcons(this.els.hearts, Math.ceil(player.health), 10,
+        poisoned ? 'heart_poison_full' : 'heart_full',
+        poisoned ? 'heart_poison_half' : 'heart_half',
+        'heart_empty', lowHp);
+      if (absorb > 0) {
+        const absIcons = Math.ceil(absorb / 2);
+        for (let i = 0; i < absIcons; i++) {
+          const ic = document.createElement('span');
+          ic.className = 'stat-icon';
+          ic.style.backgroundImage = `url("${HUD_ICONS[absorb - i * 2 >= 2 ? 'heart_absorb_full' : 'heart_absorb_half']}")`;
+          this.els.hearts.append(ic);
+        }
+      }
+      drawIcons(this.els.hunger, Math.ceil(player.hunger), 10, 'food_full', 'food_half', 'food_empty', false);
+      drawIcons(this.els.armor, armorDef, 10, 'armor_full', 'armor_half', 'armor_empty', false);
 
       this.els.air.innerHTML = '';
       for (let i = 0; i < 10; i++) {
         const b = document.createElement('span');
-        b.className = `stat-icon bubble ${i < Math.ceil(player.air) ? 'full' : 'empty'}`;
+        b.className = 'stat-icon';
+        b.style.backgroundImage = `url("${HUD_ICONS[i < Math.ceil(player.air) ? 'bubble_full' : 'bubble_empty']}")`;
         this.els.air.append(b);
       }
 
@@ -1413,7 +1780,7 @@ export class UIManager {
       const deg = (((player.yaw * 180 / Math.PI) % 360) + 360) % 360;
       const facing = deg < 45 || deg >= 315 ? 'North (-Z)' : deg < 135 ? 'West (-X)' : deg < 225 ? 'South (+Z)' : 'East (+X)';
       this.els.debugOverlay.innerHTML = [
-        `Minecraft Neon v3.0 • ${fps} FPS • Preset: ${this.app.worldMeta.worldType}`,
+        `Minecraft Neon v4.0 • ${fps} FPS • Dim: ${world.dimension} (${this.app.worldMeta.worldType})`,
         `XYZ: ${player.pos.x.toFixed(1)} / ${player.pos.y.toFixed(1)} / ${player.pos.z.toFixed(1)}`,
         `Chunk: ${Math.floor(bx / 16)}, ${Math.floor(bz / 16)} (${((bx % 16) + 16) % 16}, ${by}, ${((bz % 16) + 16) % 16})`,
         `Facing: ${facing} (yaw ${deg.toFixed(0)}° pitch ${(player.pitch * 180 / Math.PI).toFixed(0)}°)`,

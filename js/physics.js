@@ -97,6 +97,7 @@ export function stepPlayerPhysics(player, input, world, dt) {
     steppedBlock: 0,
     enteredWater: false,
     exitedWater: false,
+    steppedPlate: null,
   };
 
   const prevInWater = player.inWater;
@@ -131,8 +132,9 @@ export function stepPlayerPhysics(player, input, world, dt) {
     player.drownTimer = 0;
   }
 
+  const hasFireRes = Boolean(player.effects?.fire_res > 0);
   // Lava & Magma contact damage
-  if (player.inLava && player.mode === 'survival') {
+  if (player.inLava && player.mode === 'survival' && !hasFireRes) {
     player.lavaTimer = (player.lavaTimer || 0) + dt;
     if (player.lavaTimer >= 0.5) {
       player.lavaTimer = 0;
@@ -142,7 +144,7 @@ export function stepPlayerPhysics(player, input, world, dt) {
     player.lavaTimer = 0;
   }
 
-  if (player.onGround && groundDef?.hotFloor && !input.sneak && player.mode === 'survival') {
+  if (player.onGround && groundDef?.hotFloor && !input.sneak && player.mode === 'survival' && !hasFireRes) {
     player.magmaTimer = (player.magmaTimer || 0) + dt;
     if (player.magmaTimer >= 0.8) {
       player.magmaTimer = 0;
@@ -150,6 +152,10 @@ export function stepPlayerPhysics(player, input, world, dt) {
     }
   } else {
     player.magmaTimer = 0;
+  }
+
+  if (footBlock === BLOCK.PRESSURE_PLATE) {
+    events.steppedPlate = { x: Math.floor(player.pos.x), y: Math.floor(player.pos.y + 0.2), z: Math.floor(player.pos.z) };
   }
 
   // Directional movement basis from yaw
@@ -181,6 +187,7 @@ export function stepPlayerPhysics(player, input, world, dt) {
   if (player.inLava) speed *= 0.42;
   if (inCobweb) speed *= 0.28;
   else if (player.onGround && groundDef?.walkMult) speed *= groundDef.walkMult;
+  if (player.effects?.speed > 0) speed *= 1.35;
 
   const targetVx = moveX * speed;
   const targetVz = moveZ * speed;
@@ -277,7 +284,8 @@ export function stepPlayerPhysics(player, input, world, dt) {
           const fallDist = player.fallStartY - player.pos.y;
           if (fallDist > 3.2) {
             const mult = landedDef?.fallMult != null ? landedDef.fallMult : 1.0;
-            events.fallDamage = Math.floor((fallDist - 3.0) * mult);
+            const ffMult = Math.max(0.2, 1 - (player.featherFallingLvl || 0) * 0.12);
+            events.fallDamage = Math.floor((fallDist - 3.0) * mult * ffMult);
           }
         }
         player.onGround = true;
