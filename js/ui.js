@@ -1604,30 +1604,61 @@ export class UIManager {
       if (this.toastTimer <= 0) this.els.itemToast.classList.remove('show');
     }
 
-    // Overlays
-    this.els.underwaterOverlay.classList.toggle('hidden', !player.headUnderwater);
-    this.els.lavaOverlay.classList.toggle('hidden', !player.headInLava && !player.inLava);
+    // Overlays (dirty-checked to eliminate steady-state DOM writes)
+    const uw = Boolean(player.headUnderwater);
+    if (uw !== this._prevUnderwater) {
+      this._prevUnderwater = uw;
+      this.els.underwaterOverlay.classList.toggle('hidden', !uw);
+    }
+    const inLv = Boolean(player.headInLava || player.inLava);
+    if (inLv !== this._prevLava) {
+      this._prevLava = inLv;
+      this.els.lavaOverlay.classList.toggle('hidden', !inLv);
+    }
     if (this.els.portalOverlay) {
       const pp = player.portalProgress || 0;
-      this.els.portalOverlay.classList.toggle('hidden', pp <= 0.02);
-      this.els.portalOverlay.style.opacity = String(Math.min(0.95, pp / 2.2));
+      const pVis = pp > 0.02;
+      if (pVis !== this._prevPortalVis) {
+        this._prevPortalVis = pVis;
+        this.els.portalOverlay.classList.toggle('hidden', !pVis);
+      }
+      if (pVis) {
+        const pOp = Math.min(0.95, pp / 2.2).toFixed(2);
+        if (pOp !== this._prevPortalOp) {
+          this._prevPortalOp = pOp;
+          this.els.portalOverlay.style.opacity = pOp;
+        }
+      }
     }
     if (this.els.sleepOverlay) {
       const sp = player.sleepFade || 0;
-      this.els.sleepOverlay.classList.toggle('hidden', sp <= 0.01);
-      this.els.sleepOverlay.style.opacity = String(Math.min(1, sp));
+      const sVis = sp > 0.01;
+      if (sVis !== this._prevSleepVis) {
+        this._prevSleepVis = sVis;
+        this.els.sleepOverlay.classList.toggle('hidden', !sVis);
+      }
+      if (sVis) {
+        const sOp = Math.min(1, sp).toFixed(2);
+        if (sOp !== this._prevSleepOp) {
+          this._prevSleepOp = sOp;
+          this.els.sleepOverlay.style.opacity = sOp;
+        }
+      }
     }
-    if (player.damageFlash > 0) {
-      this.els.damageFlash.style.opacity = String(Math.min(0.65, player.damageFlash * 1.5));
-    } else {
-      this.els.damageFlash.style.opacity = '0';
+    const dOp = player.damageFlash > 0 ? Math.min(0.65, player.damageFlash * 1.5).toFixed(2) : '0';
+    if (dOp !== this._prevDmgOp) {
+      this._prevDmgOp = dOp;
+      this.els.damageFlash.style.opacity = dOp;
     }
 
     // Boss bar (The End Ender Dragon)
     const bs = this.app.boss?.getState?.();
     if (this.els.bossBar) {
       const showBoss = Boolean(bs?.active);
-      this.els.bossBar.classList.toggle('hidden', !showBoss);
+      if (showBoss !== this._prevBossVis) {
+        this._prevBossVis = showBoss;
+        this.els.bossBar.classList.toggle('hidden', !showBoss);
+      }
       if (showBoss) {
         const bHash = `${bs.hp}|${bs.crystalsAlive}`;
         if (bHash !== this.lastBossHash) {
@@ -1638,37 +1669,69 @@ export class UIManager {
       }
     }
 
-    // Active status effects badges
-    const effs = Object.entries(player.effects || {}).filter(([, t]) => t > 0);
-    const eHash = effs.map(([k, t]) => `${k}:${Math.ceil(t)}`).join(',');
+    // Active status effects badges (zero-array hash build)
+    let eHash = '';
+    const effObj = player.effects;
+    if (effObj) {
+      for (const k in effObj) {
+        const t = effObj[k];
+        if (t > 0) eHash += `${k}:${Math.ceil(t)},`;
+      }
+    }
     if (this.els.effectsBar && eHash !== this.lastEffectsHash) {
       this.lastEffectsHash = eHash;
       this.els.effectsBar.innerHTML = '';
-      for (const [k, t] of effs) {
-        const meta = EFFECT_LABELS[k] || { label: k, color: '#4be6df' };
-        const p = document.createElement('div');
-        p.className = 'effect-pill';
-        p.style.borderLeftColor = meta.color;
-        p.textContent = `${meta.label} ${Math.ceil(t)}s`;
-        this.els.effectsBar.append(p);
+      if (effObj) {
+        for (const k in effObj) {
+          const t = effObj[k];
+          if (t <= 0) continue;
+          const meta = EFFECT_LABELS[k] || { label: k, color: '#4be6df' };
+          const p = document.createElement('div');
+          p.className = 'effect-pill';
+          p.style.borderLeftColor = meta.color;
+          p.textContent = `${meta.label} ${Math.ceil(t)}s`;
+          this.els.effectsBar.append(p);
+        }
       }
     }
 
-    // Mining bar & Bow/Eat charge bar
-    if (miningProgress > 0.02) {
-      this.els.mineBarWrap.classList.remove('hidden');
-      this.els.mineBarFill.style.width = `${Math.round(Math.min(1, miningProgress) * 100)}%`;
-    } else {
-      this.els.mineBarWrap.classList.add('hidden');
+    // Mining bar & Bow/Eat charge bar (dirty-checked)
+    const mVis = miningProgress > 0.02;
+    if (mVis !== this._prevMineVis) {
+      this._prevMineVis = mVis;
+      this.els.mineBarWrap.classList.toggle('hidden', !mVis);
+    }
+    if (mVis) {
+      const mPct = Math.round(Math.min(1, miningProgress) * 100);
+      if (mPct !== this._prevMinePct) {
+        this._prevMinePct = mPct;
+        this.els.mineBarFill.style.width = `${mPct}%`;
+      }
     }
     const chg = Math.max(player.bowCharge || 0, player.eatProgress || 0);
     if (this.els.chargeBarWrap) {
-      this.els.chargeBarWrap.classList.toggle('hidden', chg <= 0.02);
-      if (chg > 0.02) this.els.chargeBarFill.style.width = `${Math.round(Math.min(1, chg) * 100)}%`;
+      const cVis = chg > 0.02;
+      if (cVis !== this._prevChgVis) {
+        this._prevChgVis = cVis;
+        this.els.chargeBarWrap.classList.toggle('hidden', !cVis);
+      }
+      if (cVis) {
+        const cPct = Math.round(Math.min(1, chg) * 100);
+        if (cPct !== this._prevChgPct) {
+          this._prevChgPct = cPct;
+          this.els.chargeBarFill.style.width = `${cPct}%`;
+        }
+      }
     }
 
-    // Dirty-checked Hotbar
-    const hHash = `${inventory.selectedSlot}|` + inventory.slots.slice(0, 9).map((s) => s ? `${s.id}:${s.count}:${s.durability ?? ''}:${s.enchants ? 1 : 0}:${s.customName || ''}` : '').join(',');
+    // Dirty-checked Hotbar (zero slice/map/join allocations!)
+    let hHash = `${inventory.selectedSlot}|`;
+    const slots = inventory.slots;
+    for (let i = 0; i < 9; i++) {
+      const s = slots[i];
+      if (s) hHash += `${s.id}:${s.count}:${s.durability ?? ''}:${s.enchants ? 1 : 0}:${s.customName || ''},`;
+      else hHash += ',';
+    }
     if (hHash !== this.lastHotbarHash) {
       this.lastHotbarHash = hHash;
       this.els.hotbar.innerHTML = '';
@@ -1690,12 +1753,23 @@ export class UIManager {
 
     // Dirty-checked Pixel-Art Status Bars (Survival only)
     const isSurv = player.mode === 'survival';
-    this.els.hearts.classList.toggle('hidden', !isSurv);
-    this.els.hunger.classList.toggle('hidden', !isSurv);
-    this.els.armor.classList.toggle('hidden', !isSurv || inventory.getArmorDefense() <= 0);
-    this.els.air.classList.toggle('hidden', !isSurv || (!player.headUnderwater && player.air >= 9.9));
-
     const armorDef = inventory.getArmorDefense();
+    const showArmor = isSurv && armorDef > 0;
+    const showAir = isSurv && (player.headUnderwater || player.air < 9.9);
+    if (isSurv !== this._prevSurv) {
+      this._prevSurv = isSurv;
+      this.els.hearts.classList.toggle('hidden', !isSurv);
+      this.els.hunger.classList.toggle('hidden', !isSurv);
+    }
+    if (showArmor !== this._prevArmorVis) {
+      this._prevArmorVis = showArmor;
+      this.els.armor.classList.toggle('hidden', !showArmor);
+    }
+    if (showAir !== this._prevAirVis) {
+      this._prevAirVis = showAir;
+      this.els.air.classList.toggle('hidden', !showAir);
+    }
+
     const absorb = Math.ceil(player.absorption || 0);
     const poisoned = Boolean(player.effects?.poison > 0);
     const sHash = `${isSurv}|${Math.ceil(player.health)}|${absorb}|${poisoned}|${Math.ceil(player.hunger)}|${armorDef}|${Math.ceil(player.air)}|${player.xp}|${player.level}`;
@@ -1768,27 +1842,38 @@ export class UIManager {
       this.els.wailaPill.innerHTML = wHtml;
     }
 
-    // F3 Debug overlay
-    this.els.debugOverlay.classList.toggle('hidden', !this.debugVisible);
+    // F3 Debug overlay (throttled to 0.15s)
+    if (this.debugVisible !== this._prevDebugVis) {
+      this._prevDebugVis = this.debugVisible;
+      this.els.debugOverlay.classList.toggle('hidden', !this.debugVisible);
+      this._debugTimer = 0;
+    }
     if (this.debugVisible) {
-      const bx = Math.floor(player.pos.x);
-      const by = Math.floor(player.pos.y);
-      const bz = Math.floor(player.pos.z);
-      const biome = world.getBiome(bx, bz);
-      const lt = world.getLight(bx, by + 1, bz);
-      const rgb = world.getLightRGB(bx, by + 1, bz);
-      const deg = (((player.yaw * 180 / Math.PI) % 360) + 360) % 360;
-      const facing = deg < 45 || deg >= 315 ? 'North (-Z)' : deg < 135 ? 'West (-X)' : deg < 225 ? 'South (+Z)' : 'East (+X)';
-      this.els.debugOverlay.innerHTML = [
-        `Minecraft Neon v4.0 • ${fps} FPS • Dim: ${world.dimension} (${this.app.worldMeta.worldType})`,
-        `XYZ: ${player.pos.x.toFixed(1)} / ${player.pos.y.toFixed(1)} / ${player.pos.z.toFixed(1)}`,
-        `Chunk: ${Math.floor(bx / 16)}, ${Math.floor(bz / 16)} (${((bx % 16) + 16) % 16}, ${by}, ${((bz % 16) + 16) % 16})`,
-        `Facing: ${facing} (yaw ${deg.toFixed(0)}° pitch ${(player.pitch * 180 / Math.PI).toFixed(0)}°)`,
-        `Biome: ${BIOME_LABELS[biome] || biome} | Acoustic: ${this.app.sound.currentZone}`,
-        `Light: sky ${lt.sky} / blk ${lt.block} | RGB: ${rgb[0]},${rgb[1]},${rgb[2]}`,
-        `Chunks: ${world.chunks.size} | Mobs: ${this.app.mobs.mobs.length} | Drops: ${this.app.drops.drops.length}`,
-        `Mode: ${player.mode}${player.flying ? ' (flying)' : ''} | Time: ${Math.round(sky.dayTime)} | Seed: ${this.app.worldMeta.seed}`,
-      ].join('<br/>');
+      this._debugTimer = (this._debugTimer || 0) - dt;
+      if (this._debugTimer <= 0) {
+        this._debugTimer = 0.15;
+        const bx = Math.floor(player.pos.x);
+        const by = Math.floor(player.pos.y);
+        const bz = Math.floor(player.pos.z);
+        const biome = world.getBiome(bx, bz);
+        const lt = world.getLight(bx, by + 1, bz);
+        const rgb = world.getLightRGB(bx, by + 1, bz);
+        const deg = (((player.yaw * 180 / Math.PI) % 360) + 360) % 360;
+        const facing = deg < 45 || deg >= 315 ? 'North (-Z)' : deg < 135 ? 'West (-X)' : deg < 225 ? 'South (+Z)' : 'East (+X)';
+        const calls = this.app._lastSceneCalls ?? this.app.renderer?.info?.render?.calls ?? 0;
+        const tris = this.app._lastSceneTris ?? this.app.renderer?.info?.render?.triangles ?? 0;
+        this.els.debugOverlay.innerHTML = [
+          `Minecraft Neon v4.0 • ${fps} FPS • Dim: ${world.dimension} (${this.app.worldMeta.worldType})`,
+          `Calls: ${calls} | Tris: ${tris} | Workers: ${this.app._meshWorkers?.length || 0}`,
+          `XYZ: ${player.pos.x.toFixed(1)} / ${player.pos.y.toFixed(1)} / ${player.pos.z.toFixed(1)}`,
+          `Chunk: ${Math.floor(bx / 16)}, ${Math.floor(bz / 16)} (${((bx % 16) + 16) % 16}, ${by}, ${((bz % 16) + 16) % 16})`,
+          `Facing: ${facing} (yaw ${deg.toFixed(0)}° pitch ${(player.pitch * 180 / Math.PI).toFixed(0)}°)`,
+          `Biome: ${BIOME_LABELS[biome] || biome} | Acoustic: ${this.app.sound.currentZone}`,
+          `Light: sky ${lt.sky} / blk ${lt.block} | RGB: ${rgb[0]},${rgb[1]},${rgb[2]}`,
+          `Chunks: ${world.chunks.size} | Mobs: ${this.app.mobs.mobs.length} | Drops: ${this.app.drops.drops.length}`,
+          `Mode: ${player.mode}${player.flying ? ' (flying)' : ''} | Time: ${Math.round(sky.dayTime)} | Seed: ${this.app.worldMeta.seed}`,
+        ].join('<br/>');
+      }
     }
   }
 

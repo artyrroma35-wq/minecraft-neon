@@ -283,6 +283,23 @@ export const BIOME = Object.freeze({
   PALE_GARDEN: 'pale_garden',
 });
 
+export const BIOME_LIST = Object.freeze([
+  BIOME.PLAINS,
+  BIOME.FOREST,
+  BIOME.BIRCH_FOREST,
+  BIOME.TAIGA,
+  BIOME.DESERT,
+  BIOME.MOUNTAINS,
+  BIOME.SWAMP,
+  BIOME.OCEAN,
+  BIOME.BEACH,
+  BIOME.PALE_GARDEN,
+]);
+
+export const BIOME_TO_IDX = Object.freeze(
+  Object.fromEntries(BIOME_LIST.map((b, i) => [b, i]))
+);
+
 export const BIOME_COLORS = Object.freeze({
   [BIOME.PLAINS]: { grass: [0.56, 0.78, 0.34], foliage: [0.46, 0.72, 0.24], water: [0.22, 0.48, 0.88] },
   [BIOME.FOREST]: { grass: [0.47, 0.75, 0.29], foliage: [0.35, 0.65, 0.20], water: [0.20, 0.45, 0.84] },

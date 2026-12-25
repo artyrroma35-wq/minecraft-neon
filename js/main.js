@@ -32,7 +32,7 @@ import { ProjectileManager } from './projectiles.js';
 import { VehicleManager } from './vehicles.js';
 import { EndBossManager } from './boss.js';
 import { createTextureAtlas } from './textures.js';
-import { buildChunkMeshes, createChunkMaterials } from './mesher.js';
+import { buildChunkMeshes, buffersToMeshes, createChunkMaterials, packChunkVolume } from './mesher.js';
 import { aabbIntersectsBlock, raycastVoxel, stepPlayerPhysics } from './physics.js';
 import { SkySystem } from './sky.js';
 import { DistantHorizons } from './distant-horizons.js';
@@ -55,10 +55,11 @@ class MinecraftNeonApp {
     this.canvas = document.getElementById('game-canvas');
     this.settings = this._loadSettings();
 
-    // Renderer
+    // Renderer (stencil disabled saves ~25% mobile tile GPU depth/stencil bandwidth)
     this.renderer = new THREE.WebGLRenderer({
       canvas: this.canvas,
       antialias: false,
+      stencil: false,
       powerPreference: 'high-performance',
     });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -91,8 +92,26 @@ class MinecraftNeonApp {
         this.ui.invalidateIcons();
       }
     });
-    this.chunkMats = createChunkMaterials(this.atlas.texture, this.atlas.normalTexture, this.atlas.pbrTexture);
+    this.chunkMats = createChunkMaterials(
+      this.atlas.texture,
+      this.atlas.normalTexture,
+      this.atlas.pbrTexture,
+      this.atlas.tileUV('grass_side_overlay')
+    );
     this.chunkMeshes = new Map(); // key -> { opaqueMesh, transparentMesh }
+    this._dimEpoch = 0;
+    this._inFlightMeshes = new Set();
+    this._meshWorkers = [];
+    this._workerRR = 0;
+    this._workerCompleted = 0;
+    this._initMeshWorkers();
+    this._tmpEyeVec = new THREE.Vector3();
+    this._tmpLookVec = new THREE.Vector3();
+    this._frameTimes = new Float32Array(60);
+    this._frameIdx = 0;
+    this._frameFilled = 0;
+    this._lastSceneCalls = 0;
+    this._lastSceneTris = 0;
 
     // Block highlight wireframe & progressive crack overlay
     const boxEdges = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.006, 1.006, 1.006));
@@ -369,6 +388,33 @@ class MinecraftNeonApp {
       openEnchant: () => this.ui.openModal('enchant'),
       openAnvil: () => this.ui.openModal('anvil'),
       openBrewing: () => this.ui.openModal('brewing', this.world.getOrCreateBrewingStand(Math.floor(this.player.pos.x), Math.floor(this.player.pos.y), Math.floor(this.player.pos.z))),
+      getPerfStats: () => {
+        const n = this._frameFilled;
+        let sum = 0;
+        const sorted = [];
+        for (let i = 0; i < n; i++) {
+          const v = this._frameTimes[i];
+          sum += v;
+          sorted.push(v);
+        }
+        sorted.sort((a, b) => a - b);
+        const avg = n > 0 ? sum / n : 0;
+        const p95 = n > 0 ? sorted[Math.min(n - 1, Math.floor(n * 0.95))] : 0;
+        const info = this.renderer.info;
+        return {
+          fps: this.fps,
+          avgFrameMs: +avg.toFixed(2),
+          p95FrameMs: +p95.toFixed(2),
+          drawCalls: this._lastSceneCalls,
+          triangles: this._lastSceneTris,
+          geometries: info.memory.geometries,
+          textures: info.memory.textures,
+          chunksLoaded: this.world.chunks.size,
+          chunksMeshed: this.chunkMeshes.size,
+          workerCount: this._meshWorkers.length,
+          workerCompleted: this._workerCompleted,
+        };
+      },
     };
 
     this._lastTime = performance.now();
@@ -841,6 +887,10 @@ class MinecraftNeonApp {
     const pz = this.player.pos.z;
 
     this._clearChunkMeshes();
+    this._dimEpoch++;
+    this._inFlightMeshes.clear();
+    this.camera.far = dim === DIMENSION.OVERWORLD ? 340 : 240;
+    this.camera.updateProjectionMatrix();
     this.mobs.clearAll();
     this.projectiles.clearAll();
     this.vehicles.clearAll();
@@ -897,18 +947,93 @@ class MinecraftNeonApp {
     this.sound.playPortal();
   }
 
+  _initMeshWorkers() {
+    if (typeof Worker === 'undefined') return;
+    const count = Math.min(2, Math.max(1, (navigator.hardwareConcurrency || 2) - 1));
+    for (let i = 0; i < count; i++) {
+      try {
+        const w = new Worker('./js/mesh-worker.js', { type: 'module' });
+        w.onmessage = (ev) => this._onWorkerMeshed(ev.data);
+        w.onerror = () => {
+          const idx = this._meshWorkers.indexOf(w);
+          if (idx !== -1) this._meshWorkers.splice(idx, 1);
+        };
+        w.postMessage({ type: 'init', tileUVTable: this.atlas.tileUVTable });
+        this._meshWorkers.push(w);
+      } catch {
+        break;
+      }
+    }
+  }
+
+  _onWorkerMeshed(msg) {
+    if (!msg || msg.type !== 'meshed') return;
+    const { cx, cz, version, epoch, opaque, trans } = msg;
+    const key = chunkKey(cx, cz);
+    this._inFlightMeshes.delete(key);
+    if (epoch !== this._dimEpoch) return;
+    const chunk = this.world.getChunk(cx, cz);
+    if (!chunk || chunk.meshVersion !== version) return;
+    this._applyChunkMeshData(key, { opaque, trans });
+    chunk.dirty = false;
+    this._workerCompleted++;
+  }
+
+  _applyChunkMeshData(key, data) {
+    const old = this.chunkMeshes.get(key);
+    if (old) {
+      if (old.opaqueMesh) { this.scene.remove(old.opaqueMesh); old.opaqueMesh.geometry.dispose(); }
+      if (old.transparentMesh) { this.scene.remove(old.transparentMesh); old.transparentMesh.geometry.dispose(); }
+    }
+    const built = buffersToMeshes(data, this.chunkMats);
+    if (built.opaqueMesh) this.scene.add(built.opaqueMesh);
+    if (built.transparentMesh) this.scene.add(built.transparentMesh);
+    this.chunkMeshes.set(key, built);
+  }
+
+  _dispatchChunkToWorker(cx, cz) {
+    const chunk = this.world.getChunk(cx, cz);
+    if (!chunk || !this._meshWorkers.length) return false;
+    const key = chunkKey(cx, cz);
+    if (this._inFlightMeshes.has(key)) return false;
+    const vol = packChunkVolume(this.world, cx, cz);
+    if (!vol) return false;
+    const worker = this._meshWorkers[this._workerRR++ % this._meshWorkers.length];
+    this._inFlightMeshes.add(key);
+    const transfers = [
+      vol.blocks.buffer, vol.meta.buffer, vol.power.buffer,
+      vol.light.buffer, vol.lightRGB.buffer, vol.biomeIdx.buffer,
+    ];
+    worker.postMessage(
+      { type: 'mesh', vol, version: chunk.meshVersion, epoch: this._dimEpoch, smoothAO: this.settings.smoothAO },
+      transfers
+    );
+    return true;
+  }
+
   _setupTitleBackdrop() {
     // Render a pleasant live rotating vista behind the title screen
     this.world = new World({ seed: 202607, worldType: 'default', createNoise2D, createNoise3D });
     this._clearChunkMeshes();
+    this._dimEpoch++;
+    this._inFlightMeshes.clear();
+    this.camera.far = 340;
+    this.camera.updateProjectionMatrix();
     for (let dz = -2; dz <= 2; dz++) {
       for (let dx = -2; dx <= 2; dx++) {
         this.world.ensureChunk(dx, dz);
       }
     }
+    // Instant center 3x3 synchronous paint; outer ring streams via worker pool
+    for (let dz = -1; dz <= 1; dz++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        this._remeshChunk(dx, dz);
+      }
+    }
     for (let dz = -2; dz <= 2; dz++) {
       for (let dx = -2; dx <= 2; dx++) {
-        this._remeshChunk(dx, dz);
+        if (Math.abs(dx) <= 1 && Math.abs(dz) <= 1) continue;
+        if (!this._dispatchChunkToWorker(dx, dz)) this._remeshChunk(dx, dz);
       }
     }
     const sp = this.world.findSpawnPoint();
@@ -1095,6 +1220,10 @@ class MinecraftNeonApp {
 
   _resetSceneForWorld(seed, worldType, mode) {
     this._clearChunkMeshes();
+    this._dimEpoch++;
+    this._inFlightMeshes.clear();
+    this.camera.far = 340;
+    this.camera.updateProjectionMatrix();
     this.mobs.clearAll();
     this.projectiles.clearAll();
     this.vehicles.clearAll();
@@ -1812,41 +1941,60 @@ class MinecraftNeonApp {
     const pcx = chunkCoord(this.player.pos.x);
     const pcz = chunkCoord(this.player.pos.z);
     const r = this.settings.renderDistance;
+    const lookX = -Math.sin(this.player.yaw);
+    const lookZ = -Math.cos(this.player.yaw);
+    const tStart = performance.now();
 
-    // 1. Queue missing chunks sorted closest-first
+    // 1. Missing chunks prioritized in front of camera within 4.5ms wall-clock budget
     const missing = [];
     for (let dz = -r; dz <= r; dz++) {
       for (let dx = -r; dx <= r; dx++) {
         const cx = pcx + dx;
         const cz = pcz + dz;
         if (!this.world.getChunk(cx, cz)) {
-          missing.push({ cx, cz, dist: dx * dx + dz * dz });
+          const d2 = dx * dx + dz * dz;
+          const len = Math.sqrt(d2) || 1;
+          const dot = (dx * lookX + dz * lookZ) / len;
+          missing.push({ cx, cz, score: d2 * (dot > 0.1 ? 0.45 : 1.0) });
         }
       }
     }
-    missing.sort((a, b) => a.dist - b.dist);
-    for (let i = 0; i < Math.min(2, missing.length); i++) {
+    missing.sort((a, b) => a.score - b.score);
+    for (let i = 0; i < missing.length; i++) {
       this.world.ensureChunk(missing[i].cx, missing[i].cz);
+      if (i >= 1 || performance.now() - tStart >= 4.5) break;
     }
 
-    // 2. Remesh dirty chunks sorted closest-first
+    // 2. Dirty chunks prioritized in front of camera -> offloaded to Web Worker pool (or sync within budget)
     const dirty = [];
-    for (const chunk of this.world.chunks.values()) {
+    const list = this.world._chunkList || this.world.chunks.values();
+    for (const chunk of list) {
       if (!chunk.dirty) continue;
       const dx = chunk.cx - pcx;
       const dz = chunk.cz - pcz;
       if (Math.abs(dx) <= r && Math.abs(dz) <= r) {
-        dirty.push({ cx: chunk.cx, cz: chunk.cz, dist: dx * dx + dz * dz });
+        const d2 = dx * dx + dz * dz;
+        const len = Math.sqrt(d2) || 1;
+        const dot = (dx * lookX + dz * lookZ) / len;
+        dirty.push({ cx: chunk.cx, cz: chunk.cz, score: d2 * (dot > 0.1 ? 0.45 : 1.0) });
       }
     }
-    dirty.sort((a, b) => a.dist - b.dist);
-    for (let i = 0; i < Math.min(3, dirty.length); i++) {
-      this._remeshChunk(dirty[i].cx, dirty[i].cz);
+    dirty.sort((a, b) => a.score - b.score);
+    const hasWorkers = this._meshWorkers.length > 0;
+    for (let i = 0; i < dirty.length; i++) {
+      if (hasWorkers) {
+        if (this._inFlightMeshes.size >= 4) break;
+        this._dispatchChunkToWorker(dirty[i].cx, dirty[i].cz);
+      } else {
+        this._remeshChunk(dirty[i].cx, dirty[i].cz);
+        if (performance.now() - tStart >= 4.5) break;
+      }
     }
 
     // 3. Unload chunks far beyond render distance
     const unloaded = this.world.unloadDistantChunks(pcx, pcz, r + 2);
     for (const key of unloaded) {
+      this._inFlightMeshes.delete(key);
       const entry = this.chunkMeshes.get(key);
       if (entry) {
         if (entry.opaqueMesh) { this.scene.remove(entry.opaqueMesh); entry.opaqueMesh.geometry.dispose(); }
@@ -1868,10 +2016,14 @@ class MinecraftNeonApp {
 
   _loop(now) {
     requestAnimationFrame((t) => this._loop(t));
-    const dt = Math.min(0.05, Math.max(0.001, (now - this._lastTime) / 1000));
+    const frameMs = now - this._lastTime;
+    const dt = Math.min(0.05, Math.max(0.001, frameMs / 1000));
     this._lastTime = now;
 
-    // FPS counter
+    // Rolling 60-frame timing ring buffer + FPS counter
+    this._frameTimes[this._frameIdx] = frameMs;
+    this._frameIdx = (this._frameIdx + 1) % 60;
+    if (this._frameFilled < 60) this._frameFilled++;
     this._fpsFrames++;
     this._fpsAccum += dt;
     if (this._fpsAccum >= 0.5) {
@@ -2086,12 +2238,10 @@ class MinecraftNeonApp {
 
     // Block + Mob target raycast (powers WAILA pill!)
     const lookNow = this._lookDir();
-    this.targetHit = raycastVoxel(this.world, { x: this.player.pos.x, y: eyeY, z: this.player.pos.z }, lookNow, REACH_DISTANCE);
-    this.targetedMob = this.mobs.raycastHitMob(
-      new THREE.Vector3(this.player.pos.x, eyeY, this.player.pos.z),
-      new THREE.Vector3(lookNow.x, lookNow.y, lookNow.z),
-      4.5
-    );
+    this._tmpEyeVec.set(this.player.pos.x, eyeY, this.player.pos.z);
+    this._tmpLookVec.set(lookNow.x, lookNow.y, lookNow.z);
+    this.targetHit = raycastVoxel(this.world, this._tmpEyeVec, lookNow, REACH_DISTANCE);
+    this.targetedMob = this.mobs.raycastHitMob(this._tmpEyeVec, this._tmpLookVec, 4.5);
     if (this.targetHit.hit) {
       this.highlightBox.visible = true;
       this.highlightBox.position.set(this.targetHit.x + 0.5, this.targetHit.y + 0.5, this.targetHit.z + 0.5);
@@ -2248,6 +2398,8 @@ class MinecraftNeonApp {
     // Render world + hand overlay (hide hand inside Spyglass lens)
     this.renderer.clear();
     this.renderer.render(this.scene, this.camera);
+    this._lastSceneCalls = this.renderer.info.render.calls;
+    this._lastSceneTris = this.renderer.info.render.triangles;
     if (!zooming) {
       this.renderer.clearDepth();
       this.renderer.render(this.handScene, this.handCam);

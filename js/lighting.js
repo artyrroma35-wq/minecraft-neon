@@ -1,219 +1,295 @@
-import { BLOCK, CHUNK_HEIGHT, CHUNK_SIZE, DIMENSION, MAX_LIGHT } from './constants.js';
-import { BLOCK_DEFS, getLightRGB, isTransparent } from './blocks.js';
+import { CHUNK_HEIGHT, CHUNK_SIZE, DIMENSION, MAX_LIGHT } from './constants.js';
+import {
+  LEAF_DIM_LUT,
+  LIGHT_LUT,
+  LIGHT_RGB_B,
+  LIGHT_RGB_G,
+  LIGHT_RGB_R,
+  TRANSPARENT_LUT,
+} from './blocks.js';
 
-// Zero-GC pooled BFS buffers reused across all chunk lighting passes
-const MAX_Q_INTS = 131072; // 32768 nodes * 4 ints (lx, y, lz, val)
-const POOLED_SKY_Q = new Int32Array(MAX_Q_INTS);
-const POOLED_BLK_Q = new Int32Array(MAX_Q_INTS);
-const POOLED_RGB_Q = new Int32Array(MAX_Q_INTS); // (lx, y, lz, packedRGB: r<<8 | g<<4 | b)
+// Zero-GC packed pooled BFS queues (1 Int32 per entry!)
+// Sky / Block entry: (idx << 4) | level   (idx <= 24575 -> 15 bits)
+// RGB entry:         (idx << 12) | (r << 8) | (g << 4) | b (27 bits < 2^31)
+const Q_CAP = 65536;
+const POOLED_SKY_Q = new Int32Array(Q_CAP);
+const POOLED_BLK_Q = new Int32Array(Q_CAP);
+const POOLED_RGB_Q = new Int32Array(Q_CAP);
 
-const DIRS = [
-  [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1],
-];
-
-function isLeafOrWaterDimmer(b) {
-  return (
-    b === BLOCK.WATER ||
-    b === BLOCK.ICE ||
-    b === BLOCK.OAK_LEAVES ||
-    b === BLOCK.BIRCH_LEAVES ||
-    b === BLOCK.SPRUCE_LEAVES ||
-    b === BLOCK.PALE_OAK_LEAVES
-  );
-}
+const MAX_Y = CHUNK_HEIGHT - 1;
+const Y_STRIDE = 256; // CHUNK_SIZE * CHUNK_SIZE
 
 export function computeChunkLighting(world, chunk) {
-  chunk.light.fill(0);
-  if (chunk.lightRGB) chunk.lightRGB.fill(0);
+  const blocks = chunk.blocks;
+  const light = chunk.light;
+  const rgbArr = chunk.lightRGB;
+  light.fill(0);
+  if (rgbArr) rgbArr.fill(0);
 
   let skyTail = 0;
   let blkTail = 0;
   let rgbTail = 0;
-
-  const pushSky = (lx, y, lz, v) => {
-    if (skyTail + 4 >= MAX_Q_INTS) return;
-    POOLED_SKY_Q[skyTail++] = lx;
-    POOLED_SKY_Q[skyTail++] = y;
-    POOLED_SKY_Q[skyTail++] = lz;
-    POOLED_SKY_Q[skyTail++] = v;
-  };
-  const pushBlk = (lx, y, lz, v) => {
-    if (blkTail + 4 >= MAX_Q_INTS) return;
-    POOLED_BLK_Q[blkTail++] = lx;
-    POOLED_BLK_Q[blkTail++] = y;
-    POOLED_BLK_Q[blkTail++] = lz;
-    POOLED_BLK_Q[blkTail++] = v;
-  };
-  const pushRgb = (lx, y, lz, r, g, b) => {
-    if (rgbTail + 4 >= MAX_Q_INTS) return;
-    POOLED_RGB_Q[rgbTail++] = lx;
-    POOLED_RGB_Q[rgbTail++] = y;
-    POOLED_RGB_Q[rgbTail++] = lz;
-    POOLED_RGB_Q[rgbTail++] = ((r & 0xf) << 8) | ((g & 0xf) << 4) | (b & 0xf);
-  };
-
   const isNether = world.dimension === DIMENSION.NETHER;
 
-  // 1. Vertical skylight column seed & block emission seed
-  for (let lz = 0; lz < CHUNK_SIZE; lz++) {
-    for (let lx = 0; lx < CHUNK_SIZE; lx++) {
-      let sky = MAX_LIGHT;
-      for (let y = CHUNK_HEIGHT - 1; y >= 0; y--) {
-        const b = chunk.getBlock(lx, y, lz);
-        if (isNether) {
-          sky = isTransparent(b) ? 11 : 0;
-          chunk.setSkyLight(lx, y, lz, sky);
-        } else {
-          if (isLeafOrWaterDimmer(b)) {
-            sky = Math.max(0, sky - 2);
-          } else if (!isTransparent(b)) {
-            sky = 0;
-          }
-          chunk.setSkyLight(lx, y, lz, sky);
-          if (sky > 1) pushSky(lx, y, lz, sky);
+  // 1. Vertical skylight column seed & block emission seed (direct byte arrays)
+  for (let col = 0; col < 256; col++) {
+    let sky = MAX_LIGHT;
+    for (let y = MAX_Y; y >= 0; y--) {
+      const idx = (y << 8) | col;
+      const b = blocks[idx];
+      let skyVal = 0;
+      if (isNether) {
+        skyVal = TRANSPARENT_LUT[b] ? 11 : 0;
+      } else {
+        if (LEAF_DIM_LUT[b]) {
+          sky = sky > 2 ? sky - 2 : 0;
+        } else if (!TRANSPARENT_LUT[b]) {
+          sky = 0;
         }
+        skyVal = sky;
+        if (skyVal > 1 && skyTail < Q_CAP) {
+          POOLED_SKY_Q[skyTail++] = (idx << 4) | skyVal;
+        }
+      }
 
-        const rgb = getLightRGB(b);
-        if (rgb) {
-          const scalar = Math.max(rgb[0], rgb[1], rgb[2]);
-          const emitScalar = BLOCK_DEFS[b]?.light || Math.min(15, scalar);
-          chunk.setBlockLight(lx, y, lz, emitScalar);
-          pushBlk(lx, y, lz, emitScalar);
-          if (chunk.lightRGB) {
-            chunk.setLightRGB(lx, y, lz, rgb[0], rgb[1], rgb[2]);
-            pushRgb(lx, y, lz, rgb[0], rgb[1], rgb[2]);
+      const emit = LIGHT_LUT[b];
+      if (emit > 0) {
+        light[idx] = (skyVal << 4) | emit;
+        if (blkTail < Q_CAP) POOLED_BLK_Q[blkTail++] = (idx << 4) | emit;
+        if (rgbArr) {
+          const r = LIGHT_RGB_R[b];
+          const g = LIGHT_RGB_G[b];
+          const bl = LIGHT_RGB_B[b];
+          if (r | g | bl) {
+            const base = idx * 3;
+            rgbArr[base] = r;
+            rgbArr[base + 1] = g;
+            rgbArr[base + 2] = bl;
+            if (rgbTail < Q_CAP) POOLED_RGB_Q[rgbTail++] = (idx << 12) | (r << 8) | (g << 4) | bl;
           }
         }
+      } else if (skyVal > 0) {
+        light[idx] = skyVal << 4;
       }
     }
   }
 
-  // 2. Seed sky, block, and colored RGB light bleed from loaded neighbor chunk border cells
+  // 2. Seed sky, block, and colored RGB light bleed from loaded neighbor chunk borders
   const nW = world.getChunk(chunk.cx - 1, chunk.cz);
   const nE = world.getChunk(chunk.cx + 1, chunk.cz);
   const nN = world.getChunk(chunk.cx, chunk.cz - 1);
   const nS = world.getChunk(chunk.cx, chunk.cz + 1);
+
   const seedBorder = (nc, nlx, nlz, lx, lz) => {
     if (!nc) return;
+    const nLight = nc.light;
+    const nRgb = nc.lightRGB;
+    const lCol = (lz << 4) | lx;
+    const nCol = (nlz << 4) | nlx;
     for (let y = 0; y < CHUNK_HEIGHT; y++) {
-      if (!isTransparent(chunk.getBlock(lx, y, lz))) continue;
-      const ns = nc.getSkyLight(nlx, y, nlz) - 1;
-      if (ns > chunk.getSkyLight(lx, y, lz)) {
-        chunk.setSkyLight(lx, y, lz, ns);
-        pushSky(lx, y, lz, ns);
+      const idx = (y << 8) | lCol;
+      if (!TRANSPARENT_LUT[blocks[idx]]) continue;
+      const nIdx = (y << 8) | nCol;
+      const nlVal = nLight[nIdx];
+      let curVal = light[idx];
+      if (!isNether) {
+        const ns = (nlVal >> 4) - 1;
+        if (ns > (curVal >> 4)) {
+          curVal = (ns << 4) | (curVal & 0xf);
+          light[idx] = curVal;
+          if (skyTail < Q_CAP) POOLED_SKY_Q[skyTail++] = (idx << 4) | ns;
+        }
       }
-      const nbVal = nc.getBlockLight(nlx, y, nlz) - 1;
-      if (nbVal > chunk.getBlockLight(lx, y, lz)) {
-        chunk.setBlockLight(lx, y, lz, nbVal);
-        pushBlk(lx, y, lz, nbVal);
+      const nb = (nlVal & 0xf) - 1;
+      if (nb > (curVal & 0xf)) {
+        curVal = (curVal & 0xf0) | nb;
+        light[idx] = curVal;
+        if (blkTail < Q_CAP) POOLED_BLK_Q[blkTail++] = (idx << 4) | nb;
       }
-      if (chunk.lightRGB && nc.lightRGB) {
-        const base = ((y * CHUNK_SIZE + nlz) * CHUNK_SIZE + nlx) * 3;
-        const r = nc.lightRGB[base] - 1;
-        const g = nc.lightRGB[base + 1] - 1;
-        const b = nc.lightRGB[base + 2] - 1;
-        if (r > 0 || g > 0 || b > 0) {
-          const cur = ((y * CHUNK_SIZE + lz) * CHUNK_SIZE + lx) * 3;
-          const nr = Math.max(chunk.lightRGB[cur], r);
-          const ng = Math.max(chunk.lightRGB[cur + 1], g);
-          const nb = Math.max(chunk.lightRGB[cur + 2], b);
-          if (nr > chunk.lightRGB[cur] || ng > chunk.lightRGB[cur + 1] || nb > chunk.lightRGB[cur + 2]) {
-            chunk.lightRGB[cur] = nr;
-            chunk.lightRGB[cur + 1] = ng;
-            chunk.lightRGB[cur + 2] = nb;
-            pushRgb(lx, y, lz, nr, ng, nb);
+      if (rgbArr && nRgb) {
+        const nBase = nIdx * 3;
+        const r = nRgb[nBase] - 1;
+        const g = nRgb[nBase + 1] - 1;
+        const bl = nRgb[nBase + 2] - 1;
+        if (r > 0 || g > 0 || bl > 0) {
+          const base = idx * 3;
+          const cr = rgbArr[base];
+          const cg = rgbArr[base + 1];
+          const cb = rgbArr[base + 2];
+          if (r > cr || g > cg || bl > cb) {
+            const nr = r > cr ? r : cr;
+            const ng = g > cg ? g : cg;
+            const nbl = bl > cb ? bl : cb;
+            rgbArr[base] = nr;
+            rgbArr[base + 1] = ng;
+            rgbArr[base + 2] = nbl;
+            if (rgbTail < Q_CAP) POOLED_RGB_Q[rgbTail++] = (idx << 12) | (nr << 8) | (ng << 4) | nbl;
           }
         }
       }
     }
   };
+
   for (let i = 0; i < CHUNK_SIZE; i++) {
-    seedBorder(nW, CHUNK_SIZE - 1, i, 0, i);
-    seedBorder(nE, 0, i, CHUNK_SIZE - 1, i);
-    seedBorder(nN, i, CHUNK_SIZE - 1, i, 0);
-    seedBorder(nS, i, 0, i, CHUNK_SIZE - 1);
+    seedBorder(nW, 15, i, 0, i);
+    seedBorder(nE, 0, i, 15, i);
+    seedBorder(nN, i, 15, i, 0);
+    seedBorder(nS, i, 0, i, 15);
   }
 
-  // 3. Skylight BFS
-  let head = 0;
-  while (head < skyTail) {
-    const lx = POOLED_SKY_Q[head++];
-    const y = POOLED_SKY_Q[head++];
-    const lz = POOLED_SKY_Q[head++];
-    const level = POOLED_SKY_Q[head++];
-    if (level <= 1) continue;
-    const next = level - 1;
-    for (let d = 0; d < 6; d++) {
-      const nx = lx + DIRS[d][0];
-      const ny = y + DIRS[d][1];
-      const nz = lz + DIRS[d][2];
-      if (nx < 0 || nx >= CHUNK_SIZE || nz < 0 || nz >= CHUNK_SIZE || ny < 0 || ny >= CHUNK_HEIGHT) continue;
-      if (!isTransparent(chunk.getBlock(nx, ny, nz))) continue;
-      if (chunk.getSkyLight(nx, ny, nz) < next) {
-        chunk.setSkyLight(nx, ny, nz, next);
-        pushSky(nx, ny, nz, next);
+  // 3. Skylight BFS (packed 1-int queue)
+  if (!isNether) {
+    let head = 0;
+    while (head < skyTail) {
+      const entry = POOLED_SKY_Q[head++];
+      const level = entry & 0xf;
+      if (level <= 1) continue;
+      const next = level - 1;
+      const idx = entry >> 4;
+      const lx = idx & 15;
+      const lz = (idx >> 4) & 15;
+      const y = idx >> 8;
+
+      if (lx < 15) {
+        const n = idx + 1;
+        if (TRANSPARENT_LUT[blocks[n]] && (light[n] >> 4) < next) {
+          light[n] = (next << 4) | (light[n] & 0xf);
+          if (skyTail < Q_CAP) POOLED_SKY_Q[skyTail++] = (n << 4) | next;
+        }
+      }
+      if (lx > 0) {
+        const n = idx - 1;
+        if (TRANSPARENT_LUT[blocks[n]] && (light[n] >> 4) < next) {
+          light[n] = (next << 4) | (light[n] & 0xf);
+          if (skyTail < Q_CAP) POOLED_SKY_Q[skyTail++] = (n << 4) | next;
+        }
+      }
+      if (lz < 15) {
+        const n = idx + 16;
+        if (TRANSPARENT_LUT[blocks[n]] && (light[n] >> 4) < next) {
+          light[n] = (next << 4) | (light[n] & 0xf);
+          if (skyTail < Q_CAP) POOLED_SKY_Q[skyTail++] = (n << 4) | next;
+        }
+      }
+      if (lz > 0) {
+        const n = idx - 16;
+        if (TRANSPARENT_LUT[blocks[n]] && (light[n] >> 4) < next) {
+          light[n] = (next << 4) | (light[n] & 0xf);
+          if (skyTail < Q_CAP) POOLED_SKY_Q[skyTail++] = (n << 4) | next;
+        }
+      }
+      if (y < MAX_Y) {
+        const n = idx + Y_STRIDE;
+        if (TRANSPARENT_LUT[blocks[n]] && (light[n] >> 4) < next) {
+          light[n] = (next << 4) | (light[n] & 0xf);
+          if (skyTail < Q_CAP) POOLED_SKY_Q[skyTail++] = (n << 4) | next;
+        }
+      }
+      if (y > 0) {
+        const n = idx - Y_STRIDE;
+        if (TRANSPARENT_LUT[blocks[n]] && (light[n] >> 4) < next) {
+          light[n] = (next << 4) | (light[n] & 0xf);
+          if (skyTail < Q_CAP) POOLED_SKY_Q[skyTail++] = (n << 4) | next;
+        }
       }
     }
   }
 
   // 4. Scalar blocklight BFS
-  head = 0;
+  let head = 0;
   while (head < blkTail) {
-    const lx = POOLED_BLK_Q[head++];
-    const y = POOLED_BLK_Q[head++];
-    const lz = POOLED_BLK_Q[head++];
-    const level = POOLED_BLK_Q[head++];
+    const entry = POOLED_BLK_Q[head++];
+    const level = entry & 0xf;
     if (level <= 1) continue;
     const next = level - 1;
-    for (let d = 0; d < 6; d++) {
-      const nx = lx + DIRS[d][0];
-      const ny = y + DIRS[d][1];
-      const nz = lz + DIRS[d][2];
-      if (nx < 0 || nx >= CHUNK_SIZE || nz < 0 || nz >= CHUNK_SIZE || ny < 0 || ny >= CHUNK_HEIGHT) continue;
-      if (!isTransparent(chunk.getBlock(nx, ny, nz))) continue;
-      if (chunk.getBlockLight(nx, ny, nz) < next) {
-        chunk.setBlockLight(nx, ny, nz, next);
-        pushBlk(nx, ny, nz, next);
+    const idx = entry >> 4;
+    const lx = idx & 15;
+    const lz = (idx >> 4) & 15;
+    const y = idx >> 8;
+
+    if (lx < 15) {
+      const n = idx + 1;
+      if (TRANSPARENT_LUT[blocks[n]] && (light[n] & 0xf) < next) {
+        light[n] = (light[n] & 0xf0) | next;
+        if (blkTail < Q_CAP) POOLED_BLK_Q[blkTail++] = (n << 4) | next;
+      }
+    }
+    if (lx > 0) {
+      const n = idx - 1;
+      if (TRANSPARENT_LUT[blocks[n]] && (light[n] & 0xf) < next) {
+        light[n] = (light[n] & 0xf0) | next;
+        if (blkTail < Q_CAP) POOLED_BLK_Q[blkTail++] = (n << 4) | next;
+      }
+    }
+    if (lz < 15) {
+      const n = idx + 16;
+      if (TRANSPARENT_LUT[blocks[n]] && (light[n] & 0xf) < next) {
+        light[n] = (light[n] & 0xf0) | next;
+        if (blkTail < Q_CAP) POOLED_BLK_Q[blkTail++] = (n << 4) | next;
+      }
+    }
+    if (lz > 0) {
+      const n = idx - 16;
+      if (TRANSPARENT_LUT[blocks[n]] && (light[n] & 0xf) < next) {
+        light[n] = (light[n] & 0xf0) | next;
+        if (blkTail < Q_CAP) POOLED_BLK_Q[blkTail++] = (n << 4) | next;
+      }
+    }
+    if (y < MAX_Y) {
+      const n = idx + Y_STRIDE;
+      if (TRANSPARENT_LUT[blocks[n]] && (light[n] & 0xf) < next) {
+        light[n] = (light[n] & 0xf0) | next;
+        if (blkTail < Q_CAP) POOLED_BLK_Q[blkTail++] = (n << 4) | next;
+      }
+    }
+    if (y > 0) {
+      const n = idx - Y_STRIDE;
+      if (TRANSPARENT_LUT[blocks[n]] && (light[n] & 0xf) < next) {
+        light[n] = (light[n] & 0xf0) | next;
+        if (blkTail < Q_CAP) POOLED_BLK_Q[blkTail++] = (n << 4) | next;
       }
     }
   }
 
-  // 5. Colored RGB blocklight BFS (separate max per channel for natural amber/cyan/violet mixing!)
-  if (chunk.lightRGB) {
-    const rgbArr = chunk.lightRGB;
+  // 5. Colored RGB blocklight BFS (packed 1-int queue, direct byte arrays)
+  if (rgbArr && rgbTail > 0) {
     head = 0;
+    const visit = (n, nr, ng, nb) => {
+      if (!TRANSPARENT_LUT[blocks[n]]) return;
+      const base = n * 3;
+      const cr = rgbArr[base];
+      const cg = rgbArr[base + 1];
+      const cb = rgbArr[base + 2];
+      if (nr > cr || ng > cg || nb > cb) {
+        const mr = nr > cr ? nr : cr;
+        const mg = ng > cg ? ng : cg;
+        const mb = nb > cb ? nb : cb;
+        rgbArr[base] = mr;
+        rgbArr[base + 1] = mg;
+        rgbArr[base + 2] = mb;
+        if (rgbTail < Q_CAP) POOLED_RGB_Q[rgbTail++] = (n << 12) | (mr << 8) | (mg << 4) | mb;
+      }
+    };
     while (head < rgbTail) {
-      const lx = POOLED_RGB_Q[head++];
-      const y = POOLED_RGB_Q[head++];
-      const lz = POOLED_RGB_Q[head++];
-      const packed = POOLED_RGB_Q[head++];
-      const sr = (packed >> 8) & 0xf;
-      const sg = (packed >> 4) & 0xf;
-      const sb = packed & 0xf;
+      const entry = POOLED_RGB_Q[head++];
+      const sr = (entry >> 8) & 0xf;
+      const sg = (entry >> 4) & 0xf;
+      const sb = entry & 0xf;
       if (sr <= 1 && sg <= 1 && sb <= 1) continue;
       const nr = sr > 0 ? sr - 1 : 0;
       const ng = sg > 0 ? sg - 1 : 0;
       const nb = sb > 0 ? sb - 1 : 0;
-      for (let d = 0; d < 6; d++) {
-        const nx = lx + DIRS[d][0];
-        const ny = y + DIRS[d][1];
-        const nz = lz + DIRS[d][2];
-        if (nx < 0 || nx >= CHUNK_SIZE || nz < 0 || nz >= CHUNK_SIZE || ny < 0 || ny >= CHUNK_HEIGHT) continue;
-        if (!isTransparent(chunk.getBlock(nx, ny, nz))) continue;
-        const base = ((ny * CHUNK_SIZE + nz) * CHUNK_SIZE + nx) * 3;
-        const cr = rgbArr[base];
-        const cg = rgbArr[base + 1];
-        const cb = rgbArr[base + 2];
-        if (nr > cr || ng > cg || nb > cb) {
-          const mr = nr > cr ? nr : cr;
-          const mg = ng > cg ? ng : cg;
-          const mb = nb > cb ? nb : cb;
-          rgbArr[base] = mr;
-          rgbArr[base + 1] = mg;
-          rgbArr[base + 2] = mb;
-          pushRgb(nx, ny, nz, mr, mg, mb);
-        }
-      }
+      const idx = entry >> 12;
+      const lx = idx & 15;
+      const lz = (idx >> 4) & 15;
+      const y = idx >> 8;
+
+      if (lx < 15) visit(idx + 1, nr, ng, nb);
+      if (lx > 0) visit(idx - 1, nr, ng, nb);
+      if (lz < 15) visit(idx + 16, nr, ng, nb);
+      if (lz > 0) visit(idx - 16, nr, ng, nb);
+      if (y < MAX_Y) visit(idx + Y_STRIDE, nr, ng, nb);
+      if (y > 0) visit(idx - Y_STRIDE, nr, ng, nb);
     }
   }
 
@@ -224,25 +300,30 @@ export function computeChunkLighting(world, chunk) {
  * One-hop border relight after generating a new chunk so caves/torches never show dark seams.
  */
 export function relightBordersAfterGen(world, chunk) {
+  const cLight = chunk.light;
+  const isNether = world.dimension === DIMENSION.NETHER;
   const neighbors = [
-    [chunk.cx - 1, chunk.cz, 0, CHUNK_SIZE - 1, true],
-    [chunk.cx + 1, chunk.cz, CHUNK_SIZE - 1, 0, true],
-    [chunk.cx, chunk.cz - 1, 0, CHUNK_SIZE - 1, false],
-    [chunk.cx, chunk.cz + 1, CHUNK_SIZE - 1, 0, false],
+    [chunk.cx - 1, chunk.cz, 0, 15, true],
+    [chunk.cx + 1, chunk.cz, 15, 0, true],
+    [chunk.cx, chunk.cz - 1, 0, 15, false],
+    [chunk.cx, chunk.cz + 1, 15, 0, false],
   ];
-  for (const [ncx, ncz, sl, nl, isX] of neighbors) {
+  for (let ni = 0; ni < 4; ni++) {
+    const [ncx, ncz, sl, nl, isX] = neighbors[ni];
     const nc = world.getChunk(ncx, ncz);
     if (!nc || !nc.lightReady) continue;
+    const nBlocks = nc.blocks;
+    const nLight = nc.light;
     let needsRelight = false;
-    for (let i = 0; i < CHUNK_SIZE && !needsRelight; i++) {
-      const lx = isX ? sl : i;
-      const lz = isX ? i : sl;
-      const nlx = isX ? nl : i;
-      const nlz = isX ? i : nl;
+    for (let i = 0; i < 16 && !needsRelight; i++) {
+      const lCol = isX ? ((i << 4) | sl) : ((sl << 4) | i);
+      const nCol = isX ? ((i << 4) | nl) : ((nl << 4) | i);
       for (let y = 0; y < CHUNK_HEIGHT; y++) {
-        if (!isTransparent(nc.getBlock(nlx, y, nlz))) continue;
-        if (chunk.getSkyLight(lx, y, lz) - 1 > nc.getSkyLight(nlx, y, nlz) ||
-            chunk.getBlockLight(lx, y, lz) - 1 > nc.getBlockLight(nlx, y, nlz)) {
+        const nIdx = (y << 8) | nCol;
+        if (!TRANSPARENT_LUT[nBlocks[nIdx]]) continue;
+        const cl = cLight[(y << 8) | lCol];
+        const nlVal = nLight[nIdx];
+        if ((!isNether && (cl >> 4) - 1 > (nlVal >> 4)) || (cl & 0xf) - 1 > (nlVal & 0xf)) {
           needsRelight = true;
           break;
         }

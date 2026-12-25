@@ -9,9 +9,12 @@ registerHooks({
         shortCircuit: true,
         url: 'data:text/javascript,' + encodeURIComponent(`
           export class Color { constructor(){} }
+          export class Vector3 { constructor(x=0,y=0,z=0){this.x=x;this.y=y;this.z=z;} normalize(){return this;} }
+          export class Vector4 { constructor(x=0,y=0,z=0,w=1){this.x=x;this.y=y;this.z=z;this.w=w;} }
           export class ShaderMaterial { constructor(){} }
           export class BufferGeometry { setAttribute(){} setIndex(){} computeBoundingSphere(){} }
-          export class Float32BufferAttribute { constructor(){} }
+          export class BufferAttribute { constructor(arr, itemSize, normalized){this.array=arr;this.itemSize=itemSize;this.normalized=normalized;} }
+          export class Float32BufferAttribute extends BufferAttribute {}
           export class Mesh { constructor(){} }
           export const FrontSide = 0;
           export const DoubleSide = 2;
@@ -25,7 +28,7 @@ registerHooks({
 const { BLOCK, ITEM, CHUNK_SIZE, CHUNK_HEIGHT, BIOME } = await import('../js/constants.js');
 const { getDef, getBreakTime, canHarvest, getBlockDrop, isSolid, getAllPlaceableAndItems } = await import('../js/blocks.js');
 const { World, chunkCoord, localCoord } = await import('../js/world.js');
-const { buildChunkMeshData } = await import('../js/mesher.js');
+const { buildChunkMeshData, buildChunkMeshDataFromVolume, packChunkVolume } = await import('../js/mesher-core.js');
 const { Inventory } = await import('../js/inventory.js');
 const { matchRecipe, getCraftableRecipes, craftFromInventory, RECIPES } = await import('../js/crafting.js');
 const { stepPlayerPhysics, raycastVoxel, aabbIntersectsBlock } = await import('../js/physics.js');
@@ -483,6 +486,48 @@ test('v4.0 Portals, Nether ceiling/lava, End island & DimensionManager round-tri
   dm2.importAll(dump);
   dm2.activeWorld.ensureChunk(0, 0);
   assert.equal(dm2.activeWorld.getBlock(3, 6, 2), BLOCK.NETHER_PORTAL);
+});
+
+test('v4.1 Performance: sampleColumn parity, lossless greedy meshing & worker volume parity', () => {
+  const w = new World({ seed: 421988, worldType: 'default' });
+  for (const [x, z] of [[0, 0], [17, -9], [-42, 63], [128, -201]]) {
+    const col = w.noise.sampleColumn(x, z);
+    assert.equal(col.biome, w.noise.getBiome(x, z), 'sampleColumn biome must match getBiome');
+    assert.equal(col.height, w.noise.getHeight(x, z), 'sampleColumn height must match getHeight');
+  }
+
+  // Greedy meshing on superflat 16x16 uniform Grass top must collapse 256 faces to <= 16 quads
+  const sf = new World({ seed: 77, worldType: 'superflat' });
+  sf.ensureChunk(0, 0);
+  sf.ensureChunk(1, 0);
+  sf.ensureChunk(-1, 0);
+  sf.ensureChunk(0, 1);
+  sf.ensureChunk(0, -1);
+  const uvMap = new Map();
+  let nextI = 0;
+  const tileUV = (name) => {
+    if (!uvMap.has(name)) {
+      const idx = nextI++;
+      uvMap.set(name, { u0: 0, v0: 0, u1: 0.0625, v1: 0.0625, idx });
+    }
+    return uvMap.get(name);
+  };
+  const gMesh = buildChunkMeshData(sf, 0, 0, tileUV, { smoothAO: true });
+  const topQuads = gMesh.opaque.idx.length / 6;
+  assert.ok(topQuads <= 16, `Expected greedy superflat chunk <= 16 quads total (got ${topQuads})`);
+
+  // Place a block on flat grass -> surrounding faces with AO gradients remain unmerged (strictly more quads!)
+  sf.setBlock(8, 5, 8, BLOCK.STONE, true);
+  const gMeshAO = buildChunkMeshData(sf, 0, 0, tileUV, { smoothAO: true });
+  assert.ok(gMeshAO.opaque.idx.length / 6 > topQuads, 'AO-gradient faces around Stone must remain unmerged');
+
+  // packChunkVolume + buildChunkMeshDataFromVolume must match buildChunkMeshData exactly
+  const vol = packChunkVolume(sf, 0, 0);
+  const table = Object.fromEntries(uvMap.entries());
+  const vMesh = buildChunkMeshDataFromVolume(vol, table, { smoothAO: true });
+  assert.equal(vMesh.opaque.vertCount, gMeshAO.opaque.vertCount, 'Worker volume vertCount must match main-thread');
+  assert.equal(vMesh.opaque.idx.length, gMeshAO.opaque.idx.length, 'Worker volume idx length must match main-thread');
+  assert.equal(vMesh.trans.idx.length, gMeshAO.trans.idx.length, 'Worker volume trans idx length must match main-thread');
 });
 
 console.log(`ALL_TESTS_PASSED: ${passed}/${passed}`);

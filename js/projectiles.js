@@ -12,6 +12,22 @@ export class ProjectileManager {
     this.sharedSphereGeo = new THREE.BoxGeometry(0.24, 0.24, 0.24);
     this.sharedTntGeo = new THREE.BoxGeometry(0.96, 0.96, 0.96);
     this.sharedXpGeo = new THREE.OctahedronGeometry(0.16, 0);
+    this.sharedMats = {
+      arrow: new THREE.MeshBasicMaterial({ color: 0xd8c8a2 }),
+      arrowFlame: new THREE.MeshBasicMaterial({ color: 0xff7722 }),
+      pearl: new THREE.MeshBasicMaterial({ color: 0x22c8aa }),
+      eye: new THREE.MeshBasicMaterial({ color: 0x38f2c8 }),
+      snowball: new THREE.MeshBasicMaterial({ color: 0xf4f8ff }),
+      egg: new THREE.MeshBasicMaterial({ color: 0xf2ead6 }),
+      fireball: new THREE.MeshBasicMaterial({ color: 0xff5a18 }),
+      fireballBig: new THREE.MeshBasicMaterial({ color: 0xffaa33 }),
+      xpSmall: new THREE.MeshBasicMaterial({ color: 0x7bff48 }),
+      xpBig: new THREE.MeshBasicMaterial({ color: 0xffef5c }),
+      tntRed: new THREE.MeshBasicMaterial({ color: 0xcc2c22 }),
+      tntWhite: new THREE.MeshBasicMaterial({ color: 0xffffff }),
+      anvil: new THREE.MeshBasicMaterial({ color: 0x484c54 }),
+      sandFallback: new THREE.MeshBasicMaterial({ color: 0xdcc890 }),
+    };
   }
 
   _spawn(entry) {
@@ -21,13 +37,13 @@ export class ProjectileManager {
   }
 
   spawnArrow(origin, dir, speed = 28, opts = {}) {
-    const mat = new THREE.MeshBasicMaterial({ color: opts.flame ? 0xff7722 : 0xd8c8a2 });
+    const mat = opts.flame ? this.sharedMats.arrowFlame : this.sharedMats.arrow;
     const mesh = new THREE.Mesh(this.sharedArrowGeo, mat);
     mesh.position.copy(origin);
     const vel = dir.clone().normalize().multiplyScalar(speed);
     mesh.lookAt(origin.clone().add(vel));
     return this._spawn({
-      kind: 'arrow', mesh, mat, pos: origin.clone(), vel,
+      kind: 'arrow', mesh, mat: null, pos: origin.clone(), vel,
       owner: opts.owner || 'player',
       dmg: opts.dmg || 6,
       flame: Boolean(opts.flame),
@@ -37,35 +53,32 @@ export class ProjectileManager {
   }
 
   spawnEnderPearl(origin, dir, owner = 'player') {
-    const mat = new THREE.MeshBasicMaterial({ color: 0x22c8aa });
-    const mesh = new THREE.Mesh(this.sharedSphereGeo, mat);
+    const mesh = new THREE.Mesh(this.sharedSphereGeo, this.sharedMats.pearl);
     mesh.position.copy(origin);
     return this._spawn({
-      kind: 'pearl', mesh, mat, pos: origin.clone(),
+      kind: 'pearl', mesh, mat: null, pos: origin.clone(),
       vel: dir.clone().normalize().multiplyScalar(22).add(new THREE.Vector3(0, 2.2, 0)),
       owner, age: 0, maxAge: 8,
     });
   }
 
   spawnEyeOfEnder(origin, targetPos) {
-    const mat = new THREE.MeshBasicMaterial({ color: 0x38f2c8 });
-    const mesh = new THREE.Mesh(this.sharedSphereGeo, mat);
+    const mesh = new THREE.Mesh(this.sharedSphereGeo, this.sharedMats.eye);
     mesh.position.copy(origin);
     const toTarget = new THREE.Vector3(targetPos.x - origin.x, 0, targetPos.z - origin.z).normalize();
     return this._spawn({
-      kind: 'eye', mesh, mat, pos: origin.clone(),
+      kind: 'eye', mesh, mat: null, pos: origin.clone(),
       vel: toTarget.multiplyScalar(6.5).add(new THREE.Vector3(0, 4.2, 0)),
       age: 0, maxAge: 2.4,
     });
   }
 
   spawnSnowball(origin, dir, kind = 'snowball') {
-    const color = kind === 'egg' ? 0xf2ead6 : 0xf4f8ff;
-    const mat = new THREE.MeshBasicMaterial({ color });
+    const mat = kind === 'egg' ? this.sharedMats.egg : this.sharedMats.snowball;
     const mesh = new THREE.Mesh(this.sharedSphereGeo, mat);
     mesh.position.copy(origin);
     return this._spawn({
-      kind, mesh, mat, pos: origin.clone(),
+      kind, mesh, mat: null, pos: origin.clone(),
       vel: dir.clone().normalize().multiplyScalar(20).add(new THREE.Vector3(0, 1.5, 0)),
       age: 0, maxAge: 6,
     });
@@ -73,12 +86,12 @@ export class ProjectileManager {
 
   spawnFireball(origin, dir, opts = {}) {
     const explosive = Boolean(opts.explosive);
-    const mat = new THREE.MeshBasicMaterial({ color: explosive ? 0xffaa33 : 0xff5a18 });
+    const mat = explosive ? this.sharedMats.fireballBig : this.sharedMats.fireball;
     const mesh = new THREE.Mesh(this.sharedSphereGeo, mat);
     mesh.scale.setScalar(explosive ? 2.1 : 1.15);
     mesh.position.copy(origin);
     return this._spawn({
-      kind: 'fireball', mesh, mat, pos: origin.clone(),
+      kind: 'fireball', mesh, mat: null, pos: origin.clone(),
       vel: dir.clone().normalize().multiplyScalar(explosive ? 13 : 16),
       explosive, owner: opts.owner || 'mob', dmg: opts.dmg || 4,
       age: 0, maxAge: 8,
@@ -86,13 +99,12 @@ export class ProjectileManager {
   }
 
   spawnPrimedTNT(x, y, z, fuse = 2.5, radius = 3.5) {
-    const mat = new THREE.MeshBasicMaterial({ color: 0xcc2c22 });
-    const mesh = new THREE.Mesh(this.sharedTntGeo, mat);
+    const mesh = new THREE.Mesh(this.sharedTntGeo, this.sharedMats.tntRed);
     const pos = new THREE.Vector3(x + 0.5, y + 0.5, z + 0.5);
     mesh.position.copy(pos);
     this.cb.onSound?.('ignite');
     return this._spawn({
-      kind: 'tnt', mesh, mat, pos,
+      kind: 'tnt', mesh, mat: null, pos,
       vel: new THREE.Vector3((Math.random() - 0.5) * 1.4, 3.8, (Math.random() - 0.5) * 1.4),
       fuse, radius, age: 0, maxAge: fuse + 1,
     });
@@ -100,24 +112,24 @@ export class ProjectileManager {
 
   spawnFallingBlock(x, y, z, blockId) {
     const mats = this.cb.getBlockMaterials?.(blockId);
-    const mat = mats || new THREE.MeshBasicMaterial({ color: blockId === BLOCK.ANVIL ? 0x484c54 : 0xdcc890 });
+    const mat = mats || (blockId === BLOCK.ANVIL ? this.sharedMats.anvil : this.sharedMats.sandFallback);
     const mesh = new THREE.Mesh(this.sharedTntGeo, mat);
     const pos = new THREE.Vector3(x + 0.5, y + 0.5, z + 0.5);
     mesh.position.copy(pos);
     return this._spawn({
-      kind: 'falling', blockId, mesh, mat: Array.isArray(mat) ? null : mat,
+      kind: 'falling', blockId, mesh, mat: null,
       pos, startY: y, vel: new THREE.Vector3(0, -1, 0),
       age: 0, maxAge: 10,
     });
   }
 
   spawnXPOrb(x, y, z, value = 2) {
-    const mat = new THREE.MeshBasicMaterial({ color: value >= 10 ? 0xffef5c : 0x7bff48 });
+    const mat = value >= 10 ? this.sharedMats.xpBig : this.sharedMats.xpSmall;
     const mesh = new THREE.Mesh(this.sharedXpGeo, mat);
     const pos = new THREE.Vector3(x, y + 0.35, z);
     mesh.position.copy(pos);
     return this._spawn({
-      kind: 'xp', value, mesh, mat, pos,
+      kind: 'xp', value, mesh, mat: null, pos,
       vel: new THREE.Vector3((Math.random() - 0.5) * 2.5, 2.8 + Math.random() * 1.8, (Math.random() - 0.5) * 2.5),
       age: 0, maxAge: 90,
     });
@@ -199,7 +211,7 @@ export class ProjectileManager {
         e.pos.z += e.vel.z * dt;
         e.mesh.position.copy(e.pos);
         const flash = Math.floor(e.age * 10) % 2 === 0;
-        e.mat.color.setHex(flash ? 0xffffff : 0xcc2c22);
+        e.mesh.material = flash ? this.sharedMats.tntWhite : this.sharedMats.tntRed;
         const pulse = e.fuse < 0.45 ? 1 + (0.45 - e.fuse) * 0.65 : 1;
         e.mesh.scale.setScalar(pulse);
         if (e.fuse <= 0) {

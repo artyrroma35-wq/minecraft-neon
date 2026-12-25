@@ -1,5 +1,6 @@
 import {
   BIOME,
+  BIOME_TO_IDX,
   BLOCK,
   CHUNK_HEIGHT,
   CHUNK_SIZE,
@@ -42,12 +43,16 @@ export function chunkKey(cx, cz) {
   return `${cx},${cz}`;
 }
 
+export function packChunkKey(cx, cz) {
+  return ((cx + 0x8000) << 16) | ((cz + 0x8000) & 0xffff);
+}
+
 export function posKey(x, y, z) {
   return `${x},${y},${z}`;
 }
 
 function blockIndex(lx, y, lz) {
-  return (y * CHUNK_SIZE + lz) * CHUNK_SIZE + lx;
+  return (y << 8) | (lz << 4) | lx;
 }
 
 export class Chunk {
@@ -60,7 +65,10 @@ export class Chunk {
     this.light = new Uint8Array(CHUNK_SIZE * CHUNK_HEIGHT * CHUNK_SIZE);
     this.lightRGB = new Uint8Array(CHUNK_SIZE * CHUNK_HEIGHT * CHUNK_SIZE * 3);
     this.biomes = new Array(CHUNK_SIZE * CHUNK_SIZE).fill(BIOME.PLAINS);
-    this.dirty = true;
+    this.biomeIdx = new Uint8Array(CHUNK_SIZE * CHUNK_SIZE);
+    this._dirty = true;
+    this.meshVersion = 0;
+    this.maxNonAirY = 0;
     this.generated = false;
     this.lightReady = false;
     this.modifiedBlocks = new Map();
@@ -68,15 +76,41 @@ export class Chunk {
     this.structureSpawns = [];
   }
 
+  get dirty() {
+    return this._dirty;
+  }
+
+  set dirty(v) {
+    this._dirty = v;
+    if (v) this.meshVersion++;
+  }
+
+  recalcMaxNonAirY() {
+    const blocks = this.blocks;
+    for (let y = CHUNK_HEIGHT - 1; y >= 0; y--) {
+      const start = y << 8;
+      const end = start + 256;
+      for (let i = start; i < end; i++) {
+        if (blocks[i] !== 0) {
+          this.maxNonAirY = y;
+          return y;
+        }
+      }
+    }
+    this.maxNonAirY = 0;
+    return 0;
+  }
+
   getBlock(lx, y, lz) {
     if (y < 0 || y >= CHUNK_HEIGHT) return BLOCK.AIR;
-    return this.blocks[blockIndex(lx, y, lz)];
+    return this.blocks[(y << 8) | (lz << 4) | lx];
   }
 
   setBlock(lx, y, lz, id, recordDelta = false) {
     if (y < 0 || y >= CHUNK_HEIGHT) return;
-    const idx = blockIndex(lx, y, lz);
+    const idx = (y << 8) | (lz << 4) | lx;
     this.blocks[idx] = id;
+    if (id !== 0 && y > this.maxNonAirY) this.maxNonAirY = y;
     if (recordDelta) {
       this.modifiedBlocks.set(idx, id);
     }
@@ -158,6 +192,8 @@ export class World {
     this.dimension = dimension; // 'overworld' | 'nether' | 'end'
     this.noise = new WorldNoise(this.seed, createNoise2D, createNoise3D, worldType);
     this.chunks = new Map();
+    this.chunkGrid = new Map(); // packed int key -> Chunk (zero string alloc)
+    this._chunkList = [];
     this.savedDeltas = new Map(); // chunkKey -> Map<idx, blockId>
     this.savedMetaDeltas = new Map(); // chunkKey -> Map<idx, meta>
     this.furnaces = new Map(); // "x,y,z" -> { input, fuel, output, burnTime, burnTotal, cookTime }
@@ -187,12 +223,11 @@ export class World {
   }
 
   getChunk(cx, cz) {
-    return this.chunks.get(chunkKey(cx, cz)) || null;
+    return this.chunkGrid.get(packChunkKey(cx, cz)) || null;
   }
 
   ensureChunk(cx, cz) {
-    const key = chunkKey(cx, cz);
-    let chunk = this.chunks.get(key);
+    let chunk = this.chunkGrid.get(packChunkKey(cx, cz));
     if (!chunk) {
       chunk = this.generateChunk(cx, cz);
     }
@@ -201,40 +236,38 @@ export class World {
 
   getBlock(wx, wy, wz) {
     if (wy < 0 || wy >= CHUNK_HEIGHT) return BLOCK.AIR;
-    const chunk = this.chunks.get(chunkKey(chunkCoord(wx), chunkCoord(wz)));
+    const chunk = this.chunkGrid.get(packChunkKey(wx >> 4, wz >> 4));
     if (!chunk) return BLOCK.AIR;
-    return chunk.getBlock(localCoord(wx), wy, localCoord(wz));
+    return chunk.blocks[(wy << 8) | ((wz & 15) << 4) | (wx & 15)];
   }
 
   getMeta(wx, wy, wz) {
     if (wy < 0 || wy >= CHUNK_HEIGHT) return 0;
-    const chunk = this.chunks.get(chunkKey(chunkCoord(wx), chunkCoord(wz)));
+    const chunk = this.chunkGrid.get(packChunkKey(wx >> 4, wz >> 4));
     if (!chunk) return 0;
-    return chunk.getMeta(localCoord(wx), wy, localCoord(wz));
+    return chunk.meta[(wy << 8) | ((wz & 15) << 4) | (wx & 15)];
   }
 
   setMeta(wx, wy, wz, val, recordDelta = true) {
     if (wy < 0 || wy >= CHUNK_HEIGHT) return false;
-    const cx = chunkCoord(wx);
-    const cz = chunkCoord(wz);
-    const chunk = this.chunks.get(chunkKey(cx, cz));
+    const chunk = this.chunkGrid.get(packChunkKey(wx >> 4, wz >> 4));
     if (!chunk) return false;
-    chunk.setMeta(localCoord(wx), wy, localCoord(wz), val, recordDelta);
+    chunk.setMeta(wx & 15, wy, wz & 15, val, recordDelta);
     return true;
   }
 
   getPower(wx, wy, wz) {
     if (wy < 0 || wy >= CHUNK_HEIGHT) return 0;
-    const chunk = this.chunks.get(chunkKey(chunkCoord(wx), chunkCoord(wz)));
+    const chunk = this.chunkGrid.get(packChunkKey(wx >> 4, wz >> 4));
     if (!chunk) return 0;
-    return chunk.getPower(localCoord(wx), wy, localCoord(wz));
+    return chunk.power[(wy << 8) | ((wz & 15) << 4) | (wx & 15)];
   }
 
   setPower(wx, wy, wz, val) {
     if (wy < 0 || wy >= CHUNK_HEIGHT) return false;
-    const chunk = this.chunks.get(chunkKey(chunkCoord(wx), chunkCoord(wz)));
+    const chunk = this.chunkGrid.get(packChunkKey(wx >> 4, wz >> 4));
     if (!chunk) return false;
-    chunk.setPower(localCoord(wx), wy, localCoord(wz), val);
+    chunk.power[(wy << 8) | ((wz & 15) << 4) | (wx & 15)] = val & 0xf;
     return true;
   }
 
@@ -249,8 +282,8 @@ export class World {
   }
 
   getBiome(wx, wz) {
-    const chunk = this.chunks.get(chunkKey(chunkCoord(wx), chunkCoord(wz)));
-    if (chunk) return chunk.getBiomeAt(localCoord(wx), localCoord(wz));
+    const chunk = this.chunkGrid.get(packChunkKey(wx >> 4, wz >> 4));
+    if (chunk) return chunk.biomes[((wz & 15) << 4) | (wx & 15)] || BIOME.PLAINS;
     if (this.worldType === 'superflat') return BIOME.PLAINS;
     return this.noise.getBiome(wx, wz);
   }
@@ -258,16 +291,16 @@ export class World {
   getSkyLight(wx, wy, wz) {
     if (wy >= CHUNK_HEIGHT) return MAX_LIGHT;
     if (wy < 0) return 0;
-    const chunk = this.chunks.get(chunkKey(chunkCoord(wx), chunkCoord(wz)));
+    const chunk = this.chunkGrid.get(packChunkKey(wx >> 4, wz >> 4));
     if (!chunk) return MAX_LIGHT;
-    return chunk.getSkyLight(localCoord(wx), wy, localCoord(wz));
+    return (chunk.light[(wy << 8) | ((wz & 15) << 4) | (wx & 15)] >> 4) & 0xf;
   }
 
   getBlockLight(wx, wy, wz) {
     if (wy < 0 || wy >= CHUNK_HEIGHT) return 0;
-    const chunk = this.chunks.get(chunkKey(chunkCoord(wx), chunkCoord(wz)));
+    const chunk = this.chunkGrid.get(packChunkKey(wx >> 4, wz >> 4));
     if (!chunk) return 0;
-    return chunk.getBlockLight(localCoord(wx), wy, localCoord(wz));
+    return chunk.light[(wy << 8) | ((wz & 15) << 4) | (wx & 15)] & 0xf;
   }
 
   getLight(wx, wy, wz) {
@@ -276,18 +309,21 @@ export class World {
 
   getLightRGB(wx, wy, wz) {
     if (wy < 0 || wy >= CHUNK_HEIGHT) return [0, 0, 0];
-    const chunk = this.chunks.get(chunkKey(chunkCoord(wx), chunkCoord(wz)));
+    const chunk = this.chunkGrid.get(packChunkKey(wx >> 4, wz >> 4));
     if (!chunk || !chunk.lightRGB) return [0, 0, 0];
-    return chunk.getLightRGB(localCoord(wx), wy, localCoord(wz));
+    const base = ((wy << 8) | ((wz & 15) << 4) | (wx & 15)) * 3;
+    return [chunk.lightRGB[base], chunk.lightRGB[base + 1], chunk.lightRGB[base + 2]];
   }
 
   getHighestOpaqueY(wx, wz) {
-    const chunk = this.chunks.get(chunkKey(chunkCoord(wx), chunkCoord(wz)));
+    const chunk = this.chunkGrid.get(packChunkKey(wx >> 4, wz >> 4));
     if (!chunk) return -1;
-    const lx = localCoord(wx);
-    const lz = localCoord(wz);
-    for (let y = CHUNK_HEIGHT - 1; y >= 0; y--) {
-      const b = chunk.getBlock(lx, y, lz);
+    const lx = wx & 15;
+    const lz = wz & 15;
+    const blocks = chunk.blocks;
+    const col = (lz << 4) | lx;
+    for (let y = chunk.maxNonAirY; y >= 0; y--) {
+      const b = blocks[(y << 8) | col];
       if (b !== BLOCK.AIR && b !== BLOCK.TALL_GRASS && b !== BLOCK.POPPY && b !== BLOCK.DANDELION && b !== BLOCK.TORCH) {
         return y + 1;
       }
@@ -298,16 +334,18 @@ export class World {
   getSurfaceY(wx, wz) {
     if (this.worldType === 'superflat') return 5;
     if (this.dimension === DIMENSION.NETHER) {
-      const chunk = this.chunks.get(chunkKey(chunkCoord(wx), chunkCoord(wz)));
+      const chunk = this.chunkGrid.get(packChunkKey(wx >> 4, wz >> 4));
       if (chunk) {
-        const lx = localCoord(wx);
-        const lz = localCoord(wz);
+        const lx = wx & 15;
+        const lz = wz & 15;
+        const blocks = chunk.blocks;
+        const col = (lz << 4) | lx;
         for (let y = 60; y >= 2; y--) {
-          const b = chunk.getBlock(lx, y, lz);
+          const b = blocks[(y << 8) | col];
           if (
             b !== BLOCK.AIR && b !== BLOCK.LAVA && b !== BLOCK.BEDROCK &&
-            chunk.getBlock(lx, y + 1, lz) === BLOCK.AIR &&
-            chunk.getBlock(lx, y + 2, lz) === BLOCK.AIR
+            blocks[((y + 1) << 8) | col] === BLOCK.AIR &&
+            blocks[((y + 2) << 8) | col] === BLOCK.AIR
           ) {
             return y + 1;
           }
@@ -315,12 +353,14 @@ export class World {
       }
       return 36;
     }
-    const chunk = this.chunks.get(chunkKey(chunkCoord(wx), chunkCoord(wz)));
+    const chunk = this.chunkGrid.get(packChunkKey(wx >> 4, wz >> 4));
     if (chunk) {
-      const lx = localCoord(wx);
-      const lz = localCoord(wz);
-      for (let y = CHUNK_HEIGHT - 1; y >= 0; y--) {
-        const b = chunk.getBlock(lx, y, lz);
+      const lx = wx & 15;
+      const lz = wz & 15;
+      const blocks = chunk.blocks;
+      const col = (lz << 4) | lx;
+      for (let y = chunk.maxNonAirY; y >= 0; y--) {
+        const b = blocks[(y << 8) | col];
         if (b !== BLOCK.AIR && b !== BLOCK.TALL_GRASS && b !== BLOCK.POPPY && b !== BLOCK.DANDELION) {
           return y + 1;
         }
@@ -467,7 +507,7 @@ export class World {
   }
 
   markDirty(cx, cz) {
-    const c = this.chunks.get(chunkKey(cx, cz));
+    const c = this.chunkGrid.get(packChunkKey(cx, cz));
     if (c) c.dirty = true;
   }
 
@@ -579,46 +619,52 @@ export class World {
       }
     } else {
       const heights = new Int16Array(CHUNK_SIZE * CHUNK_SIZE);
+      const blocks = chunk.blocks;
+      const bIdxs = chunk.biomeIdx;
       for (let lz = 0; lz < CHUNK_SIZE; lz++) {
         for (let lx = 0; lx < CHUNK_SIZE; lx++) {
           const wx = wx0 + lx;
           const wz = wz0 + lz;
-          const biome = this.noise.getBiome(wx, wz);
-          const h = this.noise.getHeight(wx, wz, biome);
-          chunk.biomes[lz * CHUNK_SIZE + lx] = biome;
-          heights[lz * CHUNK_SIZE + lx] = h;
+          const col = this.noise.sampleColumn(wx, wz);
+          const biome = col.biome;
+          const h = col.height;
+          const ci = (lz << 4) | lx;
+          chunk.biomes[ci] = biome;
+          bIdxs[ci] = col.biomeIdx;
+          heights[ci] = h;
 
           // Bedrock floor (y=0 solid + jagged y=1..2)
-          chunk.setBlock(lx, 0, lz, BLOCK.BEDROCK);
-          if (rng() < 0.65) chunk.setBlock(lx, 1, lz, BLOCK.BEDROCK);
+          blocks[ci] = BLOCK.BEDROCK;
+          if (rng() < 0.65) blocks[256 | ci] = BLOCK.BEDROCK;
 
           for (let y = 1; y <= h; y++) {
-            if (chunk.getBlock(lx, y, lz) === BLOCK.BEDROCK) continue;
+            const idx = (y << 8) | ci;
+            if (blocks[idx] === BLOCK.BEDROCK) continue;
 
             // Surface & subsurface layers
             if (y === h) {
               if (biome === BIOME.DESERT || biome === BIOME.BEACH) {
-                chunk.setBlock(lx, y, lz, BLOCK.SAND);
+                blocks[idx] = BLOCK.SAND;
               } else if (biome === BIOME.OCEAN && h < SEA_LEVEL - 2) {
-                chunk.setBlock(lx, y, lz, rng() < 0.25 ? BLOCK.GRAVEL : (rng() < 0.15 ? BLOCK.CLAY : BLOCK.SAND));
+                blocks[idx] = rng() < 0.25 ? BLOCK.GRAVEL : (rng() < 0.15 ? BLOCK.CLAY : BLOCK.SAND);
               } else if (biome === BIOME.MOUNTAINS && h >= 58) {
-                chunk.setBlock(lx, y, lz, BLOCK.SNOW_BLOCK);
+                blocks[idx] = BLOCK.SNOW_BLOCK;
               } else if (biome === BIOME.MOUNTAINS && h >= 50) {
-                chunk.setBlock(lx, y, lz, BLOCK.STONE);
+                blocks[idx] = BLOCK.STONE;
               } else if (h < SEA_LEVEL - 1) {
-                chunk.setBlock(lx, y, lz, rng() < 0.35 ? BLOCK.SAND : BLOCK.DIRT);
+                blocks[idx] = rng() < 0.35 ? BLOCK.SAND : BLOCK.DIRT;
               } else {
-                chunk.setBlock(lx, y, lz, BLOCK.GRASS);
+                blocks[idx] = BLOCK.GRASS;
               }
             } else if (y >= h - 3) {
               if (biome === BIOME.DESERT) {
-                chunk.setBlock(lx, y, lz, y >= h - 2 ? BLOCK.SAND : BLOCK.SANDSTONE);
+                blocks[idx] = y >= h - 2 ? BLOCK.SAND : BLOCK.SANDSTONE;
               } else if (biome === BIOME.BEACH) {
-                chunk.setBlock(lx, y, lz, BLOCK.SAND);
+                blocks[idx] = BLOCK.SAND;
               } else if (biome === BIOME.MOUNTAINS && h >= 52) {
-                chunk.setBlock(lx, y, lz, BLOCK.STONE);
+                blocks[idx] = BLOCK.STONE;
               } else {
-                chunk.setBlock(lx, y, lz, BLOCK.DIRT);
+                blocks[idx] = BLOCK.DIRT;
               }
             } else {
               // Stone with stratified ores
@@ -634,9 +680,9 @@ export class World {
                 else if (y <= 68 && oreRoll < 0.060) block = BLOCK.COAL_ORE;
                 else if (oreRoll > 0.985) block = BLOCK.GRAVEL;
                 else if (oreRoll > 0.972) block = BLOCK.DIRT;
-                chunk.setBlock(lx, y, lz, block);
+                blocks[idx] = block;
               } else if (y <= 7) {
-                chunk.setBlock(lx, y, lz, BLOCK.LAVA);
+                blocks[idx] = BLOCK.LAVA;
               }
             }
           }
@@ -644,10 +690,11 @@ export class World {
           // Water up to sea level (ice on frozen taiga surface)
           if (h < SEA_LEVEL) {
             for (let y = h + 1; y <= SEA_LEVEL; y++) {
+              const idx = (y << 8) | ci;
               if (y === SEA_LEVEL && biome === BIOME.TAIGA && rng() < 0.45) {
-                chunk.setBlock(lx, y, lz, BLOCK.ICE);
+                blocks[idx] = BLOCK.ICE;
               } else {
-                chunk.setBlock(lx, y, lz, BLOCK.WATER);
+                blocks[idx] = BLOCK.WATER;
               }
             }
           }
@@ -757,12 +804,18 @@ export class World {
         }
       }
 
-      // Support floating sand overhangs with sandstone
+      // Support floating sand overhangs with sandstone (sand-bearing columns only)
       for (let lz = 0; lz < CHUNK_SIZE; lz++) {
         for (let lx = 0; lx < CHUNK_SIZE; lx++) {
-          for (let y = 2; y < CHUNK_HEIGHT; y++) {
-            if (chunk.getBlock(lx, y, lz) === BLOCK.SAND && chunk.getBlock(lx, y - 1, lz) === BLOCK.AIR) {
-              chunk.setBlock(lx, y - 1, lz, BLOCK.SANDSTONE);
+          const ci = (lz << 4) | lx;
+          const bName = chunk.biomes[ci];
+          const ch = heights[ci];
+          if (bName !== BIOME.DESERT && bName !== BIOME.BEACH && bName !== BIOME.OCEAN && ch >= SEA_LEVEL) continue;
+          const yStart = Math.max(2, ch - 4);
+          for (let y = yStart; y <= ch; y++) {
+            const idx = (y << 8) | ci;
+            if (blocks[idx] === BLOCK.SAND && blocks[((y - 1) << 8) | ci] === BLOCK.AIR) {
+              blocks[((y - 1) << 8) | ci] = BLOCK.SANDSTONE;
             }
           }
         }
@@ -785,9 +838,17 @@ export class World {
       }
     }
 
+    // Sync Nether biomeIdx cleanly
+    if (this.dimension === DIMENSION.NETHER) {
+      chunk.biomeIdx.fill(BIOME_TO_IDX[BIOME.DESERT] ?? 4);
+    }
+
+    chunk.recalcMaxNonAirY();
     chunk.generated = true;
     chunk.dirty = true;
     this.chunks.set(key, chunk);
+    this.chunkGrid.set(packChunkKey(cx, cz), chunk);
+    this._chunkList.push(chunk);
     this.computeChunkLighting(chunk);
     relightBordersAfterGen(this, chunk);
 
@@ -1113,7 +1174,7 @@ export class World {
     this.randomTickAccum += dt;
     if (this.randomTickAccum >= 0.6) {
       this.randomTickAccum = 0;
-      const loaded = Array.from(this.chunks.values());
+      const loaded = this._chunkList;
       if (loaded.length > 0) {
         for (let t = 0; t < 10; t++) {
           const ch = loaded[Math.floor(Math.random() * loaded.length)];
@@ -1222,6 +1283,12 @@ export class World {
           this.savedMetaDeltas.set(key, new Map(chunk.modifiedMeta));
         }
         this.chunks.delete(key);
+        this.chunkGrid.delete(packChunkKey(chunk.cx, chunk.cz));
+        const li = this._chunkList.indexOf(chunk);
+        if (li !== -1) {
+          this._chunkList[li] = this._chunkList[this._chunkList.length - 1];
+          this._chunkList.pop();
+        }
         unloaded.push(key);
       }
     }

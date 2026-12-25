@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { DAY_TICKS } from './constants.js';
 
+const WHITE_COLOR = new THREE.Color(1, 1, 1);
+
 function lerpRGB(a, b, t) {
   return [
     a[0] + (b[0] - a[0]) * t,
@@ -206,24 +208,35 @@ export class SkySystem {
     this.cloudAmbient = new THREE.AmbientLight(0xdce6ff, 0.72);
     this.cloudDir = new THREE.DirectionalLight(0xfff4dd, 0.85);
     this.cloudGroup.add(this.cloudAmbient, this.cloudDir);
-    this.cloudBlocks = [];
+    const CLOUD_COUNT = 42;
+    this.cloudCount = CLOUD_COUNT;
+    this.cloudData = new Float32Array(CLOUD_COUNT * 7); // x, y, z, w, h, d, speed
+    this._cloudDummy = new THREE.Object3D();
 
     const rng = seededRand(2026);
     const unitBox = new THREE.BoxGeometry(1, 1, 1);
-    for (let i = 0; i < 42; i++) {
+    this.cloudMesh = new THREE.InstancedMesh(unitBox, cloudMat, CLOUD_COUNT);
+    this.cloudMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.cloudMesh.frustumCulled = false;
+    for (let i = 0; i < CLOUD_COUNT; i++) {
       const w = 10 + Math.floor(rng() * 14);
       const d = 8 + Math.floor(rng() * 12);
       const h = rng() > 0.75 ? 2.6 : 1.7;
-      const m = new THREE.Mesh(unitBox, cloudMat);
-      m.position.set(
-        (rng() - 0.5) * 260,
-        46 + (rng() > 0.65 ? 14 : 0) + (rng() - 0.5) * 1.5,
-        (rng() - 0.5) * 260
-      );
-      m.scale.set(w, h, d);
-      this.cloudGroup.add(m);
-      this.cloudBlocks.push(m);
+      const x = (rng() - 0.5) * 260;
+      const y = 46 + (rng() > 0.65 ? 14 : 0) + (rng() - 0.5) * 1.5;
+      const z = (rng() - 0.5) * 260;
+      const speed = i % 3 === 0 ? 1.85 : 1.15;
+      const o = i * 7;
+      this.cloudData[o] = x; this.cloudData[o + 1] = y; this.cloudData[o + 2] = z;
+      this.cloudData[o + 3] = w; this.cloudData[o + 4] = h; this.cloudData[o + 5] = d;
+      this.cloudData[o + 6] = speed;
+      this._cloudDummy.position.set(x, y, z);
+      this._cloudDummy.scale.set(w, h, d);
+      this._cloudDummy.updateMatrix();
+      this.cloudMesh.setMatrixAt(i, this._cloudDummy.matrix);
     }
+    this.cloudMesh.instanceMatrix.needsUpdate = true;
+    this.cloudGroup.add(this.cloudMesh);
     this.group.add(this.cloudGroup);
 
     // Roof-aware Rain / Snow streaks (32x32 height cache centered on player)
@@ -339,12 +352,20 @@ export class SkySystem {
     this.moon.position.copy(this.sunDir).multiplyScalar(-orbitR);
     this.moon.lookAt(this.group.position);
 
-    // Cloud drift (layered parallax)
-    for (let i = 0; i < this.cloudBlocks.length; i++) {
-      const c = this.cloudBlocks[i];
-      c.position.x += dt * (i % 3 === 0 ? 1.85 : 1.15);
-      if (c.position.x > 135) c.position.x = -135;
+    // Cloud drift (single InstancedMesh -> 42 draw calls reduced to 1!)
+    const cd = this.cloudData;
+    const dummy = this._cloudDummy;
+    for (let i = 0; i < this.cloudCount; i++) {
+      const o = i * 7;
+      let x = cd[o] + dt * cd[o + 6];
+      if (x > 135) x = -135;
+      cd[o] = x;
+      dummy.position.set(x, cd[o + 1], cd[o + 2]);
+      dummy.scale.set(cd[o + 3], cd[o + 4], cd[o + 5]);
+      dummy.updateMatrix();
+      this.cloudMesh.setMatrixAt(i, dummy.matrix);
     }
+    this.cloudMesh.instanceMatrix.needsUpdate = true;
 
     // Vibrant Visuals palette interpolation in TRUE LINEAR space (matched to ACES + sRGB^1/2.2!)
     const nightZenith = [0.008, 0.015, 0.052];
@@ -406,11 +427,11 @@ export class SkySystem {
 
     // Shade clouds cleanly (bright crisp white top, soft cool underside)
     this.cloudDir.position.copy(this.sunDir).multiplyScalar(60);
-    this.cloudDir.color.copy(this.sunColor).lerp(new THREE.Color(1, 1, 1), 0.35);
+    this.cloudDir.color.copy(this.sunColor).lerp(WHITE_COLOR, 0.35);
     this.cloudDir.intensity = Math.max(0.20, this.skyIntensity * 1.15);
     this.cloudAmbient.color.setRGB(0.84, 0.90, 1.0);
     this.cloudAmbient.intensity = Math.max(0.24, this.skyIntensity * 0.82);
-    this.cloudMat.emissive.copy(this.horizonColor).lerp(new THREE.Color(1, 1, 1), 0.45);
+    this.cloudMat.emissive.copy(this.horizonColor).lerp(WHITE_COLOR, 0.45);
     this.cloudMat.emissiveIntensity = Math.max(0.14, this.skyIntensity * 0.42);
     this.cloudMat.opacity = 0.90;
 

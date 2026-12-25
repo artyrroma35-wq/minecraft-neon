@@ -767,6 +767,62 @@ export const FUEL_VALUES = {
   [ITEM.BLAZE_ROD]: 120,
 };
 
+export const SOLID_LUT = new Uint8Array(256);
+export const TRANSPARENT_LUT = new Uint8Array(256);
+TRANSPARENT_LUT.fill(1);
+export const LIQUID_LUT = new Uint8Array(256);
+export const OCCLUDES_AO_LUT = new Uint8Array(256);
+export const LIGHT_LUT = new Uint8Array(256);
+export const LIGHT_RGB_R = new Uint8Array(256);
+export const LIGHT_RGB_G = new Uint8Array(256);
+export const LIGHT_RGB_B = new Uint8Array(256);
+export const LEAF_DIM_LUT = new Uint8Array(256);
+export const IS_LEAF_LUT = new Uint8Array(256);
+export const CUSTOM_MODEL_LUT = new Uint8Array(256);
+export const BIOME_TINT_LUT = new Uint8Array(256); // 0=none, 1=grass, 2=foliage, 3=water
+export const HAS_DROP_LUT = new Uint8Array(256);
+const LIGHT_RGB_CACHE = new Array(256).fill(null);
+
+for (const key of Object.keys(BLOCK_DEFS)) {
+  const id = Number(key);
+  if (id < 0 || id > 255) continue;
+  const def = BLOCK_DEFS[id];
+  if (!def) continue;
+  def._id = id;
+  if (def.solid) SOLID_LUT[id] = 1;
+  TRANSPARENT_LUT[id] = def.transparent ? 1 : 0;
+  if (def.liquid) LIQUID_LUT[id] = 1;
+  if (id !== BLOCK.AIR && def.solid && !def.transparent) OCCLUDES_AO_LUT[id] = 1;
+  if (def.light > 0) LIGHT_LUT[id] = def.light;
+  if (def.drop) HAS_DROP_LUT[id] = 1;
+  if (def.cross || def.model || id === BLOCK.CACTUS) CUSTOM_MODEL_LUT[id] = 1;
+  if (def.biomeTint === 'grass') BIOME_TINT_LUT[id] = 1;
+  else if (def.biomeTint === 'foliage') BIOME_TINT_LUT[id] = 2;
+  else if (def.biomeTint === 'water') BIOME_TINT_LUT[id] = 3;
+
+  const isLeaf =
+    id === BLOCK.OAK_LEAVES ||
+    id === BLOCK.BIRCH_LEAVES ||
+    id === BLOCK.SPRUCE_LEAVES ||
+    id === BLOCK.PALE_OAK_LEAVES;
+  if (isLeaf) IS_LEAF_LUT[id] = 1;
+  if (isLeaf || id === BLOCK.WATER || id === BLOCK.ICE) LEAF_DIM_LUT[id] = 1;
+
+  if (def.lightRGB) {
+    const rgb = Object.freeze([def.lightRGB[0], def.lightRGB[1], def.lightRGB[2]]);
+    LIGHT_RGB_CACHE[id] = rgb;
+    LIGHT_RGB_R[id] = rgb[0];
+    LIGHT_RGB_G[id] = rgb[1];
+    LIGHT_RGB_B[id] = rgb[2];
+  } else if (def.light > 0) {
+    const rgb = Object.freeze([def.light, Math.max(0, def.light - 3), Math.max(0, def.light - 8)]);
+    LIGHT_RGB_CACHE[id] = rgb;
+    LIGHT_RGB_R[id] = rgb[0];
+    LIGHT_RGB_G[id] = rgb[1];
+    LIGHT_RGB_B[id] = rgb[2];
+  }
+}
+
 export function isBlock(id) {
   return id > 0 && id < 200 && Boolean(BLOCK_DEFS[id]);
 }
@@ -777,18 +833,15 @@ export function getDef(id) {
 }
 
 export function isSolid(id) {
-  const def = BLOCK_DEFS[id];
-  return def ? def.solid : false;
+  return (id & ~255) === 0 && SOLID_LUT[id] === 1;
 }
 
 export function isTransparent(id) {
-  const def = BLOCK_DEFS[id];
-  return def ? def.transparent : true;
+  return (id & ~255) !== 0 || TRANSPARENT_LUT[id] === 1;
 }
 
 export function isLiquid(id) {
-  const def = BLOCK_DEFS[id];
-  return def ? def.liquid : false;
+  return (id & ~255) === 0 && LIQUID_LUT[id] === 1;
 }
 
 export function isCross(id) {
@@ -906,11 +959,7 @@ export function getBlockDrops(blockId, toolOrId, rng = Math.random) {
 }
 
 export function getLightRGB(id) {
-  const def = BLOCK_DEFS[id];
-  if (!def) return null;
-  if (def.lightRGB) return def.lightRGB;
-  if (def.light > 0) return [def.light, Math.max(0, def.light - 3), Math.max(0, def.light - 8)];
-  return null;
+  return (id & ~255) === 0 ? LIGHT_RGB_CACHE[id] : null;
 }
 
 export function isHalfBlock(id) {

@@ -81,6 +81,7 @@ export class DistantHorizons {
     this._clearMeshes();
     this.lastCx = 1e9;
     this.lastCz = 1e9;
+    this._pendingRing2 = null;
   }
 
   _surfaceColor(wx, wz, h, biome) {
@@ -112,8 +113,9 @@ export class DistantHorizons {
 
         const wx = x0 + dx;
         const wz = z0 + dz;
-        const b = this.world.noise.getBiome(wx, wz);
-        const hRaw = this.world.noise.getHeight(wx, wz, b);
+        const colSample = this.world.noise.sampleColumn(wx, wz);
+        const b = colSample.biome;
+        const hRaw = colSample.height;
         const h = hRaw < SEA_LEVEL ? SEA_LEVEL - 0.14 : hRaw + 0.35;
         const rgb = this._surfaceColor(wx, wz, hRaw, b);
 
@@ -168,6 +170,14 @@ export class DistantHorizons {
       this.uniforms.uFogFar.value = 265;
     }
 
+    // Finish staggered ring 2 rebuild on the following frame so crossings never stall
+    if (this._pendingRing2) {
+      const p = this._pendingRing2;
+      this._pendingRing2 = null;
+      const r2 = this._buildRing(p.cxW, p.czW, 168, 296, 16);
+      if (r2) this.group.add(r2);
+    }
+
     const pcx = Math.floor(playerPos.x / CHUNK_SIZE);
     const pcz = Math.floor(playerPos.z / CHUNK_SIZE);
     if (Math.abs(pcx - this.lastCx) < 2 && Math.abs(pcz - this.lastCz) < 2 && renderDistChunks === this.lastRenderDist) {
@@ -183,8 +193,7 @@ export class DistantHorizons {
     const czW = pcz * CHUNK_SIZE;
     const inner = Math.max(40, renderDistChunks * CHUNK_SIZE - 8);
     const r1 = this._buildRing(cxW, czW, inner, 168, 8);
-    const r2 = this._buildRing(cxW, czW, 168, 296, 16);
     if (r1) this.group.add(r1);
-    if (r2) this.group.add(r2);
+    this._pendingRing2 = { cxW, czW };
   }
 }

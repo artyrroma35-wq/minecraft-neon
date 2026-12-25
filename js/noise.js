@@ -1,4 +1,8 @@
-import { BIOME, SEA_LEVEL } from './constants.js';
+import { BIOME, BIOME_LIST, BIOME_TO_IDX, SEA_LEVEL } from './constants.js';
+
+const CACHE_SIZE = 16384;
+const CACHE_MASK = CACHE_SIZE - 1;
+const HEIGHT_UNSET = -32768;
 
 export function mulberry32(seed) {
   let a = seed >>> 0;
@@ -98,33 +102,25 @@ export class WorldNoise {
     this.continental = make2D(505);
     this.caveA = make3D(606);
     this.caveB = make3D(707);
-    this.biomeCache = new Map();
+
+    // Fixed-size zero-GC open-addressed column cache (power-of-two ring table)
+    this._cacheX = new Int32Array(CACHE_SIZE);
+    this._cacheZ = new Int32Array(CACHE_SIZE);
+    this._cacheStamp = new Uint32Array(CACHE_SIZE);
+    this._cacheBiomeIdx = new Uint8Array(CACHE_SIZE);
+    this._cacheC = new Float32Array(CACHE_SIZE);
+    this._cacheT = new Float32Array(CACHE_SIZE);
+    this._cacheH = new Float32Array(CACHE_SIZE);
+    this._cacheHeight = new Int16Array(CACHE_SIZE);
+    this._stamp = 1;
+    this._colOut = { biome: BIOME.PLAINS, biomeIdx: 0, height: SEA_LEVEL };
   }
 
-  fbm2D(fn, x, z, octaves = 4, lacunarity = 2.0, gain = 0.5) {
-    let sum = 0;
-    let amp = 1.0;
-    let freq = 1.0;
-    let norm = 0;
-    for (let i = 0; i < octaves; i++) {
-      sum += fn(x * freq, z * freq) * amp;
-      norm += amp;
-      amp *= gain;
-      freq *= lacunarity;
-    }
-    return sum / norm;
+  _hashSlot(x, z) {
+    return (Math.imul(x, 374761393) ^ Math.imul(z, 668265263)) & CACHE_MASK;
   }
 
-  getContinentalness(x, z) {
-    const raw = this.fbm2D(this.continental, x * 0.0028, z * 0.0028, 3, 2.0, 0.5);
-    return this.worldType === 'islands' ? raw - 0.24 : raw;
-  }
-
-  getBiome(x, z) {
-    const key = `${x},${z}`;
-    const cached = this.biomeCache.get(key);
-    if (cached) return cached;
-
+  _fillClimateSlot(slot, x, z) {
     const c = this.getContinentalness(x, z);
     const t = this.fbm2D(this.temp, x * 0.0038, z * 0.0038, 2, 2.0, 0.5);
     const h = this.fbm2D(this.humid, x * 0.0038, z * 0.0038, 2, 2.0, 0.5);
@@ -154,15 +150,18 @@ export class WorldNoise {
       biome = BIOME.PLAINS;
     }
 
-    if (this.biomeCache.size > 20000) this.biomeCache.clear();
-    this.biomeCache.set(key, biome);
-    return biome;
+    this._cacheX[slot] = x;
+    this._cacheZ[slot] = z;
+    this._cacheStamp[slot] = this._stamp;
+    this._cacheC[slot] = c;
+    this._cacheT[slot] = t;
+    this._cacheH[slot] = h;
+    this._cacheBiomeIdx[slot] = BIOME_TO_IDX[biome] ?? 0;
+    this._cacheHeight[slot] = HEIGHT_UNSET;
+    return slot;
   }
 
-  getHeight(x, z, biome = this.getBiome(x, z)) {
-    const c = this.getContinentalness(x, z);
-    const t = this.fbm2D(this.temp, x * 0.0038, z * 0.0038, 2, 2.0, 0.5);
-    const h = this.fbm2D(this.humid, x * 0.0038, z * 0.0038, 2, 2.0, 0.5);
+  _computeHeightFromClimate(x, z, c, t, h) {
     const base = this.fbm2D(this.terrain, x * 0.0085, z * 0.0085, 4, 2.0, 0.5);
     const fine = this.detail(x * 0.035, z * 0.035);
 
@@ -172,7 +171,6 @@ export class WorldNoise {
     };
     const lerp = (a, b, k) => a + (b - a) * k;
 
-    // Continuous per-biome heights (zero discrete step cliffs anywhere!)
     const oceanH = SEA_LEVEL - 9.5 + base * 5.0 + fine * 1.2;
     const beachH = SEA_LEVEL + 0.6 + base * 2.0 + fine * 0.7;
     const plainsH = SEA_LEVEL + 4.5 + base * 5.2 + fine * 1.0;
@@ -182,7 +180,6 @@ export class WorldNoise {
     const taigaH = SEA_LEVEL + 6.5 + base * 8.5 + fine * 1.5;
     const mountH = SEA_LEVEL + 15.0 + Math.pow(Math.max(0, base * 0.5 + 0.5), 1.38) * 30.0 + fine * 2.5;
 
-    // Smoothly blend interior land biomes using the same temp/humidity fields as getBiome()
     let landH = plainsH;
     const wForest = sstep(-0.08, 0.22, h) * sstep(-0.18, 0.16, t);
     landH = lerp(landH, forestH, wForest * 0.85);
@@ -193,7 +190,6 @@ export class WorldNoise {
     const wSwamp = sstep(0.12, 0.36, h) * (1 - sstep(-0.14, 0.10, c));
     landH = lerp(landH, swampH, wSwamp * 0.75);
 
-    // Smoothly blend ocean -> beach -> land -> mountains along continentalness
     let target = lerp(oceanH, beachH, sstep(-0.42, -0.26, c));
     target = lerp(target, landH, sstep(-0.26, -0.10, c));
     target = lerp(target, mountH, sstep(0.28, 0.54, c));
@@ -206,6 +202,55 @@ export class WorldNoise {
       finalH = SEA_LEVEL + (finalH - SEA_LEVEL) * 1.18;
     }
     return Math.max(10, Math.min(this.worldType === 'amplified' ? 86 : 82, Math.round(finalH)));
+  }
+
+  sampleColumn(x, z) {
+    const slot = this._hashSlot(x, z);
+    if (this._cacheStamp[slot] !== this._stamp || this._cacheX[slot] !== x || this._cacheZ[slot] !== z) {
+      this._fillClimateSlot(slot, x, z);
+    }
+    let y = this._cacheHeight[slot];
+    if (y === HEIGHT_UNSET) {
+      y = this._computeHeightFromClimate(x, z, this._cacheC[slot], this._cacheT[slot], this._cacheH[slot]);
+      this._cacheHeight[slot] = y;
+    }
+    const bIdx = this._cacheBiomeIdx[slot];
+    const out = this._colOut;
+    out.biome = BIOME_LIST[bIdx];
+    out.biomeIdx = bIdx;
+    out.height = y;
+    return out;
+  }
+
+  fbm2D(fn, x, z, octaves = 4, lacunarity = 2.0, gain = 0.5) {
+    let sum = 0;
+    let amp = 1.0;
+    let freq = 1.0;
+    let norm = 0;
+    for (let i = 0; i < octaves; i++) {
+      sum += fn(x * freq, z * freq) * amp;
+      norm += amp;
+      amp *= gain;
+      freq *= lacunarity;
+    }
+    return sum / norm;
+  }
+
+  getContinentalness(x, z) {
+    const raw = this.fbm2D(this.continental, x * 0.0028, z * 0.0028, 3, 2.0, 0.5);
+    return this.worldType === 'islands' ? raw - 0.24 : raw;
+  }
+
+  getBiome(x, z) {
+    const slot = this._hashSlot(x, z);
+    if (this._cacheStamp[slot] !== this._stamp || this._cacheX[slot] !== x || this._cacheZ[slot] !== z) {
+      this._fillClimateSlot(slot, x, z);
+    }
+    return BIOME_LIST[this._cacheBiomeIdx[slot]];
+  }
+
+  getHeight(x, z) {
+    return this.sampleColumn(x, z).height;
   }
 
   isCave(x, y, z, surfaceY) {

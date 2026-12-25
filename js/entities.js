@@ -439,10 +439,13 @@ export class MobManager {
       if (m.hitFlash > 0) {
         m.hitFlash = Math.max(0, m.hitFlash - dt);
         applyEmissiveState(m, 0x991616, 0.9);
+        m._emissiveActive = true;
       } else if (m.spec.isCreeper && m.fuseTimer > 0.1 && Math.floor(m.fuseTimer * 12) % 2 === 0) {
         applyEmissiveState(m, 0xffffff, 0.9);
-      } else {
+        m._emissiveActive = true;
+      } else if (m._emissiveActive) {
         applyEmissiveState(m, null);
+        m._emissiveActive = false;
       }
     }
   }
@@ -848,10 +851,13 @@ export class MobManager {
       if (m.hitFlash > 0) {
         m.hitFlash = Math.max(0, m.hitFlash - dt);
         applyEmissiveState(m, 0x991616, 0.9);
+        m._emissiveActive = true;
       } else if (m.spec.isCreeper && m.fuseTimer > 0.1 && Math.floor(m.fuseTimer * 12) % 2 === 0) {
         applyEmissiveState(m, 0xffffff, 0.9);
-      } else {
+        m._emissiveActive = true;
+      } else if (m._emissiveActive) {
         applyEmissiveState(m, null);
+        m._emissiveActive = false;
       }
     }
   }
@@ -977,30 +983,39 @@ export class DropManager {
 }
 
 export class ParticleManager {
-  constructor(scene) {
+  constructor(scene, capacity = 256) {
     this.scene = scene;
+    this.capacity = capacity;
     this.particles = [];
     this.geom = new THREE.BoxGeometry(0.11, 0.11, 0.11);
+    this.mat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    this.mesh = new THREE.InstancedMesh(this.geom, this.mat, capacity);
+    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.mesh.frustumCulled = false;
+    this.mesh.count = 0;
+    this._dummy = new THREE.Object3D();
+    this._tmpColor = new THREE.Color();
+    // Initialize instanceColor buffer up front
+    for (let i = 0; i < capacity; i++) {
+      this._tmpColor.setHex(0xffffff);
+      this.mesh.setColorAt(i, this._tmpColor);
+    }
+    if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+    scene.add(this.mesh);
   }
 
   burst(x, y, z, colorHex = 0xaaaaaa, count = 10, speed = 3.5) {
-    const mat = new THREE.MeshBasicMaterial({ color: colorHex });
     for (let i = 0; i < count; i++) {
-      if (this.particles.length > 220) break;
-      const mesh = new THREE.Mesh(this.geom, mat);
-      mesh.position.set(
-        x + (Math.random() - 0.5) * 0.6,
-        y + (Math.random() - 0.5) * 0.6,
-        z + (Math.random() - 0.5) * 0.6
-      );
-      this.scene.add(mesh);
+      if (this.particles.length >= this.capacity) break;
       this.particles.push({
-        mesh, mat, gravity: 16,
-        vel: new THREE.Vector3(
-          (Math.random() - 0.5) * speed * 1.4,
-          Math.random() * speed + 1.2,
-          (Math.random() - 0.5) * speed * 1.4
-        ),
+        x: x + (Math.random() - 0.5) * 0.6,
+        y: y + (Math.random() - 0.5) * 0.6,
+        z: z + (Math.random() - 0.5) * 0.6,
+        vx: (Math.random() - 0.5) * speed * 1.4,
+        vy: Math.random() * speed + 1.2,
+        vz: (Math.random() - 0.5) * speed * 1.4,
+        gravity: 16,
+        color: colorHex,
         life: 0.35 + Math.random() * 0.35,
       });
     }
@@ -1019,15 +1034,17 @@ export class ParticleManager {
       sweep: { col: 0xffffff, grav: 0, spd: 2.2, life: 0.2 },
     };
     const sp = specs[kind] || specs.smoke;
-    const mat = new THREE.MeshBasicMaterial({ color: sp.col });
     for (let i = 0; i < count; i++) {
-      if (this.particles.length > 240) break;
-      const mesh = new THREE.Mesh(this.geom, mat);
-      mesh.position.set(x + (Math.random() - 0.5) * 0.5, y + (Math.random() - 0.5) * 0.4, z + (Math.random() - 0.5) * 0.5);
-      this.scene.add(mesh);
+      if (this.particles.length >= this.capacity) break;
       this.particles.push({
-        mesh, mat, gravity: sp.grav,
-        vel: new THREE.Vector3((Math.random() - 0.5) * sp.spd, Math.abs(sp.grav < 0 ? 1.2 : 0.8) + Math.random() * 0.8, (Math.random() - 0.5) * sp.spd),
+        x: x + (Math.random() - 0.5) * 0.5,
+        y: y + (Math.random() - 0.5) * 0.4,
+        z: z + (Math.random() - 0.5) * 0.5,
+        vx: (Math.random() - 0.5) * sp.spd,
+        vy: Math.abs(sp.grav < 0 ? 1.2 : 0.8) + Math.random() * 0.8,
+        vz: (Math.random() - 0.5) * sp.spd,
+        gravity: sp.grav,
+        color: sp.col,
         life: sp.life * (0.7 + Math.random() * 0.5),
       });
     }
@@ -1048,18 +1065,35 @@ export class ParticleManager {
   }
 
   update(dt) {
-    for (let i = this.particles.length - 1; i >= 0; i--) {
-      const p = this.particles[i];
-      p.life -= dt;
-      if (p.life <= 0) {
-        this.scene.remove(p.mesh);
-        this.particles.splice(i, 1);
-        continue;
-      }
-      p.vel.y -= (p.gravity ?? 16) * dt;
-      p.mesh.position.addScaledVector(p.vel, dt);
-      const s = Math.max(0.2, p.life * 2);
-      p.mesh.scale.setScalar(s);
+    const arr = this.particles;
+    if (arr.length === 0) {
+      if (this.mesh.count !== 0) this.mesh.count = 0;
+      return;
     }
+    const dummy = this._dummy;
+    const col = this._tmpColor;
+    let write = 0;
+    for (let i = 0; i < arr.length; i++) {
+      const p = arr[i];
+      p.life -= dt;
+      if (p.life <= 0) continue;
+      p.vy -= (p.gravity ?? 16) * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.z += p.vz * dt;
+      const s = p.life * 2 > 0.2 ? p.life * 2 : 0.2;
+      dummy.position.set(p.x, p.y, p.z);
+      dummy.scale.setScalar(s);
+      dummy.updateMatrix();
+      this.mesh.setMatrixAt(write, dummy.matrix);
+      col.setHex(p.color);
+      this.mesh.setColorAt(write, col);
+      arr[write] = p;
+      write++;
+    }
+    arr.length = write;
+    this.mesh.count = write;
+    this.mesh.instanceMatrix.needsUpdate = true;
+    if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
   }
 }

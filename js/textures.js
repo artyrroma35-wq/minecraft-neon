@@ -2231,14 +2231,22 @@ export function createTextureAtlas(onAssetsUpdated = null) {
   const pbrTexture = makeTex(pbrCanvas, false);
 
   const inset = 0.0008;
+  const tileUVCache = new Map();
+  const tileUVTable = {};
+  for (const [name, pos] of tileMap.entries()) {
+    const entry = {
+      u0: pos.col / ATLAS_GRID + inset,
+      u1: (pos.col + 1) / ATLAS_GRID - inset,
+      v1: 1 - pos.row / ATLAS_GRID - inset,
+      v0: 1 - (pos.row + 1) / ATLAS_GRID + inset,
+      idx: pos.row * ATLAS_GRID + pos.col,
+    };
+    tileUVCache.set(name, entry);
+    tileUVTable[name] = entry;
+  }
+  const fallbackUV = { u0: 0, v0: 0, u1: 1 / ATLAS_GRID, v1: 1 / ATLAS_GRID, idx: 0 };
   function tileUV(name) {
-    const pos = tileMap.get(name);
-    if (!pos) return { u0: 0, v0: 0, u1: 1 / ATLAS_GRID, v1: 1 / ATLAS_GRID };
-    const u0 = pos.col / ATLAS_GRID + inset;
-    const u1 = (pos.col + 1) / ATLAS_GRID - inset;
-    const v1 = 1 - pos.row / ATLAS_GRID - inset;
-    const v0 = 1 - (pos.row + 1) / ATLAS_GRID + inset;
-    return { u0, v0, u1, v1 };
+    return tileUVCache.get(name) || fallbackUV;
   }
 
   // Generate 10 progressive block-breaking crack overlays
@@ -2271,6 +2279,12 @@ export function createTextureAtlas(onAssetsUpdated = null) {
   const iconCache = new Map();
   const itemGridCache = new Map();
 
+  const miniTmpCanvas = document.createElement('canvas');
+  miniTmpCanvas.width = TILE_SIZE;
+  miniTmpCanvas.height = TILE_SIZE;
+  const miniTmpCtx = miniTmpCanvas.getContext('2d');
+  miniTmpCtx.imageSmoothingEnabled = false;
+
   function drawMiniTile(targetCtx, tileName, dx, dy, w, h, tint = null) {
     const pos = tileMap.get(tileName);
     if (!pos) return;
@@ -2279,19 +2293,16 @@ export function createTextureAtlas(onAssetsUpdated = null) {
       targetCtx.drawImage(canvas, pos.col * TILE_SIZE, pos.row * TILE_SIZE, TILE_SIZE, TILE_SIZE, dx, dy, w, h);
       return;
     }
-    const tmp = document.createElement('canvas');
-    tmp.width = TILE_SIZE;
-    tmp.height = TILE_SIZE;
-    const tctx = tmp.getContext('2d');
-    tctx.imageSmoothingEnabled = false;
-    tctx.drawImage(canvas, pos.col * TILE_SIZE, pos.row * TILE_SIZE, TILE_SIZE, TILE_SIZE, 0, 0, TILE_SIZE, TILE_SIZE);
-    tctx.globalCompositeOperation = 'multiply';
-    tctx.fillStyle = tint;
-    tctx.fillRect(0, 0, TILE_SIZE, TILE_SIZE);
-    tctx.globalCompositeOperation = 'destination-in';
-    tctx.drawImage(canvas, pos.col * TILE_SIZE, pos.row * TILE_SIZE, TILE_SIZE, TILE_SIZE, 0, 0, TILE_SIZE, TILE_SIZE);
-    tctx.globalCompositeOperation = 'source-over';
-    targetCtx.drawImage(tmp, 0, 0, TILE_SIZE, TILE_SIZE, dx, dy, w, h);
+    miniTmpCtx.globalCompositeOperation = 'source-over';
+    miniTmpCtx.clearRect(0, 0, TILE_SIZE, TILE_SIZE);
+    miniTmpCtx.drawImage(canvas, pos.col * TILE_SIZE, pos.row * TILE_SIZE, TILE_SIZE, TILE_SIZE, 0, 0, TILE_SIZE, TILE_SIZE);
+    miniTmpCtx.globalCompositeOperation = 'multiply';
+    miniTmpCtx.fillStyle = tint;
+    miniTmpCtx.fillRect(0, 0, TILE_SIZE, TILE_SIZE);
+    miniTmpCtx.globalCompositeOperation = 'destination-in';
+    miniTmpCtx.drawImage(canvas, pos.col * TILE_SIZE, pos.row * TILE_SIZE, TILE_SIZE, TILE_SIZE, 0, 0, TILE_SIZE, TILE_SIZE);
+    miniTmpCtx.globalCompositeOperation = 'source-over';
+    targetCtx.drawImage(miniTmpCanvas, 0, 0, TILE_SIZE, TILE_SIZE, dx, dy, w, h);
   }
 
   function drawGrassSideComposite(targetCtx, tint = '#88c448') {
@@ -2651,6 +2662,7 @@ export function createTextureAtlas(onAssetsUpdated = null) {
     pbrTexture,
     tileMap,
     tileUV,
+    tileUVTable,
     crackTextures,
     getItemIcon,
     getBlockCubeMaterials,
