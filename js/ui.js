@@ -780,7 +780,7 @@ export class UIManager {
         ];
         for (const [id, cnt] of items) this.app.inventory.addItem(id, cnt);
         this.lastHotbarHash = '';
-        this.addChat('Granted v4.0 Complete Sandbox Kit!', 'sys');
+        this.addChat('Granted Beta 0.2 Complete Sandbox Kit!', 'sys');
         break;
       }
       case 'bosskit': {
@@ -1524,7 +1524,7 @@ export class UIManager {
       { label: 'Summon: Warden (Deep Dark Boss)', run: () => this.handleChatSubmit('/summon warden') },
       { label: 'Summon: Elder Guardian', run: () => this.handleChatSubmit('/summon elder_guardian') },
       { label: 'Summon: Axolotl', run: () => this.handleChatSubmit('/summon axolotl') },
-      { label: 'Give v4.0 Complete Sandbox Kit', run: () => this.handleChatSubmit('/kit') },
+      { label: 'Give Beta 0.2 Complete Sandbox Kit', run: () => this.handleChatSubmit('/kit') },
       { label: 'Give Dragon Slayer Boss Kit (Enchanted)', run: () => this.handleChatSubmit('/bosskit') },
       { label: 'Give Redstone & Rail Kit', run: () => this.handleChatSubmit('/redstonekit') },
       { label: 'Travel: Overworld', run: () => this.handleChatSubmit('/dimension overworld') },

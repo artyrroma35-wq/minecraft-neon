@@ -1,5 +1,5 @@
-const SHELL_CACHE = 'mc-neon-shell-v9';
-const MEDIA_CACHE = 'mc-neon-media-v2';
+const SHELL_CACHE = 'mc-neon-shell-v10';
+const MEDIA_CACHE = 'mc-neon-media-v3';
 
 const SHELL_EXT = /\.(?:html|js|css|webmanifest)$/i;
 const MEDIA_EXT = /\.(?:glb|mp3|png|webp|jpg)$/i;
@@ -14,7 +14,11 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) =>
       Promise.all(
         keys
-          .filter((k) => k.startsWith('mc-neon-shell-') && k !== SHELL_CACHE)
+          .filter(
+            (k) =>
+              (k.startsWith('mc-neon-shell-') && k !== SHELL_CACHE) ||
+              (k.startsWith('mc-neon-media-') && k !== MEDIA_CACHE)
+          )
           .map((k) => caches.delete(k))
       )
     ).then(() => self.clients.claim())

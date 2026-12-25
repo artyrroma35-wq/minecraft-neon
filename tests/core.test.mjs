@@ -250,7 +250,7 @@ test('Physics gravity, wall collision, fall damage, sneak edge stop, and raycast
 
 const { BuilderTools } = await import('../js/builder.js');
 
-test('v3.0 RGB colored lighting propagation (amber vs cyan vs violet)', () => {
+test('Beta 0.1 RGB colored lighting propagation (amber vs cyan vs violet)', () => {
   const w = new World({ seed: 300, worldType: 'superflat' });
   w.ensureChunk(0, 0);
   w.setBlock(2, 6, 2, BLOCK.SEA_LANTERN, true);
@@ -263,7 +263,7 @@ test('v3.0 RGB colored lighting propagation (amber vs cyan vs violet)', () => {
   assert.ok(violet[2] === 15 && violet[0] >= 10 && violet[1] < 8, `Expected violet Amethyst RGB, got ${violet}`);
 });
 
-test('v3.0 Block physics: slab collision, hay cushion, slime bounce, cobweb MLG', () => {
+test('Beta 0.1 Block physics: slab collision, hay cushion, slime bounce, cobweb MLG', () => {
   const w = new World({ seed: 301, worldType: 'superflat' });
   w.ensureChunk(0, 0);
 
@@ -304,7 +304,7 @@ test('v3.0 Block physics: slab collision, hay cushion, slime bounce, cobweb MLG'
   assert.equal(webDmg, 0, 'Cobweb must cancel fall damage');
 });
 
-test('v3.0 World presets (skyblock, amplified, islands) & Builder undo', () => {
+test('Beta 0.1 World presets (skyblock, amplified, islands) & Builder undo', () => {
   const sky = new World({ seed: 77, worldType: 'skyblock' });
   sky.ensureChunk(0, 0);
   sky.ensureChunk(2, 2);
@@ -335,7 +335,7 @@ test('v3.0 World presets (skyblock, amplified, islands) & Builder undo', () => {
   assert.equal(w.getBlock(3, 5, 3), BLOCK.AIR);
 });
 
-test('v3.0 New crafting recipes (mace, spyglass, sea lantern, campfire, oak door)', () => {
+test('Beta 0.1 New crafting recipes (mace, spyglass, sea lantern, campfire, oak door)', () => {
   assert.ok(RECIPES.some((r) => r.id === 'mace'));
   assert.ok(RECIPES.some((r) => r.id === 'spyglass'));
   assert.ok(RECIPES.some((r) => r.id === 'sea_lantern'));
@@ -350,7 +350,7 @@ const { validateAndLightNetherPortal, checkAndActivateEndPortal, DimensionManage
 const { updateRedstoneNetwork, tickRedstone } = await import('../js/redstone.js');
 const { getBlockDrops, getAttackDamage } = await import('../js/blocks.js');
 
-test('v4.0 Cross-chunk lighting propagation & smooth per-vertex mesher', () => {
+test('Beta 0.2 Cross-chunk lighting propagation & smooth per-vertex mesher', () => {
   const w = new World({ seed: 400, worldType: 'superflat' });
   w.ensureChunk(0, 0);
   w.ensureChunk(1, 0);
@@ -364,7 +364,7 @@ test('v4.0 Cross-chunk lighting propagation & smooth per-vertex mesher', () => {
   assert.ok(m.opaque.light.length > 0 && m.opaque.lightRgb.length > 0);
 });
 
-test('v4.0 Flowing water levels, infinite source, decay & lava reaction', () => {
+test('Beta 0.2 Flowing water levels, infinite source, decay & lava reaction', () => {
   const w = new World({ seed: 401, worldType: 'superflat' });
   w.ensureChunk(0, 0);
   // Enclosed 3x1 channel -> 2 water sources promote center to infinite source
@@ -381,7 +381,7 @@ test('v4.0 Flowing water levels, infinite source, decay & lava reaction', () => 
   assert.equal(w.getBlock(10, 5, 10), BLOCK.OBSIDIAN, 'Water meeting lava source must form Obsidian');
 });
 
-test('v4.0 Farming, enchant-scaled mining/drops/combat & Brewing Stand', () => {
+test('Beta 0.2 Farming, enchant-scaled mining/drops/combat & Brewing Stand', () => {
   const w = new World({ seed: 402, worldType: 'superflat' });
   w.ensureChunk(0, 0);
   // Mature wheat yields BOTH Wheat and Wheat Seeds
@@ -417,7 +417,7 @@ test('v4.0 Farming, enchant-scaled mining/drops/combat & Brewing Stand', () => {
   assert.equal(stand.bottles[0].id, ITEM.POTION_HEALING);
 });
 
-test('v4.0 Redstone circuit: Lever -> Wire decay -> Lamp + Sticky Piston', () => {
+test('Beta 0.2 Redstone circuit: Lever -> Wire decay -> Lamp + Sticky Piston', () => {
   const w = new World({ seed: 403, worldType: 'superflat' });
   w.ensureChunk(0, 0);
   w.setBlock(2, 5, 2, BLOCK.LEVER, true);
@@ -444,7 +444,7 @@ test('v4.0 Redstone circuit: Lever -> Wire decay -> Lamp + Sticky Piston', () =>
   assert.equal(w.getBlock(3, 5, 4), BLOCK.STONE, 'Sticky Piston must pull Stone back');
 });
 
-test('v4.0 Portals, Nether ceiling/lava, End island & DimensionManager round-trip', () => {
+test('Beta 0.2 Portals, Nether ceiling/lava, End island & DimensionManager round-trip', () => {
   const dm = new DimensionManager({ seed: 404, worldType: 'superflat' });
   const ow = dm.activeWorld;
   ow.ensureChunk(0, 0);
@@ -488,7 +488,7 @@ test('v4.0 Portals, Nether ceiling/lava, End island & DimensionManager round-tri
   assert.equal(dm2.activeWorld.getBlock(3, 6, 2), BLOCK.NETHER_PORTAL);
 });
 
-test('v4.1 Performance: sampleColumn parity, lossless greedy meshing & worker volume parity', () => {
+test('Beta 0.2.1 Performance: sampleColumn parity, lossless greedy meshing & worker volume parity', () => {
   const w = new World({ seed: 421988, worldType: 'default' });
   for (const [x, z] of [[0, 0], [17, -9], [-42, 63], [128, -201]]) {
     const col = w.noise.sampleColumn(x, z);
@@ -536,7 +536,7 @@ const {
   evaluateBeaconPyramid,
 } = await import('../js/endgame.js');
 
-test('v5.0 Endgame: Offhand, Shulker metadata, Smithing, Wither pattern, Beacon, Elytra & Outer End', () => {
+test('Beta 0.2.5 Endgame: Offhand, Shulker metadata, Smithing, Wither pattern, Beacon, Elytra & Outer End', () => {
   // 1. Offhand swap + serialize/deserialize + Shulker Box item retention
   const inv = new Inventory();
   inv.slots[0] = { id: ITEM.DIAMOND_SWORD, count: 1, durability: 1000, enchants: { sharpness: 4 }, customName: 'Neon Blade' };
@@ -640,7 +640,7 @@ test('v5.0 Endgame: Offhand, Shulker metadata, Smithing, Wither pattern, Beacon,
   assert.ok(shipChest && shipChest[0]?.id === ITEM.ELYTRA, 'End Ship chest must contain Elytra');
   assert.ok(shipChest.some((it) => it?.id === ITEM.FIREWORK_ROCKET), 'End Ship chest must contain Firework Rockets');
 
-  // 7. Key v5.0 crafting recipes
+  // 7. Key Beta 0.2.5 crafting recipes
   const recipeIds = new Set(RECIPES.map((r) => r.id));
   for (const rid of ['netherite_ingot', 'smithing_table', 'shulker_box', 'beacon', 'firework_rocket', 'end_rod']) {
     assert.ok(recipeIds.has(rid), `Missing recipe: ${rid}`);
