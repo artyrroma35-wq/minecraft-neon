@@ -21,9 +21,9 @@
     "pureCoreModules": 16,
     "pureShellModules": 11,
     "threeModules": 11,
-    "totalLoc": 26353,
+    "totalLoc": 26427,
     "deployableFiles": 132,
-    "deployableKB": 3456.9,
+    "deployableKB": 3459.9,
     "chunkSize": 16,
     "chunkHeight": 128,
     "seaLevel": 58,
@@ -1035,7 +1035,7 @@
     },
     {
       "file": "main.js",
-      "loc": 2889,
+      "loc": 2923,
       "layer": "three-renderer",
       "usesThree": true,
       "imports": [
@@ -1239,7 +1239,7 @@
     },
     {
       "file": "storage.js",
-      "loc": 119,
+      "loc": 159,
       "layer": "pure-shell",
       "usesThree": false,
       "imports": [],

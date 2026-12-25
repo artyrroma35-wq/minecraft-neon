@@ -8,7 +8,7 @@ Minecraft Neon Edition uses a **zero-build ES module architecture**: browsers lo
 flowchart LR
   subgraph Shell["Client Shell & PWA"]
     HTML["index.html + css/style.css"]
-    SW["sw.js (mc-neon-shell-v10 / media-v3)"]
+    SW["sw.js (mc-neon-shell-v11 / media-v3)"]
     IDB["IndexedDB (MinecraftNeonDB)"]
   end
 
@@ -128,6 +128,6 @@ This separation guarantees that `tests/*.test.mjs`, `tools/bench.mjs`, and `js/m
 
 ## Dual-Cache PWA & Persistence
 
-- **`mc-neon-shell-v10`** (`sw.js`): network-first strategy for `/`, `.html`, `.js`, `.css`, `.webmanifest` so new releases land immediately while preserving offline launch.
+- **`mc-neon-shell-v11`** (`sw.js`): network-first strategy for `/`, `.html`, `.js`, `.css`, `.webmanifest` so new releases land immediately while preserving offline launch.
 - **`mc-neon-media-v3`** (`sw.js`): cache-first with silent background refresh for `.glb`, `.mp3`, `.png`, `.webp`, `.jpg` (evicts older `mc-neon-media-*` caches on activate).
 - **Save Storage (`js/storage.js`)**: `IndexedDB` database `MinecraftNeonDB`, object store `worlds` keyed by `id`. Stores multi-dimension block edits (`overworld`, `nether`, `end`), player inventory/offhand/armor, beacons, shulker contents, and waypoints while remaining backwards-compatible with earlier save snapshots.

@@ -22,7 +22,7 @@ npm test            # runs core (22), multiplayer (8), and models (15) suites
 npm run bench:md    # generates a Markdown benchmark table for CHUNK_HEIGHT=128
 ```
 
-When changing app-shell assets (`index.html`, `css/style.css`, `js/*.js`, `manifest.webmanifest`) for a player-facing release, **bump `SHELL_CACHE`** in `sw.js` (currently `mc-neon-shell-v10`; `MEDIA_CACHE` is `mc-neon-media-v3`) so returning PWA clients evict the previous cache.
+When changing app-shell assets (`index.html`, `css/style.css`, `js/*.js`, `manifest.webmanifest`) for a player-facing release, **bump `SHELL_CACHE`** in `sw.js` (currently `mc-neon-shell-v11`; `MEDIA_CACHE` is `mc-neon-media-v3`) so returning PWA clients evict the previous cache.
 
 ## 3. Firebase Hosting & RTDB Rules
 

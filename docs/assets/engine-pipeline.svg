@@ -42,7 +42,7 @@
   <rect x="28" y="114" width="194" height="84" rx="8" fill="#151b23" stroke="#30363d" />
   <text x="42" y="135" class="kicker">Browser Shell &amp; PWA</text>
   <text x="42" y="156" class="node-title">index.html + sw.js</text>
-  <text x="42" y="174" class="node-sub">mc-neon-shell-v10 / media-v3</text>
+  <text x="42" y="174" class="node-sub">mc-neon-shell-v11 / media-v3</text>
   <text x="42" y="189" class="mono" font-size="10" fill="#8b949e">importmap: three@0.170.0</text>
 
   <!-- Node 2: IndexedDB -->

@@ -64,6 +64,7 @@ class MinecraftNeonApp {
   constructor() {
     this.canvas = document.getElementById('game-canvas');
     this.settings = this._loadSettings();
+    this.contextLost = false;
 
     // Renderer (stencil disabled saves ~25% mobile tile GPU depth/stencil bandwidth)
     this.renderer = new THREE.WebGLRenderer({
@@ -378,10 +379,39 @@ class MinecraftNeonApp {
       if (this.running && !this.mp.isClient()) this.saveCurrentWorld();
     });
 
+    // WebGL context loss / restore recovery (mobile tab switches & GPU resets)
+    const lostModal = document.getElementById('webgl-lost-modal');
+    const reloadBtn = document.getElementById('btn-webgl-reload');
+    reloadBtn?.addEventListener('click', () => location.reload());
+    this.canvas.addEventListener('webglcontextlost', (event) => {
+      event.preventDefault();
+      this.contextLost = true;
+      if (document.pointerLockElement) document.exitPointerLock?.();
+      if (this.running && !this.mp.isClient()) this.saveCurrentWorld();
+      lostModal?.classList.remove('hidden');
+    }, false);
+    this.canvas.addEventListener('webglcontextrestored', () => {
+      this.contextLost = false;
+      this._lastTime = performance.now();
+      if (this.atlas) {
+        if (this.atlas.texture) this.atlas.texture.needsUpdate = true;
+        if (this.atlas.normalTexture) this.atlas.normalTexture.needsUpdate = true;
+        if (this.atlas.pbrTexture) this.atlas.pbrTexture.needsUpdate = true;
+        if (Array.isArray(this.atlas.crackTextures)) {
+          for (const tex of this.atlas.crackTextures) {
+            if (tex) tex.needsUpdate = true;
+          }
+        }
+      }
+      this._onResize();
+      lostModal?.classList.add('hidden');
+    }, false);
+
     // Expose read-only state & test hooks
     window.__MC_GAME__ = {
       getState: () => ({
         running: this.running,
+        contextLost: this.contextLost,
         fps: this.fps,
         mode: this.player.mode,
         health: this.player.health,
@@ -2358,6 +2388,10 @@ class MinecraftNeonApp {
 
   _loop(now) {
     requestAnimationFrame((t) => this._loop(t));
+    if (this.contextLost) {
+      this._lastTime = now;
+      return;
+    }
     const frameMs = now - this._lastTime;
     const dt = Math.min(0.05, Math.max(0.001, frameMs / 1000));
     this._lastTime = now;

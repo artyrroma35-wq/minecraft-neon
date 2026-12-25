@@ -3,22 +3,70 @@ const DB_VERSION = 1;
 const STORE_NAME = 'worlds';
 const LS_FALLBACK_KEY = 'minecraft_neon_worlds_v1';
 
+let dbPromise = null;
+
 function openDB() {
-  return new Promise((resolve, reject) => {
+  if (dbPromise) return dbPromise;
+  const p = new Promise((resolve, reject) => {
     if (typeof indexedDB === 'undefined') {
       reject(new Error('IndexedDB unavailable'));
       return;
     }
-    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    let req;
+    try {
+      req = indexedDB.open(DB_NAME, DB_VERSION);
+    } catch (err) {
+      reject(err);
+      return;
+    }
     req.onupgradeneeded = () => {
       const db = req.result;
       if (!db.objectStoreNames.contains(STORE_NAME)) {
         db.createObjectStore(STORE_NAME, { keyPath: 'id' });
       }
     };
-    req.onsuccess = () => resolve(req.result);
+    req.onsuccess = () => {
+      const db = req.result;
+      const resetIfCurrent = () => {
+        if (dbPromise === p) dbPromise = null;
+      };
+      db.onclose = resetIfCurrent;
+      db.onversionchange = () => {
+        resetIfCurrent();
+        try {
+          db.close();
+        } catch {
+          // ignore close errors
+        }
+      };
+      resolve(db);
+    };
     req.onerror = () => reject(req.error || new Error('Failed to open DB'));
+    req.onblocked = () => reject(new Error('IndexedDB open blocked'));
+  }).catch((err) => {
+    if (dbPromise === p) dbPromise = null;
+    throw err;
   });
+  dbPromise = p;
+  return p;
+}
+
+async function runTx(mode, executor) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const db = await openDB();
+    try {
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, mode);
+        executor(tx, tx.objectStore(STORE_NAME), resolve, reject);
+      });
+    } catch (err) {
+      if (attempt === 0 && err?.name === 'InvalidStateError') {
+        dbPromise = null;
+        continue;
+      }
+      throw err;
+    }
+  }
 }
 
 function readFallback() {
@@ -39,10 +87,8 @@ function writeFallback(obj) {
 
 export async function listWorlds() {
   try {
-    const db = await openDB();
-    return await new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, 'readonly');
-      const req = tx.objectStore(STORE_NAME).getAll();
+    return await runTx('readonly', (_tx, store, resolve, reject) => {
+      const req = store.getAll();
       req.onsuccess = () => {
         const list = (req.result || []).map((w) => ({
           id: w.id,
@@ -70,10 +116,8 @@ export async function listWorlds() {
 export async function saveWorld(data) {
   const record = { ...data, lastPlayed: Date.now() };
   try {
-    const db = await openDB();
-    return await new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, 'readwrite');
-      tx.objectStore(STORE_NAME).put(record);
+    return await runTx('readwrite', (tx, store, resolve, reject) => {
+      store.put(record);
       tx.oncomplete = () => resolve(true);
       tx.onerror = () => reject(tx.error);
     });
@@ -87,10 +131,8 @@ export async function saveWorld(data) {
 
 export async function loadWorld(id) {
   try {
-    const db = await openDB();
-    return await new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, 'readonly');
-      const req = tx.objectStore(STORE_NAME).get(id);
+    return await runTx('readonly', (_tx, store, resolve, reject) => {
+      const req = store.get(id);
       req.onsuccess = () => resolve(req.result || null);
       req.onerror = () => reject(req.error);
     });
@@ -102,10 +144,8 @@ export async function loadWorld(id) {
 
 export async function deleteWorld(id) {
   try {
-    const db = await openDB();
-    return await new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, 'readwrite');
-      tx.objectStore(STORE_NAME).delete(id);
+    return await runTx('readwrite', (tx, store, resolve, reject) => {
+      store.delete(id);
       tx.oncomplete = () => resolve(true);
       tx.onerror = () => reject(tx.error);
     });

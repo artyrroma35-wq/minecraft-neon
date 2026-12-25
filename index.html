@@ -639,6 +639,16 @@
     <button id="btn-death-title" class="mc-btn" style="min-width:220px;">Title Screen</button>
   </div>
 
+  <!-- WebGL Context Lost Recovery Modal -->
+  <div id="webgl-lost-modal" class="modal-backdrop hidden" role="alertdialog" aria-modal="true" aria-labelledby="webgl-lost-title" style="z-index:90;">
+    <div class="mc-panel" style="width:min(380px,92vw);display:flex;flex-direction:column;gap:10px;text-align:center;">
+      <div class="panel-head" style="justify-content:center;"><h2 id="webgl-lost-title">WebGL Context Lost</h2></div>
+      <p style="margin:0;font-size:14px;line-height:1.45;">Graphics memory was reset by the browser (for example after backgrounding the tab). Rendering is paused to protect your world.</p>
+      <p id="webgl-lost-status" style="margin:0;font-size:12px;color:#444;">Waiting for GPU context restore…</p>
+      <button id="btn-webgl-reload" class="mc-btn green">Reload Game</button>
+    </div>
+  </div>
+
   <div id="cursor-item" class="hidden"></div>
 
   <script type="module" src="js/main.js"></script>
