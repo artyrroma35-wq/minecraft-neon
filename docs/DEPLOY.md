@@ -1,0 +1,68 @@
+# Local Development, Deployment & Release Guide
+
+## 1. Local Development
+
+Requires **Node.js `>= 20.0.0`** (zero `npm install` packages required).
+
+```bash
+# Start zero-dependency static server at http://127.0.0.1:8080/
+npm run dev
+
+# Custom port or bind address
+node tools/dev.mjs --port 8081 --host 0.0.0.0
+```
+
+`tools/dev.mjs` enforces path-traversal protection, serves exact MIME types (including `model/gltf-binary` and `application/manifest+json`), blocks reserved ports `45157`/`45158`, and sends `Cache-Control: no-store`.
+
+## 2. Pre-Deploy Checks
+
+```bash
+npm run preflight   # runs tools/doctor.mjs + tools/audit.mjs (15 local checks)
+npm test            # runs core (22), multiplayer (8), and models (15) suites
+npm run bench:md    # generates a Markdown benchmark table for CHUNK_HEIGHT=128
+```
+
+When changing app-shell assets (`index.html`, `css/style.css`, `js/*.js`, `manifest.webmanifest`) for a player-facing release, **bump `SHELL_CACHE`** in `sw.js` (currently `mc-neon-shell-v8`) so returning PWA clients evict the previous shell cache.
+
+## 3. Firebase Hosting & RTDB Rules
+
+- **Hosting URL:** `https://minecraft-neon-2026.web.app`
+- **Project ID:** `minecraft-neon-2026` (`.firebaserc`)
+- **Ignore policy:** `firebase.json` excludes `docs/**`, `tests/**`, `tools/**`, `archives-vault/**`, `package.json`, `LICENSE`, `CHANGELOG.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `.editorconfig`, `.gitattributes`, `.github/**`, and dotfiles.
+- **Headers:** `no-cache, must-revalidate` for code/GLB/manifest, `no-cache, no-store, must-revalidate` for `sw.js`, `public, max-age=86400` for audio/images.
+
+```bash
+# Deploy static site only
+npx -y firebase-tools@latest deploy --only hosting --project minecraft-neon-2026 --non-interactive
+
+# Deploy RTDB security rules only (when database.rules.json changes)
+npx -y firebase-tools@latest deploy --only database --project minecraft-neon-2026 --non-interactive
+```
+
+## 4. GitHub Pages Mirror
+
+- **Mirror URL:** `https://artyrroma35-wq.github.io/minecraft-neon/`
+- Served via GitHub Pages legacy build directly from branch `main` root (`/`).
+- Every push to `main` triggers the built-in `pages-build-deployment` workflow. HTML responses are cached by Pages for `max-age=600`.
+
+## 5. Live Verification & Release Manifest
+
+```bash
+# Verify both Firebase Hosting and GitHub Pages (HTTP 200, MIME types, cache headers)
+npm run audit:live
+
+# Generate deterministic SHA-256 checksums for all deployable files
+node tools/release-manifest.mjs --out checksums-v6.0.0.sha256
+
+# Export structured JSON audit report
+node tools/audit.mjs --json-out audit-report-v6.0.0.json
+```
+
+## 6. Enabling GitHub Actions CI
+
+A ready-to-use CI workflow template is stored at [`docs/ci-workflow.yml`](ci-workflow.yml).
+To activate it on GitHub:
+
+1. Grant your `gh` token the `workflow` scope: `gh auth refresh -s workflow`
+2. Move `docs/ci-workflow.yml` to `.github/workflows/ci.yml`
+3. Commit and push to `main`.

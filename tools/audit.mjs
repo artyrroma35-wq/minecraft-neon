@@ -2,8 +2,9 @@
 /**
  * Repository & deployment audit for minecraft-neon.
  * Usage:
- *   node tools/audit.mjs         # Local checks (syntax, tests, GLB, hygiene, secrets)
- *   node tools/audit.mjs --live  # Also verify Firebase Hosting & GitHub Pages endpoints
+ *   node tools/audit.mjs                    # Local checks (15 checks)
+ *   node tools/audit.mjs --live             # Also verify Firebase Hosting & GitHub Pages
+ *   node tools/audit.mjs --json-out <file>  # Save structured audit report JSON
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,6 +13,11 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LIVE = process.argv.includes('--live');
+let jsonOut = null;
+for (let i = 2; i < process.argv.length; i++) {
+  if (process.argv[i] === '--json-out' && process.argv[i + 1]) jsonOut = path.resolve(process.argv[++i]);
+  else if (process.argv[i].startsWith('--json-out=')) jsonOut = path.resolve(process.argv[i].slice(11));
+}
 
 const results = [];
 let failed = 0;
@@ -116,7 +122,16 @@ record(
 const fbPath = path.join(ROOT, 'firebase.json');
 const fb = JSON.parse(fs.readFileSync(fbPath, 'utf8'));
 const ignores = fb?.hosting?.ignore || [];
-const requiredIgnores = ['archives-vault/**', 'tools/**', 'tests/**', 'database.rules.json'];
+const requiredIgnores = [
+  'archives-vault/**',
+  'tools/**',
+  'tests/**',
+  'docs/**',
+  'database.rules.json',
+  'package.json',
+  'LICENSE',
+  'CHANGELOG.md',
+];
 const missingIgnores = requiredIgnores.filter((p) => !ignores.includes(p));
 record(
   'firebase.json hosting.ignore',
@@ -131,17 +146,126 @@ record(
   /^archives-vault\/?$/m.test(gi) ? 'present' : 'MISSING'
 );
 
-// 5. Deployable bundle weight (excludes .git, .firebase, node_modules, archives-vault, tests, tools)
-const SKIP_DEPLOY = new Set(['.git', '.firebase', 'node_modules', 'archives-vault', 'tests', 'tools']);
+// 5. Deployable bundle weight (excludes .git, .firebase, .github, node_modules, archives-vault, tests, tools, docs)
+const SKIP_DEPLOY = new Set(['.git', '.firebase', '.github', 'node_modules', 'archives-vault', 'tests', 'tools', 'docs']);
+const SKIP_ROOT_FILES = new Set([
+  'firebase.json',
+  '.firebaserc',
+  '.gitignore',
+  'database.rules.json',
+  'README.md',
+  'package.json',
+  'LICENSE',
+  'CHANGELOG.md',
+  'CONTRIBUTING.md',
+  'CODE_OF_CONDUCT.md',
+  'SECURITY.md',
+  '.editorconfig',
+  '.gitattributes',
+]);
 const deployFiles = walkFiles(ROOT, SKIP_DEPLOY).filter((p) => {
-  const b = path.basename(p);
-  return !['firebase.json', '.firebaserc', '.gitignore', 'database.rules.json', 'README.md'].includes(b);
+  const rel = path.relative(ROOT, p);
+  return rel.includes(path.sep) || !SKIP_ROOT_FILES.has(path.basename(p));
 });
 const deployBytes = deployFiles.reduce((acc, p) => acc + fs.statSync(p).size, 0);
 record(
   'Deployable site footprint',
   deployBytes < 500 * 1024 * 1024,
   `${deployFiles.length} files, ${(deployBytes / 1024).toFixed(1)} KB (host limit ~1 GB GitHub Pages / 10 GB Firebase)`
+);
+
+// 5b. Project governance files
+const requiredGov = [
+  'LICENSE',
+  'package.json',
+  'CHANGELOG.md',
+  'CONTRIBUTING.md',
+  'CODE_OF_CONDUCT.md',
+  'SECURITY.md',
+  '.github/PULL_REQUEST_TEMPLATE.md',
+  '.github/ISSUE_TEMPLATE/bug_report.yml',
+];
+const missingGov = requiredGov.filter((rel) => !fs.existsSync(path.join(ROOT, rel)));
+record(
+  'Project governance files',
+  missingGov.length === 0,
+  missingGov.length ? `missing: ${missingGov.join(', ')}` : `${requiredGov.length}/${requiredGov.length} present`
+);
+
+// 5c. JSON configs valid
+const jsonConfigs = ['package.json', 'manifest.webmanifest', 'firebase.json', 'database.rules.json'];
+const badJson = [];
+for (const rel of jsonConfigs) {
+  try {
+    JSON.parse(fs.readFileSync(path.join(ROOT, rel), 'utf8'));
+  } catch (err) {
+    badJson.push(`${rel} (${err.message})`);
+  }
+}
+record(
+  'JSON configs valid',
+  badJson.length === 0,
+  badJson.length ? badJson.join(', ') : `${jsonConfigs.length}/${jsonConfigs.length} valid`
+);
+
+// 5d. Version metadata aligned
+const pkgMeta = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+const minorVer = String(pkgMeta.version || '').split('.').slice(0, 2).join('.');
+const idxHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+const webManifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.webmanifest'), 'utf8'));
+const readmeTxt = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+const titleTag = (idxHtml.match(/<title>([^<]*)<\/title>/i) || [])[1] || '';
+const ogTitle = (idxHtml.match(/property="og:title"\s+content="([^"]*)"/i) || [])[1] || '';
+const readmeH1 = (readmeTxt.match(/^#\s+.+$/m) || [])[0] || '';
+const verMismatches = [];
+if (!minorVer || !titleTag.includes(minorVer)) verMismatches.push('index.html:<title>');
+if (!minorVer || !ogTitle.includes(minorVer)) verMismatches.push('index.html:og:title');
+if (!minorVer || !String(webManifest.name || '').includes(minorVer)) verMismatches.push('manifest.webmanifest:name');
+if (!minorVer || !readmeH1.includes(minorVer)) verMismatches.push('README.md:#');
+record(
+  'Version metadata aligned',
+  verMismatches.length === 0,
+  verMismatches.length ? `mismatch: ${verMismatches.join(', ')}` : `v${minorVer} synced across HTML, manifest, README & package.json`
+);
+
+// 5e. README local links valid
+const linkRefs = new Set();
+for (const m of readmeTxt.matchAll(/!?\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) {
+  linkRefs.add(m[1]);
+}
+for (const m of readmeTxt.matchAll(/\bsrc="([^"]+)"/g)) {
+  linkRefs.add(m[1]);
+}
+const brokenLinks = [];
+let localChecked = 0;
+for (const raw of linkRefs) {
+  if (/^(?:https?:|mailto:|#)/i.test(raw)) continue;
+  const clean = raw.split('#')[0].split('?')[0];
+  if (!clean) continue;
+  localChecked++;
+  if (!fs.existsSync(path.resolve(ROOT, clean))) brokenLinks.push(clean);
+}
+record(
+  'README local links valid',
+  brokenLinks.length === 0,
+  brokenLinks.length ? `broken: ${brokenLinks.join(', ')}` : `${localChecked}/${localChecked} local targets exist`
+);
+
+// 5f. Pure-JS worker boundary
+const PURE_MODULES = [
+  'constants.js', 'blocks.js', 'noise.js', 'world.js', 'lighting.js', 'mesher-core.js',
+  'living-world.js', 'endgame.js', 'fluids.js', 'redstone.js', 'structures.js',
+  'dimensions.js', 'crafting.js', 'enchanting.js', 'inventory.js', 'net-protocol.js',
+];
+const pureBad = PURE_MODULES.filter((f) => {
+  const full = path.join(ROOT, 'js', f);
+  if (!fs.existsSync(full)) return true;
+  return /from\s+['"]three(?:\/|['"])/.test(fs.readFileSync(full, 'utf8'));
+});
+record(
+  'Pure-JS worker boundary',
+  pureBad.length === 0,
+  pureBad.length ? `violations: ${pureBad.join(', ')}` : `${PURE_MODULES.length}/${PURE_MODULES.length} zero three imports`
 );
 
 // 6. Secret pattern scan (never logs matched values)
@@ -199,6 +323,21 @@ if (LIVE) {
       record(`Live ${ep.url}`, false, String(err.message || err));
     }
   }
+}
+
+if (jsonOut) {
+  fs.mkdirSync(path.dirname(jsonOut), { recursive: true });
+  const report = {
+    version: pkgMeta.version,
+    timestamp: new Date().toISOString(),
+    live: LIVE,
+    passed: results.length - failed,
+    failed,
+    total: results.length,
+    checks: results,
+  };
+  fs.writeFileSync(jsonOut, `${JSON.stringify(report, null, 2)}\n`, 'utf8');
+  console.log(`\nSaved JSON report -> ${jsonOut}`);
 }
 
 console.log(`\nSummary: ${results.length - failed}/${results.length} passed, ${failed} failed.`);

@@ -1,0 +1,58 @@
+name: Bug Report
+description: Report a rendering, physics, worldgen, multiplayer, or UI bug in Minecraft Neon Edition.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! Please include F3 debug details or browser console errors whenever possible.
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform & Browser
+      options:
+        - Desktop Chrome / Chromium
+        - Desktop Firefox
+        - Desktop Safari
+        - Android Chrome / WebView
+        - iOS Safari
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: dimension
+    attributes:
+      label: Dimension / Area
+      options:
+        - Overworld
+        - Nether
+        - The End / Outer End
+        - Multiplayer (WebRTC / RTDB)
+        - Title Screen / Modals / PWA
+        - CLI Tools / Audit / Bench
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Start a world with seed ...
+        2. Run `/tp ...` or `/livingkit`
+        3. Observe ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs Actual Behavior
+      placeholder: Describe what should happen and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: debug
+    attributes:
+      label: F3 Debug Output / Console Logs
+      render: text
+      placeholder: Paste FPS, coordinates, biome, Calls/Tris, or DevTools console errors.

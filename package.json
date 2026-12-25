@@ -1,0 +1,45 @@
+{
+  "name": "minecraft-neon-edition",
+  "version": "6.0.0",
+  "description": "Zero-build 3D WebGL2 Minecraft v1.18-1.21 voxel engine & survival sandbox built with Three.js, greedy Web Worker meshing, 3 dimensions, P2P multiplayer, and PWA.",
+  "type": "module",
+  "license": "MIT",
+  "homepage": "https://minecraft-neon-2026.web.app",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/artyrroma35-wq/minecraft-neon.git"
+  },
+  "bugs": {
+    "url": "https://github.com/artyrroma35-wq/minecraft-neon/issues"
+  },
+  "keywords": [
+    "minecraft",
+    "voxel-engine",
+    "threejs",
+    "webgl2",
+    "web-workers",
+    "greedy-meshing",
+    "pwa",
+    "webrtc",
+    "firebase",
+    "multiplayer",
+    "procedural-generation"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "dev": "node tools/dev.mjs",
+    "test": "node tests/core.test.mjs && node tests/multiplayer.test.mjs && node tests/models.test.mjs",
+    "test:core": "node tests/core.test.mjs",
+    "test:mp": "node tests/multiplayer.test.mjs",
+    "test:models": "node tests/models.test.mjs",
+    "audit": "node tools/audit.mjs",
+    "audit:live": "node tools/audit.mjs --live",
+    "bench": "node tools/bench.mjs",
+    "bench:md": "node tools/bench.mjs --markdown",
+    "doctor": "node tools/doctor.mjs",
+    "manifest": "node tools/release-manifest.mjs",
+    "preflight": "node tools/doctor.mjs && node tools/audit.mjs"
+  }
+}

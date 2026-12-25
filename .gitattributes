@@ -1,0 +1,18 @@
+* text=auto eol=lf
+
+*.glb binary
+*.mp3 binary
+*.png binary
+*.webp binary
+*.jpg binary
+*.ico binary
+
+docs/** linguist-documentation
+README.md linguist-documentation
+CHANGELOG.md linguist-documentation
+CONTRIBUTING.md linguist-documentation
+CODE_OF_CONDUCT.md linguist-documentation
+SECURITY.md linguist-documentation
+
+assets/audio/** linguist-vendored
+assets/models/** linguist-vendored

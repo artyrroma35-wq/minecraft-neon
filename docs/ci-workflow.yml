@@ -1,0 +1,33 @@
+# Ready-to-enable GitHub Actions CI workflow template.
+# Move this file to .github/workflows/ci.yml after running:
+#   gh auth refresh -s workflow
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run doctor & audit (preflight)
+        run: npm run preflight
+
+      - name: Run engine benchmark summary
+        run: |
+          npm run bench:md >> "$GITHUB_STEP_SUMMARY"

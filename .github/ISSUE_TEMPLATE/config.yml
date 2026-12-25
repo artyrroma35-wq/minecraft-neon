@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Live Demo (Firebase Hosting)
+    url: https://minecraft-neon-2026.web.app
+    about: Play the latest deployed v6.0 build directly in your browser.
+  - name: Mirror (GitHub Pages)
+    url: https://artyrroma35-wq.github.io/minecraft-neon/
+    about: Secondary static deployment synced from main.
+  - name: Architecture & Module Map
+    url: https://github.com/artyrroma35-wq/minecraft-neon/blob/main/docs/ARCHITECTURE.md
+    about: Check module boundaries (pure-JS vs Three.js) before proposing changes.

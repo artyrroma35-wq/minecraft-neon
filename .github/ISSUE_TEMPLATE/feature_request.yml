@@ -1,0 +1,40 @@
+name: Feature Request
+description: Propose a Minecraft parity feature, performance optimization, or tooling improvement.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: subsystem
+    attributes:
+      label: Subsystem
+      options:
+        - Worldgen / Biomes / Structures
+        - Mesher / Shaders / Rendering
+        - Mobs / Bosses / AI
+        - Gameplay / Items / Crafting / Redstone
+        - Multiplayer / Networking
+        - Mobile Touch / HUD / Audio / PWA
+        - Tooling / Tests / Docs
+    validations:
+      required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: Vanilla Parity Goal / Problem Statement
+      placeholder: What Minecraft feature or engine improvement is missing?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Design
+      placeholder: Outline affected modules (keeping pure-JS modules free of Three.js imports), performance impact, and tests.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance Criteria
+      placeholder: |
+        - [ ] Works on desktop (1280×720) and mobile touch (412×915)
+        - [ ] Covered by `tests/*.test.mjs` where applicable

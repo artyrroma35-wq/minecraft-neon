@@ -5,9 +5,12 @@
  * Nether 25-chunk gen & 9-chunk meshing, plus bytes/vertex and greedy reduction.
  */
 import { performance } from 'node:perf_hooks';
+import { CHUNK_HEIGHT } from '../js/constants.js';
 import { World } from '../js/world.js';
 import { computeChunkLighting } from '../js/lighting.js';
 import { buildChunkMeshData } from '../js/mesher-core.js';
+
+const MARKDOWN = process.argv.includes('--markdown');
 
 const uvCache = new Map();
 let nextIdx = 0;
@@ -72,6 +75,7 @@ for (let dz = -1; dz <= 1; dz++) {
 const nMeshMs = performance.now() - nmt0;
 
 const summary = {
+  chunkHeight: CHUNK_HEIGHT,
   overworld_gen49_ms: +genMs.toFixed(1),
   perChunkGen_ms: +(genMs / 49).toFixed(2),
   light25_ms: +lightMs.toFixed(1),
@@ -93,4 +97,20 @@ const summary = {
   netherTriReductionPct: +(((29266 - nTris) / 29266) * 100).toFixed(1),
   heapUsedMB: +(process.memoryUsage().heapUsed / 1048576).toFixed(1),
 };
-console.log(JSON.stringify(summary, null, 2));
+if (MARKDOWN) {
+  console.log([
+    `### Voxel Engine Benchmark (\`CHUNK_HEIGHT = ${summary.chunkHeight}\`)`,
+    '',
+    '| Metric | Total | Per Chunk | Notes |',
+    '| --- | ---: | ---: | --- |',
+    `| Overworld generation (49 chunks) | \`${summary.overworld_gen49_ms} ms\` | \`${summary.perChunkGen_ms} ms\` | 4x4x4 cave mask + column cache |`,
+    `| Overworld lighting (25 chunks) | \`${summary.light25_ms} ms\` | \`${summary.perChunkLight_ms} ms\` | Packed Int32 BFS queue |`,
+    `| Overworld greedy meshing (25 chunks) | \`${summary.mesh25_ms} ms\` | \`${summary.perChunkMesh_ms} ms\` | \`${summary.opaqueTris25.toLocaleString('en-US')}\` opaque tris, \`${summary.transTris25.toLocaleString('en-US')}\` trans tris |`,
+    `| Opaque vertex stride | \`${summary.bytesPerVertOpaque} B/vert\` | — | \`${summary.opaqueVerts25.toLocaleString('en-US')}\` verts (vs \`92 B/vert\` unpacked) |`,
+    `| Nether generation (25 chunks) | \`${summary.nether_gen25_ms} ms\` | \`${(summary.nether_gen25_ms / 25).toFixed(2)} ms\` | 5 biomes + structures |`,
+    `| Nether greedy meshing (9 chunks) | \`${summary.nether_mesh9_ms} ms\` | \`${summary.nether_perChunkMesh_ms} ms\` | \`${summary.nether_tris9.toLocaleString('en-US')}\` tris (\`${summary.netherTriReductionPct}%\` vs \`${summary.baselineNetherTris9.toLocaleString('en-US')}\` baseline) |`,
+    `| Node heap used | \`${summary.heapUsedMB} MB\` | — | Post-benchmark RSS heap |`,
+  ].join('\n'));
+} else {
+  console.log(JSON.stringify(summary, null, 2));
+}
