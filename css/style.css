@@ -166,12 +166,11 @@ html, body {
   max-width: 92vw;
 }
 
-/* HUD */
+/* HUD (no z-index stacking context so nested full-screen overlays layer above touch controls) */
 #hud {
   position: fixed;
   inset: 0;
   pointer-events: none;
-  z-index: 10;
 }
 
 #crosshair {

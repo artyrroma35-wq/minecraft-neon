@@ -3,9 +3,9 @@
   "project": {
     "name": "Minecraft Neon Edition",
     "packageName": "minecraft-neon-edition",
-    "version": "0.3.0-pre",
-    "displayVersion": "0.3 pre-release",
-    "releaseTitle": "0.3 pre-release — Living World 1.18–1.21",
+    "version": "0.3.5-pre",
+    "displayVersion": "0.3.5 pre-release",
+    "releaseTitle": "0.3.5 pre-release — EGM Hardening & Living World",
     "license": "MIT",
     "repository": "https://github.com/artyrroma35-wq/minecraft-neon",
     "liveDemo": "https://minecraft-neon-2026.web.app",
@@ -21,9 +21,9 @@
     "pureCoreModules": 16,
     "pureShellModules": 11,
     "threeModules": 11,
-    "totalLoc": 26427,
+    "totalLoc": 26666,
     "deployableFiles": 132,
-    "deployableKB": 3459.9,
+    "deployableKB": 3469.8,
     "chunkSize": 16,
     "chunkHeight": 128,
     "seaLevel": 58,
@@ -37,8 +37,8 @@
     "enchantments": 17,
     "glbRigs": 15,
     "glbTotalKB": 226.9,
-    "mobSpecCount": 0,
-    "proceduralMobsCount": 0,
+    "mobSpecCount": 26,
+    "proceduralMobsCount": 12,
     "bosses": 3,
     "audioClips": 44,
     "audioTotalKB": 993,
@@ -74,7 +74,34 @@
       "soul_sand_valley",
       "basalt_deltas"
     ],
-    "mobTypes": [],
+    "mobTypes": [
+      "pig",
+      "cow",
+      "sheep",
+      "chicken",
+      "zombie",
+      "skeleton",
+      "creeper",
+      "spider",
+      "wolf",
+      "villager",
+      "enderman",
+      "slime",
+      "fox",
+      "iron_golem",
+      "blaze",
+      "ghast",
+      "piglin",
+      "piglin_brute",
+      "wither_skeleton",
+      "shulker",
+      "axolotl",
+      "drowned",
+      "squid",
+      "dolphin",
+      "guardian",
+      "elder_guardian"
+    ],
     "glbMobs": [
       "chicken",
       "cow",
@@ -91,7 +118,20 @@
       "wolf",
       "zombie"
     ],
-    "proceduralMobs": [],
+    "proceduralMobs": [
+      "blaze",
+      "ghast",
+      "piglin",
+      "piglin_brute",
+      "wither_skeleton",
+      "shulker",
+      "axolotl",
+      "drowned",
+      "squid",
+      "dolphin",
+      "guardian",
+      "elder_guardian"
+    ],
     "bossList": [
       "warden",
       "wither",
@@ -249,15 +289,15 @@
   ],
   "roadmap": [
     {
-      "version": "0.3.0",
-      "title": "Living World Stable",
+      "version": "0.3.5-pre",
+      "title": "EGM Hardening & Living World",
       "status": "current",
-      "summary": "Stabilize 0.3 pre-release: resolve Deepslate/Sandstone seam artifacts, verify mobile HUD clarity, finalize automated QA baselines.",
+      "summary": "Closed 34-subagent EGM audit findings: crashes, metadata/shulker preservation, pistons/redstone/gold visuals, physics substepping, GPU disposals, MP hardening, XSS escapes, offline CDN SW cache, and CI matrix.",
       "items": [
-        "Close Deepslate cavern seam edge cases",
-        "Cross-device mobile touch HUD verification",
-        "GitHub Actions CI active (.github/workflows/ci.yml)",
-        "Promote v0.3.0-pre to stable release"
+        "Fixed mob kill ReferenceError, Efficiency I-V, pistons, redstone_wire, gold palette & rain-vs-snow",
+        "Restored clean procedural stone/iron/sandstone tiles",
+        "Hardened RTDB rules, relay batching, XSS escaping & MP host guards",
+        "Added pinned CDN cache (mc-neon-cdn-v1) & Node 20/22 CI matrix"
       ]
     },
     {
@@ -343,7 +383,7 @@
     {
       "cmd": "/livingkit",
       "group": "Kit",
-      "desc": "Grant 0.3 pre-release kit (Gold Helmet, Trident, Snowballs, Treasure Map, Water Breathing, Recovery Compass, Sculk Sensors)"
+      "desc": "Grant 0.3.5 pre-release kit (Gold Helmet, Trident, Snowballs, Treasure Map, Water Breathing, Recovery Compass, Sculk Sensors)"
     },
     {
       "cmd": "/kit",
@@ -748,7 +788,7 @@
   "modules": [
     {
       "file": "audio.js",
-      "loc": 558,
+      "loc": 577,
       "layer": "pure-shell",
       "usesThree": false,
       "imports": [
@@ -792,7 +832,7 @@
     },
     {
       "file": "boss.js",
-      "loc": 831,
+      "loc": 834,
       "layer": "three-renderer",
       "usesThree": true,
       "imports": [
@@ -806,7 +846,7 @@
     },
     {
       "file": "builder.js",
-      "loc": 96,
+      "loc": 97,
       "layer": "pure-shell",
       "usesThree": false,
       "imports": [
@@ -841,6 +881,7 @@
         "living-world.js",
         "main.js",
         "mesher-core.js",
+        "net-protocol.js",
         "noise.js",
         "physics.js",
         "projectiles.js",
@@ -881,7 +922,7 @@
     },
     {
       "file": "dimensions.js",
-      "loc": 160,
+      "loc": 171,
       "layer": "pure-core",
       "usesThree": false,
       "imports": [
@@ -895,7 +936,7 @@
     },
     {
       "file": "distant-horizons.js",
-      "loc": 204,
+      "loc": 205,
       "layer": "three-renderer",
       "usesThree": true,
       "imports": [
@@ -908,7 +949,7 @@
     },
     {
       "file": "enchanting.js",
-      "loc": 241,
+      "loc": 242,
       "layer": "pure-core",
       "usesThree": false,
       "imports": [
@@ -939,7 +980,7 @@
     },
     {
       "file": "entities.js",
-      "loc": 1270,
+      "loc": 1271,
       "layer": "three-renderer",
       "usesThree": true,
       "imports": [
@@ -991,7 +1032,7 @@
     },
     {
       "file": "inventory.js",
-      "loc": 307,
+      "loc": 309,
       "layer": "pure-core",
       "usesThree": false,
       "imports": [
@@ -1005,7 +1046,7 @@
     },
     {
       "file": "lighting.js",
-      "loc": 339,
+      "loc": 396,
       "layer": "pure-core",
       "usesThree": false,
       "imports": [
@@ -1019,7 +1060,7 @@
     },
     {
       "file": "living-world.js",
-      "loc": 315,
+      "loc": 319,
       "layer": "pure-core",
       "usesThree": false,
       "imports": [
@@ -1035,7 +1076,7 @@
     },
     {
       "file": "main.js",
-      "loc": 2923,
+      "loc": 2930,
       "layer": "three-renderer",
       "usesThree": true,
       "imports": [
@@ -1099,7 +1140,7 @@
     },
     {
       "file": "mesher.js",
-      "loc": 375,
+      "loc": 376,
       "layer": "three-renderer",
       "usesThree": true,
       "imports": [
@@ -1112,7 +1153,7 @@
     },
     {
       "file": "mob-assets.js",
-      "loc": 495,
+      "loc": 496,
       "layer": "three-renderer",
       "usesThree": true,
       "imports": [],
@@ -1125,10 +1166,12 @@
     },
     {
       "file": "net-protocol.js",
-      "loc": 344,
+      "loc": 346,
       "layer": "pure-core",
       "usesThree": false,
-      "imports": [],
+      "imports": [
+        "constants.js"
+      ],
       "description": "Binary/JSON multiplayer packet schemas, validation & state quantization",
       "dependents": [
         "main.js",
@@ -1139,7 +1182,7 @@
     },
     {
       "file": "net.js",
-      "loc": 1316,
+      "loc": 1329,
       "layer": "pure-shell",
       "usesThree": false,
       "imports": [
@@ -1166,7 +1209,7 @@
     },
     {
       "file": "physics.js",
-      "loc": 541,
+      "loc": 579,
       "layer": "pure-shell",
       "usesThree": false,
       "imports": [
@@ -1180,7 +1223,7 @@
     },
     {
       "file": "projectiles.js",
-      "loc": 494,
+      "loc": 498,
       "layer": "three-renderer",
       "usesThree": true,
       "imports": [
@@ -1195,7 +1238,7 @@
     },
     {
       "file": "redstone.js",
-      "loc": 347,
+      "loc": 349,
       "layer": "pure-core",
       "usesThree": false,
       "imports": [
@@ -1226,7 +1269,7 @@
     },
     {
       "file": "sky.js",
-      "loc": 537,
+      "loc": 546,
       "layer": "three-renderer",
       "usesThree": true,
       "imports": [
@@ -1239,7 +1282,7 @@
     },
     {
       "file": "storage.js",
-      "loc": 159,
+      "loc": 171,
       "layer": "pure-shell",
       "usesThree": false,
       "imports": [],
@@ -1264,7 +1307,7 @@
     },
     {
       "file": "textures.js",
-      "loc": 3206,
+      "loc": 3207,
       "layer": "three-renderer",
       "usesThree": true,
       "imports": [
@@ -1278,7 +1321,7 @@
     },
     {
       "file": "ui.js",
-      "loc": 2392,
+      "loc": 2422,
       "layer": "pure-shell",
       "usesThree": false,
       "imports": [
@@ -1300,7 +1343,7 @@
     },
     {
       "file": "vehicles.js",
-      "loc": 177,
+      "loc": 192,
       "layer": "three-renderer",
       "usesThree": true,
       "imports": [
@@ -1314,7 +1357,7 @@
     },
     {
       "file": "world.js",
-      "loc": 1739,
+      "loc": 1743,
       "layer": "pure-core",
       "usesThree": false,
       "imports": [

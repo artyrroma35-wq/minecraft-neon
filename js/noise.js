@@ -341,7 +341,7 @@ export class WorldNoise {
       }
     }
 
-    outMask.fill(0, 0, (maxY + 2) << 8);
+    outMask.fill(0, 0, Math.min(outMask.length, (maxH + 1) << 8));
     for (let cz = 0; cz < 4; cz++) {
       for (let cx = 0; cx < 4; cx++) {
         const b00 = (cz * 5 + cx) * gStrideY;

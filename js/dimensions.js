@@ -68,7 +68,8 @@ export function checkAndActivateEndPortal(world, x, y, z) {
 
 export function buildReturnNetherPortal(world, tx, ty, tz) {
   const bx = Math.floor(tx);
-  const by = Math.max(26, Math.min(CHUNK_HEIGHT - 12, Math.floor(ty)));
+  const maxY = world.dimension === DIMENSION.NETHER ? 78 : CHUNK_HEIGHT - 12;
+  const by = Math.max(26, Math.min(maxY, Math.floor(ty)));
   const bz = Math.floor(tz);
   // Ensure center chunks exist before carving safe platform
   const pcx = Math.floor(bx / 16);
@@ -76,12 +77,20 @@ export function buildReturnNetherPortal(world, tx, ty, tz) {
   for (let dz = -1; dz <= 1; dz++) {
     for (let dx = -1; dx <= 1; dx++) world.ensureChunk(pcx + dx, pcz + dz);
   }
+  const canOverwrite = (x, y, z) => {
+    const b = world.getBlock(x, y, z);
+    return b !== BLOCK.BEDROCK && b !== BLOCK.CHEST && b !== BLOCK.SHULKER_BOX && b !== BLOCK.FURNACE && b !== BLOCK.BEACON;
+  };
   // Safe 5x5 floor & headroom
   for (let dz = -2; dz <= 2; dz++) {
     for (let dx = -2; dx <= 2; dx++) {
-      world.setBlockWithMeta(bx + dx, by - 1, bz + dz, BLOCK.OBSIDIAN, 0, true, false);
+      if (canOverwrite(bx + dx, by - 1, bz + dz)) {
+        world.setBlockWithMeta(bx + dx, by - 1, bz + dz, BLOCK.OBSIDIAN, 0, true, true);
+      }
       for (let dy = 0; dy <= 4; dy++) {
-        world.setBlockWithMeta(bx + dx, by + dy, bz + dz, BLOCK.AIR, 0, true, false);
+        if (canOverwrite(bx + dx, by + dy, bz + dz)) {
+          world.setBlockWithMeta(bx + dx, by + dy, bz + dz, BLOCK.AIR, 0, true, true);
+        }
       }
     }
   }
@@ -89,7 +98,9 @@ export function buildReturnNetherPortal(world, tx, ty, tz) {
   for (let dy = 0; dy < 5; dy++) {
     for (let dx = -1; dx <= 2; dx++) {
       const edge = dx === -1 || dx === 2 || dy === 0 || dy === 4;
-      world.setBlockWithMeta(bx + dx, by + dy - 1, bz, edge ? BLOCK.OBSIDIAN : BLOCK.NETHER_PORTAL, 0, true, false);
+      if (canOverwrite(bx + dx, by + dy - 1, bz)) {
+        world.setBlockWithMeta(bx + dx, by + dy - 1, bz, edge ? BLOCK.OBSIDIAN : BLOCK.NETHER_PORTAL, 0, true, true);
+      }
     }
   }
   return { x: bx + 0.5, y: by + 0.1, z: bz + 1.5 };

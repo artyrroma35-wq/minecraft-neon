@@ -207,7 +207,7 @@ export class Inventory {
     let brokeAny = false;
     for (const key of Object.keys(this.armor)) {
       const s = this.armor[key];
-      if (!s || s.durability == null) continue;
+      if (!s || s.durability == null || s.id === ITEM.ELYTRA) continue;
       const unb = s.enchants?.unbreaking || 0;
       if (unb > 0 && Math.random() < unb / (unb + 1)) continue;
       s.durability -= amount;
@@ -263,7 +263,9 @@ export class Inventory {
     if (!s || s.count <= 1) return null;
     const half = Math.ceil(s.count / 2);
     s.count -= half;
-    return { id: s.id, count: half };
+    const copy = this.cloneStack(s);
+    copy.count = half;
+    return copy;
   }
 
   clear() {

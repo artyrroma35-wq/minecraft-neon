@@ -4,7 +4,7 @@ import { getDef, isLiquid, isSolid, WATERLOGGED_LUT } from './blocks.js';
 import { instantiateMobRig, preloadAllModels } from './mob-assets.js';
 import { rollPiglinBarter } from './living-world.js';
 
-const MOB_SPECS = {
+export const MOB_SPECS = {
   pig: {
     hostile: false, hp: 10, speed: 1.7, dmg: 0, width: 0.85, height: 0.9, shadowScale: 1.15,
     drops: [{ id: ITEM.RAW_PORK, min: 1, max: 3 }], xp: 2,
@@ -165,7 +165,7 @@ function attachRigToMob(mob) {
   mob.allMats = rig.allMats;
   mob.matStates = rig.matStates;
   mob.rig = rig;
-  mob.isGlb = true;
+  mob.isGlb = Boolean(rig.isGlb);
   return true;
 }
 
@@ -544,7 +544,7 @@ export class MobManager {
         const cnt = d.min + Math.floor(Math.random() * (d.max - d.min + 1));
         if (cnt > 0) this.callbacks.onDrop?.(d.id, cnt, mob.pos.x, mob.pos.y + 0.4, mob.pos.z);
       }
-      if (m.spec.isWitherSkeleton && Math.random() < 0.28 + lootingLvl * 0.10) {
+      if (mob.spec.isWitherSkeleton && Math.random() < 0.28 + lootingLvl * 0.10) {
         this.callbacks.onDrop?.(BLOCK.WITHER_SKULL, 1, mob.pos.x, mob.pos.y + 0.5, mob.pos.z);
       }
       if (mob.spec.isDrowned && mob.hasTrident && Math.random() < 0.42 + lootingLvl * 0.10) {
@@ -695,7 +695,7 @@ export class MobManager {
         m.fireTimer -= dt;
         if (Math.random() < dt * 6) this.callbacks.onParticle?.('flame', m.pos.x, m.pos.y + 0.8, m.pos.z, 1);
         m.hp -= dt * 1.4;
-        if (m.hp <= 0) { this.damageMob(m, 1); continue; }
+        if (m.hp <= 0) { m.hp = 0.01; this.damageMob(m, 1); continue; }
       }
 
       // Daylight burn for zombies/skeletons
@@ -703,6 +703,7 @@ export class MobManager {
         m.hitFlash = 0.2;
         m.hp -= dt * 2.2;
         if (m.hp <= 0) {
+          m.hp = 0.01;
           this.damageMob(m, 1);
           continue;
         }

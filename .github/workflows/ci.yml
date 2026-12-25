@@ -13,18 +13,22 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      matrix:
+        node-version: ["20", "22"]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 22
+      - name: Setup Node.js ${{ matrix.node-version }}
         uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: ${{ matrix.node-version }}
 
       - name: Run full verification (doctor + deps + stats:check + audit)
         run: npm run verify
 
       - name: Run engine benchmark summary
+        if: matrix.node-version == '22'
         run: |
           npm run bench:md >> "$GITHUB_STEP_SUMMARY"

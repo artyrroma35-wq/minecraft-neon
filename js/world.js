@@ -456,6 +456,9 @@ export class World {
     if (prev === BLOCK.BREWING_STAND && id !== BLOCK.BREWING_STAND) {
       this.brewingStands.delete(posKey(wx, wy, wz));
     }
+    if (prev === BLOCK.BEACON && id !== BLOCK.BEACON) {
+      this.beacons.delete(posKey(wx, wy, wz));
+    }
 
     // Initialize block entities if placed
     if (id === BLOCK.FURNACE) {
@@ -753,7 +756,7 @@ export class World {
               if (biome === BIOME.DESERT || biome === BIOME.BEACH) {
                 blocks[idx] = BLOCK.SAND;
               } else if (biome === BIOME.BADLANDS) {
-                blocks[idx] = h <= SEA_LEVEL + 6 ? BLOCK.RED_SAND : TERRA_BANDS[(y + ((wx >> 4) & 1)) % TERRA_BANDS.length];
+                blocks[idx] = h <= SEA_LEVEL + 6 ? BLOCK.RED_SAND : TERRA_BANDS[y % TERRA_BANDS.length];
               } else if (biome === BIOME.OCEAN && h < SEA_LEVEL - 2) {
                 blocks[idx] = rng() < 0.25 ? BLOCK.GRAVEL : (rng() < 0.15 ? BLOCK.CLAY : BLOCK.SAND);
               } else if (biome === BIOME.MOUNTAINS && h >= SEA_LEVEL + 26) {
@@ -1114,11 +1117,11 @@ export class World {
     return chunk;
   }
 
-  _placeOakTree(chunk, lx, y0, lz, rng) {
+  _placeOakTree(chunk, lx, y0, lz, rng, recordDelta = false) {
     const trunkH = 4 + Math.floor(rng() * 2);
     if (y0 + trunkH + 2 >= CHUNK_HEIGHT) return;
     for (let y = 0; y < trunkH; y++) {
-      chunk.setBlock(lx, y0 + y, lz, BLOCK.OAK_LOG);
+      chunk.setBlock(lx, y0 + y, lz, BLOCK.OAK_LOG, recordDelta);
     }
     for (let dy = -1; dy <= 2; dy++) {
       const r = dy >= 1 ? 1 : 2;
@@ -1130,18 +1133,18 @@ export class World {
           const ny = y0 + trunkH - 1 + dy;
           if (nx < 0 || nx >= CHUNK_SIZE || nz < 0 || nz >= CHUNK_SIZE || ny >= CHUNK_HEIGHT) continue;
           if (chunk.getBlock(nx, ny, nz) === BLOCK.AIR) {
-            chunk.setBlock(nx, ny, nz, BLOCK.OAK_LEAVES);
+            chunk.setBlock(nx, ny, nz, BLOCK.OAK_LEAVES, recordDelta);
           }
         }
       }
     }
   }
 
-  _placeBirchTree(chunk, lx, y0, lz, rng) {
+  _placeBirchTree(chunk, lx, y0, lz, rng, recordDelta = false) {
     const trunkH = 5 + Math.floor(rng() * 2);
     if (y0 + trunkH + 2 >= CHUNK_HEIGHT) return;
     for (let y = 0; y < trunkH; y++) {
-      chunk.setBlock(lx, y0 + y, lz, BLOCK.BIRCH_LOG);
+      chunk.setBlock(lx, y0 + y, lz, BLOCK.BIRCH_LOG, recordDelta);
     }
     for (let dy = -1; dy <= 2; dy++) {
       const r = dy >= 1 ? 1 : 2;
@@ -1153,18 +1156,18 @@ export class World {
           const ny = y0 + trunkH - 1 + dy;
           if (nx < 0 || nx >= CHUNK_SIZE || nz < 0 || nz >= CHUNK_SIZE || ny >= CHUNK_HEIGHT) continue;
           if (chunk.getBlock(nx, ny, nz) === BLOCK.AIR) {
-            chunk.setBlock(nx, ny, nz, BLOCK.BIRCH_LEAVES);
+            chunk.setBlock(nx, ny, nz, BLOCK.BIRCH_LEAVES, recordDelta);
           }
         }
       }
     }
   }
 
-  _placeSpruceTree(chunk, lx, y0, lz, rng) {
+  _placeSpruceTree(chunk, lx, y0, lz, rng, recordDelta = false) {
     const trunkH = 6 + Math.floor(rng() * 2);
     if (y0 + trunkH + 2 >= CHUNK_HEIGHT) return;
     for (let y = 0; y < trunkH; y++) {
-      chunk.setBlock(lx, y0 + y, lz, BLOCK.SPRUCE_LOG);
+      chunk.setBlock(lx, y0 + y, lz, BLOCK.SPRUCE_LOG, recordDelta);
     }
     for (let dy = 0; dy <= trunkH - 1; dy++) {
       const r = dy === trunkH - 1 ? 0 : dy % 2 === 0 ? 2 : 1;
@@ -1176,7 +1179,7 @@ export class World {
           const ny = y0 + 2 + dy;
           if (nx < 0 || nx >= CHUNK_SIZE || nz < 0 || nz >= CHUNK_SIZE || ny >= CHUNK_HEIGHT) continue;
           if (chunk.getBlock(nx, ny, nz) === BLOCK.AIR) {
-            chunk.setBlock(nx, ny, nz, BLOCK.SPRUCE_LEAVES);
+            chunk.setBlock(nx, ny, nz, BLOCK.SPRUCE_LEAVES, recordDelta);
           }
         }
       }
@@ -1560,9 +1563,9 @@ export class World {
     const lx = localCoord(wx), lz = localCoord(wz);
     ch.setBlock(lx, wy, lz, BLOCK.AIR, true);
     const rng = mulberry32(this.seed ^ Math.imul(wx, 17) ^ Math.imul(wz, 31) ^ wy);
-    if (saplingId === BLOCK.BIRCH_SAPLING) this._placeBirchTree(ch, lx, wy, lz, rng);
-    else if (saplingId === BLOCK.SPRUCE_SAPLING) this._placeSpruceTree(ch, lx, wy, lz, rng);
-    else this._placeOakTree(ch, lx, wy, lz, rng);
+    if (saplingId === BLOCK.BIRCH_SAPLING) this._placeBirchTree(ch, lx, wy, lz, rng, true);
+    else if (saplingId === BLOCK.SPRUCE_SAPLING) this._placeSpruceTree(ch, lx, wy, lz, rng, true);
+    else this._placeOakTree(ch, lx, wy, lz, rng, true);
     this.computeChunkLighting(ch);
     ch.dirty = true;
     return true;
@@ -1682,6 +1685,7 @@ export class World {
             chunk.blocks[idx] = bid;
             chunk.modifiedBlocks.set(idx, bid);
           }
+          chunk.recalcMaxNonAirY();
           this.computeChunkLighting(chunk);
           chunk.dirty = true;
         }

@@ -127,6 +127,7 @@ export function computeAnvilResult(left, right, customName = '') {
     ...(left.durability != null ? { durability: left.durability } : {}),
     ...(left.enchants ? { enchants: { ...left.enchants } } : {}),
     ...(left.customName ? { customName: left.customName } : {}),
+    ...(left.shulkerItems ? { shulkerItems: left.shulkerItems.map((s) => (s ? { ...s } : null)) } : {}),
   };
   let xpCost = 0;
 

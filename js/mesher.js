@@ -205,8 +205,8 @@ export function createChunkMaterials(atlasTexture, normalTexture = null, pbrText
       vec3 hemiTerm = mix(coolShadow, vec3(0.68, 0.74, 0.84), 0.5 + 0.5 * worldN.y) * (0.58 * sky + 0.14);
 
       float rgbPeak = max(max(vLightRGB.r, vLightRGB.g), vLightRGB.b);
-      vec3 blkWarm = vec3(1.0, 0.74, 0.38) * pow(blk, 1.32) * 1.42;
-      vec3 blkCol = rgbPeak > 0.001 ? vLightRGB * pow(rgbPeak, 0.32) * 1.52 : vec3(0.0);
+      vec3 blkWarm = vec3(1.0, 0.74, 0.38) * pow(max(blk, 0.0), 1.32) * 1.42;
+      vec3 blkCol = rgbPeak > 0.001 ? vLightRGB * pow(max(rgbPeak, 0.001), 0.32) * 1.52 : vec3(0.0);
       vec3 blkTerm = mix(blkWarm, max(blkCol, blkWarm * 0.25), uUseRGB);
 
       if (dot(uHeldLightColor, uHeldLightColor) > 0.0001) {
@@ -232,7 +232,8 @@ export function createChunkMaterials(atlasTexture, normalTexture = null, pbrText
       float sssAmt = pow(max(dot(-viewDir, sunDir), 0.0), 3.4) * isSSS * daySun * (0.18 + 0.65 * vLight.x);
       vec3 sssCol = vec3(0.55, 0.86, 0.24) * sssAmt * 0.16;
 
-      vec3 H = normalize(sunDir + viewDir);
+      vec3 hSum = sunDir + viewDir;
+      vec3 H = dot(hSum, hSum) > 0.0001 ? normalize(hSum) : vec3(0.0, 1.0, 0.0);
       float shininess = mix(14.0, 96.0, 1.0 - rough);
       float specPow = pow(max(dot(worldN, H), 0.0), shininess);
       vec3 specCol = mix(uSunColor, albedo * uSunColor, isMetal) * specPow * (1.0 - rough) * (0.24 + 0.58 * isMetal) * daySun * (0.25 + 0.75 * vLight.x);
@@ -250,11 +251,11 @@ export function createChunkMaterials(atlasTexture, normalTexture = null, pbrText
         float w3 = sin((wp.x - wp.y) * 3.1 + uTime * 2.6);
         vec3 waterN = normalize(vec3((w1 + w3 * 0.5) * 0.14, 1.0, (w2 - w3 * 0.5) * 0.14));
         float ndotv = max(dot(waterN, viewDir), 0.0);
-        float fresnel = 0.02 + 0.98 * pow(1.0 - ndotv, 5.0);
+        float fresnel = 0.02 + 0.98 * pow(max(1.0 - ndotv, 0.0), 5.0);
         vec3 reflDir = reflect(-viewDir, waterN);
         float skyGrad = clamp(reflDir.y * 1.2 + 0.1, 0.0, 1.0);
         vec3 skyRefl = mix(uHorizonColor, uZenithColor, skyGrad) * vec3(0.66, 0.82, 1.0);
-        float glint = pow(max(dot(waterN, normalize(sunDir + viewDir)), 0.0), 82.0) * daySun * 2.1;
+        float glint = pow(max(dot(waterN, H), 0.0), 82.0) * daySun * 2.1;
         float caustic = smoothstep(0.54, 0.94, (w1 * 0.5 + 0.5) * (w2 * 0.5 + 0.5)) * 0.36 * sky;
         vec3 biomeWater = vColLin;
         float depthBlocks = max(0.8, vWaterDepth * 8.0);

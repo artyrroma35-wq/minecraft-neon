@@ -111,7 +111,8 @@ await test('Packet validator, block coordinate bounds, and rate limiter', () => 
   assert.equal(isValidPacket({ foo: 'bar' }), false);
   assert.equal(isValidPacket(null), false);
   assert.equal(isValidBlockCoord(0, 5, -10), true);
-  assert.equal(isValidBlockCoord(0, 96, 0), false);
+  assert.equal(isValidBlockCoord(0, 127, 0), true);
+  assert.equal(isValidBlockCoord(0, 128, 0), false);
   assert.equal(isValidBlockCoord(1.5, 5, 0), false);
 
   const rl = new SlidingRateLimiter(3, 1000);

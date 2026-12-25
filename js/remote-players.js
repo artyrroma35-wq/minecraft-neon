@@ -369,8 +369,8 @@ export class RemotePlayerManager {
       p.initializedPos = true;
     }
     if (typeof info.yaw === 'number') {
-      p.yaw = info.yaw;
-      p.targetYaw = info.yaw;
+      p.yaw = info.yaw + Math.PI;
+      p.targetYaw = info.yaw + Math.PI;
       p.group.rotation.y = p.yaw;
     }
     if (info.heldId != null && info.heldId !== p.heldId) {

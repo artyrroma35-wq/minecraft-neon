@@ -1,7 +1,28 @@
 # Changelog
 
 All notable changes to **Minecraft Neon Edition** are documented in this file.
-Versioning tracks the real development stages: **Alpha (`0.0.1`–`0.0.5`)** -> **Beta (`0.1.0`–`0.2.5`)** -> **Pre-Release (`0.3 pre-release`)**.
+Versioning tracks the real development stages: **Alpha (`0.0.1`–`0.0.5`)** -> **Beta (`0.1.0`–`0.2.5`)** -> **Pre-Release (`0.3` / `0.3.5 pre-release`)**.
+
+## [0.3.5 pre-release] — 2026-12-25 — EGM Audit Hardening & Release Sync
+
+- **Critical Engine & Rendering Fixes (`34/34` EGM Goldfish Audit):**
+  - Fixed `ReferenceError` on every mob kill (`js/entities.js`), `mob.isGlb` hot-swap bug, immortal 0-HP burning/daylight mobs, and exported `MOB_SPECS`.
+  - Restored `Efficiency I–V` mining speed (`js/main.js`), visible `PISTON`/`STICKY_PISTON` full cubes (`js/blocks.js`), `redstone_wire` texture lookup (`js/mesher-core.js`), Gold armor/tool palette (`js/textures.js`), and rain-vs-snow elevation (`SEA_LEVEL + 26` in `js/sky.js`).
+  - Disabled dark slate-like `stone.png`, `iron_ore.png`, and `sandstone_side.png` overrides so surface stone, iron ore, and sandstone use clean procedural Minecraft-style tiles.
+  - Fixed `CHUNK_CAVE_MASK` clearing (`js/noise.js`), lighting queue `inQueue` dedup & auto-growth + RGB border relight (`js/lighting.js`), safe Nether return portal placement (`js/dimensions.js`), Badlands chunk-seam shift & `beacons.delete()` & sapling `recordDelta` (`js/world.js`), `IMMOVABLE` redstone blocks (`js/redstone.js`), and deterministic `placeRuinedPortal` + grounded End Ship Brewing Stand (`js/structures.js`).
+- **GPU Leaks, Physics, Vehicles, Audio & Builder:**
+  - Added axis substepping (`<= 0.4` blocks/step) in `js/physics.js` to stop fall/Elytra tunneling through 1-block platforms.
+  - Eliminated Trident 5x `BoxGeometry` leak (`js/projectiles.js`), Warden `LineBasicMaterial` leak + wall collision + `EndBossManager` Creative check + Beacon 3D radius (`js/boss.js`), Vehicle `remove()` disposal + Minecart X/Z collision (`js/vehicles.js`), `mob-assets.js` failed-load cache deletion, `cubeMatCache` `.dispose()`, GLSL `pow`/`normalize` NaN guards (`js/mesher.js`), and `DistantHorizons` `hRaw+1.0` & Ring 1 sizing.
+  - Fixed `splitSlot()` metadata stripping & Elytra damage protection (`js/inventory.js`), `computeAnvilResult()` `shulkerItems` preservation (`js/enchanting.js`), buried treasure non-dupe & `locateFeature` `cr=0` (`js/living-world.js`), `audio.js` `setMuted()` & `_setLoop` timed stop, `builder.js` sphere cap & `meta` undo, `remote-players.js` 180° yaw flip, and `worldmap.js` `BLOCK.NETHER_BRICKS`.
+- **Multiplayer, Storage, PWA, Security & UI:**
+  - Aligned `isValidBlockCoord()` to `CHUNK_HEIGHT = 128` (`js/net-protocol.js`).
+  - Allowed all 5 `worldType` presets, `players <= maxPlayers`, and `updatedAt <= now + 60000` in `database.rules.json`.
+  - Enabled relay forwarding for `time`/`swing`/`mobs`, byte-bounded delta batching (`<= 28KB`), and explicit drop warnings (`js/net.js`).
+  - Added `tx.onabort`, surfaced `QuotaExceededError`, and cursor-based `listWorlds()` (`js/storage.js`).
+  - Added pinned CDN offline cache (`mc-neon-cdn-v1`), `event.waitUntil()` SWR, `{ ignoreSearch: true }` on `/`, and bumped `SHELL_CACHE` to `mc-neon-shell-v13` (`sw.js`).
+  - Escaped `innerHTML` XSS sinks, gated MP client cheat slash commands, preserved metadata on modal close/right-click/shift-click, added shulker right-click `filterFn`, fixed `#hud` stacking context, and raised `#webgl-lost-modal` to `z-index: 100`.
+- **Tooling, CI, Tests & Docs:**
+  - Fixed `tools/stats.mjs` `MOB_SPECS` parsing with `>0` assertion, removed dead `registerHooks` stub in `tests/core.test.mjs` for Node `20` compatibility, added EGM regression test suite (`23/23`), added Node `20`/`22` matrix in `.github/workflows/ci.yml`, and updated `SECURITY.md`, `docs/DEVELOPMENT.md`, `docs/ARCHITECTURE.md`, `docs/COMMANDS.md`, and `ROADMAP.md`.
 
 ## [0.3 pre-release] — 2026-12-25 — Living World 1.18–1.21
 

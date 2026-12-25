@@ -13,8 +13,9 @@ export class BuilderTools {
     for (const [x, y, z, id] of ops) {
       if (y < 1 || y >= CHUNK_HEIGHT) continue;
       const prev = world.getBlock(x, y, z);
+      const prevMeta = world.getMeta(x, y, z);
       if (prev === id) continue;
-      history.push([x, y, z, prev]);
+      history.push([x, y, z, prev, prevMeta]);
       world.setBlock(x, y, z, id, true);
     }
     if (history.length > 0) {
@@ -48,7 +49,7 @@ export class BuilderTools {
   }
 
   fillSphere(world, cx, cy, cz, radius, blockId) {
-    const r = Math.max(1, Math.min(10, Math.round(radius)));
+    const r = Math.max(1, Math.min(9, Math.round(radius)));
     const ops = [];
     const r2 = r * r;
     const x0 = Math.floor(cx);
@@ -87,8 +88,8 @@ export class BuilderTools {
     const last = this.undoStack.pop();
     if (!last) return { ok: false, count: 0 };
     for (let i = last.length - 1; i >= 0; i--) {
-      const [x, y, z, prev] = last[i];
-      world.setBlock(x, y, z, prev, true);
+      const [x, y, z, prev, prevMeta = 0] = last[i];
+      world.setBlockWithMeta(x, y, z, prev, prevMeta, true);
     }
     return { ok: true, count: last.length };
   }

@@ -1171,6 +1171,7 @@ class MinecraftNeonApp {
         w.onerror = () => {
           const idx = this._meshWorkers.indexOf(w);
           if (idx !== -1) this._meshWorkers.splice(idx, 1);
+          if (this._meshWorkers.length === 0) this._inFlightMeshes.clear();
         };
         w.postMessage({ type: 'init', tileUVTable: this.atlas.tileUVTable });
         this._meshWorkers.push(w);
@@ -1406,6 +1407,10 @@ class MinecraftNeonApp {
     this.drops.world = this.world;
     this.projectiles.world = this.world;
     this.vehicles.world = this.world;
+    this.boss.world = this.world;
+    this.wither.world = this.world;
+    if (this.warden) this.warden.world = this.world;
+    this._bindWorldNetHooks();
     this.sky.setDimension(this.world.dimension);
     if (data.player) {
       Object.assign(this.player, data.player);
@@ -1591,6 +1596,7 @@ class MinecraftNeonApp {
         this.player.health = 2;
         this.player.absorption = 8;
         this.player.effects = {};
+        this.player.effectLevels = {};
         this.applyEffect('regen', 45, 2);
         this.applyEffect('fire_res', 40, 1);
         this.applyEffect('absorption', 10, 2);
@@ -1915,6 +1921,7 @@ class MinecraftNeonApp {
     if (sel && selDef?.drinkable) {
       if (selDef.clearsEffects) {
         this.player.effects = {};
+        this.player.effectLevels = {};
         this.player.absorption = 0;
         if (this.player.mode === 'survival') { this.inventory.consumeSelected(1); this.inventory.addItem(ITEM.BUCKET, 1); }
       } else {
@@ -2693,7 +2700,7 @@ class MinecraftNeonApp {
         this.miningProgress = 0;
       }
       const sel = this.inventory.getSelected();
-      let breakTime = getBreakTime(blockId, sel?.id, this.player.mode === 'creative');
+      let breakTime = getBreakTime(blockId, sel, this.player.mode === 'creative');
       if (breakTime !== Infinity && this.player.effects?.haste > 0) {
         breakTime /= (1 + 0.35 * (this.player.effectLevels?.haste || 1));
       }

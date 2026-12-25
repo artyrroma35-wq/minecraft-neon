@@ -2275,7 +2275,7 @@ function renderItemPixels16(id) {
   };
 
   const name = ITEM_DEFS[id]?.name || '';
-  const pickMat = () => name.startsWith('Wood') ? 'wood' : name.startsWith('Stone') ? 'stone' : name.startsWith('Iron') ? 'iron' : name.startsWith('Netherite') ? 'netherite' : 'diamond';
+  const pickMat = () => name.startsWith('Wood') ? 'wood' : name.startsWith('Stone') ? 'stone' : name.startsWith('Iron') ? 'iron' : name.startsWith('Gold') ? 'gold' : name.startsWith('Netherite') ? 'netherite' : 'diamond';
   if (name.includes('Pickaxe')) {
     drawTool('pickaxe', pickMat());
     return grid;
@@ -2300,7 +2300,7 @@ function renderItemPixels16(id) {
     return grid;
   }
   if (name.includes('Helmet') || name.includes('Chestplate') || name.includes('Leggings') || name.includes('Boots')) {
-    const p = name.startsWith('Iron') ? matPal.iron : name.startsWith('Netherite') ? matPal.netherite : matPal.diamond;
+    const p = name.startsWith('Iron') ? matPal.iron : name.startsWith('Gold') ? matPal.gold : name.startsWith('Netherite') ? matPal.netherite : matPal.diamond;
     if (name.includes('Helmet')) {
       rect(3, 4, 10, 5, p.mid); rect(4, 3, 8, 2, p.hi); rect(3, 8, 3, 3, p.lo); rect(10, 8, 3, 3, p.lo); rect(5, 7, 6, 2, p.lo);
     } else if (name.includes('Chestplate')) {
@@ -3056,9 +3056,7 @@ export function createTextureAtlas(onAssetsUpdated = null) {
     };
 
     const blockOverrides = [
-      { name: 'stone', rough: 214, emMode: 'none' },
-      { name: 'iron_ore', rough: 204, emMode: 'none' },
-      { name: 'sandstone_side', rough: 222, emMode: 'none' },
+      // stone.png / iron_ore.png / sandstone_side.png excluded: dark slate banding looked like surface deepslate.
       { name: 'grass_top', rough: 226, emMode: 'none' },
       { name: 'amethyst_block', rough: 128, emMode: 'crystal' },
       { name: 'sea_lantern', rough: 112, emMode: 'lantern' },
@@ -3140,6 +3138,9 @@ export function createTextureAtlas(onAssetsUpdated = null) {
         normalTexture.needsUpdate = true;
         pbrTexture.needsUpdate = true;
         iconCache.clear();
+        for (const mats of cubeMatCache.values()) {
+          if (Array.isArray(mats)) mats.forEach((m) => { m?.map?.dispose?.(); m?.dispose?.(); });
+        }
         cubeMatCache.clear();
         scheduleNotify();
       };

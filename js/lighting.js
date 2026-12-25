@@ -8,13 +8,52 @@ import {
   TRANSPARENT_LUT,
 } from './blocks.js';
 
-// Zero-GC packed pooled BFS queues (1 Int32 per entry!)
-// Sky / Block entry: (idx << 4) | level   (idx <= 24575 -> 15 bits)
+// Zero-GC packed pooled BFS queues (1 Int32 per entry!) with inQueue dedup & auto-grow
+// Sky / Block entry: (idx << 4) | level   (idx <= 32767 -> 15 bits)
 // RGB entry:         (idx << 12) | (r << 8) | (g << 4) | b (27 bits < 2^31)
 const Q_CAP = 98304;
-const POOLED_SKY_Q = new Int32Array(Q_CAP);
-const POOLED_BLK_Q = new Int32Array(Q_CAP);
-const POOLED_RGB_Q = new Int32Array(Q_CAP);
+let POOLED_SKY_Q = new Int32Array(Q_CAP);
+let POOLED_BLK_Q = new Int32Array(Q_CAP);
+let POOLED_RGB_Q = new Int32Array(Q_CAP);
+const IN_SKY_Q = new Uint8Array(32768);
+const IN_BLK_Q = new Uint8Array(32768);
+const IN_RGB_Q = new Uint8Array(32768);
+
+function pushSky(tail, idx, lvl) {
+  if (IN_SKY_Q[idx]) return tail;
+  if (tail >= POOLED_SKY_Q.length) {
+    const next = new Int32Array(POOLED_SKY_Q.length * 2);
+    next.set(POOLED_SKY_Q);
+    POOLED_SKY_Q = next;
+  }
+  IN_SKY_Q[idx] = 1;
+  POOLED_SKY_Q[tail] = (idx << 4) | lvl;
+  return tail + 1;
+}
+
+function pushBlk(tail, idx, lvl) {
+  if (IN_BLK_Q[idx]) return tail;
+  if (tail >= POOLED_BLK_Q.length) {
+    const next = new Int32Array(POOLED_BLK_Q.length * 2);
+    next.set(POOLED_BLK_Q);
+    POOLED_BLK_Q = next;
+  }
+  IN_BLK_Q[idx] = 1;
+  POOLED_BLK_Q[tail] = (idx << 4) | lvl;
+  return tail + 1;
+}
+
+function pushRgb(tail, idx, r, g, b) {
+  if (IN_RGB_Q[idx]) return tail;
+  if (tail >= POOLED_RGB_Q.length) {
+    const next = new Int32Array(POOLED_RGB_Q.length * 2);
+    next.set(POOLED_RGB_Q);
+    POOLED_RGB_Q = next;
+  }
+  IN_RGB_Q[idx] = 1;
+  POOLED_RGB_Q[tail] = (idx << 12) | (r << 8) | (g << 4) | b;
+  return tail + 1;
+}
 
 const MAX_Y = CHUNK_HEIGHT - 1;
 const Y_STRIDE = 256; // CHUNK_SIZE * CHUNK_SIZE
@@ -25,6 +64,9 @@ export function computeChunkLighting(world, chunk) {
   const rgbArr = chunk.lightRGB;
   light.fill(0);
   if (rgbArr) rgbArr.fill(0);
+  IN_SKY_Q.fill(0);
+  IN_BLK_Q.fill(0);
+  IN_RGB_Q.fill(0);
 
   let skyTail = 0;
   let blkTail = 0;
@@ -48,15 +90,15 @@ export function computeChunkLighting(world, chunk) {
           sky = 0;
         }
         skyVal = sky;
-        if (skyVal > 1 && y <= maxNonAir && skyTail < Q_CAP) {
-          POOLED_SKY_Q[skyTail++] = (idx << 4) | skyVal;
+        if (skyVal > 1 && y <= maxNonAir) {
+          skyTail = pushSky(skyTail, idx, skyVal);
         }
       }
 
       const emit = LIGHT_LUT[b];
       if (emit > 0) {
         light[idx] = (skyVal << 4) | emit;
-        if (blkTail < Q_CAP) POOLED_BLK_Q[blkTail++] = (idx << 4) | emit;
+        blkTail = pushBlk(blkTail, idx, emit);
         if (rgbArr) {
           const r = LIGHT_RGB_R[b];
           const g = LIGHT_RGB_G[b];
@@ -66,7 +108,7 @@ export function computeChunkLighting(world, chunk) {
             rgbArr[base] = r;
             rgbArr[base + 1] = g;
             rgbArr[base + 2] = bl;
-            if (rgbTail < Q_CAP) POOLED_RGB_Q[rgbTail++] = (idx << 12) | (r << 8) | (g << 4) | bl;
+            rgbTail = pushRgb(rgbTail, idx, r, g, bl);
           }
         }
       } else if (skyVal > 0) {
@@ -98,14 +140,14 @@ export function computeChunkLighting(world, chunk) {
         if (ns > (curVal >> 4)) {
           curVal = (ns << 4) | (curVal & 0xf);
           light[idx] = curVal;
-          if (skyTail < Q_CAP) POOLED_SKY_Q[skyTail++] = (idx << 4) | ns;
+          skyTail = pushSky(skyTail, idx, ns);
         }
       }
       const nb = (nlVal & 0xf) - 1;
       if (nb > (curVal & 0xf)) {
         curVal = (curVal & 0xf0) | nb;
         light[idx] = curVal;
-        if (blkTail < Q_CAP) POOLED_BLK_Q[blkTail++] = (idx << 4) | nb;
+        blkTail = pushBlk(blkTail, idx, nb);
       }
       if (rgbArr && nRgb) {
         const nBase = nIdx * 3;
@@ -124,7 +166,7 @@ export function computeChunkLighting(world, chunk) {
             rgbArr[base] = nr;
             rgbArr[base + 1] = ng;
             rgbArr[base + 2] = nbl;
-            if (rgbTail < Q_CAP) POOLED_RGB_Q[rgbTail++] = (idx << 12) | (nr << 8) | (ng << 4) | nbl;
+            rgbTail = pushRgb(rgbTail, idx, nr, ng, nbl);
           }
         }
       }
@@ -143,10 +185,11 @@ export function computeChunkLighting(world, chunk) {
     let head = 0;
     while (head < skyTail) {
       const entry = POOLED_SKY_Q[head++];
-      const level = entry & 0xf;
+      const idx = entry >> 4;
+      IN_SKY_Q[idx] = 0;
+      const level = (light[idx] >> 4) & 0xf;
       if (level <= 1) continue;
       const next = level - 1;
-      const idx = entry >> 4;
       const lx = idx & 15;
       const lz = (idx >> 4) & 15;
       const y = idx >> 8;
@@ -155,42 +198,42 @@ export function computeChunkLighting(world, chunk) {
         const n = idx + 1;
         if (TRANSPARENT_LUT[blocks[n]] && (light[n] >> 4) < next) {
           light[n] = (next << 4) | (light[n] & 0xf);
-          if (skyTail < Q_CAP) POOLED_SKY_Q[skyTail++] = (n << 4) | next;
+          skyTail = pushSky(skyTail, n, next);
         }
       }
       if (lx > 0) {
         const n = idx - 1;
         if (TRANSPARENT_LUT[blocks[n]] && (light[n] >> 4) < next) {
           light[n] = (next << 4) | (light[n] & 0xf);
-          if (skyTail < Q_CAP) POOLED_SKY_Q[skyTail++] = (n << 4) | next;
+          skyTail = pushSky(skyTail, n, next);
         }
       }
       if (lz < 15) {
         const n = idx + 16;
         if (TRANSPARENT_LUT[blocks[n]] && (light[n] >> 4) < next) {
           light[n] = (next << 4) | (light[n] & 0xf);
-          if (skyTail < Q_CAP) POOLED_SKY_Q[skyTail++] = (n << 4) | next;
+          skyTail = pushSky(skyTail, n, next);
         }
       }
       if (lz > 0) {
         const n = idx - 16;
         if (TRANSPARENT_LUT[blocks[n]] && (light[n] >> 4) < next) {
           light[n] = (next << 4) | (light[n] & 0xf);
-          if (skyTail < Q_CAP) POOLED_SKY_Q[skyTail++] = (n << 4) | next;
+          skyTail = pushSky(skyTail, n, next);
         }
       }
       if (y < MAX_Y) {
         const n = idx + Y_STRIDE;
         if (TRANSPARENT_LUT[blocks[n]] && (light[n] >> 4) < next) {
           light[n] = (next << 4) | (light[n] & 0xf);
-          if (skyTail < Q_CAP) POOLED_SKY_Q[skyTail++] = (n << 4) | next;
+          skyTail = pushSky(skyTail, n, next);
         }
       }
       if (y > 0) {
         const n = idx - Y_STRIDE;
         if (TRANSPARENT_LUT[blocks[n]] && (light[n] >> 4) < next) {
           light[n] = (next << 4) | (light[n] & 0xf);
-          if (skyTail < Q_CAP) POOLED_SKY_Q[skyTail++] = (n << 4) | next;
+          skyTail = pushSky(skyTail, n, next);
         }
       }
     }
@@ -200,10 +243,11 @@ export function computeChunkLighting(world, chunk) {
   let head = 0;
   while (head < blkTail) {
     const entry = POOLED_BLK_Q[head++];
-    const level = entry & 0xf;
+    const idx = entry >> 4;
+    IN_BLK_Q[idx] = 0;
+    const level = light[idx] & 0xf;
     if (level <= 1) continue;
     const next = level - 1;
-    const idx = entry >> 4;
     const lx = idx & 15;
     const lz = (idx >> 4) & 15;
     const y = idx >> 8;
@@ -212,42 +256,42 @@ export function computeChunkLighting(world, chunk) {
       const n = idx + 1;
       if (TRANSPARENT_LUT[blocks[n]] && (light[n] & 0xf) < next) {
         light[n] = (light[n] & 0xf0) | next;
-        if (blkTail < Q_CAP) POOLED_BLK_Q[blkTail++] = (n << 4) | next;
+        blkTail = pushBlk(blkTail, n, next);
       }
     }
     if (lx > 0) {
       const n = idx - 1;
       if (TRANSPARENT_LUT[blocks[n]] && (light[n] & 0xf) < next) {
         light[n] = (light[n] & 0xf0) | next;
-        if (blkTail < Q_CAP) POOLED_BLK_Q[blkTail++] = (n << 4) | next;
+        blkTail = pushBlk(blkTail, n, next);
       }
     }
     if (lz < 15) {
       const n = idx + 16;
       if (TRANSPARENT_LUT[blocks[n]] && (light[n] & 0xf) < next) {
         light[n] = (light[n] & 0xf0) | next;
-        if (blkTail < Q_CAP) POOLED_BLK_Q[blkTail++] = (n << 4) | next;
+        blkTail = pushBlk(blkTail, n, next);
       }
     }
     if (lz > 0) {
       const n = idx - 16;
       if (TRANSPARENT_LUT[blocks[n]] && (light[n] & 0xf) < next) {
         light[n] = (light[n] & 0xf0) | next;
-        if (blkTail < Q_CAP) POOLED_BLK_Q[blkTail++] = (n << 4) | next;
+        blkTail = pushBlk(blkTail, n, next);
       }
     }
     if (y < MAX_Y) {
       const n = idx + Y_STRIDE;
       if (TRANSPARENT_LUT[blocks[n]] && (light[n] & 0xf) < next) {
         light[n] = (light[n] & 0xf0) | next;
-        if (blkTail < Q_CAP) POOLED_BLK_Q[blkTail++] = (n << 4) | next;
+        blkTail = pushBlk(blkTail, n, next);
       }
     }
     if (y > 0) {
       const n = idx - Y_STRIDE;
       if (TRANSPARENT_LUT[blocks[n]] && (light[n] & 0xf) < next) {
         light[n] = (light[n] & 0xf0) | next;
-        if (blkTail < Q_CAP) POOLED_BLK_Q[blkTail++] = (n << 4) | next;
+        blkTail = pushBlk(blkTail, n, next);
       }
     }
   }
@@ -268,19 +312,21 @@ export function computeChunkLighting(world, chunk) {
         rgbArr[base] = mr;
         rgbArr[base + 1] = mg;
         rgbArr[base + 2] = mb;
-        if (rgbTail < Q_CAP) POOLED_RGB_Q[rgbTail++] = (n << 12) | (mr << 8) | (mg << 4) | mb;
+        rgbTail = pushRgb(rgbTail, n, mr, mg, mb);
       }
     };
     while (head < rgbTail) {
       const entry = POOLED_RGB_Q[head++];
-      const sr = (entry >> 8) & 0xf;
-      const sg = (entry >> 4) & 0xf;
-      const sb = entry & 0xf;
+      const idx = entry >> 12;
+      IN_RGB_Q[idx] = 0;
+      const base = idx * 3;
+      const sr = rgbArr[base];
+      const sg = rgbArr[base + 1];
+      const sb = rgbArr[base + 2];
       if (sr <= 1 && sg <= 1 && sb <= 1) continue;
       const nr = sr > 0 ? sr - 1 : 0;
       const ng = sg > 0 ? sg - 1 : 0;
       const nb = sb > 0 ? sb - 1 : 0;
-      const idx = entry >> 12;
       const lx = idx & 15;
       const lz = (idx >> 4) & 15;
       const y = idx >> 8;
@@ -315,6 +361,8 @@ export function relightBordersAfterGen(world, chunk) {
     if (!nc || !nc.lightReady) continue;
     const nBlocks = nc.blocks;
     const nLight = nc.light;
+    const cRgb = chunk.lightRGB;
+    const nRgb = nc.lightRGB;
     let needsRelight = false;
     for (let i = 0; i < 16 && !needsRelight; i++) {
       const lCol = isX ? ((i << 4) | sl) : ((sl << 4) | i);
@@ -322,11 +370,20 @@ export function relightBordersAfterGen(world, chunk) {
       for (let y = 0; y < CHUNK_HEIGHT; y++) {
         const nIdx = (y << 8) | nCol;
         if (!TRANSPARENT_LUT[nBlocks[nIdx]]) continue;
-        const cl = cLight[(y << 8) | lCol];
+        const lIdx = (y << 8) | lCol;
+        const cl = cLight[lIdx];
         const nlVal = nLight[nIdx];
         if ((!isNether && (cl >> 4) - 1 > (nlVal >> 4)) || (cl & 0xf) - 1 > (nlVal & 0xf)) {
           needsRelight = true;
           break;
+        }
+        if (cRgb && nRgb) {
+          const cb = lIdx * 3;
+          const nb = nIdx * 3;
+          if (cRgb[cb] - 1 > nRgb[nb] || cRgb[cb + 1] - 1 > nRgb[nb + 1] || cRgb[cb + 2] - 1 > nRgb[nb + 2]) {
+            needsRelight = true;
+            break;
+          }
         }
       }
     }

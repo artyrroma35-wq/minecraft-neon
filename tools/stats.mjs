@@ -150,8 +150,8 @@ function listDirFiles(relDir, ext) {
 
 // Parse package.json metadata
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-const minorVer = String(pkg.version || '').split('.').slice(0, 2).join('.');
-const displayVersion = /-pre/i.test(String(pkg.version || '')) ? `${minorVer} pre-release` : minorVer;
+const baseVer = String(pkg.version || '').split('-')[0].replace(/\.0$/, '');
+const displayVersion = /-pre/i.test(String(pkg.version || '')) ? `${baseVer} pre-release` : baseVer;
 
 // Analyze JS modules
 const jsFiles = fs.readdirSync(JS_DIR).filter((f) => f.endsWith('.js')).sort();
@@ -205,6 +205,10 @@ const mobSpecsMatch = entitiesSrc.match(/export\s+const\s+MOB_SPECS\s*=\s*\{([\s
 const mobKeys = mobSpecsMatch
   ? [...mobSpecsMatch[1].matchAll(/^\s{2}([a-z_]+)\s*:\s*\{/gm)].map((m) => m[1])
   : [];
+if (mobKeys.length === 0) {
+  console.error('[FAIL] Could not parse any MOB_SPECS entries from js/entities.js');
+  process.exit(1);
+}
 
 // Assets breakdown
 const models = listDirFiles('assets/models', '.glb');
@@ -228,7 +232,7 @@ const stats = {
     packageName: pkg.name,
     version: pkg.version,
     displayVersion,
-    releaseTitle: '0.3 pre-release — Living World 1.18–1.21',
+    releaseTitle: '0.3.5 pre-release — EGM Hardening & Living World',
     license: pkg.license,
     repository: 'https://github.com/artyrroma35-wq/minecraft-neon',
     liveDemo: 'https://minecraft-neon-2026.web.app',
@@ -329,11 +333,11 @@ const stats = {
   ],
   roadmap: [
     {
-      version: '0.3.0',
-      title: 'Living World Stable',
+      version: '0.3.5-pre',
+      title: 'EGM Hardening & Living World',
       status: 'current',
-      summary: 'Stabilize 0.3 pre-release: resolve Deepslate/Sandstone seam artifacts, verify mobile HUD clarity, finalize automated QA baselines.',
-      items: ['Close Deepslate cavern seam edge cases', 'Cross-device mobile touch HUD verification', 'GitHub Actions CI active (.github/workflows/ci.yml)', 'Promote v0.3.0-pre to stable release'],
+      summary: 'Closed 34-subagent EGM audit findings: crashes, metadata/shulker preservation, pistons/redstone/gold visuals, physics substepping, GPU disposals, MP hardening, XSS escapes, offline CDN SW cache, and CI matrix.',
+      items: ['Fixed mob kill ReferenceError, Efficiency I-V, pistons, redstone_wire, gold palette & rain-vs-snow', 'Restored clean procedural stone/iron/sandstone tiles', 'Hardened RTDB rules, relay batching, XSS escaping & MP host guards', 'Added pinned CDN cache (mc-neon-cdn-v1) & Node 20/22 CI matrix'],
     },
     {
       version: '0.4.0',
@@ -370,7 +374,7 @@ const stats = {
     { cmd: 'npm run manifest', desc: 'Emit deterministic SHA-256 checksums for all deployable files' },
   ],
   slashCommands: [
-    { cmd: '/livingkit', group: 'Kit', desc: 'Grant 0.3 pre-release kit (Gold Helmet, Trident, Snowballs, Treasure Map, Water Breathing, Recovery Compass, Sculk Sensors)' },
+    { cmd: '/livingkit', group: 'Kit', desc: 'Grant 0.3.5 pre-release kit (Gold Helmet, Trident, Snowballs, Treasure Map, Water Breathing, Recovery Compass, Sculk Sensors)' },
     { cmd: '/kit', group: 'Kit', desc: 'Grant sandbox kit (Bow, Shield, Mace, Hoe, Farming, Bed, Enchanting, Boat, Minecart, Portal items)' },
     { cmd: '/bosskit', group: 'Kit', desc: 'Grant Diamond Prot III armor, Sharpness V sword, Power V bow, Golden Apples, Pearls & potions' },
     { cmd: '/redstonekit', group: 'Kit', desc: 'Grant redstone testing kit (dust, torches, repeaters, pistons, levers, rails, lamps)' },

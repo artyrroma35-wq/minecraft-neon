@@ -78,28 +78,31 @@ function readFallback() {
 }
 
 function writeFallback(obj) {
-  try {
-    localStorage.setItem(LS_FALLBACK_KEY, JSON.stringify(obj));
-  } catch {
-    // quota exceeded silently ignored
-  }
+  localStorage.setItem(LS_FALLBACK_KEY, JSON.stringify(obj));
 }
 
 export async function listWorlds() {
   try {
     return await runTx('readonly', (_tx, store, resolve, reject) => {
-      const req = store.getAll();
+      const list = [];
+      const req = store.openCursor();
       req.onsuccess = () => {
-        const list = (req.result || []).map((w) => ({
+        const cursor = req.result;
+        if (!cursor) {
+          list.sort((a, b) => b.lastPlayed - a.lastPlayed);
+          resolve(list);
+          return;
+        }
+        const w = cursor.value;
+        list.push({
           id: w.id,
           name: w.name,
           seed: w.seed,
           mode: w.mode,
           worldType: w.worldType,
           lastPlayed: w.lastPlayed || 0,
-        }));
-        list.sort((a, b) => b.lastPlayed - a.lastPlayed);
-        resolve(list);
+        });
+        cursor.continue();
       };
       req.onerror = () => reject(req.error);
     });
@@ -120,12 +123,20 @@ export async function saveWorld(data) {
       store.put(record);
       tx.oncomplete = () => resolve(true);
       tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error || new Error('IndexedDB save aborted'));
     });
-  } catch {
-    const all = readFallback();
-    all[record.id] = record;
-    writeFallback(all);
-    return true;
+  } catch (err) {
+    try {
+      const all = readFallback();
+      all[record.id] = record;
+      writeFallback(all);
+      return true;
+    } catch (fbErr) {
+      if (fbErr?.name === 'QuotaExceededError' || err?.name === 'QuotaExceededError') {
+        throw fbErr?.name === 'QuotaExceededError' ? fbErr : err;
+      }
+      return false;
+    }
   }
 }
 
@@ -148,6 +159,7 @@ export async function deleteWorld(id) {
       store.delete(id);
       tx.oncomplete = () => resolve(true);
       tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error || new Error('IndexedDB delete aborted'));
     });
   } catch {
     const all = readFallback();

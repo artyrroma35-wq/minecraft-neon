@@ -65,6 +65,9 @@ for (const f of fs.readdirSync(path.join(ROOT, 'tools')).filter((n) => n.endsWit
 if (fs.existsSync(path.join(ROOT, 'docs', 'hub.js'))) {
   syntaxTargets.push(path.join('docs', 'hub.js'));
 }
+if (fs.existsSync(path.join(ROOT, 'sw.js'))) {
+  syntaxTargets.push('sw.js');
+}
 const syntaxBad = [];
 for (const rel of syntaxTargets) {
   const r = spawnSync(process.execPath, ['--check', path.join(ROOT, rel)], {
@@ -258,8 +261,8 @@ record(
 
 // 5d. Version metadata aligned
 const pkgMeta = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-const minorVer = String(pkgMeta.version || '').split('.').slice(0, 2).join('.');
-const displayVer = /-pre/i.test(String(pkgMeta.version || '')) ? `${minorVer} pre-release` : minorVer;
+const baseVer = String(pkgMeta.version || '').split('-')[0].replace(/\.0$/, '');
+const displayVer = /-pre/i.test(String(pkgMeta.version || '')) ? `${baseVer} pre-release` : baseVer;
 const idxHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const webManifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.webmanifest'), 'utf8'));
 const readmeTxt = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');

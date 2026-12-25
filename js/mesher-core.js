@@ -837,7 +837,7 @@ function meshFromVolumeArrays(cx, cz, volH, blocks, meta, power, light, rgbArr, 
           const pwr = power[pi];
           const lit = pwr > 0;
           const rCol = lit ? 0.42 + (pwr / 15) * 0.58 : 0.26;
-          const uv = tileUVFn('redstone_dust');
+          const uv = tileUVFn('redstone_wire');
           const qUvs = [[uv.u0, uv.v0], [uv.u1, uv.v0], [uv.u1, uv.v1], [uv.u0, uv.v1]];
           const c = [[rCol, 0.04, 0.04], [rCol, 0.04, 0.04], [rCol, 0.04, 0.04], [rCol, 0.04, 0.04]];
           const yy = y + 0.03;

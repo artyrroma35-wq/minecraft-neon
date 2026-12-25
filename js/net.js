@@ -594,13 +594,17 @@ export class MultiplayerManager {
   async _sendRelay(toId, msgObj) {
     if (!this.active || !this.db) return;
     const str = JSON.stringify(msgObj);
-    if (str.length > 48000) return;
+    if (str.length > 48000) {
+      console.warn(`[net] relay packet "${msgObj?.t}" dropped (${str.length}B > 48KB limit)`);
+      return false;
+    }
     const ref = this.api.ref(this.db, `mp/rooms/${this.roomCode}/relay/${toId}`);
     await this.api.push(ref, {
       from: this.peerId,
       p: str,
       ts: Date.now(),
     });
+    return true;
   }
 
   _createPeerConnection(targetId) {
@@ -728,7 +732,7 @@ export class MultiplayerManager {
         return;
       } catch {}
     }
-    if (reliable || msg.t === 'ping' || msg.t === 'pong') {
+    if (reliable || msg.t === 'ping' || msg.t === 'pong' || msg.t === 'time' || msg.t === 'swing' || msg.t === 'mobs') {
       this._sendRelay(peer.id, msg).catch(() => {});
     }
   }
@@ -819,10 +823,19 @@ export class MultiplayerManager {
           chests: snap.worldData.chests,
         }, true);
 
-        // Stream chunk deltas in bounded batches so RTDB/WebRTC limits are never exceeded
-        const batches = chunkDeltaEntries(snap.worldData, 320);
+        // Stream chunk deltas in bounded batches so RTDB/WebRTC UTF-8 limits (<=28KB) are never exceeded
+        const batches = chunkDeltaEntries(snap.worldData, 200);
         for (const batch of batches) {
-          this._sendToPeer(peer, { t: 'deltas', d: batch }, true);
+          const pkt = { t: 'deltas', d: batch };
+          if (JSON.stringify(pkt).length <= 28000) {
+            this._sendToPeer(peer, pkt, true);
+          } else {
+            for (const [ck, entries] of Object.entries(batch)) {
+              for (let i = 0; i < entries.length; i += 64) {
+                this._sendToPeer(peer, { t: 'deltas', d: { [ck]: entries.slice(i, i + 64) } }, true);
+              }
+            }
+          }
         }
         this._sendToPeer(peer, { t: 'welcome_done' }, true);
 

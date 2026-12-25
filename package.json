@@ -1,6 +1,6 @@
 {
   "name": "minecraft-neon-edition",
-  "version": "0.3.0-pre",
+  "version": "0.3.5-pre",
   "description": "Zero-build 3D WebGL2 Minecraft v1.18-1.21 voxel engine & survival sandbox built with Three.js, greedy Web Worker meshing, 3 dimensions, P2P multiplayer, and PWA.",
   "type": "module",
   "license": "MIT",

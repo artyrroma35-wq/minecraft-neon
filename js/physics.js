@@ -330,13 +330,27 @@ export function stepPlayerPhysics(player, input, world, dt) {
     player.vel.y = Math.max(-42, player.vel.y - GRAVITY * dt);
   }
 
-  // Axis-separated collision: Y first
+  // Axis-separated collision with substepping (<= 0.4 blocks/step prevents fall/Elytra tunneling)
+  const MAX_STEP = 0.4;
   const wasOnGround = player.onGround;
   const impactVy = player.vel.y;
   const dy = player.vel.y * dt;
-  const nextY = player.pos.y + dy;
-  if (!collidesAt(world, player.pos.x, nextY, player.pos.z)) {
-    player.pos.y = nextY;
+  const ySteps = Math.max(1, Math.ceil(Math.abs(dy) / MAX_STEP));
+  const yStep = dy / ySteps;
+  let yBlocked = false;
+  let hitYPos = player.pos.y;
+  for (let s = 0; s < ySteps; s++) {
+    const testY = player.pos.y + yStep;
+    if (!collidesAt(world, player.pos.x, testY, player.pos.z)) {
+      player.pos.y = testY;
+    } else {
+      yBlocked = true;
+      hitYPos = testY;
+      break;
+    }
+  }
+  const nextY = hitYPos;
+  if (!yBlocked) {
     player.onGround = false;
     if (player.vel.y < 0 && player.fallStartY == null && !player.flying && !player.inWater && !inCobweb) {
       player.fallStartY = player.pos.y;
@@ -409,44 +423,68 @@ export function stepPlayerPhysics(player, input, world, dt) {
     return false;
   };
 
-  // Axis X (with smooth 0.5-block auto-step onto slabs)
+  // Axis X (substepped <= 0.4 blocks/step with smooth 0.5-block auto-step onto slabs)
   const dx = player.vel.x * dt;
-  const nextX = player.pos.x + dx;
-  if (!collidesAt(world, nextX, player.pos.y, player.pos.z)) {
-    if (isSneaking && player.onGround && !hasGroundSupport(nextX, player.pos.z)) {
-      player.vel.x = 0;
-    } else {
+  const xSteps = Math.max(1, Math.ceil(Math.abs(dx) / MAX_STEP));
+  const xStep = dx / xSteps;
+  let xBlocked = false;
+  let nextX = player.pos.x;
+  for (let s = 0; s < xSteps; s++) {
+    nextX = player.pos.x + xStep;
+    if (!collidesAt(world, nextX, player.pos.y, player.pos.z)) {
+      if (isSneaking && player.onGround && !hasGroundSupport(nextX, player.pos.z)) {
+        player.vel.x = 0;
+        break;
+      }
       player.pos.x = nextX;
+    } else {
+      xBlocked = true;
+      break;
     }
-  } else if (player.onGround && !collidesAt(world, nextX, player.pos.y + 0.52, player.pos.z)) {
-    player.pos.x = nextX;
-    player.pos.y += 0.5;
-    events.steppedUp = 0.5;
-  } else {
-    if (wasGliding && Math.abs(player.vel.x) > 14 && player.mode === 'survival') {
-      events.kineticDamage = Math.max(events.kineticDamage, Math.floor((Math.abs(player.vel.x) - 12) * 0.65));
+  }
+  if (xBlocked) {
+    if (player.onGround && !collidesAt(world, nextX, player.pos.y + 0.52, player.pos.z)) {
+      player.pos.x = nextX;
+      player.pos.y += 0.5;
+      events.steppedUp = 0.5;
+    } else {
+      if (wasGliding && Math.abs(player.vel.x) > 14 && player.mode === 'survival') {
+        events.kineticDamage = Math.max(events.kineticDamage, Math.floor((Math.abs(player.vel.x) - 12) * 0.65));
+      }
+      player.vel.x = 0;
     }
-    player.vel.x = 0;
   }
 
-  // Axis Z (with smooth 0.5-block auto-step onto slabs)
+  // Axis Z (substepped <= 0.4 blocks/step with smooth 0.5-block auto-step onto slabs)
   const dz = player.vel.z * dt;
-  const nextZ = player.pos.z + dz;
-  if (!collidesAt(world, player.pos.x, player.pos.y, nextZ)) {
-    if (isSneaking && player.onGround && !hasGroundSupport(player.pos.x, nextZ)) {
-      player.vel.z = 0;
-    } else {
+  const zSteps = Math.max(1, Math.ceil(Math.abs(dz) / MAX_STEP));
+  const zStep = dz / zSteps;
+  let zBlocked = false;
+  let nextZ = player.pos.z;
+  for (let s = 0; s < zSteps; s++) {
+    nextZ = player.pos.z + zStep;
+    if (!collidesAt(world, player.pos.x, player.pos.y, nextZ)) {
+      if (isSneaking && player.onGround && !hasGroundSupport(player.pos.x, nextZ)) {
+        player.vel.z = 0;
+        break;
+      }
       player.pos.z = nextZ;
+    } else {
+      zBlocked = true;
+      break;
     }
-  } else if (player.onGround && !collidesAt(world, player.pos.x, player.pos.y + 0.52, nextZ)) {
-    player.pos.z = nextZ;
-    player.pos.y += 0.5;
-    events.steppedUp = Math.max(events.steppedUp, 0.5);
-  } else {
-    if (wasGliding && Math.abs(player.vel.z) > 14 && player.mode === 'survival') {
-      events.kineticDamage = Math.max(events.kineticDamage, Math.floor((Math.abs(player.vel.z) - 12) * 0.65));
+  }
+  if (zBlocked) {
+    if (player.onGround && !collidesAt(world, player.pos.x, player.pos.y + 0.52, nextZ)) {
+      player.pos.z = nextZ;
+      player.pos.y += 0.5;
+      events.steppedUp = Math.max(events.steppedUp, 0.5);
+    } else {
+      if (wasGliding && Math.abs(player.vel.z) > 14 && player.mode === 'survival') {
+        events.kineticDamage = Math.max(events.kineticDamage, Math.floor((Math.abs(player.vel.z) - 12) * 0.65));
+      }
+      player.vel.z = 0;
     }
-    player.vel.z = 0;
   }
 
   player._prevJump = Boolean(input.jump);

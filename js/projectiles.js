@@ -13,6 +13,10 @@ export class ProjectileManager {
     this.sharedSphereGeo = new THREE.BoxGeometry(0.24, 0.24, 0.24);
     this.sharedTntGeo = new THREE.BoxGeometry(0.96, 0.96, 0.96);
     this.sharedXpGeo = new THREE.OctahedronGeometry(0.16, 0);
+    this.sharedTridentShaft = new THREE.BoxGeometry(0.08, 0.08, 1.35);
+    this.sharedTridentBar = new THREE.BoxGeometry(0.38, 0.08, 0.14);
+    this.sharedTridentTipC = new THREE.BoxGeometry(0.08, 0.08, 0.28);
+    this.sharedTridentTipS = new THREE.BoxGeometry(0.08, 0.08, 0.22);
     this.sharedMats = {
       arrow: new THREE.MeshBasicMaterial({ color: 0xd8c8a2 }),
       arrowFlame: new THREE.MeshBasicMaterial({ color: 0xff7722 }),
@@ -142,12 +146,12 @@ export class ProjectileManager {
 
   spawnTrident(origin, dir, opts = {}) {
     const group = new THREE.Group();
-    const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 1.35), this.sharedMats.trident);
-    const prongBar = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.08, 0.14), this.sharedMats.trident);
+    const shaft = new THREE.Mesh(this.sharedTridentShaft, this.sharedMats.trident);
+    const prongBar = new THREE.Mesh(this.sharedTridentBar, this.sharedMats.trident);
     prongBar.position.z = 0.56;
-    const tipC = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.28), this.sharedMats.trident);
+    const tipC = new THREE.Mesh(this.sharedTridentTipC, this.sharedMats.trident);
     tipC.position.z = 0.78;
-    const tipL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.22), this.sharedMats.trident);
+    const tipL = new THREE.Mesh(this.sharedTridentTipS, this.sharedMats.trident);
     tipL.position.set(-0.15, 0, 0.72);
     const tipR = tipL.clone(); tipR.position.x = 0.15;
     group.add(shaft, prongBar, tipC, tipL, tipR);

@@ -1,29 +1,4 @@
 import assert from 'node:assert/strict';
-import { registerHooks } from 'node:module';
-
-// Lightweight stub so pure buildChunkMeshData inside js/mesher.js can be imported directly in Node
-registerHooks({
-  resolve(specifier, context, nextResolve) {
-    if (specifier === 'three') {
-      return {
-        shortCircuit: true,
-        url: 'data:text/javascript,' + encodeURIComponent(`
-          export class Color { constructor(){} }
-          export class Vector3 { constructor(x=0,y=0,z=0){this.x=x;this.y=y;this.z=z;} normalize(){return this;} }
-          export class Vector4 { constructor(x=0,y=0,z=0,w=1){this.x=x;this.y=y;this.z=z;this.w=w;} }
-          export class ShaderMaterial { constructor(){} }
-          export class BufferGeometry { setAttribute(){} setIndex(){} computeBoundingSphere(){} }
-          export class BufferAttribute { constructor(arr, itemSize, normalized){this.array=arr;this.itemSize=itemSize;this.normalized=normalized;} }
-          export class Float32BufferAttribute extends BufferAttribute {}
-          export class Mesh { constructor(){} }
-          export const FrontSide = 0;
-          export const DoubleSide = 2;
-        `),
-      };
-    }
-    return nextResolve(specifier, context);
-  },
-});
 
 const { BLOCK, ITEM, CHUNK_SIZE, CHUNK_HEIGHT, BIOME } = await import('../js/constants.js');
 const { getDef, getBreakTime, canHarvest, getBlockDrop, isSolid, getAllPlaceableAndItems } = await import('../js/blocks.js');
@@ -760,6 +735,55 @@ test('0.3 pre-release Living World: Height 128, Deepslate, Biomes, Structures, W
   for (const rid of ['deepslate_bricks', 'prismarine', 'dark_prismarine', 'soul_lantern', 'recovery_compass', 'gold_helmet']) {
     assert.ok(recipeIds.has(rid), `Missing 0.3 pre-release recipe: ${rid}`);
   }
+});
+
+test('EGM Regression Guards: metadata, pistons, redstone_wire, Elytra, treasure non-dupe, physics substep', () => {
+  // splitSlot preserves stack metadata (G-B8)
+  const inv = new Inventory();
+  inv.slots[0] = { id: BLOCK.STONE, count: 4, customName: 'Relic' };
+  const half = inv.splitSlot(inv.slots, 0);
+  assert.equal(half.count, 2);
+  assert.equal(half.customName, 'Relic');
+
+  // damageArmor never destroys Elytra (G-M)
+  inv.armor.chestplate = { id: ITEM.ELYTRA, count: 1, durability: 1 };
+  inv.damageArmor(5);
+  assert.equal(inv.armor.chestplate?.durability, 1);
+
+  // computeAnvilResult preserves shulkerItems (G-B9)
+  const shulker = { id: BLOCK.SHULKER_BOX, count: 1, shulkerItems: [{ id: ITEM.DIAMOND, count: 3 }] };
+  const anvilOut = computeAnvilResult(shulker, null, 'Vault');
+  assert.equal(anvilOut.output.shulkerItems?.[0]?.id, ITEM.DIAMOND);
+  assert.equal(anvilOut.output.shulkerItems?.[0]?.count, 3);
+  assert.notEqual(anvilOut.output.shulkerItems, shulker.shulkerItems);
+
+  // PISTON / STICKY_PISTON render vertices (G-B11) & redstone_wire requests 'redstone_wire' (G-B12)
+  const w = new World({ seed: 99, worldType: 'superflat' });
+  w.ensureChunk(0, 0);
+  w.setBlock(4, 5, 4, BLOCK.PISTON, true);
+  w.setBlock(6, 5, 4, BLOCK.REDSTONE_WIRE, true);
+  const requestedTiles = [];
+  const mesh = buildChunkMeshData(w, 0, 0, (name) => {
+    requestedTiles.push(name);
+    return { u0: 0, v0: 0, u1: 1 / 16, v1: 1 / 16 };
+  });
+  assert.ok(mesh.opaque.vertCount > 0, 'Piston chunk must emit opaque vertices');
+  assert.ok(requestedTiles.includes('piston_top'), 'Piston must render piston_top');
+  assert.ok(requestedTiles.includes('redstone_wire'), 'Redstone wire must request redstone_wire tile');
+  assert.ok(!requestedTiles.includes('redstone_dust'), 'Missing redstone_dust tile must not be requested');
+
+  // ensureBuriedTreasureChest does not overwrite looted chest (G-M)
+  const cp = ensureBuriedTreasureChest(w, 12, 12);
+  const key = `${cp.x},${cp.y},${cp.z}`;
+  w.chests.get(key)[0] = null;
+  ensureBuriedTreasureChest(w, 12, 12);
+  assert.equal(w.chests.get(key)[0], null, 'Looted buried treasure chest must not respawn loot');
+
+  // Physics substepping stops high-speed fall tunneling through a 1-block suspended platform (G-B10)
+  w.setBlock(8, 20, 8, BLOCK.STONE, true);
+  const p = { pos: { x: 8.5, y: 22.0, z: 8.5 }, vel: { x: 0, y: -42, z: 0 }, onGround: false, mode: 'survival', yaw: 0, pitch: 0 };
+  stepPlayerPhysics(p, {}, w, 0.08);
+  assert.ok(p.pos.y >= 20.99, `Player must not tunnel through 1-block stone platform at y=20, got y=${p.pos.y}`);
 });
 
 console.log(`ALL_TESTS_PASSED: ${passed}/${passed}`);

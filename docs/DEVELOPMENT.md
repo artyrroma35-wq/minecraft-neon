@@ -33,15 +33,15 @@ Editor intelligence is preconfigured without `node_modules`:
 1. **Preserve the pure-JS boundary:** Keep all `27` pure-JS modules (`16` core + `11` shell/audio/worker) completely free of `from 'three'` imports. Run `npm run deps` after adding imports.
 2. **Avoid circular dependencies:** `tools/deps.mjs` enforces a strict acyclic graph (`0` cycles across `38` modules).
 3. **Bump cache versions when modifying app-shell code:** When shipping player-facing edits to `index.html`, `css/style.css`, `js/*.js`, or `manifest.webmanifest`, bump `SHELL_CACHE` in `sw.js`.
-4. **Never commit `archives-vault/` or secrets:** Ignored by `.gitignore`, `firebase.json`, and scanned by `tools/audit.mjs`.
+4. **Never commit `archives-vault/` or secrets:** Ignored by `.gitignore` and `firebase.json`. Note that `tools/audit.mjs` skips `archives-vault/` during secret scanning — keep it strictly local.
 
 ## 4. Extension Recipes
 
 ### Adding a New Block
 1. Reserve the next integer ID in `js/constants.js` (`BLOCK` enum).
 2. Add block metadata, hardness, tool tier, drop, light, and LUT flags in `js/blocks.js`.
-3. Add a procedural 16×16 tile (or override) in `js/textures.js` (staying within the 256-slot atlas, currently `206/256`).
-4. Add crafting/smelting recipes in `js/crafting.js` or `js/blocks.js` (`SMELT_RECIPES`).
+3. Add a procedural 16×16 tile (or override) in `js/textures.js` (staying within the 256-slot atlas, currently `206/256`), and add a custom branch in `js/mesher-core.js` if it sets a custom `model`.
+4. Add crafting/smelting recipes in `js/crafting.js` or `js/blocks.js` (`SMELT_RECIPES`), and update `IMMOVABLE` in `js/redstone.js` if non-pushable.
 5. Add unit assertions in `tests/core.test.mjs`, then run `npm run stats && npm run verify`.
 
 ### Adding a New Biome

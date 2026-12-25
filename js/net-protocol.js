@@ -1,3 +1,5 @@
+import { CHUNK_HEIGHT } from './constants.js';
+
 // Pure multiplayer protocol helpers (browser + Node test safe, zero external imports)
 
 export const MP_PROTOCOL_VERSION = 1;
@@ -275,7 +277,7 @@ export function isValidBlockCoord(x, y, z) {
     Number.isInteger(y) &&
     Number.isInteger(z) &&
     y >= 0 &&
-    y < 96 &&
+    y < CHUNK_HEIGHT &&
     Math.abs(x) <= 100000 &&
     Math.abs(z) <= 100000
   );

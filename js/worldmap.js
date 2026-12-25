@@ -1,4 +1,4 @@
-import { BIOME, BIOME_COLORS, SEA_LEVEL } from './constants.js';
+import { BIOME, BIOME_COLORS, BLOCK, SEA_LEVEL } from './constants.js';
 
 const WP_PREFIX = 'minecraft_neon_wp_v1_';
 
@@ -78,7 +78,7 @@ export class WorldMapSystem {
         let r, g, b;
         if (world.dimension === 'nether') {
           const nb = world.noise.getNetherBiome?.(wx, wz) || 'nether_wastes';
-          if (world.getBlock(wx, 34, wz) === 101) { r = 108; g = 42; b = 46; }
+          if (world.getBlock(wx, 34, wz) === BLOCK.NETHER_BRICKS) { r = 108; g = 42; b = 46; }
           else if (nb === BIOME.CRIMSON_FOREST) { r = 158; g = 28; b = 38; }
           else if (nb === BIOME.WARPED_FOREST) { r = 24; g = 132; b = 122; }
           else if (nb === BIOME.SOUL_SAND_VALLEY) { r = 74; g = 98; b = 112; }

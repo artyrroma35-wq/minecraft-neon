@@ -28,14 +28,19 @@ We aim to acknowledge reports within **72 hours** and patch critical issues prom
 - The Firebase Web API key inside `js/firebase-config.js` is **intentionally public**
   per [Firebase documentation](https://firebase.google.com/docs/projects/api-keys) —
   it identifies the Firebase project to client SDKs and does **not** grant admin access.
-- Real access control and payload validation are enforced server-side by
+- Real schema validation is enforced server-side by
   [`database.rules.json`](database.rules.json) (room schemas, player limits,
-  field validation, and rate/size bounds).
+  allowed `worldType` presets, and field length bounds).
+- **Current limitation:** multiplayer demo rooms do **not** yet require Firebase
+  Authentication, so room `meta` (including salted/hashed room passcodes) is
+  client-readable and peer IDs are ephemeral. Do not reuse personal passwords
+  for room codes.
 - Administrative tokens, OAuth client secrets, private keys, and service account
   credentials are never stored in the repository.
 
 ## Automated Secret Scanning
 
-`npm run audit` (`tools/audit.mjs`) scans all repository text files for common secret
-patterns (GitHub PATs, PEM private keys, Google OAuth secrets, AWS access keys) on
-every local preflight check.
+`npm run audit` (`tools/audit.mjs`) scans tracked/deployable text files (excluding
+`archives-vault/`, `node_modules/`, and binary assets) for common secret patterns
+(GitHub PATs, PEM private keys, Google OAuth secrets, AWS access keys) on every
+local preflight check.

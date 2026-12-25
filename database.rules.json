@@ -13,14 +13,14 @@
           "name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 32" },
           "hostId": { ".validate": "newData.isString() && newData.val().length >= 4 && newData.val().length <= 24" },
           "hostName": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 24" },
-          "players": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 12" },
+          "players": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= newData.parent().child('maxPlayers').val()" },
           "maxPlayers": { ".validate": "newData.isNumber() && newData.val() >= 2 && newData.val() <= 12" },
           "mode": { ".validate": "newData.isString() && (newData.val() === 'survival' || newData.val() === 'creative')" },
-          "worldType": { ".validate": "newData.isString() && (newData.val() === 'default' || newData.val() === 'superflat')" },
+          "worldType": { ".validate": "newData.isString() && (newData.val() === 'default' || newData.val() === 'amplified' || newData.val() === 'islands' || newData.val() === 'skyblock' || newData.val() === 'superflat')" },
           "hasPassword": { ".validate": "newData.isBoolean()" },
           "pvp": { ".validate": "newData.isBoolean()" },
           "version": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 999" },
-          "updatedAt": { ".validate": "newData.isNumber()" },
+          "updatedAt": { ".validate": "newData.isNumber() && newData.val() <= now + 60000" },
           "$other": { ".validate": false }
         }
       },
@@ -35,7 +35,7 @@
             "name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 32" },
             "hostName": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 24" },
             "mode": { ".validate": "newData.isString() && (newData.val() === 'survival' || newData.val() === 'creative')" },
-            "worldType": { ".validate": "newData.isString() && (newData.val() === 'default' || newData.val() === 'superflat')" },
+            "worldType": { ".validate": "newData.isString() && (newData.val() === 'default' || newData.val() === 'amplified' || newData.val() === 'islands' || newData.val() === 'skyblock' || newData.val() === 'superflat')" },
             "seed": { ".validate": "newData.isNumber() || (newData.isString() && newData.val().length <= 40)" },
             "maxPlayers": { ".validate": "newData.isNumber() && newData.val() >= 2 && newData.val() <= 12" },
             "hasPassword": { ".validate": "newData.isBoolean()" },
@@ -44,7 +44,7 @@
             "isPublic": { ".validate": "newData.isBoolean()" },
             "version": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 999" },
             "createdAt": { ".validate": "newData.isNumber()" },
-            "updatedAt": { ".validate": "newData.isNumber()" },
+            "updatedAt": { ".validate": "newData.isNumber() && newData.val() <= now + 60000" },
             "$other": { ".validate": false }
           },
           "members": {

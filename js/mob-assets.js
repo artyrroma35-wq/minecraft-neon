@@ -67,6 +67,7 @@ function loadOne(name) {
     })
     .catch((err) => {
       console.error(`[mob-assets] Failed to load ${url}:`, err);
+      loadPromises.delete(name);
       return null;
     });
   loadPromises.set(name, p);

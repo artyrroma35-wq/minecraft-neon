@@ -1,6 +1,6 @@
 # Architecture Overview
 
-Minecraft Neon Edition uses a **zero-build ES module architecture**: browsers load native ESM scripts directly with an `importmap` pinned to CDN packages (`three@0.170.0`, `simplex-noise@4.0.3`), while all voxel simulation, world generation, lighting, greedy meshing, and protocol logic live in **pure JavaScript modules** with zero `three` imports.
+Minecraft Neon Edition uses a **zero-build ES module architecture**: browsers load native ESM scripts directly with an `importmap` pinned to CDN packages (`three@0.170.0`, `simplex-noise@4.0.3`, plus Firebase Web SDK `11.1.0`), while all voxel simulation, world generation, lighting, greedy meshing, and protocol logic live in **pure JavaScript modules** with zero `three` imports.
 
 ## System Dataflow
 
@@ -8,7 +8,7 @@ Minecraft Neon Edition uses a **zero-build ES module architecture**: browsers lo
 flowchart LR
   subgraph Shell["Client Shell & PWA"]
     HTML["index.html + css/style.css"]
-    SW["sw.js (mc-neon-shell-v11 / media-v3)"]
+    SW["sw.js (mc-neon-shell-v13 / media-v3 / cdn-v1)"]
     IDB["IndexedDB (MinecraftNeonDB)"]
   end
 
@@ -44,7 +44,7 @@ flowchart LR
   MAIN --> GEN
   GEN --> SIM
   SIM --> CORE_M
-  CORE_M -->|"Transferable ArrayBuffers"| WRK
+  CORE_M -->|"mesh {vol, version, epoch, smoothAO}"| WRK
   WRK -->|"Zero-copy Float32/Uint8/Uint32"| MESH_M
   MESH_M --> THREE_R
   ENT --> THREE_R
@@ -76,7 +76,7 @@ This separation guarantees that `tests/*.test.mjs`, `tools/bench.mjs`, and `js/m
 | `js/world.js` | 1,738 | Chunk storage (`packChunkKey`), Overworld/Nether/End terrain gen, Deepslate, caves, trees, coral/kelp, sponge, save snapshots |
 | `js/lighting.js` | 338 | Packed 1-`Int32` BFS skylight/blocklight/RGB light (`Q_CAP = 98304`), neighbor border seeding & relight |
 | `js/mesher-core.js` | 1,311 | Zero-GC padded `18×H×18` scratch volume, Pass A custom models, Pass B lossless 2D greedy meshing (`38 B/vert`) |
-| `js/living-world.js` | 314 | 0.3 pre-release helpers: gold armor check, Piglin bartering table, silent/sculk vibration rules, Trident damage, treasure maps, `locateFeature()` |
+| `js/living-world.js` | 314 | 0.3.5 pre-release helpers: gold armor check, Piglin bartering table, silent/sculk vibration rules, Trident damage, treasure maps, `locateFeature()` |
 | `js/endgame.js` | 135 | Beta 0.2.5 helpers: Netherite smithing upgrades, Beacon pyramid tier calculation, Shulker box item helpers |
 | `js/fluids.js` | 253 | Cellular water/lava flow, drop-seeking BFS, infinite water sources, waterlogged protection, stone/obsidian reactions |
 | `js/redstone.js` | 346 | Wire `15..1` decay, levers, buttons, plates, NOT torches, repeaters, lamps, doors, TNT ignition, pistons, powered rails |
@@ -112,12 +112,21 @@ This separation guarantees that `tests/*.test.mjs`, `tools/bench.mjs`, and `js/m
 | `js/textures.js` | 3,205 | `256`-tile procedural 16×16 PBR atlas (`206/256` used), normal/roughness maps, PNG overrides, item sprites |
 | `js/entities.js` | 1,269 | Mob AI/spawning (`15` `.glb` + `12` procedural), item drops, `InstancedMesh` particles (`240 -> 1` draw call) |
 | `js/mob-assets.js` | 494 | `.glb` loader with procedural rigs for Nether, Ocean & End mobs |
-| `js/boss.js` | 830 | `EnderDragon`, `WitherBossManager`, and `WardenBossManager` (vibration/anger, Darkness, Sonic Boom), Beacon sky beams |
+| `js/boss.js` | 830 | `EndBossManager`, `WitherBossManager`, and `WardenBossManager` (vibration/anger, Darkness, Sonic Boom), Beacon sky beams |
 | `js/projectiles.js` | 493 | Arrows, snowballs, eggs, ender pearls, eyes of ender, fireballs, Wither skulls, Shulker bullets, Tridents, TNT, falling blocks |
 | `js/sky.js` | 536 | Day/night dome, Nether biome-tinted fog/sky, End sky, rain/snow particles, `InstancedMesh` clouds (`42 -> 1` draw call) |
 | `js/distant-horizons.js` | 203 | Low-detail Overworld terrain LOD rings beyond active chunk radius |
 | `js/remote-players.js` | 668 | Interpolated multiplayer avatars (`player.glb`), skin selection, held item visuals, nametags |
 | `js/vehicles.js` | 176 | Oak Boats and Minecarts on powered/standard rails |
+
+## Known Trade-Offs & Limits (`v0.3.5 Pre-release`)
+
+| Area | Current Design | Rationale / Next Step |
+| --- | --- | --- |
+| Block IDs & Atlas | `Uint8Array` (`175/200` IDs) & `256`-tile atlas (`206/256` used) | Keeps per-chunk memory tiny; migrate to `Uint16Array` / `32×32` atlas before `0.4.0` expansion |
+| RTDB Demo Rooms | Unauthenticated schema-validated demo rooms | Zero-friction play without login wall; enable Firebase Anonymous Auth in Console when hardening public lobbies |
+| Offline PWA | `mc-neon-shell-v13` + `mc-neon-media-v3` + `mc-neon-cdn-v1` | Pinned CDN libs (`three`, `simplex-noise`, `firebasejs`) cached on first visit; zero build step |
+| Worldgen Threading | Main-thread terrain gen, Worker-pool greedy meshing | Keeps `world.js` deterministic and simple; greedy meshing is off-thread (`<=2` workers) |
 
 ## Web Worker Transferable Lifecycle
 

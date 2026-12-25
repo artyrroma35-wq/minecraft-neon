@@ -177,7 +177,7 @@ export function placeRuinedPortal(world, chunk, wx0, wz0, groundY, rng) {
   // Netherrack + Magma base
   for (let dz = -2; dz <= 2; dz++) {
     for (let dx = -1; dx <= 4; dx++) {
-      if (Math.random() < 0.25 && rng() < 0.5) continue;
+      if (rng() < 0.125) continue;
       setSafe(chunk, x0 + dx, groundY, z0 + dz, rng() < 0.22 ? BLOCK.MAGMA_BLOCK : BLOCK.NETHERRACK);
     }
   }
@@ -471,7 +471,7 @@ export function generateEndIslandChunk(world, chunk, cx, cz, rng) {
     }
   }
   for (let y = 61; y <= 67; y++) placeW(214, y, 14, BLOCK.END_ROD);
-  placeW(213, 62, 12, BLOCK.BREWING_STAND);
+  placeW(213, 61, 12, BLOCK.BREWING_STAND);
   if (Math.floor(214 / 16) === cx && Math.floor(16 / 16) === cz) {
     placeW(214, 61, 16, BLOCK.CHEST);
     const shipChest = world.getOrCreateChest(214, 61, 16);

@@ -2,9 +2,9 @@
 
 [English](README.md) · **Русский**
 
-<img src="assets/logo.webp" alt="Minecraft Neon Edition 0.3 pre-release" width="460" />
+<img src="assets/logo.webp" alt="Minecraft Neon Edition 0.3.5 pre-release" width="460" />
 
-# Minecraft Neon Edition 0.3 pre-release — Живой мир 1.18–1.21
+# Minecraft Neon Edition 0.3.5 pre-release — Живой мир и EGM Hardening
 
 **Браузерный 3D воксельный движок и песочница выживания на WebGL2 без сборки (`0` npm-зависимостей): Three.js, greedy-мешинг в Web Worker, 3 измерения, P2P мультиплеер и dual-cache PWA.**
 
@@ -40,7 +40,7 @@
 | Производительность (ARM64) | `~4.17 мс/чанк` ген · `~0.78 мс/чанк` свет · `~10.26 мс/чанк` greedy-меш · `38 B/vert` |
 | Автопроверки | `doctor` + `deps` + `stats:check` + `audit` (`38/38` JS · `22/22` core · `8/8` MP · `15/15` models · `0` утечек) |
 
-## Витрина 0.3 pre-release / Beta 0.2.5
+## Витрина 0.3.5 pre-release / Beta 0.2.5
 
 | Древний город и Warden | Биомы Оверворлда (Cherry Grove и Badlands) |
 | :---: | :---: |
@@ -62,7 +62,7 @@
 
 Подробная матрица из 12 подсистем и планы на `0.3.0 / 0.4.0 / 0.5.0 / 1.0.0`: [`ROADMAP.md`](ROADMAP.md).
 
-## Главное в 0.3 pre-release — Живой мир 1.18–1.21
+## Главное в 0.3.5 pre-release — Живой мир и EGM Hardening
 
 - **Глубокие пещеры и Deep Dark (`js/living-world.js`, `js/noise.js`, `js/world.js`, `js/boss.js`):** высота мира `128` блоков (`SEA_LEVEL = 58`), слой `Deepslate` (`y <= 23`) и глубинные руды, **Lush Caves**, **Dripstone Caves** (`2.0x` урон от падения) и **Deep Dark** (Sculk, сенсоры, шрикеры, **Древний город**, **Warden** `500 HP`, эффект Darkness и Sonic Boom).
 - **Настоящий подводный мир:** waterlogged `Kelp`, `Seagrass`, коралловые рифы (`WATERLOGGED_LUT`), **Затонувшие корабли** с картами кладов, **Ocean Monument** со Стражами, утопленники, кальмары, дельфины (`Dolphin's Grace`) и метательный **Трезубец** (`Impaling`, `Loyalty`, `Riptide`, `Channeling`).
@@ -96,7 +96,7 @@ npm run manifest      # SHA-256 манифест всех деплой-файл�
 | [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) | Воспроизводимые замеры `CHUNK_HEIGHT = 128` и разбор оптимизаций |
 | [`docs/DEPLOY.md`](docs/DEPLOY.md) | Локальный сервер, Firebase Hosting/RTDB, GitHub Pages, GitHub Actions CI |
 | [`ROADMAP.md`](ROADMAP.md) | Матрица паритета (12 подсистем) и вехи `0.3.0 / 0.4.0 / 0.5.0 / 1.0.0` |
-| [`CHANGELOG.md`](CHANGELOG.md) | История версий от `Alpha 0.0.1` до `0.3 pre-release` |
+| [`CHANGELOG.md`](CHANGELOG.md) | История версий от `Alpha 0.0.1` до `0.3.5 pre-release` |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Правила контрибьюта и чеклист перед PR |
 | [`.github/SUPPORT.md`](.github/SUPPORT.md) | Решение проблем с WebGL2, кэшем PWA, звуком и мультиплеером |
 | [`SECURITY.md`](SECURITY.md) | Политика безопасности и проверка секретов |

@@ -520,7 +520,7 @@ export class UIManager {
         row.className = 'world-row';
         const info = document.createElement('div');
         info.className = 'world-info';
-        info.innerHTML = `<strong>${this._escape(w.name)}</strong><span>${w.mode} • ${w.worldType} • Seed: ${this._escape(String(w.seed))}</span>`;
+        info.innerHTML = `<strong>${this._escape(w.name)}</strong><span>${this._escape(w.mode)} • ${this._escape(w.worldType)} • Seed: ${this._escape(String(w.seed))}</span>`;
         const actions = document.createElement('div');
         actions.className = 'world-actions';
         const playBtn = document.createElement('button');
@@ -672,13 +672,15 @@ export class UIManager {
   closeAllModals(resumeGame = true) {
     // Return cursor item & crafting grid items safely to player inventory
     if (this.cursorItem) {
-      this.app.inventory.addItem(this.cursorItem.id, this.cursorItem.count, this.cursorItem.durability);
+      const c = this.cursorItem;
+      this.app.inventory.addItem(c.id, c.count, c.durability, c.enchants, c.customName, c.shulkerItems);
       this.setCursorItem(null);
     }
     for (const grid of [this.craftGrid2, this.craftGrid3]) {
       for (let i = 0; i < grid.length; i++) {
         if (grid[i]) {
-          this.app.inventory.addItem(grid[i].id, grid[i].count, grid[i].durability, grid[i].enchants, grid[i].customName);
+          const g = grid[i];
+          this.app.inventory.addItem(g.id, g.count, g.durability, g.enchants, g.customName, g.shulkerItems);
           grid[i] = null;
         }
       }
@@ -754,6 +756,7 @@ export class UIManager {
         this.addChat('/livingkit, /kit, /bosskit, /redstonekit, /dimension <overworld|nether|end>, /enchant <name> [lvl], /effect <name|clear>, /locate <structure|biome>, /summon <mob>, /time, /weather, /tp, /give', 'sys');
         break;
       case 'livingkit': {
+        if (isClient) { this.addChat('Only host can run /livingkit.', 'err'); break; }
         this.app.inventory.armor.helmet = { id: ITEM.GOLD_HELMET, count: 1, durability: 77 };
         const items = [
           [ITEM.TRIDENT, 1, 250, { loyalty: 3, impaling: 3, channeling: 1 }],
@@ -768,10 +771,11 @@ export class UIManager {
         ];
         for (const [id, cnt, dur, ench] of items) this.app.inventory.addItem(id, cnt, dur ?? null, ench ?? null);
         this.lastHotbarHash = '';
-        this.addChat('Granted 0.3 pre-release Living World Kit!', 'sys');
+        this.addChat('Granted 0.3.5 pre-release Living World Kit!', 'sys');
         break;
       }
       case 'kit': {
+        if (isClient) { this.addChat('Only host can run /kit.', 'err'); break; }
         const items = [
           [ITEM.BOW, 1], [ITEM.ARROW, 32], [ITEM.SHIELD, 1], [ITEM.MACE, 1], [ITEM.DIAMOND_HOE, 1],
           [ITEM.WHEAT_SEEDS, 12], [ITEM.BONE_MEAL, 16], [BLOCK.BED, 1], [BLOCK.ENCHANTING_TABLE, 1],
@@ -784,6 +788,7 @@ export class UIManager {
         break;
       }
       case 'bosskit': {
+        if (isClient) { this.addChat('Only host can run /bosskit.', 'err'); break; }
         this.app.inventory.armor.helmet = { id: ITEM.DIAMOND_HELMET, count: 1, durability: 363, enchants: { protection: 3 } };
         this.app.inventory.armor.chestplate = { id: ITEM.DIAMOND_CHESTPLATE, count: 1, durability: 528, enchants: { protection: 3 } };
         this.app.inventory.armor.leggings = { id: ITEM.DIAMOND_LEGGINGS, count: 1, durability: 495, enchants: { protection: 3 } };
@@ -800,6 +805,7 @@ export class UIManager {
         break;
       }
       case 'redstonekit': {
+        if (isClient) { this.addChat('Only host can run /redstonekit.', 'err'); break; }
         const items = [
           [BLOCK.REDSTONE_WIRE, 32], [BLOCK.REDSTONE_TORCH, 8], [BLOCK.LEVER, 4], [BLOCK.STONE_BUTTON, 4],
           [BLOCK.PRESSURE_PLATE, 4], [BLOCK.REPEATER, 6], [BLOCK.REDSTONE_LAMP, 6], [BLOCK.PISTON, 4],
@@ -812,6 +818,7 @@ export class UIManager {
       }
       case 'dimension':
       case 'dim': {
+        if (isClient) { this.addChat('Only host can run /dimension.', 'err'); break; }
         const d = (args[0] || '').toLowerCase();
         if (!['overworld', 'nether', 'end'].includes(d)) {
           this.addChat('Usage: /dimension <overworld|nether|end>', 'err'); break;
@@ -821,6 +828,7 @@ export class UIManager {
         break;
       }
       case 'enchant': {
+        if (isClient) { this.addChat('Only host can run /enchant.', 'err'); break; }
         const eId = (args[0] || '').toLowerCase();
         const lvl = Math.max(1, Math.min(5, parseInt(args[1] || '1', 10) || 1));
         const sel = this.app.inventory.getSelected();
@@ -833,10 +841,12 @@ export class UIManager {
         break;
       }
       case 'effect': {
+        if (isClient) { this.addChat('Only host can run /effect.', 'err'); break; }
         const ef = (args[0] || '').toLowerCase();
         const dur = Math.max(5, Math.min(600, parseInt(args[1] || '60', 10) || 60));
         if (ef === 'clear') {
           this.app.player.effects = {};
+          this.app.player.effectLevels = {};
           this.addChat('Cleared all effects.', 'sys');
         } else if (EFFECT_LABELS[ef]) {
           this.app.applyEffect(ef, dur);
@@ -859,6 +869,7 @@ export class UIManager {
         break;
       }
       case 'summon': {
+        if (isClient) { this.addChat('Only host can run /summon.', 'err'); break; }
         const mobType = (args[0] || '').toLowerCase();
         const px = Math.floor(this.app.player.pos.x) + 3;
         const pz = Math.floor(this.app.player.pos.z);
@@ -889,6 +900,7 @@ export class UIManager {
         break;
       }
       case 'undo': {
+        if (isClient) { this.addChat('Only host can run /undo.', 'err'); break; }
         const res = this.app.builder.undo(this.app.world);
         this.addChat(res.ok ? `Undid ${res.count} blocks.` : 'Nothing to undo.', 'sys');
         break;
@@ -1024,6 +1036,7 @@ export class UIManager {
         break;
       }
       case 'tp': {
+        if (isClient) { this.addChat('Only host can run /tp (use /tpa <player>).', 'err'); break; }
         if (args.length === 1 && this.app.mp.isActive()) {
           const targetName = args[0].toLowerCase();
           const rp = this.app.remotePlayers.list().find((p) => p.name.toLowerCase() === targetName);
@@ -1050,6 +1063,7 @@ export class UIManager {
         break;
       }
       case 'give': {
+        if (isClient) { this.addChat('Only host can run /give.', 'err'); break; }
         const key = (args[0] || '').toLowerCase();
         const id = NAME_TO_ID[key] ?? (Number.isInteger(Number(key)) ? Number(key) : null);
         const count = Math.max(1, Math.min(64, parseInt(args[1] || '1', 10) || 1));
@@ -1124,6 +1138,15 @@ export class UIManager {
     return el;
   }
 
+  _canStackMeta(a, b) {
+    return Boolean(
+      a && b && a.id === b.id && getMaxStack(a.id) > 1 &&
+      !a.enchants && !b.enchants &&
+      !a.customName && !b.customName &&
+      !a.shulkerItems && !b.shulkerItems
+    );
+  }
+
   _tryShiftTransfer(arr, idx, e) {
     if (!e?.shiftKey || !arr[idx]) return false;
     const item = arr[idx];
@@ -1134,7 +1157,7 @@ export class UIManager {
       for (let i = targetStart; i < targetEnd; i++) {
         const dst = inv[i];
         if (!dst) { inv[i] = item; arr[idx] = null; return true; }
-        if (dst.id === item.id && getMaxStack(dst.id) > 1 && dst.count < getMaxStack(dst.id)) {
+        if (this._canStackMeta(dst, item) && dst.count < getMaxStack(dst.id)) {
           const mv = Math.min(getMaxStack(dst.id) - dst.count, item.count);
           dst.count += mv; item.count -= mv;
           if (item.count <= 0) { arr[idx] = null; return true; }
@@ -1161,7 +1184,7 @@ export class UIManager {
       if (!cur) {
         arr[idx] = this.cursorItem;
         this.setCursorItem(null);
-      } else if (cur.id === this.cursorItem.id && getMaxStack(cur.id) > 1) {
+      } else if (this._canStackMeta(cur, this.cursorItem)) {
         const space = getMaxStack(cur.id) - cur.count;
         if (space > 0) {
           const move = Math.min(space, this.cursorItem.count);
@@ -1178,22 +1201,29 @@ export class UIManager {
     rerender();
   }
 
-  _handleSlotRightClick(arr, idx, rerender) {
+  _handleSlotRightClick(arr, idx, rerender, filterFn = null) {
     const cur = arr[idx];
     if (!this.cursorItem) {
       if (cur && cur.count > 1) {
         const half = Math.ceil(cur.count / 2);
         cur.count -= half;
-        this.setCursorItem({ id: cur.id, count: half });
+        const copy = this.app.inventory.cloneStack(cur);
+        copy.count = half;
+        this.setCursorItem(copy);
       }
-    } else if (!cur) {
-      arr[idx] = { id: this.cursorItem.id, count: 1, ...(this.cursorItem.durability != null ? { durability: this.cursorItem.durability } : {}) };
-      this.cursorItem.count -= 1;
-      this.setCursorItem(this.cursorItem.count > 0 ? this.cursorItem : null);
-    } else if (cur.id === this.cursorItem.id && cur.count < getMaxStack(cur.id)) {
-      cur.count += 1;
-      this.cursorItem.count -= 1;
-      this.setCursorItem(this.cursorItem.count > 0 ? this.cursorItem : null);
+    } else {
+      if (filterFn && !filterFn(this.cursorItem)) return;
+      if (!cur) {
+        const one = this.app.inventory.cloneStack(this.cursorItem);
+        one.count = 1;
+        arr[idx] = one;
+        this.cursorItem.count -= 1;
+        this.setCursorItem(this.cursorItem.count > 0 ? this.cursorItem : null);
+      } else if (this._canStackMeta(cur, this.cursorItem) && cur.count < getMaxStack(cur.id)) {
+        cur.count += 1;
+        this.cursorItem.count -= 1;
+        this.setCursorItem(this.cursorItem.count > 0 ? this.cursorItem : null);
+      }
     }
     this.lastHotbarHash = '';
     rerender();
@@ -1414,7 +1444,7 @@ export class UIManager {
             this.app.mp.sendChestSync(this.activeChestPos.x, this.activeChestPos.y, this.activeChestPos.z, chest);
           }
           rerender();
-        })
+        }, (item) => !(this.activeChestIsShulker && item.id === BLOCK.SHULKER_BOX))
       ));
     }
     const wrap = this.els.chestInv;
@@ -1517,7 +1547,7 @@ export class UIManager {
   renderPaletteModal(filter = '') {
     if (!this.els.paletteList) return;
     const actions = [
-      { label: 'Give 0.3 pre-release Living World Kit (Trident + Gold Armor)', run: () => this.handleChatSubmit('/livingkit') },
+      { label: 'Give 0.3.5 pre-release Living World Kit (Trident + Gold Armor)', run: () => this.handleChatSubmit('/livingkit') },
       { label: 'Locate Ancient City (Deep Dark)', run: () => this.handleChatSubmit('/locate ancient_city') },
       { label: 'Locate Ocean Monument', run: () => this.handleChatSubmit('/locate monument') },
       { label: 'Locate Cherry Grove', run: () => this.handleChatSubmit('/locate cherry_grove') },
@@ -2156,15 +2186,15 @@ export class UIManager {
         const calls = this.app._lastSceneCalls ?? this.app.renderer?.info?.render?.calls ?? 0;
         const tris = this.app._lastSceneTris ?? this.app.renderer?.info?.render?.triangles ?? 0;
         this.els.debugOverlay.innerHTML = [
-          `Minecraft Neon 0.3 pre-release • ${fps} FPS • Dim: ${world.dimension} (${this.app.worldMeta.worldType})`,
+          `Minecraft Neon 0.3.5 pre-release • ${fps} FPS • Dim: ${this._escape(world.dimension)} (${this._escape(this.app.worldMeta.worldType)})`,
           `Calls: ${calls} | Tris: ${tris} | Workers: ${this.app._meshWorkers?.length || 0}`,
           `XYZ: ${player.pos.x.toFixed(1)} / ${player.pos.y.toFixed(1)} / ${player.pos.z.toFixed(1)}`,
           `Chunk: ${Math.floor(bx / 16)}, ${Math.floor(bz / 16)} (${((bx % 16) + 16) % 16}, ${by}, ${((bz % 16) + 16) % 16})`,
           `Facing: ${facing} (yaw ${deg.toFixed(0)}° pitch ${(player.pitch * 180 / Math.PI).toFixed(0)}°)`,
-          `Biome: ${BIOME_LABELS[biome] || biome}${by < 44 && world.dimension === 'overworld' ? ` (Cave: ${world.noise.getCaveBiome?.(bx, bz) || 'std'})` : ''} | Acoustic: ${this.app.sound.currentZone}`,
+          `Biome: ${this._escape(BIOME_LABELS[biome] || biome)}${by < 44 && world.dimension === 'overworld' ? ` (Cave: ${this._escape(world.noise.getCaveBiome?.(bx, bz) || 'std')})` : ''} | Acoustic: ${this._escape(this.app.sound.currentZone)}`,
           `Light: sky ${lt.sky} / blk ${lt.block} | RGB: ${rgb[0]},${rgb[1]},${rgb[2]}`,
           `Chunks: ${world.chunks.size} | Mobs: ${this.app.mobs.mobs.length} | Drops: ${this.app.drops.drops.length}`,
-          `Mode: ${player.mode}${player.flying ? ' (flying)' : ''} | Time: ${Math.round(sky.dayTime)} | Seed: ${this.app.worldMeta.seed}`,
+          `Mode: ${this._escape(player.mode)}${player.flying ? ' (flying)' : ''} | Time: ${Math.round(sky.dayTime)} | Seed: ${this._escape(String(this.app.worldMeta.seed))}`,
         ].join('<br/>');
       }
     }
@@ -2251,7 +2281,7 @@ export class UIManager {
         row.className = 'world-row';
         const lock = r.hasPassword ? '<span class="mp-badge lock">LOCK</span>' : '';
         const pvp = r.pvp ? '<span class="mp-badge">PvP</span>' : '';
-        row.innerHTML = `<div class="world-info"><strong>${this._escape(r.name)} ${lock}${pvp}</strong><span>#${this._escape(r.code)} • ${this._escape(r.hostName)} • ${r.players}/${r.maxPlayers} • ${r.mode} • ${r.worldType}</span></div>`;
+        row.innerHTML = `<div class="world-info"><strong>${this._escape(r.name)} ${lock}${pvp}</strong><span>#${this._escape(r.code)} • ${this._escape(r.hostName)} • ${Number(r.players) || 0}/${Number(r.maxPlayers) || 0} • ${this._escape(r.mode)} • ${this._escape(r.worldType)}</span></div>`;
         const btn = document.createElement('button');
         btn.className = 'mc-btn sm green';
         btn.textContent = r.players >= r.maxPlayers ? 'Full' : 'Join';
@@ -2341,10 +2371,10 @@ export class UIManager {
         ? '<span class="mp-badge">HOST</span>'
         : `<span class="mp-badge ${tr === 'p2p' ? 'p2p' : 'relay'}">${tr.toUpperCase()}</span>`;
       const pingTxt = r.isHost && isMe ? '0ms' : `${isMe ? this.app.mp.localPing : (r.ping || 0)}ms`;
-      row.innerHTML = `<img src="${renderSkinPreviewDataUrl(r.skin)}" alt="" />
+      row.innerHTML = `<img src="${this._escape(renderSkinPreviewDataUrl(r.skin))}" alt="" />
         <div class="plist-name">${r.isHost ? '<span class="plist-host">★</span>' : ''}${this._escape(r.name)}${isMe ? ' (you)' : ''} ${trBadge}</div>
         <span style="font-size:11px;color:#ff8484;">${Math.ceil(r.health ?? 20)}HP</span>
-        <span class="plist-ping">${pingTxt}</span>`;
+        <span class="plist-ping">${this._escape(pingTxt)}</span>`;
       if (isHost && !isMe) {
         const acts = document.createElement('div');
         acts.className = 'plist-actions';

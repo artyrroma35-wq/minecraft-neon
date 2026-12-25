@@ -120,7 +120,7 @@ export class DistantHorizons {
         const colSample = this.world.noise.sampleColumn(wx, wz);
         const b = colSample.biome;
         const hRaw = colSample.height;
-        const h = hRaw < SEA_LEVEL ? SEA_LEVEL - 0.14 : hRaw + 0.35;
+        const h = hRaw < SEA_LEVEL ? SEA_LEVEL - 0.14 : hRaw + 1.0;
         const rgb = this._surfaceColor(wx, wz, hRaw, b);
 
         // Solid top plateau + 4 vertical side skirts so distant hills never float as thin planes
@@ -155,7 +155,7 @@ export class DistantHorizons {
     geom.setIndex(idx);
     geom.computeVertexNormals();
     const mesh = new THREE.Mesh(geom, this.material);
-    mesh.frustumCulled = false;
+    mesh.frustumCulled = true;
     return mesh;
   }
 
@@ -178,7 +178,7 @@ export class DistantHorizons {
     if (this._pendingRing2) {
       const p = this._pendingRing2;
       this._pendingRing2 = null;
-      const r2 = this._buildRing(p.cxW, p.czW, 168, 296, 16);
+      const r2 = this._buildRing(p.cxW, p.czW, p.inner2 ?? 168, Math.max((p.inner2 ?? 168) + 96, 296), 16);
       if (r2) this.group.add(r2);
     }
 
@@ -195,9 +195,10 @@ export class DistantHorizons {
 
     const cxW = pcx * CHUNK_SIZE;
     const czW = pcz * CHUNK_SIZE;
-    const inner = Math.max(40, renderDistChunks * CHUNK_SIZE - 8);
-    const r1 = this._buildRing(cxW, czW, inner, 168, 8);
+    const inner = Math.max(40, renderDistChunks * CHUNK_SIZE + 2);
+    const outer1 = Math.max(inner + 48, 168);
+    const r1 = this._buildRing(cxW, czW, inner, outer1, 8);
     if (r1) this.group.add(r1);
-    this._pendingRing2 = { cxW, czW };
+    this._pendingRing2 = { cxW, czW, inner2: outer1 };
   }
 }

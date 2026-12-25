@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { DAY_TICKS } from './constants.js';
+import { DAY_TICKS, SEA_LEVEL } from './constants.js';
 
 const WHITE_COLOR = new THREE.Color(1, 1, 1);
 
@@ -283,6 +283,15 @@ export class SkySystem {
 
   setDimension(dim) {
     this.dimension = dim || 'overworld';
+    this.wetness = 0;
+    this.roofOriginX = 1e9;
+    this.roofOriginZ = 1e9;
+    if (this.domeUniforms?.uGlowStrength && this.dimension !== 'overworld') {
+      this.domeUniforms.uGlowStrength.value = 0.08;
+    }
+    if (this.rainPoints && this.dimension !== 'overworld') {
+      this.rainPoints.visible = false;
+    }
   }
 
   update(dt, playerPos, chunkUniforms, renderDistanceChunks, isSnowBiome = false, opts = null) {
@@ -486,7 +495,7 @@ export class SkySystem {
 
     // Roof-aware Weather particles (suppressed in dry deserts, snow in Taiga/high mountains)
     if (this.weather === 'rain' && !isDesert && !isUnderwater) {
-      const snowNow = isSnowBiome || playerPos.y > 55;
+      const snowNow = isSnowBiome || playerPos.y > SEA_LEVEL + 26;
       this.rainPoints.visible = true;
       this.rainMat.color.setHex(snowNow ? 0xffffff : 0x8cc2ff);
       this.rainPoints.position.set(0, 0, 0);
@@ -494,7 +503,7 @@ export class SkySystem {
       const bx = Math.floor(playerPos.x);
       const bz = Math.floor(playerPos.z);
       this.roofRefreshAccum += dt;
-      if (world && (Math.abs(bx - this.roofOriginX) >= 1 || Math.abs(bz - this.roofOriginZ) >= 1 || this.roofRefreshAccum > 0.5)) {
+      if (world && (Math.abs(bx - (this.roofOriginX + 16)) >= 1 || Math.abs(bz - (this.roofOriginZ + 16)) >= 1 || this.roofRefreshAccum > 0.5)) {
         this.roofOriginX = bx - 16;
         this.roofOriginZ = bz - 16;
         this.roofRefreshAccum = 0;

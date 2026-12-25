@@ -80,6 +80,17 @@ export class VehicleManager {
 
   remove(v, dropItem = true) {
     this.scene.remove(v.group);
+    const disposed = new Set();
+    v.group.traverse((child) => {
+      if (child.geometry && !disposed.has(child.geometry)) {
+        disposed.add(child.geometry);
+        child.geometry.dispose();
+      }
+      if (child.material && !disposed.has(child.material)) {
+        disposed.add(child.material);
+        child.material.dispose?.();
+      }
+    });
     const idx = this.vehicles.indexOf(v);
     if (idx !== -1) this.vehicles.splice(idx, 1);
     if (dropItem) this.cb.onDrop?.(v.kind === 'boat' ? ITEM.OAK_BOAT : ITEM.MINECART, 1, v.pos.x, v.pos.y + 0.3, v.pos.z);
@@ -157,8 +168,12 @@ export class VehicleManager {
           if (!isSolid(this.world.getBlock(bx, Math.floor(v.pos.y - 0.08), bz))) v.pos.y -= 14 * dt;
           v.vel.multiplyScalar(Math.max(0, 1 - dt * 3));
         }
-        v.pos.x += v.vel.x * dt;
-        v.pos.z += v.vel.z * dt;
+        const nx = v.pos.x + v.vel.x * dt;
+        const nz = v.pos.z + v.vel.z * dt;
+        if (!isSolid(this.world.getBlock(Math.floor(nx), Math.floor(v.pos.y + 0.35), Math.floor(v.pos.z)))) v.pos.x = nx;
+        else v.vel.x = 0;
+        if (!isSolid(this.world.getBlock(Math.floor(v.pos.x), Math.floor(v.pos.y + 0.35), Math.floor(nz)))) v.pos.z = nz;
+        else v.vel.z = 0;
       }
 
       v.group.position.copy(v.pos);

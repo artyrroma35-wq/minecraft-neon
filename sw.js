@@ -1,8 +1,10 @@
-const SHELL_CACHE = 'mc-neon-shell-v11';
+const SHELL_CACHE = 'mc-neon-shell-v13';
 const MEDIA_CACHE = 'mc-neon-media-v3';
+const CDN_CACHE = 'mc-neon-cdn-v1';
 
 const SHELL_EXT = /\.(?:html|js|css|webmanifest)$/i;
 const MEDIA_EXT = /\.(?:glb|mp3|png|webp|jpg)$/i;
+const PINNED_CDN_HOSTS = new Set(['cdn.jsdelivr.net', 'www.gstatic.com']);
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -17,7 +19,8 @@ self.addEventListener('activate', (event) => {
           .filter(
             (k) =>
               (k.startsWith('mc-neon-shell-') && k !== SHELL_CACHE) ||
-              (k.startsWith('mc-neon-media-') && k !== MEDIA_CACHE)
+              (k.startsWith('mc-neon-media-') && k !== MEDIA_CACHE) ||
+              (k.startsWith('mc-neon-cdn-') && k !== CDN_CACHE)
           )
           .map((k) => caches.delete(k))
       )
@@ -29,20 +32,44 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
+
+  // Cache pinned third-party CDN modules (Three.js, simplex-noise, Firebase SDK) for offline launch
+  if (url.origin !== self.location.origin) {
+    if (PINNED_CDN_HOSTS.has(url.hostname) && (url.pathname.startsWith('/npm/') || url.pathname.startsWith('/firebasejs/'))) {
+      event.respondWith(
+        caches.open(CDN_CACHE).then(async (cache) => {
+          const hit = await cache.match(req);
+          if (hit) return hit;
+          try {
+            const res = await fetch(req);
+            if (res && res.ok) cache.put(req, res.clone());
+            return res;
+          } catch {
+            return Response.error();
+          }
+        })
+      );
+    }
+    return;
+  }
 
   // Persistent media cache: cache-first + silent background refresh
   if (MEDIA_EXT.test(url.pathname)) {
+    let netPromise;
     event.respondWith(
       caches.open(MEDIA_CACHE).then(async (cache) => {
         const hit = await cache.match(req);
-        const netPromise = fetch(req)
+        netPromise = fetch(req)
           .then((res) => {
             if (res && res.ok) cache.put(req, res.clone());
             return res;
           })
           .catch(() => null);
-        return hit || (await netPromise) || Response.error();
+        if (hit) {
+          event.waitUntil(netPromise);
+          return hit;
+        }
+        return (await netPromise) || Response.error();
       })
     );
     return;
@@ -57,7 +84,7 @@ self.addEventListener('fetch', (event) => {
           if (res && res.ok) cache.put(req, res.clone());
           return res;
         } catch {
-          return (await cache.match(req)) || Response.error();
+          return (await cache.match(req, { ignoreSearch: url.pathname === '/' })) || Response.error();
         }
       })
     );

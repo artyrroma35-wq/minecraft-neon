@@ -166,6 +166,10 @@ export function ensureBuriedTreasureChest(world, tx, tz) {
   world.ensureChunk(cx, cz);
   const surf = world.getSurfaceY(tx, tz);
   const cy = Math.max(4, Math.min(SEA_LEVEL + 6, surf - 2));
+  const existingKey = `${tx},${cy},${tz}`;
+  if (world.chests.has(existingKey) || world.getBlock(tx, cy, tz) === BLOCK.CHEST) {
+    return { x: tx, y: cy, z: tz };
+  }
   world.setBlock(tx, cy, tz, BLOCK.CHEST, true);
   if (world.getBlock(tx, cy + 1, tz) === BLOCK.AIR) {
     world.setBlock(tx, cy + 1, tz, BLOCK.SAND, true);
@@ -261,7 +265,7 @@ export function locateFeature(world, rawQuery, fromX = 0, fromZ = 0) {
   // Procedural chunk structures (deterministic scan around player)
   const cx0 = Math.floor(fromX / 16);
   const cz0 = Math.floor(fromZ / 16);
-  for (let cr = 1; cr <= 36; cr++) {
+  for (let cr = 0; cr <= 36; cr++) {
     for (let dz = -cr; dz <= cr; dz++) {
       for (let dx = -cr; dx <= cr; dx++) {
         if (Math.abs(dx) !== cr && Math.abs(dz) !== cr) continue;

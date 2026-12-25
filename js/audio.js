@@ -185,6 +185,17 @@ export class SoundEngine {
     }
   }
 
+  setMuted(muted) {
+    this.muted = Boolean(muted);
+    if (this.master && this.ctx) {
+      this.master.gain.setTargetAtTime(this.muted ? 0 : this.volume, this.ctx.currentTime, 0.08);
+    }
+    if (this.muted && this.musicSrc) {
+      try { this.musicSrc.stop(); } catch {}
+      this.musicSrc = null;
+    }
+  }
+
   _ready() {
     return this.ctx && !this.muted && this.volume > 0.01 && this.ctx.state === 'running';
   }
@@ -460,10 +471,18 @@ export class SoundEngine {
       }
     } else if (active) {
       const g = wantOn ? targetGain : 0.0;
-      active.gain.gain.setTargetAtTime(g, this.ctx.currentTime, 0.5);
-      if (!wantOn && active.gain.gain.value < 0.01) {
-        try { active.src.stop(); } catch {}
-        this.activeLoops.delete(name);
+      active.gain.gain.setTargetAtTime(g, this.ctx.currentTime, 0.4);
+      if (!wantOn && !active.stopping) {
+        active.stopping = true;
+        active.stopTimer = setTimeout(() => {
+          if (active.stopping) {
+            try { active.src.stop(); } catch {}
+            this.activeLoops.delete(name);
+          }
+        }, 1200);
+      } else if (wantOn && active.stopping) {
+        active.stopping = false;
+        clearTimeout(active.stopTimer);
       }
     }
   }

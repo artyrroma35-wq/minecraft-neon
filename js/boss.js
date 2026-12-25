@@ -289,7 +289,7 @@ export class EndBossManager {
     if (this.phase === 'dive' && Math.random() < dt * 16) {
       this.cb.onParticle?.('portal', this.pos.x, this.pos.y - 0.5, this.pos.z, 2);
     }
-    if (distToPlayer < 3.6 && Math.random() < dt * 2.2) {
+    if (player.mode === 'survival' && distToPlayer < 3.6 && Math.random() < dt * 2.2) {
       this.cb.onPlayerDamage?.(6, this.pos.x, this.pos.z);
     }
   }
@@ -576,7 +576,7 @@ export class BeaconBeamManager {
         if (!b.primary || b.level <= 0) continue;
         const evalRes = evaluateBeaconPyramid(world, b.x, b.y, b.z);
         if (!evalRes.skyClear || evalRes.level <= 0) continue;
-        const dist = Math.hypot(player.pos.x - b.x, player.pos.z - b.z);
+        const dist = Math.hypot(player.pos.x - b.x, player.pos.y - b.y, player.pos.z - b.z);
         if (dist <= evalRes.radius) {
           const dur = 9 + evalRes.level * 2;
           const lvl = b.level >= 4 && b.secondary === 'upgrade' ? 2 : 1;
@@ -760,6 +760,7 @@ export class WardenBossManager {
       if (this.sonicBeamTimer <= 0 && this.sonicBeam) {
         this.scene.remove(this.sonicBeam);
         this.sonicBeam.geometry?.dispose();
+        this.sonicBeam.material?.dispose();
         this.sonicBeam = null;
       }
     }
@@ -784,8 +785,10 @@ export class WardenBossManager {
       const spd = chasePlayer ? 3.8 : 2.0;
       const nx = this.pos.x + (dx / gDist) * spd * dt;
       const nz = this.pos.z + (dz / gDist) * spd * dt;
-      this.pos.x = nx;
-      this.pos.z = nz;
+      const blockedX = this.world?.getBlock(Math.floor(nx), Math.floor(this.pos.y + 1), Math.floor(this.pos.z)) > 1;
+      const blockedZ = this.world?.getBlock(Math.floor(this.pos.x), Math.floor(this.pos.y + 1), Math.floor(nz)) > 1;
+      if (!blockedX) this.pos.x = nx;
+      if (!blockedZ) this.pos.z = nz;
       this.walkPhase += dt * spd * 3.0;
       this.rig.root.rotation.y = Math.atan2(dx, dz);
       this.rig.legL.rotation.x = Math.sin(this.walkPhase) * 0.55;
@@ -818,7 +821,7 @@ export class WardenBossManager {
       const end = new THREE.Vector3(player.pos.x, player.pos.y + 1.0, player.pos.z);
       const bGeo = new THREE.BufferGeometry().setFromPoints([start, end]);
       const bMat = new THREE.LineBasicMaterial({ color: 0x56ffff, linewidth: 3 });
-      if (this.sonicBeam) { this.scene.remove(this.sonicBeam); this.sonicBeam.geometry?.dispose(); }
+      if (this.sonicBeam) { this.scene.remove(this.sonicBeam); this.sonicBeam.geometry?.dispose(); this.sonicBeam.material?.dispose(); }
       this.sonicBeam = new THREE.Line(bGeo, bMat);
       this.scene.add(this.sonicBeam);
       this.sonicBeamTimer = 0.65;

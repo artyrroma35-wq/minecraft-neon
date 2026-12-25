@@ -128,8 +128,8 @@ console.log(`[INFO] Three.js modules (${threeUsers.length}) — ${threeUsers.joi
 
 // 4. Version alignment
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-const minor = pkg.version.split('.').slice(0, 2).join('.');
-const displayVer = /-pre/i.test(pkg.version) ? `${minor} pre-release` : minor;
+const baseVer = String(pkg.version || '').split('-')[0].replace(/\.0$/, '');
+const displayVer = /-pre/i.test(pkg.version) ? `${baseVer} pre-release` : baseVer;
 const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.webmanifest'), 'utf8'));
 const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');

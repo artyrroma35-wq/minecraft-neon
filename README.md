@@ -2,9 +2,9 @@
 
 **English** · [Русский](README.ru.md)
 
-<img src="assets/logo.webp" alt="Minecraft Neon Edition 0.3 pre-release" width="460" />
+<img src="assets/logo.webp" alt="Minecraft Neon Edition 0.3.5 pre-release" width="460" />
 
-# Minecraft Neon Edition 0.3 pre-release — Living World 1.18–1.21
+# Minecraft Neon Edition 0.3.5 pre-release — Living World & EGM Hardening
 
 **Zero-build 3D WebGL2 voxel engine & survival sandbox powered by Three.js, greedy Web Worker meshing, 3 dimensions, P2P multiplayer, and dual-cache PWA.**
 
@@ -40,7 +40,7 @@
 | Engine perf (ARM64) | `~4.17 ms/chunk` gen · `~0.78 ms/chunk` light · `~10.26 ms/chunk` greedy mesh · `38 B/vert` |
 | Automated checks | `doctor` + `deps` + `stats:check` + `audit` (`38/38` JS · `22/22` core · `8/8` MP · `15/15` models · `0` leaks) |
 
-## 0.3 pre-release / Beta 0.2.5 Showcase
+## 0.3.5 pre-release / Beta 0.2.5 Showcase
 
 | Ancient City & Warden | Overworld Biomes (Cherry Grove & Badlands) |
 | :---: | :---: |
@@ -78,13 +78,13 @@ Pure voxel simulation runs completely free of `three` imports so test suites, be
 
 Full 12-subsystem matrix, `0.3.0 / 0.4.0 / 0.5.0 / 1.0.0` milestones, and open gaps: [`ROADMAP.md`](ROADMAP.md) · [Interactive Roadmap Tab](https://artyrroma35-wq.github.io/minecraft-neon/docs/?tab=roadmap).
 
-## What's New in 0.3 pre-release — Living World 1.18–1.21
+## What's New in 0.3.5 pre-release — EGM Hardening & Living World
 
 - **Deep Caves & Deep Dark ([`js/living-world.js`](js/living-world.js), `js/noise.js`, `js/world.js`, `js/structures.js`, `js/boss.js`):** Expanded world height (`128` blocks, `SEA_LEVEL = 58`) with Deepslate stratigraphy (`y <= 23`) and deepslate ores, **Lush Caves** (moss, glow berry vines, axolotls), **Dripstone Caves** (stalactites/stalagmites with `2.0x` fall damage), and **Deep Dark** (Sculk, sensors, shriekers, **Ancient City**, Reinforced Deepslate, Recovery Compass, Echo Shards). Vibrations (dampened by wool/sneaking) summon the **`Warden`** (`500 HP`, Darkness pulse, heartbeat, decoy snowballs, wall-piercing Sonic Boom).
 - **True Underwater World (`js/blocks.js`, [`js/mesher-core.js`](js/mesher-core.js), `js/fluids.js`, `js/projectiles.js`):** Waterlogged `Kelp`, `Seagrass`, and coral reefs (zero air-pocket face culling via `WATERLOGGED_LUT`), **Shipwrecks** with Buried Treasure Maps, **Ocean Monuments** with **Guardians** & **Elder Guardians** (`Mining Fatigue` + laser), **Drowned**, **Squids**, **Dolphins** (`Dolphin's Grace`), Water Breathing potions, and throwable **Tridents** (`Impaling`, `Loyalty`, `Riptide`, `Channeling`).
 - **5 Nether Biomes & Piglin Bartering (`js/world.js`, `js/sky.js`, `js/structures.js`):** `Nether Wastes`, `Crimson Forest`, `Warped Forest`, `Soul Sand Valley`, and `Basalt Deltas` with biome fog/sky tints, **Bastion Remnants**, `piglin_brute`, and Piglin bartering with gold ingots (gold armor keeps Piglins neutral).
 - **4 New Overworld Biomes (`js/noise.js`, `js/world.js`, `js/textures.js`):** `Jungle` (bamboo + **Jungle Temple**), `Savanna` (acacia), `Badlands` (terracotta canyons + red sand), and `Cherry Grove` (blossom-pink untinted cherry leaves, pink petals, falling petal particles).
-- **Engine, Audio & HUD ([`sw.js`](sw.js), `js/ui.js`, `js/audio.js`):** `4×4×4` trilinear `fillChunkCaveMask()`, hoisted zero-GC AO scratch arrays, `Q_CAP = 98304` lighting queue, `206/256` atlas slots used, 5 new 0.3 pre-release SFX, `#darkness-overlay`, `.warden-boss` bar, live-coordinate `#compass-bar`, `/livingkit`, expanded `/locate`, `mc-neon-shell-v10`, and `mc-neon-media-v3`.
+- **Engine, Audio & HUD ([`sw.js`](sw.js), `js/ui.js`, `js/audio.js`):** `4×4×4` trilinear `fillChunkCaveMask()`, hoisted zero-GC AO scratch arrays, auto-growing lighting queue with `inQueue` dedup, `206/256` atlas slots used, 5 new SFX, `#darkness-overlay`, `.warden-boss` bar, live-coordinate `#compass-bar`, `/livingkit`, expanded `/locate`, `mc-neon-shell-v13`, `mc-neon-media-v3`, and `mc-neon-cdn-v1`.
 
 <details>
 <summary><strong>Previous Releases (Beta 0.1–0.2.5 & Alpha 0.0.1–0.0.5)</strong></summary>
@@ -132,7 +132,7 @@ Editor support works without `node_modules` via [`jsconfig.json`](jsconfig.json)
 | [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) | Reproducible 0.3 pre-release `CHUNK_HEIGHT = 128` benchmarks & optimization breakdown |
 | [`docs/DEPLOY.md`](docs/DEPLOY.md) | Local dev server, Firebase Hosting/RTDB, GitHub Pages, GitHub Actions CI, releases |
 | [`ROADMAP.md`](ROADMAP.md) | 12-subsystem 99% parity matrix and `0.3.0 / 0.4.0 / 0.5.0 / 1.0.0` milestones |
-| [`CHANGELOG.md`](CHANGELOG.md) | Versioned release history (`Alpha 0.0.1` through `0.3 pre-release`) |
+| [`CHANGELOG.md`](CHANGELOG.md) | Versioned release history (`Alpha 0.0.1` through `0.3.5 pre-release`) |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Contribution workflow, pure-JS boundary rules, pre-PR checklist |
 | [`.github/SUPPORT.md`](.github/SUPPORT.md) | Troubleshooting WebGL2, PWA caches, mobile audio, and multiplayer |
 | [`SECURITY.md`](SECURITY.md) | Vulnerability reporting, Firebase RTDB security model, secret scanning |

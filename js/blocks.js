@@ -510,13 +510,13 @@ export const BLOCK_DEFS = {
     flammable: false, gravity: false, interactive: false, textures: { all: 'redstone_lamp_lit' }, sound: 'glass',
   },
   [BLOCK.PISTON]: {
-    name: 'Piston', solid: true, transparent: false, liquid: false, cross: false, model: 'piston', redstone: true,
+    name: 'Piston', solid: true, transparent: false, liquid: false, cross: false, redstone: true,
     hardness: 1.5, tool: 'pickaxe', minTier: 0, drop: BLOCK.PISTON, light: 0,
     flammable: false, gravity: false, interactive: false,
     textures: { top: 'piston_top', bottom: 'piston_bottom', side: 'piston_side' }, sound: 'stone',
   },
   [BLOCK.STICKY_PISTON]: {
-    name: 'Sticky Piston', solid: true, transparent: false, liquid: false, cross: false, model: 'piston', redstone: true, sticky: true,
+    name: 'Sticky Piston', solid: true, transparent: false, liquid: false, cross: false, redstone: true, sticky: true,
     hardness: 1.5, tool: 'pickaxe', minTier: 0, drop: BLOCK.STICKY_PISTON, light: 0,
     flammable: false, gravity: false, interactive: false,
     textures: { top: 'piston_sticky_top', bottom: 'piston_bottom', side: 'piston_side' }, sound: 'stone',
