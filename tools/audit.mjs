@@ -2,8 +2,8 @@
 /**
  * Repository & deployment audit for minecraft-neon.
  * Usage:
- *   node tools/audit.mjs                    # Local checks (15 checks)
- *   node tools/audit.mjs --live             # Also verify Firebase Hosting & GitHub Pages
+ *   node tools/audit.mjs                    # Local checks
+ *   node tools/audit.mjs --live             # Also verify Firebase Hosting, GitHub Pages & /docs/ Hub
  *   node tools/audit.mjs --json-out <file>  # Save structured audit report JSON
  */
 import fs from 'node:fs';
@@ -54,21 +54,29 @@ function walkFiles(dir, skipDirs = new Set()) {
 
 console.log(`Auditing ${ROOT}\n`);
 
-// 1. JS syntax check
-const jsDir = path.join(ROOT, 'js');
-const jsFiles = fs.readdirSync(jsDir).filter((f) => f.endsWith('.js')).sort();
-let syntaxBad = [];
-for (const f of jsFiles) {
-  const r = spawnSync(process.execPath, ['--check', path.join(jsDir, f)], {
+// 1. JS syntax check (js/*.js, tools/*.mjs, docs/hub.js)
+const syntaxTargets = [];
+for (const f of fs.readdirSync(path.join(ROOT, 'js')).filter((n) => n.endsWith('.js')).sort()) {
+  syntaxTargets.push(path.join('js', f));
+}
+for (const f of fs.readdirSync(path.join(ROOT, 'tools')).filter((n) => n.endsWith('.mjs')).sort()) {
+  syntaxTargets.push(path.join('tools', f));
+}
+if (fs.existsSync(path.join(ROOT, 'docs', 'hub.js'))) {
+  syntaxTargets.push(path.join('docs', 'hub.js'));
+}
+const syntaxBad = [];
+for (const rel of syntaxTargets) {
+  const r = spawnSync(process.execPath, ['--check', path.join(ROOT, rel)], {
     cwd: ROOT,
     encoding: 'utf8',
   });
-  if (r.status !== 0) syntaxBad.push(f);
+  if (r.status !== 0) syntaxBad.push(rel);
 }
 record(
-  'JS syntax (js/*.js)',
+  'JS syntax (js/, tools/, docs/hub.js)',
   syntaxBad.length === 0,
-  syntaxBad.length ? `failed: ${syntaxBad.join(', ')}` : `${jsFiles.length}/${jsFiles.length} OK`
+  syntaxBad.length ? `failed: ${syntaxBad.join(', ')}` : `${syntaxTargets.length}/${syntaxTargets.length} OK`
 );
 
 // 2. Test suites
@@ -86,7 +94,7 @@ const glbFiles = fs.existsSync(modelDir)
   ? fs.readdirSync(modelDir).filter((f) => f.endsWith('.glb')).sort()
   : [];
 let glbBytes = 0;
-let glbBad = [];
+const glbBad = [];
 for (const f of glbFiles) {
   const buf = fs.readFileSync(path.join(modelDir, f));
   glbBytes += buf.length;
@@ -127,8 +135,15 @@ const requiredIgnores = [
   'tools/**',
   'tests/**',
   'docs/**',
+  'types/**',
+  '.vscode/**',
   'database.rules.json',
   'package.json',
+  'jsconfig.json',
+  'minecraft-neon.code-workspace',
+  'ROADMAP.md',
+  'README.ru.md',
+  'CITATION.cff',
   'LICENSE',
   'CHANGELOG.md',
 ];
@@ -146,14 +161,30 @@ record(
   /^archives-vault\/?$/m.test(gi) ? 'present' : 'MISSING'
 );
 
-// 5. Deployable bundle weight (excludes .git, .firebase, .github, node_modules, archives-vault, tests, tools, docs)
-const SKIP_DEPLOY = new Set(['.git', '.firebase', '.github', 'node_modules', 'archives-vault', 'tests', 'tools', 'docs']);
+// 5. Deployable bundle weight (excludes non-runtime metadata, IDE, docs, tools, tests)
+const SKIP_DEPLOY = new Set([
+  '.git',
+  '.firebase',
+  '.github',
+  '.vscode',
+  'node_modules',
+  'archives-vault',
+  'tests',
+  'tools',
+  'types',
+  'docs',
+]);
 const SKIP_ROOT_FILES = new Set([
   'firebase.json',
   '.firebaserc',
   '.gitignore',
   'database.rules.json',
   'README.md',
+  'README.ru.md',
+  'ROADMAP.md',
+  'CITATION.cff',
+  'jsconfig.json',
+  'minecraft-neon.code-workspace',
   'package.json',
   'LICENSE',
   'CHANGELOG.md',
@@ -174,7 +205,7 @@ record(
   `${deployFiles.length} files, ${(deployBytes / 1024).toFixed(1)} KB (host limit ~1 GB GitHub Pages / 10 GB Firebase)`
 );
 
-// 5b. Project governance files
+// 5b. Project governance & community files
 const requiredGov = [
   'LICENSE',
   'package.json',
@@ -182,8 +213,14 @@ const requiredGov = [
   'CONTRIBUTING.md',
   'CODE_OF_CONDUCT.md',
   'SECURITY.md',
+  'ROADMAP.md',
+  'README.ru.md',
+  'CITATION.cff',
+  '.github/release.yml',
+  '.github/SUPPORT.md',
   '.github/PULL_REQUEST_TEMPLATE.md',
   '.github/ISSUE_TEMPLATE/bug_report.yml',
+  '.github/ISSUE_TEMPLATE/performance_report.yml',
 ];
 const missingGov = requiredGov.filter((rel) => !fs.existsSync(path.join(ROOT, rel)));
 record(
@@ -192,8 +229,19 @@ record(
   missingGov.length ? `missing: ${missingGov.join(', ')}` : `${requiredGov.length}/${requiredGov.length} present`
 );
 
-// 5c. JSON configs valid
-const jsonConfigs = ['package.json', 'manifest.webmanifest', 'firebase.json', 'database.rules.json'];
+// 5c. JSON configs valid (runtime + IDE + Hub)
+const jsonConfigs = [
+  'package.json',
+  'manifest.webmanifest',
+  'firebase.json',
+  'database.rules.json',
+  'jsconfig.json',
+  '.vscode/settings.json',
+  '.vscode/tasks.json',
+  '.vscode/extensions.json',
+  'minecraft-neon.code-workspace',
+  'docs/project-stats.json',
+];
 const badJson = [];
 for (const rel of jsonConfigs) {
   try {
@@ -229,45 +277,50 @@ record(
   verMismatches.length ? `mismatch: ${verMismatches.join(', ')}` : `${displayVer} synced across HTML, manifest, README & package.json`
 );
 
-// 5e. README local links valid
-const linkRefs = new Set();
-for (const m of readmeTxt.matchAll(/!?\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) {
-  linkRefs.add(m[1]);
-}
-for (const m of readmeTxt.matchAll(/\bsrc="([^"]+)"/g)) {
-  linkRefs.add(m[1]);
+// 5e. All Markdown local links & <img src> valid (resolved relative to each file's dir)
+const mdFiles = [
+  'README.md',
+  'README.ru.md',
+  'ROADMAP.md',
+  'CHANGELOG.md',
+  'CONTRIBUTING.md',
+  'SECURITY.md',
+  '.github/SUPPORT.md',
+];
+const docsDir = path.join(ROOT, 'docs');
+if (fs.existsSync(docsDir)) {
+  for (const f of fs.readdirSync(docsDir).filter((n) => n.endsWith('.md')).sort()) {
+    mdFiles.push(path.join('docs', f));
+  }
 }
 const brokenLinks = [];
 let localChecked = 0;
-for (const raw of linkRefs) {
-  if (/^(?:https?:|mailto:|#)/i.test(raw)) continue;
-  const clean = raw.split('#')[0].split('?')[0];
-  if (!clean) continue;
-  localChecked++;
-  if (!fs.existsSync(path.resolve(ROOT, clean))) brokenLinks.push(clean);
+for (const rel of mdFiles) {
+  const full = path.join(ROOT, rel);
+  if (!fs.existsSync(full)) continue;
+  const dir = path.dirname(full);
+  const txt = fs.readFileSync(full, 'utf8');
+  const refs = new Set();
+  for (const m of txt.matchAll(/!?\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) refs.add(m[1]);
+  for (const m of txt.matchAll(/\bsrc="([^"]+)"/g)) refs.add(m[1]);
+  for (const raw of refs) {
+    if (/^(?:https?:|mailto:|#)/i.test(raw)) continue;
+    const clean = raw.split('#')[0].split('?')[0];
+    if (!clean) continue;
+    localChecked++;
+    if (!fs.existsSync(path.resolve(dir, clean))) {
+      brokenLinks.push(`${rel} -> ${clean}`);
+    }
+  }
 }
 record(
-  'README local links valid',
+  'Markdown local links valid',
   brokenLinks.length === 0,
-  brokenLinks.length ? `broken: ${brokenLinks.join(', ')}` : `${localChecked}/${localChecked} local targets exist`
+  brokenLinks.length ? `broken: ${brokenLinks.join(', ')}` : `${localChecked}/${localChecked} links across ${mdFiles.length} docs`
 );
 
-// 5f. Pure-JS worker boundary
-const PURE_MODULES = [
-  'constants.js', 'blocks.js', 'noise.js', 'world.js', 'lighting.js', 'mesher-core.js',
-  'living-world.js', 'endgame.js', 'fluids.js', 'redstone.js', 'structures.js',
-  'dimensions.js', 'crafting.js', 'enchanting.js', 'inventory.js', 'net-protocol.js',
-];
-const pureBad = PURE_MODULES.filter((f) => {
-  const full = path.join(ROOT, 'js', f);
-  if (!fs.existsSync(full)) return true;
-  return /from\s+['"]three(?:\/|['"])/.test(fs.readFileSync(full, 'utf8'));
-});
-record(
-  'Pure-JS worker boundary',
-  pureBad.length === 0,
-  pureBad.length ? `violations: ${pureBad.join(', ')}` : `${PURE_MODULES.length}/${PURE_MODULES.length} zero three imports`
-);
+// 5f. ES module dependency graph & pure-JS boundary
+runNode(['tools/deps.mjs'], 'ES module graph & pure-JS boundary');
 
 // 6. Secret pattern scan (never logs matched values)
 // Note: Firebase Web API key (AIza...) in js/firebase-config.js is intentionally public per Firebase docs.
@@ -282,7 +335,7 @@ const SECRET_PATTERNS = [
 const secretHits = [];
 for (const f of scanFiles) {
   const ext = path.extname(f).toLowerCase();
-  if (!['.js', '.mjs', '.cjs', '.json', '.html', '.css', '.md', '.py', '.yml', '.yaml'].includes(ext)) continue;
+  if (!['.js', '.mjs', '.cjs', '.json', '.html', '.css', '.md', '.py', '.yml', '.yaml', '.cff'].includes(ext)) continue;
   const text = fs.readFileSync(f, 'utf8');
   for (const pat of SECRET_PATTERNS) {
     if (pat.re.test(text)) {
@@ -306,6 +359,7 @@ if (LIVE) {
     { url: 'https://minecraft-neon-2026.web.app/css/style.css', expectType: 'text/css' },
     { url: 'https://minecraft-neon-2026.web.app/assets/models/pig.glb', expectType: 'gltf' },
     { url: 'https://artyrroma35-wq.github.io/minecraft-neon/', expectType: 'text/html' },
+    { url: 'https://artyrroma35-wq.github.io/minecraft-neon/docs/', expectType: 'text/html' },
   ];
   for (const ep of endpoints) {
     try {

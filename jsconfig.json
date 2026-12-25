@@ -1,0 +1,28 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "allowJs": true,
+    "checkJs": false,
+    "baseUrl": ".",
+    "paths": {
+      "three": ["./types/vendor.d.ts"],
+      "three/addons/*": ["./types/vendor.d.ts"],
+      "simplex-noise": ["./types/vendor.d.ts"]
+    },
+    "lib": ["ES2022", "DOM", "DOM.Iterable", "WebWorker"]
+  },
+  "include": [
+    "js/**/*.js",
+    "tools/**/*.mjs",
+    "tests/**/*.mjs",
+    "docs/**/*.js",
+    "types/**/*.d.ts"
+  ],
+  "exclude": [
+    "archives-vault",
+    ".firebase",
+    "node_modules"
+  ]
+}

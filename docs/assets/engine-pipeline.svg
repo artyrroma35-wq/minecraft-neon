@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 380" width="960" height="380" role="img" aria-labelledby="title desc">
+  <title id="title">Minecraft Neon Edition Engine Pipeline</title>
+  <desc id="desc">Zero-build ES module architecture separating 27 pure-JS modules from 11 Three.js WebGL2 modules via 2 Web Workers.</desc>
+  <defs>
+    <marker id="arr-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1 L9 5 L0 9 z" fill="#14b8a6" />
+    </marker>
+    <marker id="arr-sky" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1 L9 5 L0 9 z" fill="#38bdf8" />
+    </marker>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1 L9 5 L0 9 z" fill="#f59e0b" />
+    </marker>
+    <marker id="arr-slate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1 L9 5 L0 9 z" fill="#8b949e" />
+    </marker>
+    <style>
+      .sans { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+      .mono { font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace; }
+      .kicker { font-size: 10px; font-weight: 600; letter-spacing: 0.08em; fill: #8b949e; text-transform: uppercase; }
+      .node-title { font-size: 13px; font-weight: 700; fill: #e6edf3; }
+      .node-sub { font-size: 11px; fill: #9ba5b1; }
+      .edge-label { font-size: 10px; font-weight: 600; }
+    </style>
+  </defs>
+
+  <!-- Outer Card -->
+  <rect x="0.5" y="0.5" width="959" height="379" rx="12" fill="#0d1117" stroke="#2b313a" />
+
+  <!-- Header -->
+  <text x="28" y="34" class="sans" font-size="16" font-weight="700" fill="#e6edf3">Minecraft Neon Edition — Zero-Build Voxel Pipeline</text>
+  <text x="28" y="53" class="mono" font-size="11" fill="#8b949e">0.3 pre-release · 38 ESM modules (26,353 LOC) · 0 npm deps · 132 deployable files (3,456.9 KB)</text>
+  <rect x="782" y="21" width="150" height="24" rx="5" fill="#132624" stroke="#1f5f58" />
+  <text x="857" y="37" text-anchor="middle" class="mono" font-size="10.5" font-weight="600" fill="#2dd4bf">CLEAN DAG · 0 CYCLES</text>
+  <line x1="28" y1="68" x2="932" y2="68" stroke="#21262d" />
+
+  <!-- Pure-JS Boundary Zone -->
+  <rect x="266" y="90" width="428" height="176" rx="10" fill="#0f1b1d" stroke="#1f5f58" stroke-dasharray="5 4" />
+  <text x="280" y="109" class="mono" font-size="10.5" font-weight="600" fill="#2dd4bf">PURE-JS BOUNDARY · ZERO THREE.JS IMPORTS (27 MODULES)</text>
+
+  <!-- Node 1: Client Shell & PWA -->
+  <rect x="28" y="114" width="194" height="84" rx="8" fill="#151b23" stroke="#30363d" />
+  <text x="42" y="135" class="kicker">Browser Shell &amp; PWA</text>
+  <text x="42" y="156" class="node-title">index.html + sw.js</text>
+  <text x="42" y="174" class="node-sub">mc-neon-shell-v10 / media-v3</text>
+  <text x="42" y="189" class="mono" font-size="10" fill="#8b949e">importmap: three@0.170.0</text>
+
+  <!-- Node 2: IndexedDB -->
+  <rect x="28" y="220" width="194" height="62" rx="8" fill="#151b23" stroke="#30363d" />
+  <text x="42" y="241" class="kicker">Persistence</text>
+  <text x="42" y="261" class="node-title">IndexedDB + Local</text>
+  <text x="42" y="275" class="mono" font-size="10" fill="#8b949e">MinecraftNeonDB (worlds)</text>
+
+  <!-- Node 3: Pure-JS Core -->
+  <rect x="282" y="122" width="190" height="128" rx="8" fill="#151b23" stroke="#1f5f58" />
+  <text x="296" y="143" class="kicker" fill="#2dd4bf">Pure-JS Core (16)</text>
+  <text x="296" y="164" class="node-title">Voxel Simulation</text>
+  <text x="296" y="183" class="mono" font-size="10.5" fill="#c9d1d9">world.js · noise.js</text>
+  <text x="296" y="199" class="mono" font-size="10.5" fill="#c9d1d9">lighting.js · fluids.js</text>
+  <text x="296" y="215" class="mono" font-size="10.5" fill="#c9d1d9">mesher-core.js · redstone</text>
+  <text x="296" y="233" class="mono" font-size="9.5" fill="#8b949e">living-world · endgame</text>
+
+  <!-- Node 4: Worker Pool -->
+  <rect x="496" y="122" width="182" height="128" rx="8" fill="#151b23" stroke="#2d5a7b" />
+  <text x="510" y="143" class="kicker" fill="#7dd3fc">Worker Pool (up to 2)</text>
+  <text x="510" y="164" class="node-title">js/mesh-worker.js</text>
+  <text x="510" y="184" class="node-sub">2D greedy quad meshing</text>
+  <text x="510" y="200" class="node-sub">18×128×18 padded volume</text>
+  <text x="510" y="218" class="mono" font-size="9.5" fill="#38bdf8">Zero-copy Transferables</text>
+  <text x="510" y="233" class="mono" font-size="9" fill="#8b949e">38 B/vert · epoch guard</text>
+
+  <!-- Node 5: Three.js Renderer -->
+  <rect x="738" y="114" width="194" height="140" rx="8" fill="#151b23" stroke="#6b4e16" />
+  <text x="752" y="135" class="kicker" fill="#fbbf24">WebGL2 Renderer (11)</text>
+  <text x="752" y="156" class="node-title">Three.js Modules</text>
+  <text x="752" y="176" class="mono" font-size="10.5" fill="#c9d1d9">main.js · mesher.js</text>
+  <text x="752" y="192" class="mono" font-size="10.5" fill="#c9d1d9">textures.js · sky.js</text>
+  <text x="752" y="208" class="mono" font-size="10.5" fill="#c9d1d9">entities.js · boss.js</text>
+  <text x="752" y="226" class="mono" font-size="9.5" fill="#fbbf24">InstancedMesh batching</text>
+  <text x="752" y="241" class="mono" font-size="9.5" fill="#8b949e">15 GLB rigs · 206/256 atlas</text>
+
+  <!-- Bottom Row: Shell (11) & Multiplayer -->
+  <rect x="282" y="286" width="190" height="68" rx="8" fill="#151b23" stroke="#30363d" />
+  <text x="296" y="307" class="kicker">Pure-JS Shell (11)</text>
+  <text x="296" y="326" class="node-title">UI, Audio &amp; Physics</text>
+  <text x="296" y="342" class="mono" font-size="9.5" fill="#8b949e">ui.js · audio.js · controls</text>
+
+  <rect x="496" y="286" width="182" height="68" rx="8" fill="#151b23" stroke="#30363d" />
+  <text x="510" y="307" class="kicker">Headless Tooling</text>
+  <text x="510" y="326" class="node-title">Tests &amp; Benchmarks</text>
+  <text x="510" y="342" class="mono" font-size="9.5" fill="#8b949e">45 checks · ~4.17 ms/chunk</text>
+
+  <rect x="738" y="286" width="194" height="68" rx="8" fill="#151b23" stroke="#30363d" />
+  <text x="752" y="307" class="kicker">Networking</text>
+  <text x="752" y="326" class="node-title">WebRTC P2P + RTDB</text>
+  <text x="752" y="342" class="mono" font-size="9.5" fill="#8b949e">net.js · DataChannels</text>
+
+  <!-- Connectors -->
+  <path d="M222 156 L280 156" stroke="#14b8a6" stroke-width="1.8" fill="none" marker-end="url(#arr-teal)" />
+  <text x="251" y="148" text-anchor="middle" class="mono edge-label" fill="#2dd4bf">ESM</text>
+
+  <path d="M472 186 L494 186" stroke="#38bdf8" stroke-width="1.8" fill="none" marker-end="url(#arr-sky)" />
+
+  <path d="M678 186 L736 186" stroke="#f59e0b" stroke-width="1.8" fill="none" marker-end="url(#arr-amber)" />
+  <text x="707" y="177" text-anchor="middle" class="mono edge-label" fill="#fbbf24">Buffers</text>
+
+  <path d="M222 251 L252 251 L252 320 L280 320" stroke="#8b949e" stroke-width="1.4" fill="none" marker-end="url(#arr-slate)" />
+  <path d="M377 250 L377 284" stroke="#14b8a6" stroke-width="1.4" fill="none" marker-start="url(#arr-teal)" marker-end="url(#arr-teal)" />
+  <path d="M587 250 L587 284" stroke="#38bdf8" stroke-width="1.4" stroke-dasharray="4 3" fill="none" marker-end="url(#arr-sky)" />
+  <path d="M472 320 L494 320" stroke="#8b949e" stroke-width="1.3" fill="none" />
+  <path d="M835 254 L835 284" stroke="#f59e0b" stroke-width="1.4" fill="none" marker-start="url(#arr-amber)" marker-end="url(#arr-amber)" />
+  <path d="M678 320 L736 320" stroke="#8b949e" stroke-width="1.4" fill="none" marker-start="url(#arr-slate)" marker-end="url(#arr-slate)" />
+
+  <!-- Footer Legend -->
+  <text x="28" y="343" class="mono" font-size="10" fill="#8b949e">All 27 pure modules run directly</text>
+  <text x="28" y="357" class="mono" font-size="10" fill="#8b949e">in Node.js without DOM or GPU.</text>
+</svg>

@@ -25,8 +25,8 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Run doctor & audit (preflight)
-        run: npm run preflight
+      - name: Run full verification (doctor + deps + stats:check + audit)
+        run: npm run verify
 
       - name: Run engine benchmark summary
         run: |

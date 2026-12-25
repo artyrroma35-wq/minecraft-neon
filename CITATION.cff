@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+title: "Minecraft Neon Edition"
+message: "If you reference or build upon Minecraft Neon Edition, please cite it using this metadata."
+type: software
+authors:
+  - alias: "artyrroma35-wq"
+version: "0.3.0-pre"
+date-released: "2026-12-25"
+license: MIT
+repository-code: "https://github.com/artyrroma35-wq/minecraft-neon"
+url: "https://minecraft-neon-2026.web.app"
+abstract: "Zero-build 3D WebGL2 Minecraft v1.18-1.21 voxel engine and survival sandbox using Three.js, greedy Web Worker meshing, 3 dimensions, WebRTC P2P multiplayer, and dual-cache PWA."
+keywords:
+  - minecraft
+  - voxel-engine
+  - threejs
+  - webgl2
+  - web-workers
+  - greedy-meshing
+  - pwa
+  - webrtc
+  - firebase

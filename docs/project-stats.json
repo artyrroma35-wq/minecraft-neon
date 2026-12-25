@@ -1,0 +1,1349 @@
+{
+  "schemaVersion": 1,
+  "project": {
+    "name": "Minecraft Neon Edition",
+    "packageName": "minecraft-neon-edition",
+    "version": "0.3.0-pre",
+    "displayVersion": "0.3 pre-release",
+    "releaseTitle": "0.3 pre-release — Living World 1.18–1.21",
+    "license": "MIT",
+    "repository": "https://github.com/artyrroma35-wq/minecraft-neon",
+    "liveDemo": "https://minecraft-neon-2026.web.app",
+    "pagesMirror": "https://artyrroma35-wq.github.io/minecraft-neon/",
+    "projectHub": "https://artyrroma35-wq.github.io/minecraft-neon/docs/",
+    "threeVersion": "0.170.0",
+    "simplexNoiseVersion": "4.0.3",
+    "npmDependencies": 0
+  },
+  "counts": {
+    "jsModules": 38,
+    "pureJsModules": 27,
+    "pureCoreModules": 16,
+    "pureShellModules": 11,
+    "threeModules": 11,
+    "totalLoc": 26353,
+    "deployableFiles": 132,
+    "deployableKB": 3456.9,
+    "chunkSize": 16,
+    "chunkHeight": 128,
+    "seaLevel": 58,
+    "dimensions": 3,
+    "blocksExclAir": 175,
+    "maxBlockId": 175,
+    "items": 128,
+    "maxItemId": 358,
+    "biomes": 19,
+    "recipes": 163,
+    "enchantments": 17,
+    "glbRigs": 15,
+    "glbTotalKB": 226.9,
+    "mobSpecCount": 0,
+    "proceduralMobsCount": 0,
+    "bosses": 3,
+    "audioClips": 44,
+    "audioTotalKB": 993,
+    "atlasSlotsUsed": 206,
+    "atlasSlotsTotal": 256,
+    "showcaseCount": 6,
+    "galleryCount": 9
+  },
+  "enums": {
+    "dimensions": [
+      "overworld",
+      "nether",
+      "end"
+    ],
+    "biomes": [
+      "plains",
+      "forest",
+      "birch_forest",
+      "taiga",
+      "desert",
+      "mountains",
+      "swamp",
+      "ocean",
+      "beach",
+      "pale_garden",
+      "jungle",
+      "savanna",
+      "badlands",
+      "cherry_grove",
+      "nether_wastes",
+      "crimson_forest",
+      "warped_forest",
+      "soul_sand_valley",
+      "basalt_deltas"
+    ],
+    "mobTypes": [],
+    "glbMobs": [
+      "chicken",
+      "cow",
+      "creeper",
+      "enderman",
+      "fox",
+      "iron_golem",
+      "pig",
+      "sheep",
+      "skeleton",
+      "slime",
+      "spider",
+      "villager",
+      "wolf",
+      "zombie"
+    ],
+    "proceduralMobs": [],
+    "bossList": [
+      "warden",
+      "wither",
+      "ender_dragon"
+    ]
+  },
+  "benchmarks": {
+    "hardware": "Android ARM64 (Node.js v26.15.1)",
+    "seed": 421988,
+    "chunkHeight": 128,
+    "overworld": {
+      "gen49TotalMs": 204.2,
+      "genPerChunkMs": 4.17,
+      "light25TotalMs": 19.4,
+      "lightPerChunkMs": 0.78,
+      "mesh25TotalMs": 256.4,
+      "meshPerChunkMs": 10.26,
+      "opaqueTris25": 57658,
+      "transTris25": 30192,
+      "opaqueVerts25": 115316,
+      "bytesPerVert": 38,
+      "baselineBytesPerVert": 92,
+      "baselineOpaqueTris25Height96": 49412
+    },
+    "nether": {
+      "gen25TotalMs": 92.5,
+      "genPerChunkMs": 3.7,
+      "mesh9TotalMs": 51.4,
+      "meshPerChunkMs": 5.71,
+      "tris9": 14488,
+      "baselineTris9": 29266,
+      "triReductionPct": 50.5
+    },
+    "drawCalls": [
+      {
+        "label": "Clouds (InstancedMesh)",
+        "before": 42,
+        "after": 1
+      },
+      {
+        "label": "Particles (InstancedMesh)",
+        "before": 240,
+        "after": 1
+      },
+      {
+        "label": "Vertex stride (bytes/vert)",
+        "before": 92,
+        "after": 38
+      },
+      {
+        "label": "Nether mesh triangles (9 chunks)",
+        "before": 29266,
+        "after": 14488
+      }
+    ],
+    "heapUsedMB": 10.5
+  },
+  "parityMatrix": [
+    {
+      "id": "worldgen",
+      "domain": "Worldgen & Biomes",
+      "pct": 92,
+      "status": "Live",
+      "current": "19 biomes (14 Overworld + 5 Nether), CHUNK_HEIGHT=128, 4x4x4 cave mask",
+      "gap": "Pale Garden Creaking mob, Swamp Mangroves, Ice Spikes"
+    },
+    {
+      "id": "caves",
+      "domain": "Deep Caves & Deep Dark",
+      "pct": 90,
+      "status": "Live",
+      "current": "Deepslate stratigraphy, Lush & Dripstone Caves, Ancient City, Sculk & Warden",
+      "gap": "Amethyst bud growth cycles, Underground Mineshafts"
+    },
+    {
+      "id": "oceans",
+      "domain": "Oceans & Aquatic",
+      "pct": 88,
+      "status": "Live",
+      "current": "Waterlogged kelp/seagrass/coral, Shipwreck, Ocean Monument, Drowned, Guardian, Dolphin & Trident",
+      "gap": "Conduits, Bubble columns, Turtle/Pufferfish AI"
+    },
+    {
+      "id": "nether",
+      "domain": "Nether & Bartering",
+      "pct": 86,
+      "status": "Live",
+      "current": "5 biomes, Fortress, Bastion Remnant, Piglin bartering, Piglin Brute, Netherite",
+      "gap": "Striders, Hoglins/Zoglins, Respawn Anchor"
+    },
+    {
+      "id": "end",
+      "domain": "The End & Endgame",
+      "pct": 88,
+      "status": "Live",
+      "current": "Ender Dragon, Outer End Cities, End Ship, Shulker Boxes, Elytra + Fireworks, Wither & Beacon",
+      "gap": "Endermite spawns, Chorus plant growth"
+    },
+    {
+      "id": "mobs",
+      "domain": "Mobs, Bosses & AI",
+      "pct": 84,
+      "status": "Live",
+      "current": "15 GLB rigs + procedural aquatic/Nether/End mobs + 3 bosses (Warden, Wither, Dragon)",
+      "gap": "Horses/Donkeys/Llamas, Villager professions, Pillagers & Breeze"
+    },
+    {
+      "id": "redstone",
+      "domain": "Redstone & Fluids",
+      "pct": 80,
+      "status": "Live",
+      "current": "Wire decay, torches, repeaters, levers/buttons/plates, lamps, doors, TNT, pistons, rails & cellular water/lava",
+      "gap": "Comparators, Hoppers, Droppers, Dispensers, Observers"
+    },
+    {
+      "id": "crafting",
+      "domain": "Crafting & Stations",
+      "pct": 89,
+      "status": "Live",
+      "current": "163 recipes, Furnace, Chest, Crafting, Enchanting (17 enchants), Anvil, Brewing, Smithing & Beacon",
+      "gap": "Stonecutter, Loom, Cartography Table, Armor Trims"
+    },
+    {
+      "id": "combat",
+      "domain": "Combat & Gear",
+      "pct": 87,
+      "status": "Live",
+      "current": "Offhand dual-wield, Shields, Bows, Tridents (4 enchants), Mace, Totem, Potions & Netherite armor",
+      "gap": "Crossbows, Sweeping Edge, Spectral Arrows"
+    },
+    {
+      "id": "structures",
+      "domain": "Structures & Loot",
+      "pct": 82,
+      "status": "Live",
+      "current": "Villages, Desert/Jungle Temples, Dungeons, Ruined Portals, Stronghold, Fortress, Bastion, Ancient City, Shipwreck, Monument, End City",
+      "gap": "Trial Chambers, Pillager Outpost, Woodland Mansion, Mineshaft"
+    },
+    {
+      "id": "multiplayer",
+      "domain": "P2P Multiplayer",
+      "pct": 91,
+      "status": "Live",
+      "current": "WebRTC P2P DataChannels + Firebase RTDB fallback, room codes, SHA-256 passwords, avatar/inventory/chest sync",
+      "gap": "Dedicated relay servers for strict symmetric NATs"
+    },
+    {
+      "id": "engine",
+      "domain": "WebGL2 Perf & PWA",
+      "pct": 95,
+      "status": "Live",
+      "current": "Zero-build ESM, 2 greedy Workers, 38 B/vert, RGB light, Beer-Lambert water, Distant Horizons, dual-cache PWA",
+      "gap": "WebGPU compute meshing backend (long-term)"
+    }
+  ],
+  "roadmap": [
+    {
+      "version": "0.3.0",
+      "title": "Living World Stable",
+      "status": "current",
+      "summary": "Stabilize 0.3 pre-release: resolve Deepslate/Sandstone seam artifacts, verify mobile HUD clarity, finalize automated QA baselines.",
+      "items": [
+        "Close Deepslate cavern seam edge cases",
+        "Cross-device mobile touch HUD verification",
+        "Enable GitHub Actions CI workflow (docs/ci-workflow.yml)",
+        "Promote v0.3.0-pre to stable release"
+      ]
+    },
+    {
+      "version": "0.4.0",
+      "title": "Trial Chambers & Village Raids",
+      "status": "planned",
+      "summary": "Procedural combat arenas and overworld faction encounters expanding late-midgame replayability.",
+      "items": [
+        "Trial Chambers with Trial Spawners & Vault loot tables",
+        "Breeze mob with wind-charge projectiles & Wind Charge item",
+        "Pillager Outposts, Bad Omen & multi-wave Village Raids",
+        "Woodland Mansions & Evoker / Vindicator / Totem flow"
+      ]
+    },
+    {
+      "version": "0.5.0",
+      "title": "World Life, Copper Age & Redstone+",
+      "status": "planned",
+      "summary": "Mountable companions, deeper cosmetic crafting, Copper oxidation, and automation-grade redstone components.",
+      "items": [
+        "Horses, Saddles, Taming & Leads",
+        "Armor Trims & Smithing Templates",
+        "Copper blocks with 4-stage oxidation & waxing",
+        "Comparators, Hoppers, Droppers, Dispensers & Observers"
+      ]
+    },
+    {
+      "version": "1.0.0",
+      "title": "99% Sandbox Parity",
+      "status": "vision",
+      "summary": "Feature-complete browser voxel sandbox with mature automated testing, mod/resource-pack hooks, and full survival progression.",
+      "items": [
+        "Custom resource pack loader (JSON + PNG atlas)",
+        "Mineshafts, Igloos, Ocean Ruins & Swamp Huts",
+        "End-to-end automated WebGL2 regression suite",
+        "Optional WebGPU renderer backend evaluation"
+      ]
+    }
+  ],
+  "cliScripts": [
+    {
+      "cmd": "npm run mc -- status",
+      "desc": "Compact engineering dashboard: version, Git state, module split, deploy size"
+    },
+    {
+      "cmd": "npm run dev",
+      "desc": "Start zero-dependency dev server (Game at /, Project Hub at /docs/)"
+    },
+    {
+      "cmd": "npm run verify",
+      "desc": "Run full local gate: doctor + deps + stats:check + audit"
+    },
+    {
+      "cmd": "npm test",
+      "desc": "Run core (22), multiplayer (8), and GLB models (15) unit suites"
+    },
+    {
+      "cmd": "npm run deps",
+      "desc": "Audit ES module DAG, cycles, orphans, and 27/11 pure-JS boundary"
+    },
+    {
+      "cmd": "npm run stats",
+      "desc": "Regenerate docs/project-stats.json from live source files"
+    },
+    {
+      "cmd": "npm run stats:check",
+      "desc": "Fail if docs/project-stats.json drifted from current codebase"
+    },
+    {
+      "cmd": "npm run bench:md",
+      "desc": "Benchmark CHUNK_HEIGHT=128 gen, lighting & greedy meshing as Markdown"
+    },
+    {
+      "cmd": "npm run audit:live",
+      "desc": "Verify Firebase Hosting, GitHub Pages mirror & /docs/ Project Hub"
+    },
+    {
+      "cmd": "npm run manifest",
+      "desc": "Emit deterministic SHA-256 checksums for all deployable files"
+    }
+  ],
+  "slashCommands": [
+    {
+      "cmd": "/livingkit",
+      "group": "Kit",
+      "desc": "Grant 0.3 pre-release kit (Gold Helmet, Trident, Snowballs, Treasure Map, Water Breathing, Recovery Compass, Sculk Sensors)"
+    },
+    {
+      "cmd": "/kit",
+      "group": "Kit",
+      "desc": "Grant sandbox kit (Bow, Shield, Mace, Hoe, Farming, Bed, Enchanting, Boat, Minecart, Portal items)"
+    },
+    {
+      "cmd": "/bosskit",
+      "group": "Kit",
+      "desc": "Grant Diamond Prot III armor, Sharpness V sword, Power V bow, Golden Apples, Pearls & potions"
+    },
+    {
+      "cmd": "/redstonekit",
+      "group": "Kit",
+      "desc": "Grant redstone testing kit (dust, torches, repeaters, pistons, levers, rails, lamps)"
+    },
+    {
+      "cmd": "/locate <target>",
+      "group": "World",
+      "desc": "Locate structures (ancient_city, monument, shipwreck, bastion, fortress, stronghold...) or biomes"
+    },
+    {
+      "cmd": "/summon <mob>",
+      "group": "Entity",
+      "desc": "Summon bosses (warden, wither, ender_dragon), procedural mobs, or 14 GLB mobs"
+    },
+    {
+      "cmd": "/dim <overworld|nether|end>",
+      "group": "World",
+      "desc": "Switch active dimension cleanly"
+    },
+    {
+      "cmd": "/enchant <name> [lvl]",
+      "group": "Gear",
+      "desc": "Apply any of 17 enchantments (incl. impaling, loyalty, riptide, channeling)"
+    },
+    {
+      "cmd": "/effect <name|clear>",
+      "group": "Gear",
+      "desc": "Apply or clear player status effects"
+    },
+    {
+      "cmd": "/gm <survival|creative>",
+      "group": "Player",
+      "desc": "Switch game mode"
+    },
+    {
+      "cmd": "/tp <x> <y> <z>",
+      "group": "Player",
+      "desc": "Teleport to world coordinates"
+    },
+    {
+      "cmd": "/give <item> [count]",
+      "group": "Player",
+      "desc": "Grant block or item by name or ID"
+    },
+    {
+      "cmd": "/fill | /sphere | /pyramid | /undo",
+      "group": "Builder",
+      "desc": "Bulk geometry editing with Ctrl+Z undo stack"
+    },
+    {
+      "cmd": "/time <set ...> | /weather <...>",
+      "group": "World",
+      "desc": "Control day/night tick cycle and precipitation"
+    },
+    {
+      "cmd": "/waypoint <name>",
+      "group": "World",
+      "desc": "Pin current coordinates on the World Map (M)"
+    },
+    {
+      "cmd": "/list | /msg | /tpa | /tpaccept | /kick | /pvp",
+      "group": "Multiplayer",
+      "desc": "Room player list, whispers, teleport requests, moderation & PvP toggle"
+    }
+  ],
+  "assets": {
+    "models": [
+      {
+        "name": "chicken.glb",
+        "bytes": 18248
+      },
+      {
+        "name": "cow.glb",
+        "bytes": 16276
+      },
+      {
+        "name": "creeper.glb",
+        "bytes": 12372
+      },
+      {
+        "name": "enderman.glb",
+        "bytes": 11832
+      },
+      {
+        "name": "fox.glb",
+        "bytes": 15440
+      },
+      {
+        "name": "iron_golem.glb",
+        "bytes": 15816
+      },
+      {
+        "name": "pig.glb",
+        "bytes": 13520
+      },
+      {
+        "name": "player.glb",
+        "bytes": 19248
+      },
+      {
+        "name": "sheep.glb",
+        "bytes": 19152
+      },
+      {
+        "name": "skeleton.glb",
+        "bytes": 20908
+      },
+      {
+        "name": "slime.glb",
+        "bytes": 4752
+      },
+      {
+        "name": "spider.glb",
+        "bytes": 20512
+      },
+      {
+        "name": "villager.glb",
+        "bytes": 13628
+      },
+      {
+        "name": "wolf.glb",
+        "bytes": 18472
+      },
+      {
+        "name": "zombie.glb",
+        "bytes": 12152
+      }
+    ],
+    "audio": [
+      {
+        "name": "ambient_piano.mp3",
+        "bytes": 106152
+      },
+      {
+        "name": "anvil_clang.mp3",
+        "bytes": 5404
+      },
+      {
+        "name": "bow_shoot.mp3",
+        "bytes": 2544
+      },
+      {
+        "name": "break_glass.mp3",
+        "bytes": 5409
+      },
+      {
+        "name": "break_node.mp3",
+        "bytes": 2231
+      },
+      {
+        "name": "calm_cube.mp3",
+        "bytes": 278793
+      },
+      {
+        "name": "campfire_crackle.mp3",
+        "bytes": 77338
+      },
+      {
+        "name": "cave_ambience.mp3",
+        "bytes": 52385
+      },
+      {
+        "name": "chest_close.mp3",
+        "bytes": 5616
+      },
+      {
+        "name": "chest_open.mp3",
+        "bytes": 5776
+      },
+      {
+        "name": "dig_dirt.mp3",
+        "bytes": 3194
+      },
+      {
+        "name": "dig_gravel.mp3",
+        "bytes": 4058
+      },
+      {
+        "name": "dig_leaves.mp3",
+        "bytes": 3247
+      },
+      {
+        "name": "dig_stone.mp3",
+        "bytes": 2310
+      },
+      {
+        "name": "dig_wood.mp3",
+        "bytes": 2883
+      },
+      {
+        "name": "door_close.mp3",
+        "bytes": 7823
+      },
+      {
+        "name": "door_open.mp3",
+        "bytes": 4552
+      },
+      {
+        "name": "eat.mp3",
+        "bytes": 3458
+      },
+      {
+        "name": "enchant.mp3",
+        "bytes": 7900
+      },
+      {
+        "name": "fall_land.mp3",
+        "bytes": 3350
+      },
+      {
+        "name": "forest_birds.mp3",
+        "bytes": 82452
+      },
+      {
+        "name": "hurt.mp3",
+        "bytes": 2518
+      },
+      {
+        "name": "level_up.mp3",
+        "bytes": 6859
+      },
+      {
+        "name": "metal_clang.mp3",
+        "bytes": 3167
+      },
+      {
+        "name": "pickup.mp3",
+        "bytes": 1503
+      },
+      {
+        "name": "place_block.mp3",
+        "bytes": 4130
+      },
+      {
+        "name": "place_metal.mp3",
+        "bytes": 3714
+      },
+      {
+        "name": "place_stone.mp3",
+        "bytes": 1971
+      },
+      {
+        "name": "portal.mp3",
+        "bytes": 12059
+      },
+      {
+        "name": "rain_storm.mp3",
+        "bytes": 82026
+      },
+      {
+        "name": "river_water.mp3",
+        "bytes": 61382
+      },
+      {
+        "name": "splash.mp3",
+        "bytes": 8062
+      },
+      {
+        "name": "step_dirt.mp3",
+        "bytes": 4182
+      },
+      {
+        "name": "step_glass.mp3",
+        "bytes": 2154
+      },
+      {
+        "name": "step_sand.mp3",
+        "bytes": 3588
+      },
+      {
+        "name": "step_snow.mp3",
+        "bytes": 4130
+      },
+      {
+        "name": "step_stone.mp3",
+        "bytes": 3119
+      },
+      {
+        "name": "step_water.mp3",
+        "bytes": 17652
+      },
+      {
+        "name": "step_wood.mp3",
+        "bytes": 2050
+      },
+      {
+        "name": "thunder_boom.mp3",
+        "bytes": 31437
+      },
+      {
+        "name": "tnt_explode.mp3",
+        "bytes": 11570
+      },
+      {
+        "name": "tnt_ignite.mp3",
+        "bytes": 13854
+      },
+      {
+        "name": "wind_breeze.mp3",
+        "bytes": 65582
+      },
+      {
+        "name": "xp_orb.mp3",
+        "bytes": 3273
+      }
+    ],
+    "gallery": [
+      {
+        "name": "amethyst_geode.webp",
+        "bytes": 40256
+      },
+      {
+        "name": "enderman.webp",
+        "bytes": 37428
+      },
+      {
+        "name": "iron_golem.webp",
+        "bytes": 50246
+      },
+      {
+        "name": "multiplayer_coop.webp",
+        "bytes": 71038
+      },
+      {
+        "name": "pale_garden.webp",
+        "bytes": 58046
+      },
+      {
+        "name": "slime.webp",
+        "bytes": 36208
+      },
+      {
+        "name": "underwater_optics.webp",
+        "bytes": 34530
+      },
+      {
+        "name": "villager.webp",
+        "bytes": 41168
+      },
+      {
+        "name": "wolf_fox.webp",
+        "bytes": 52458
+      }
+    ],
+    "showcase": [
+      {
+        "file": "ancient-city-warden.webp",
+        "title": "Ancient City & Warden",
+        "caption": "Sculk stratigraphy, Reinforced Deepslate frame, and Warden boss bar in Deep Dark.",
+        "width": 1280,
+        "height": 720
+      },
+      {
+        "file": "overworld-biomes.webp",
+        "title": "Cherry Grove & Badlands",
+        "caption": "Untinted blossom leaves, pink petals, and stepped terracotta canyon biomes.",
+        "width": 1280,
+        "height": 720
+      },
+      {
+        "file": "ocean-world.webp",
+        "title": "Ocean World & Trident",
+        "caption": "Waterlogged kelp and coral reefs, Trident combat, Elder Guardian, and Dolphin.",
+        "width": 1280,
+        "height": 720
+      },
+      {
+        "file": "nether-biomes.webp",
+        "title": "5 Nether Biomes & Piglins",
+        "caption": "Crimson/Warped forests, Soul Sand Valley, Basalt Deltas, Bastion, and bartering.",
+        "width": 1280,
+        "height": 720
+      },
+      {
+        "file": "wither-beacon.webp",
+        "title": "Wither Boss & Beacon Pyramid",
+        "caption": "300 HP Wither fight beside multi-tier stained Beacon sky beams.",
+        "width": 1280,
+        "height": 720
+      },
+      {
+        "file": "end-dragon.webp",
+        "title": "The End & Ender Dragon",
+        "caption": "Outer End Islands, obsidian pillars, crystals, and Ender Dragon boss encounter.",
+        "width": 1280,
+        "height": 720
+      }
+    ]
+  },
+  "modules": [
+    {
+      "file": "audio.js",
+      "loc": 558,
+      "layer": "pure-shell",
+      "usesThree": false,
+      "imports": [
+        "blocks.js",
+        "constants.js"
+      ],
+      "description": "44 MIT MP3 samples + procedural SFX (Sculk, Warden, Sonic Boom, Trident, Barter) + 14-ray room acoustics & reverb",
+      "dependents": [
+        "main.js"
+      ]
+    },
+    {
+      "file": "blocks.js",
+      "loc": 1360,
+      "layer": "pure-core",
+      "usesThree": false,
+      "imports": [
+        "constants.js"
+      ],
+      "description": "Block/item definitions, Uint8Array(256) LUTs (WATERLOGGED, IS_LEAF, LIGHT, TRANSPARENT), smelting & fuel tables",
+      "dependents": [
+        "audio.js",
+        "crafting.js",
+        "enchanting.js",
+        "endgame.js",
+        "entities.js",
+        "fluids.js",
+        "inventory.js",
+        "lighting.js",
+        "main.js",
+        "mesher-core.js",
+        "physics.js",
+        "projectiles.js",
+        "redstone.js",
+        "remote-players.js",
+        "textures.js",
+        "ui.js",
+        "vehicles.js",
+        "world.js"
+      ]
+    },
+    {
+      "file": "boss.js",
+      "loc": 831,
+      "layer": "three-renderer",
+      "usesThree": true,
+      "imports": [
+        "constants.js",
+        "endgame.js"
+      ],
+      "description": "EnderDragon, WitherBossManager, WardenBossManager (vibration/anger, Darkness, Sonic Boom) & Beacon sky beams",
+      "dependents": [
+        "main.js"
+      ]
+    },
+    {
+      "file": "builder.js",
+      "loc": 96,
+      "layer": "pure-shell",
+      "usesThree": false,
+      "imports": [
+        "constants.js"
+      ],
+      "description": "World builder tools (/fill, /sphere, /pyramid) and undo stack (Ctrl+Z)",
+      "dependents": [
+        "main.js"
+      ]
+    },
+    {
+      "file": "constants.js",
+      "loc": 489,
+      "layer": "pure-core",
+      "usesThree": false,
+      "imports": [],
+      "description": "Engine dimensions (CHUNK_HEIGHT=128, SEA_LEVEL=58), BLOCK/ITEM/BIOME/DIMENSION enums & color tables",
+      "dependents": [
+        "audio.js",
+        "blocks.js",
+        "boss.js",
+        "builder.js",
+        "crafting.js",
+        "dimensions.js",
+        "distant-horizons.js",
+        "enchanting.js",
+        "endgame.js",
+        "entities.js",
+        "fluids.js",
+        "inventory.js",
+        "lighting.js",
+        "living-world.js",
+        "main.js",
+        "mesher-core.js",
+        "noise.js",
+        "physics.js",
+        "projectiles.js",
+        "redstone.js",
+        "sky.js",
+        "structures.js",
+        "textures.js",
+        "ui.js",
+        "vehicles.js",
+        "world.js",
+        "worldmap.js"
+      ]
+    },
+    {
+      "file": "controls.js",
+      "loc": 378,
+      "layer": "pure-shell",
+      "usesThree": false,
+      "imports": [],
+      "description": "Desktop pointer lock, keyboard/mouse bindings, mobile touch joystick & action buttons",
+      "dependents": [
+        "main.js"
+      ]
+    },
+    {
+      "file": "crafting.js",
+      "loc": 1029,
+      "layer": "pure-core",
+      "usesThree": false,
+      "imports": [
+        "blocks.js",
+        "constants.js"
+      ],
+      "description": "Shaped/shapeless crafting recipe registry and 2x2 / 3x3 grid matcher",
+      "dependents": [
+        "ui.js"
+      ]
+    },
+    {
+      "file": "dimensions.js",
+      "loc": 160,
+      "layer": "pure-core",
+      "usesThree": false,
+      "imports": [
+        "constants.js",
+        "world.js"
+      ],
+      "description": "Nether/End portal validation, frame building & cross-dimension transfer helpers",
+      "dependents": [
+        "main.js"
+      ]
+    },
+    {
+      "file": "distant-horizons.js",
+      "loc": 204,
+      "layer": "three-renderer",
+      "usesThree": true,
+      "imports": [
+        "constants.js"
+      ],
+      "description": "Low-detail Overworld terrain LOD rings beyond the active chunk radius",
+      "dependents": [
+        "main.js"
+      ]
+    },
+    {
+      "file": "enchanting.js",
+      "loc": 241,
+      "layer": "pure-core",
+      "usesThree": false,
+      "imports": [
+        "blocks.js",
+        "constants.js"
+      ],
+      "description": "17 enchantments (incl. Trident), bookshelf scaling, anvil merge/rename & brewing recipes",
+      "dependents": [
+        "main.js",
+        "ui.js"
+      ]
+    },
+    {
+      "file": "endgame.js",
+      "loc": 136,
+      "layer": "pure-core",
+      "usesThree": false,
+      "imports": [
+        "blocks.js",
+        "constants.js"
+      ],
+      "description": "Netherite smithing upgrades, Beacon pyramid tiers & Shulker box serialization helpers",
+      "dependents": [
+        "boss.js",
+        "main.js",
+        "ui.js"
+      ]
+    },
+    {
+      "file": "entities.js",
+      "loc": 1270,
+      "layer": "three-renderer",
+      "usesThree": true,
+      "imports": [
+        "blocks.js",
+        "constants.js",
+        "living-world.js",
+        "mob-assets.js"
+      ],
+      "description": "Mob AI/spawning (GLB + procedural), item drops & single InstancedMesh particle renderer",
+      "dependents": [
+        "main.js"
+      ]
+    },
+    {
+      "file": "firebase-config.js",
+      "loc": 17,
+      "layer": "pure-shell",
+      "usesThree": false,
+      "imports": [],
+      "description": "Public Firebase Web SDK config for RTDB signaling and room discovery",
+      "dependents": [
+        "net.js"
+      ]
+    },
+    {
+      "file": "fluids.js",
+      "loc": 254,
+      "layer": "pure-core",
+      "usesThree": false,
+      "imports": [
+        "blocks.js",
+        "constants.js"
+      ],
+      "description": "Cellular water/lava flow, drop-seeking BFS, infinite water sources & waterlogged protection",
+      "dependents": [
+        "world.js"
+      ]
+    },
+    {
+      "file": "hud-icons.js",
+      "loc": 53,
+      "layer": "pure-shell",
+      "usesThree": false,
+      "imports": [],
+      "description": "Pixel-art SVG icon builders (hearts, absorption, poison, hunger, armor, air)",
+      "dependents": [
+        "ui.js"
+      ]
+    },
+    {
+      "file": "inventory.js",
+      "loc": 307,
+      "layer": "pure-core",
+      "usesThree": false,
+      "imports": [
+        "blocks.js",
+        "constants.js"
+      ],
+      "description": "36-slot inventory, armor, offhand slot, Elytra/gold-armor checks & shulker payloads",
+      "dependents": [
+        "main.js"
+      ]
+    },
+    {
+      "file": "lighting.js",
+      "loc": 339,
+      "layer": "pure-core",
+      "usesThree": false,
+      "imports": [
+        "blocks.js",
+        "constants.js"
+      ],
+      "description": "Packed 1-Int32 BFS skylight, blocklight & RGB light propagation (Q_CAP=98304)",
+      "dependents": [
+        "world.js"
+      ]
+    },
+    {
+      "file": "living-world.js",
+      "loc": 315,
+      "layer": "pure-core",
+      "usesThree": false,
+      "imports": [
+        "constants.js"
+      ],
+      "description": "Gold armor check, Piglin bartering, sculk vibration rules, Trident damage, treasure maps & locateFeature()",
+      "dependents": [
+        "entities.js",
+        "main.js",
+        "projectiles.js",
+        "ui.js"
+      ]
+    },
+    {
+      "file": "main.js",
+      "loc": 2889,
+      "layer": "three-renderer",
+      "usesThree": true,
+      "imports": [
+        "audio.js",
+        "blocks.js",
+        "boss.js",
+        "builder.js",
+        "constants.js",
+        "controls.js",
+        "dimensions.js",
+        "distant-horizons.js",
+        "enchanting.js",
+        "endgame.js",
+        "entities.js",
+        "inventory.js",
+        "living-world.js",
+        "mesher.js",
+        "mob-assets.js",
+        "net-protocol.js",
+        "net.js",
+        "physics.js",
+        "projectiles.js",
+        "redstone.js",
+        "remote-players.js",
+        "sky.js",
+        "storage.js",
+        "textures.js",
+        "ui.js",
+        "vehicles.js",
+        "world.js",
+        "worldmap.js"
+      ],
+      "description": "App loop, WebGL2 renderer init, worker pool scheduler, chunk streaming & window.__MC_GAME__ QA hooks",
+      "dependents": []
+    },
+    {
+      "file": "mesh-worker.js",
+      "loc": 48,
+      "layer": "pure-shell",
+      "usesThree": false,
+      "imports": [
+        "mesher-core.js"
+      ],
+      "description": "Off-thread Web Worker entrypoint wrapping buildChunkMeshDataFromVolume() with Transferables",
+      "dependents": []
+    },
+    {
+      "file": "mesher-core.js",
+      "loc": 1312,
+      "layer": "pure-core",
+      "usesThree": false,
+      "imports": [
+        "blocks.js",
+        "constants.js"
+      ],
+      "description": "Zero-GC padded 18xHx18 scratch volume, Pass A models & Pass B 2D greedy meshing (38 B/vert)",
+      "dependents": [
+        "mesh-worker.js",
+        "mesher.js"
+      ]
+    },
+    {
+      "file": "mesher.js",
+      "loc": 375,
+      "layer": "three-renderer",
+      "usesThree": true,
+      "imports": [
+        "mesher-core.js"
+      ],
+      "description": "Volume packing, Web Worker dispatch (or inline fallback), BufferGeometry upload & chunk shader",
+      "dependents": [
+        "main.js"
+      ]
+    },
+    {
+      "file": "mob-assets.js",
+      "loc": 495,
+      "layer": "three-renderer",
+      "usesThree": true,
+      "imports": [],
+      "description": "Binary glTF 2.0 (.glb) loader + procedural articulated rigs for Nether, Ocean & End mobs",
+      "dependents": [
+        "entities.js",
+        "main.js",
+        "remote-players.js"
+      ]
+    },
+    {
+      "file": "net-protocol.js",
+      "loc": 344,
+      "layer": "pure-core",
+      "usesThree": false,
+      "imports": [],
+      "description": "Binary/JSON multiplayer packet schemas, validation & state quantization",
+      "dependents": [
+        "main.js",
+        "net.js",
+        "remote-players.js",
+        "ui.js"
+      ]
+    },
+    {
+      "file": "net.js",
+      "loc": 1316,
+      "layer": "pure-shell",
+      "usesThree": false,
+      "imports": [
+        "firebase-config.js",
+        "net-protocol.js"
+      ],
+      "description": "Dual-transport WebRTC P2P DataChannels + Firebase RTDB host/client session & delta sync",
+      "dependents": [
+        "main.js"
+      ]
+    },
+    {
+      "file": "noise.js",
+      "loc": 401,
+      "layer": "pure-core",
+      "usesThree": false,
+      "imports": [
+        "constants.js"
+      ],
+      "description": "Seeded Simplex/fallback noise, 16,384-slot column cache, 4x4x4 cave mask & biome samplers",
+      "dependents": [
+        "world.js"
+      ]
+    },
+    {
+      "file": "physics.js",
+      "loc": 541,
+      "layer": "pure-shell",
+      "usesThree": false,
+      "imports": [
+        "blocks.js",
+        "constants.js"
+      ],
+      "description": "Swept AABB collisions, gravity, swimming, Dolphin Grace, Mining Fatigue, Dripstone fall dmg & Elytra glide",
+      "dependents": [
+        "main.js"
+      ]
+    },
+    {
+      "file": "projectiles.js",
+      "loc": 494,
+      "layer": "three-renderer",
+      "usesThree": true,
+      "imports": [
+        "blocks.js",
+        "constants.js",
+        "living-world.js"
+      ],
+      "description": "Arrows, snowballs, eggs, pearls, eyes, fireballs, Wither skulls, Shulker bullets, Tridents & TNT",
+      "dependents": [
+        "main.js"
+      ]
+    },
+    {
+      "file": "redstone.js",
+      "loc": 347,
+      "layer": "pure-core",
+      "usesThree": false,
+      "imports": [
+        "blocks.js",
+        "constants.js"
+      ],
+      "description": "Wire decay (15..1), levers, buttons, plates, torches, repeaters, lamps, doors, TNT, pistons & rails",
+      "dependents": [
+        "main.js",
+        "world.js"
+      ]
+    },
+    {
+      "file": "remote-players.js",
+      "loc": 669,
+      "layer": "three-renderer",
+      "usesThree": true,
+      "imports": [
+        "blocks.js",
+        "mob-assets.js",
+        "net-protocol.js"
+      ],
+      "description": "Interpolated multiplayer avatars (player.glb), skins, held item visuals & nametags",
+      "dependents": [
+        "main.js",
+        "ui.js"
+      ]
+    },
+    {
+      "file": "sky.js",
+      "loc": 537,
+      "layer": "three-renderer",
+      "usesThree": true,
+      "imports": [
+        "constants.js"
+      ],
+      "description": "Day/night dome, Nether biome fog/sky, End sky, weather & InstancedMesh clouds (42 -> 1 draw call)",
+      "dependents": [
+        "main.js"
+      ]
+    },
+    {
+      "file": "storage.js",
+      "loc": 119,
+      "layer": "pure-shell",
+      "usesThree": false,
+      "imports": [],
+      "description": "IndexedDB (MinecraftNeonDB) CRUD & multi-dimension save compatibility",
+      "dependents": [
+        "main.js",
+        "ui.js"
+      ]
+    },
+    {
+      "file": "structures.js",
+      "loc": 719,
+      "layer": "pure-core",
+      "usesThree": false,
+      "imports": [
+        "constants.js"
+      ],
+      "description": "Villages, Temples, Dungeons, Ruined Portals, Stronghold, Fortress, Bastion, Ancient City, Shipwreck, Monument & End City",
+      "dependents": [
+        "world.js"
+      ]
+    },
+    {
+      "file": "textures.js",
+      "loc": 3206,
+      "layer": "three-renderer",
+      "usesThree": true,
+      "imports": [
+        "blocks.js",
+        "constants.js"
+      ],
+      "description": "256-slot procedural 16x16 PBR atlas (206/256 used), normal/roughness maps, PNG overrides & sprites",
+      "dependents": [
+        "main.js"
+      ]
+    },
+    {
+      "file": "ui.js",
+      "loc": 2392,
+      "layer": "pure-shell",
+      "usesThree": false,
+      "imports": [
+        "blocks.js",
+        "constants.js",
+        "crafting.js",
+        "enchanting.js",
+        "endgame.js",
+        "hud-icons.js",
+        "living-world.js",
+        "net-protocol.js",
+        "remote-players.js",
+        "storage.js"
+      ],
+      "description": "Modals, crafting/furnace/enchant/anvil/brewing/smithing/beacon UI, slash commands & dirty-checked HUD",
+      "dependents": [
+        "main.js"
+      ]
+    },
+    {
+      "file": "vehicles.js",
+      "loc": 177,
+      "layer": "three-renderer",
+      "usesThree": true,
+      "imports": [
+        "blocks.js",
+        "constants.js"
+      ],
+      "description": "Oak Boats and Minecarts on standard and powered rails",
+      "dependents": [
+        "main.js"
+      ]
+    },
+    {
+      "file": "world.js",
+      "loc": 1739,
+      "layer": "pure-core",
+      "usesThree": false,
+      "imports": [
+        "blocks.js",
+        "constants.js",
+        "fluids.js",
+        "lighting.js",
+        "noise.js",
+        "redstone.js",
+        "structures.js"
+      ],
+      "description": "Chunk storage (packChunkKey), Overworld/Nether/End generation, Deepslate, caves, flora & save snapshots",
+      "dependents": [
+        "dimensions.js",
+        "main.js"
+      ]
+    },
+    {
+      "file": "worldmap.js",
+      "loc": 196,
+      "layer": "pure-shell",
+      "usesThree": false,
+      "imports": [
+        "constants.js"
+      ],
+      "description": "Top-down world map renderer (M), biome palette & persistent waypoints",
+      "dependents": [
+        "main.js"
+      ]
+    }
+  ]
+}

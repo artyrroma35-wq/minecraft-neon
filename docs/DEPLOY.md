@@ -5,19 +5,19 @@
 Requires **Node.js `>= 20.0.0`** (zero `npm install` packages required).
 
 ```bash
-# Start zero-dependency static server at http://127.0.0.1:8080/
+# Start zero-dependency static server: Game (/) & Project Hub (/docs/)
 npm run dev
 
 # Custom port or bind address
 node tools/dev.mjs --port 8081 --host 0.0.0.0
 ```
 
-`tools/dev.mjs` enforces path-traversal protection, serves exact MIME types (including `model/gltf-binary` and `application/manifest+json`), blocks reserved ports `45157`/`45158`, and sends `Cache-Control: no-store`.
+`tools/dev.mjs` enforces path-traversal protection, handles directory trailing-slash redirects (`/docs` -> `/docs/`), serves `/__dev/health` and `/__dev/stats.json`, sends exact MIME types (including `model/gltf-binary` and `application/manifest+json`), blocks reserved ports `45157`/`45158`, and sets `Cache-Control: no-store`.
 
 ## 2. Pre-Deploy Checks
 
 ```bash
-npm run preflight   # runs tools/doctor.mjs + tools/audit.mjs (15 local checks)
+npm run verify      # runs doctor + deps + stats:check + audit
 npm test            # runs core (22), multiplayer (8), and models (15) suites
 npm run bench:md    # generates a Markdown benchmark table for CHUNK_HEIGHT=128
 ```
@@ -28,7 +28,7 @@ When changing app-shell assets (`index.html`, `css/style.css`, `js/*.js`, `manif
 
 - **Hosting URL:** `https://minecraft-neon-2026.web.app`
 - **Project ID:** `minecraft-neon-2026` (`.firebaserc`)
-- **Ignore policy:** `firebase.json` excludes `docs/**`, `tests/**`, `tools/**`, `archives-vault/**`, `package.json`, `LICENSE`, `CHANGELOG.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `.editorconfig`, `.gitattributes`, `.github/**`, and dotfiles.
+- **Ignore policy:** `firebase.json` excludes `docs/**`, `tests/**`, `tools/**`, `types/**`, `.vscode/**`, `archives-vault/**`, `package.json`, `jsconfig.json`, `minecraft-neon.code-workspace`, `ROADMAP.md`, `README.ru.md`, `CITATION.cff`, `LICENSE`, `CHANGELOG.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `.editorconfig`, `.gitattributes`, `.github/**`, and dotfiles.
 - **Headers:** `no-cache, must-revalidate` for code/GLB/manifest, `no-cache, no-store, must-revalidate` for `sw.js`, `public, max-age=86400` for audio/images.
 
 ```bash

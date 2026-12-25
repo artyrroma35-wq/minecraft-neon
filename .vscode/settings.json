@@ -1,0 +1,28 @@
+{
+  "editor.tabSize": 2,
+  "editor.insertSpaces": true,
+  "editor.detectIndentation": false,
+  "files.eol": "\n",
+  "files.trimTrailingWhitespace": true,
+  "files.insertFinalNewline": true,
+  "files.associations": {
+    "*.webmanifest": "json",
+    "CITATION.cff": "yaml"
+  },
+  "files.exclude": {
+    "**/.git": true,
+    "**/.firebase": true,
+    "archives-vault": true
+  },
+  "files.watcherExclude": {
+    "**/.git/objects/**": true,
+    "**/.firebase/**": true,
+    "**/archives-vault/**": true
+  },
+  "search.exclude": {
+    "**/.firebase": true,
+    "**/archives-vault": true
+  },
+  "js/ts.implicitProjectConfig.checkJs": false,
+  "markdown.validate.enabled": true
+}

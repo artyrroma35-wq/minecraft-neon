@@ -12,8 +12,11 @@ there is no bundler, no `npm install` dependency tree, and no transpilation step
 ## Local Development Workflow
 
 ```bash
-# Start zero-dependency static dev server (default http://127.0.0.1:8080)
+# Start zero-dependency static dev server (Game at /, Project Hub at /docs/)
 npm run dev
+
+# Compact engineering dashboard (git, modules, deploy size)
+npm run mc -- status
 
 # Custom port or LAN binding
 node tools/dev.mjs --port 8081 --host 0.0.0.0
@@ -45,10 +48,12 @@ Do **not** introduce `from 'three'` into any pure module or Web Worker code path
 Run all checks locally before opening a pull request:
 
 ```bash
-npm run preflight   # runs tools/doctor.mjs + tools/audit.mjs (all local checks)
+npm run verify      # doctor + deps (DAG & 27/11 boundary) + stats:check + audit
 npm test            # core (22) + multiplayer (8) + models (15)
 npm run bench       # verify gen, lighting, greedy meshing & heap metrics
 ```
+
+See [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) for step-by-step recipes to add blocks, biomes, mobs, and slash commands.
 
 ## Coding & Formatting Conventions
 

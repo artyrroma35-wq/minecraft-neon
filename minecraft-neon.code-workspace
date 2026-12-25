@@ -1,0 +1,24 @@
+{
+  "folders": [
+    {
+      "name": "Minecraft Neon Edition (0.3 pre-release)",
+      "path": "."
+    }
+  ],
+  "settings": {
+    "files.exclude": {
+      "**/.firebase": true,
+      "archives-vault": true
+    },
+    "search.exclude": {
+      "**/.firebase": true,
+      "**/archives-vault": true
+    },
+    "files.associations": {
+      "*.webmanifest": "json",
+      "CITATION.cff": "yaml"
+    },
+    "editor.tabSize": 2,
+    "files.eol": "\n"
+  }
+}

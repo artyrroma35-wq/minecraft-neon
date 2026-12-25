@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * Zero-dependency static dev server for Minecraft Neon Edition.
+ * Zero-dependency static dev server for Minecraft Neon Edition & Project Hub.
  * Usage:
- *   node tools/dev.mjs [--port 8080] [--host 127.0.0.1]
+ *   node tools/dev.mjs [--port 8080] [--host 127.0.0.1] [--quiet]
  */
 import fs from 'node:fs';
 import http from 'node:http';
@@ -11,6 +11,8 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const RESERVED_PORTS = new Set([45157, 45158]);
+const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+const STARTED_AT = Date.now();
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -28,11 +30,16 @@ const MIME_TYPES = {
   '.svg': 'image/svg+xml',
   '.ico': 'image/x-icon',
   '.txt': 'text/plain; charset=utf-8',
+  '.md': 'text/markdown; charset=utf-8',
+  '.yml': 'text/yaml; charset=utf-8',
+  '.yaml': 'text/yaml; charset=utf-8',
+  '.woff2': 'font/woff2',
 };
 
 function parseArgs(argv) {
   let host = '127.0.0.1';
   let port = 8080;
+  let quiet = false;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if ((a === '--port' || a === '-p') && argv[i + 1]) {
@@ -43,8 +50,10 @@ function parseArgs(argv) {
       host = argv[++i];
     } else if (a.startsWith('--host=')) {
       host = a.slice(7);
+    } else if (a === '--quiet' || a === '-q') {
+      quiet = true;
     } else if (a === '--help' || a === '-h') {
-      console.log('Usage: node tools/dev.mjs [--port 8080] [--host 127.0.0.1]');
+      console.log('Usage: node tools/dev.mjs [--port 8080] [--host 127.0.0.1] [--quiet]');
       process.exit(0);
     }
   }
@@ -56,10 +65,24 @@ function parseArgs(argv) {
     console.error(`Port ${port} is reserved; choose another port (e.g. 8080 or 5173).`);
     process.exit(1);
   }
-  return { host, port };
+  return { host, port, quiet };
 }
 
-const { host, port } = parseArgs(process.argv.slice(2));
+const { host, port, quiet } = parseArgs(process.argv.slice(2));
+
+function sendFile(res, method, filePath, stat) {
+  const ext = path.extname(filePath).toLowerCase();
+  res.writeHead(200, {
+    'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
+    'Content-Length': stat.size,
+    'Cache-Control': 'no-store',
+  });
+  if (method === 'HEAD') {
+    res.end();
+    return;
+  }
+  fs.createReadStream(filePath).pipe(res);
+}
 
 const server = http.createServer((req, res) => {
   const method = req.method || 'GET';
@@ -78,8 +101,39 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  if (reqPath === '/') reqPath = '/index.html';
-  const resolved = path.resolve(ROOT, `.${reqPath}`);
+  // Dev-only metadata endpoints
+  if (reqPath === '/__dev/health') {
+    const body = JSON.stringify({
+      ok: true,
+      version: PKG.version,
+      uptimeSec: Math.round((Date.now() - STARTED_AT) / 1000),
+      root: ROOT,
+    });
+    res.writeHead(200, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Content-Length': Buffer.byteLength(body),
+      'Cache-Control': 'no-store',
+    });
+    if (method === 'HEAD') res.end();
+    else res.end(body);
+    return;
+  }
+
+  if (reqPath === '/__dev/stats.json') {
+    const statsPath = path.join(ROOT, 'docs', 'project-stats.json');
+    fs.stat(statsPath, (err, stat) => {
+      if (err || !stat.isFile()) {
+        res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end('{"error":"docs/project-stats.json not found"}');
+        return;
+      }
+      sendFile(res, method, statsPath, stat);
+    });
+    return;
+  }
+
+  const candidate = reqPath === '/' ? '/index.html' : reqPath;
+  const resolved = path.resolve(ROOT, `.${candidate}`);
   const rel = path.relative(ROOT, resolved);
   if (rel.startsWith('..') || path.isAbsolute(rel)) {
     res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
@@ -88,29 +142,45 @@ const server = http.createServer((req, res) => {
   }
 
   fs.stat(resolved, (err, stat) => {
-    if (err || !stat.isFile()) {
+    if (err) {
       res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
       res.end('Not Found');
       return;
     }
-    const ext = path.extname(resolved).toLowerCase();
-    res.writeHead(200, {
-      'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
-      'Content-Length': stat.size,
-      'Cache-Control': 'no-store',
-    });
-    if (method === 'HEAD') {
-      res.end();
+    if (stat.isDirectory()) {
+      if (!reqPath.endsWith('/')) {
+        res.writeHead(301, { Location: `${reqPath}/`, 'Cache-Control': 'no-store' });
+        res.end();
+        return;
+      }
+      const indexFile = path.join(resolved, 'index.html');
+      fs.stat(indexFile, (iErr, iStat) => {
+        if (iErr || !iStat.isFile()) {
+          res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+          res.end('Not Found');
+          return;
+        }
+        sendFile(res, method, indexFile, iStat);
+      });
       return;
     }
-    fs.createReadStream(resolved).pipe(res);
+    if (!stat.isFile()) {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('Not Found');
+      return;
+    }
+    sendFile(res, method, resolved, stat);
   });
 });
 
 server.listen(port, host, () => {
-  console.log(`Minecraft Neon dev server listening at http://${host}:${port}/`);
-  console.log(`Root: ${ROOT}`);
-  console.log('Cache-Control: no-store (Ctrl+C to stop)');
+  if (!quiet) {
+    console.log(`Minecraft Neon dev server ready (Cache-Control: no-store)`);
+    console.log(`  Game:        http://${host}:${port}/`);
+    console.log(`  Project Hub: http://${host}:${port}/docs/`);
+    console.log(`  Dev Health:  http://${host}:${port}/__dev/health`);
+    console.log(`  Root:        ${ROOT}`);
+  }
 });
 
 for (const sig of ['SIGINT', 'SIGTERM']) {

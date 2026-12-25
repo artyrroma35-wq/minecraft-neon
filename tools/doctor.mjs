@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Local environment & architecture diagnostics for Minecraft Neon Edition.
+ * Local environment, architecture, and workspace diagnostics for Minecraft Neon Edition.
  * Usage:
  *   node tools/doctor.mjs
  */
@@ -78,22 +78,51 @@ const tagsRaw = git(['tag', '-l']);
 const tagCount = tagsRaw ? tagsRaw.split('\n').filter(Boolean).length : 0;
 console.log(`[INFO] Git state — branch=${branch}, head=${head}, dirty=${dirtyCount}, tags=${tagCount}`);
 
-// 3. Pure-JS vs Three.js module boundary
+// 3. Full Pure-JS (27) vs Three.js (11) boundary + cycle detection
 const jsDir = path.join(ROOT, 'js');
 const jsFiles = fs.readdirSync(jsDir).filter((f) => f.endsWith('.js')).sort();
+const fileSet = new Set(jsFiles);
 const threeUsers = [];
+const graph = new Map();
 for (const f of jsFiles) {
   const src = fs.readFileSync(path.join(jsDir, f), 'utf8');
   if (/from\s+['"]three(?:\/|['"])/.test(src)) threeUsers.push(f);
+  const deps = [];
+  for (const m of src.matchAll(/(?:import|export)\s+(?:[^'"`]*?\s+from\s+)?['"](\.[^'"]+)['"]/g)) {
+    const base = path.posix.normalize(m[1]).replace(/^\.\//, '');
+    if (fileSet.has(base)) deps.push(base);
+  }
+  graph.set(f, [...new Set(deps)]);
 }
+const pureCount = jsFiles.length - threeUsers.length;
 const pureViolations = PURE_MODULES.filter((f) => threeUsers.includes(f));
 const missingPure = PURE_MODULES.filter((f) => !jsFiles.includes(f));
+
+const state = new Map();
+const cycles = [];
+function dfs(u, stack) {
+  state.set(u, 1);
+  stack.push(u);
+  for (const v of graph.get(u) || []) {
+    const st = state.get(v) || 0;
+    if (st === 1) cycles.push(stack.slice(stack.indexOf(v)).concat(v).join(' -> '));
+    else if (st === 0) dfs(v, stack);
+  }
+  stack.pop();
+  state.set(u, 2);
+}
+for (const f of jsFiles) if (!state.get(f)) dfs(f, []);
+
 check(
-  'Pure-JS module boundary',
-  pureViolations.length === 0 && missingPure.length === 0,
-  pureViolations.length || missingPure.length
-    ? `violations=[${pureViolations.join(', ')}] missing=[${missingPure.join(', ')}]`
-    : `${PURE_MODULES.length}/${PURE_MODULES.length} core pure OK, ${jsFiles.length - threeUsers.length} total pure / ${threeUsers.length} Three.js`
+  'Pure-JS module boundary & DAG',
+  pureViolations.length === 0 &&
+    missingPure.length === 0 &&
+    pureCount === 27 &&
+    threeUsers.length === 11 &&
+    cycles.length === 0,
+  pureViolations.length || missingPure.length || cycles.length
+    ? `violations=[${pureViolations.join(', ')}] missing=[${missingPure.join(', ')}] cycles=${cycles.length}`
+    : `${pureCount} pure (${PURE_MODULES.length}/${PURE_MODULES.length} core) / ${threeUsers.length} Three.js, 0 cycles`
 );
 console.log(`[INFO] Three.js modules (${threeUsers.length}) — ${threeUsers.join(', ')}`);
 
@@ -120,9 +149,35 @@ check(
   verBad.length ? `mismatch in: ${verBad.join(', ')}` : `package.json (${pkg.version}), index.html, manifest.webmanifest, README.md`
 );
 
-// 5. Folder disk usage breakdown
+// 5. IDE workspace configuration
+const ideFiles = ['jsconfig.json', 'types/env.d.ts', 'types/vendor.d.ts', '.vscode/settings.json', 'minecraft-neon.code-workspace'];
+const missingIde = ideFiles.filter((rel) => !fs.existsSync(path.join(ROOT, rel)));
+check(
+  'IDE workspace config',
+  missingIde.length === 0,
+  missingIde.length ? `missing: ${missingIde.join(', ')}` : `${ideFiles.length}/${ideFiles.length} present`
+);
+
+// 6. Project Hub stats JSON
+const statsPath = path.join(ROOT, 'docs', 'project-stats.json');
+let statsOk = false;
+let statsDetail = 'missing docs/project-stats.json';
+if (fs.existsSync(statsPath)) {
+  try {
+    const s = JSON.parse(fs.readFileSync(statsPath, 'utf8'));
+    statsOk = Boolean(s?.counts?.jsModules === jsFiles.length && s?.project?.version === pkg.version);
+    statsDetail = statsOk
+      ? `valid (v${s.project.version}, ${s.counts.jsModules} modules, ${s.counts.totalLoc} LOC)`
+      : `mismatch (stats v${s?.project?.version}, ${s?.counts?.jsModules} modules)`;
+  } catch (err) {
+    statsDetail = `invalid JSON (${err.message})`;
+  }
+}
+check('Project Hub stats JSON', statsOk, statsDetail);
+
+// 7. Folder disk usage breakdown
 console.log('\nDirectory breakdown:');
-for (const dirName of ['js', 'assets', 'css', 'docs', 'tests', 'tools']) {
+for (const dirName of ['js', 'assets', 'css', 'docs', 'tests', 'tools', 'types']) {
   const { files, bytes } = walkStats(path.join(ROOT, dirName));
   console.log(`  ${`${dirName}/`.padEnd(10)} ${String(files).padStart(4)} files  ${(bytes / 1024).toFixed(1).padStart(8)} KB`);
 }

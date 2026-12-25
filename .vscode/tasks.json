@@ -1,0 +1,53 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Start Dev Server & Project Hub",
+      "type": "shell",
+      "command": "npm run dev",
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "Verify Project (doctor + deps + stats + audit)",
+      "type": "shell",
+      "command": "npm run verify",
+      "group": {
+        "kind": "test",
+        "isDefault": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Run Test Suites (core + mp + models)",
+      "type": "shell",
+      "command": "npm test",
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
+      "label": "Run Engine Benchmarks (Markdown)",
+      "type": "shell",
+      "command": "npm run bench:md",
+      "problemMatcher": []
+    },
+    {
+      "label": "Inspect ES Module Dependency Graph",
+      "type": "shell",
+      "command": "npm run deps",
+      "problemMatcher": []
+    },
+    {
+      "label": "Regenerate docs/project-stats.json",
+      "type": "shell",
+      "command": "npm run stats",
+      "problemMatcher": []
+    },
+    {
+      "label": "Audit Live Deployments (Firebase + GitHub Pages)",
+      "type": "shell",
+      "command": "npm run audit:live",
+      "problemMatcher": []
+    }
+  ]
+}

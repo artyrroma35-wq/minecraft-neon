@@ -57,8 +57,10 @@ flowchart LR
 ## Module Boundary Rule
 
 Of the **38 ES modules** in `js/`:
-- **27 pure-JS modules** have zero `from 'three'` imports (`16` core modules are strictly gated by `npm run doctor` and `npm run audit`).
+- **27 pure-JS modules** have zero `from 'three'` imports (`16` core modules are strictly gated by `npm run doctor` and `npm run audit`, and all `27` + zero cycles are enforced by `npm run deps`).
 - **11 Three.js modules** handle WebGL2 meshes, shaders, skies, articulated `.glb` rigs, particles, projectiles, and remote avatars.
+
+Interactive explorer: [Project Hub — Architecture Tab](https://artyrroma35-wq.github.io/minecraft-neon/docs/?tab=architecture). Vector pipeline diagram: [`assets/engine-pipeline.svg`](assets/engine-pipeline.svg).
 
 This separation guarantees that `tests/*.test.mjs`, `tools/bench.mjs`, and `js/mesh-worker.js` execute cleanly without DOM or GPU dependencies.
 

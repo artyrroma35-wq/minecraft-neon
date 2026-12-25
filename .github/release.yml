@@ -1,0 +1,31 @@
+changelog:
+  exclude:
+    labels:
+      - duplicate
+      - invalid
+      - wontfix
+  categories:
+    - title: Engine & World Generation
+      labels:
+        - engine
+        - worldgen
+    - title: Rendering & Performance
+      labels:
+        - rendering
+        - performance
+    - title: Multiplayer & Mobile
+      labels:
+        - multiplayer
+        - mobile
+    - title: Bug Fixes
+      labels:
+        - bug
+    - title: Tooling, Docs & Roadmap
+      labels:
+        - tooling
+        - documentation
+        - roadmap
+        - release
+    - title: Other Changes
+      labels:
+        - "*"

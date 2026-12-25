@@ -1,0 +1,105 @@
+// Ambient declarations for importmap-pinned CDN modules (zero node_modules).
+declare module 'three' {
+  const THREE: any;
+  export default THREE;
+  export const WebGLRenderer: any;
+  export const Scene: any;
+  export const PerspectiveCamera: any;
+  export const OrthographicCamera: any;
+  export const Group: any;
+  export const Mesh: any;
+  export const InstancedMesh: any;
+  export const LineSegments: any;
+  export const Line: any;
+  export const Points: any;
+  export const Sprite: any;
+  export const BufferGeometry: any;
+  export const BoxGeometry: any;
+  export const PlaneGeometry: any;
+  export const SphereGeometry: any;
+  export const CylinderGeometry: any;
+  export const ConeGeometry: any;
+  export const BufferAttribute: any;
+  export const Float32BufferAttribute: any;
+  export const Uint8BufferAttribute: any;
+  export const Uint16BufferAttribute: any;
+  export const Uint32BufferAttribute: any;
+  export const InterleavedBufferAttribute: any;
+  export const MeshBasicMaterial: any;
+  export const MeshLambertMaterial: any;
+  export const MeshStandardMaterial: any;
+  export const MeshPhysicalMaterial: any;
+  export const ShaderMaterial: any;
+  export const LineBasicMaterial: any;
+  export const PointsMaterial: any;
+  export const SpriteMaterial: any;
+  export const CanvasTexture: any;
+  export const DataTexture: any;
+  export const Texture: any;
+  export const TextureLoader: any;
+  export const Color: any;
+  export const Fog: any;
+  export const FogExp2: any;
+  export const AmbientLight: any;
+  export const DirectionalLight: any;
+  export const HemisphereLight: any;
+  export const PointLight: any;
+  export const Vector2: any;
+  export const Vector3: any;
+  export const Vector4: any;
+  export const Quaternion: any;
+  export const Euler: any;
+  export const Matrix4: any;
+  export const Box3: any;
+  export const Raycaster: any;
+  export const Object3D: any;
+  export const Clock: any;
+  export const MathUtils: any;
+  export const DoubleSide: any;
+  export const FrontSide: any;
+  export const BackSide: any;
+  export const NearestFilter: any;
+  export const LinearFilter: any;
+  export const LinearMipmapLinearFilter: any;
+  export const NearestMipmapLinearFilter: any;
+  export const ClampToEdgeWrapping: any;
+  export const RepeatWrapping: any;
+  export const RGBAFormat: any;
+  export const UnsignedByteType: any;
+  export const SRGBColorSpace: any;
+  export const NoColorSpace: any;
+  export const AdditiveBlending: any;
+  export const NormalBlending: any;
+  export const ACESFilmicToneMapping: any;
+  export const PCFSoftShadowMap: any;
+  export const BasicShadowMap: any;
+  export const FloatType: any;
+  export const DynamicDrawUsage: any;
+  export const StaticDrawUsage: any;
+  export const UniformsUtils: any;
+  export const ShaderChunk: any;
+  export const EdgesGeometry: any;
+  export const RingGeometry: any;
+  export const CircleGeometry: any;
+  export const CapsuleGeometry: any;
+  export const OctahedronGeometry: any;
+  export const IcosahedronGeometry: any;
+  export const DodecahedronGeometry: any;
+  export const TorusGeometry: any;
+  export const Sphere: any;
+  export const Frustum: any;
+  export const CanvasTexture: any;
+}
+
+declare module 'three/addons/*' {
+  const addon: any;
+  export default addon;
+  export const GLTFLoader: any;
+  export const OrbitControls: any;
+}
+
+declare module 'simplex-noise' {
+  export function createNoise2D(random?: () => number): (x: number, y: number) => number;
+  export function createNoise3D(random?: () => number): (x: number, y: number, z: number) => number;
+  export function createNoise4D(random?: () => number): (x: number, y: number, z: number, w: number) => number;
+}

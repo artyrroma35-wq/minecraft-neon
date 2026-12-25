@@ -29,17 +29,23 @@
     "node": ">=20.0.0"
   },
   "scripts": {
+    "mc": "node tools/cli.mjs",
     "dev": "node tools/dev.mjs",
+    "studio": "node tools/dev.mjs",
     "test": "node tests/core.test.mjs && node tests/multiplayer.test.mjs && node tests/models.test.mjs",
     "test:core": "node tests/core.test.mjs",
     "test:mp": "node tests/multiplayer.test.mjs",
     "test:models": "node tests/models.test.mjs",
+    "deps": "node tools/deps.mjs",
+    "stats": "node tools/stats.mjs",
+    "stats:check": "node tools/stats.mjs --check",
     "audit": "node tools/audit.mjs",
     "audit:live": "node tools/audit.mjs --live",
     "bench": "node tools/bench.mjs",
     "bench:md": "node tools/bench.mjs --markdown",
     "doctor": "node tools/doctor.mjs",
     "manifest": "node tools/release-manifest.mjs",
-    "preflight": "node tools/doctor.mjs && node tools/audit.mjs"
+    "preflight": "node tools/doctor.mjs && node tools/audit.mjs",
+    "verify": "node tools/doctor.mjs && node tools/deps.mjs && node tools/stats.mjs --check && node tools/audit.mjs"
   }
 }

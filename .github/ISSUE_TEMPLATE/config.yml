@@ -3,6 +3,12 @@ contact_links:
   - name: Live Demo (Firebase Hosting)
     url: https://minecraft-neon-2026.web.app
     about: Play the latest deployed 0.3 pre-release build directly in your browser.
+  - name: Interactive Project Hub
+    url: https://artyrroma35-wq.github.io/minecraft-neon/docs/
+    about: Explore the 38-module dependency graph, parity matrix, benchmarks, and showcase gallery.
+  - name: Roadmap (99% Parity Goal)
+    url: https://github.com/artyrroma35-wq/minecraft-neon/blob/main/ROADMAP.md
+    about: Review verified 0.3 pre-release coverage and upcoming 0.4.0 / 0.5.0 / 1.0.0 milestones.
   - name: Mirror (GitHub Pages)
     url: https://artyrroma35-wq.github.io/minecraft-neon/
     about: Secondary static deployment synced from main.

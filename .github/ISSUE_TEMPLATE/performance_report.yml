@@ -1,0 +1,54 @@
+name: Performance Report
+description: Report FPS drops, memory spikes, Web Worker stalls, or meshing regressions.
+title: "[perf] "
+labels: ["performance"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Include `F3` overlay telemetry and, if possible, `npm run bench` output so we can reproduce the bottleneck.
+  - type: input
+    id: device
+    attributes:
+      label: Device / OS / GPU
+      placeholder: "e.g., Android 17 ARM64 (vivo I2508), or Desktop Win11 RTX 4060"
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser & Version
+      placeholder: "e.g., Chrome 132 / Firefox 134 / Safari 18"
+    validations:
+      required: true
+  - type: dropdown
+    id: dimension
+    attributes:
+      label: Dimension / Area
+      options:
+        - Overworld (Surface / Biomes)
+        - Overworld (Deep Dark / Caves)
+        - Overworld (Ocean / Monument)
+        - Nether
+        - The End
+        - Multiplayer Session
+    validations:
+      required: true
+  - type: textarea
+    id: f3_stats
+    attributes:
+      label: F3 Overlay / Benchmark Output
+      description: Paste FPS, Calls, Tris, Workers, Chunks, or `npm run bench` JSON.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Load seed ...
+        2. Teleport to ...
+        3. Observe FPS drop from X to Y.
+    validations:
+      required: true
