@@ -160,7 +160,7 @@ function buildProceduralMobRig(type) {
     }
     root.add(body);
   } else if (type === 'ghast') {
-    const white = makeMat(0xf0eef0, 0x221010, 0.08);
+    const white = makeMat(0xf4f2f4, 0x9c98a0, 0.58);
     const dark = makeMat(0x4a4246, 0x000000, 0);
     const mouth = makeMat(0x3a1010, 0xff2211, 0.35);
     body = new THREE.Group(); body.position.set(0, 2.2, 0);

@@ -3076,7 +3076,7 @@ export function createTextureAtlas(onAssetsUpdated = null) {
       img.src = url;
     });
 
-    const atlasVer = '?v=15';
+    const atlasVer = '?v=16';
     Promise.all([
       fetch(`./assets/textures/atlas_manifest.json${atlasVer}`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`manifest ${r.status}`)))),
       loadImg(`./assets/textures/atlas_albedo.png${atlasVer}`),

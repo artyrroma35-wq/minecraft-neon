@@ -267,46 +267,43 @@ def paint_deepslate_top(t, seed=402):
 
 
 def paint_dirt(t, seed=14):
-    """Authentic 1.21.5 Jappa dirt: warm rich earth clods + gray/tan pebbles with shadow."""
-    p = DIRT_PAL
+    """Authentic 1.21.5 Jappa dirt: warm rich earth clods + subtle earthy pebbles."""
+    p = [hex_rgb("#5e412c"), hex_rgb("#6e4d34"), hex_rgb("#7e593d"), hex_rgb("#8e6647"), hex_rgb("#9f7350")]
     for y in range(16):
         for x in range(16):
             n = fbm(x, y, seed, 5)
             idx = min(4, int(n * 5))
-            h = 0.30 + idx * 0.10
-            ao = 204 if idx == 0 else (232 if idx == 1 else 255)
+            h = 0.34 + idx * 0.09
+            ao = 216 if idx == 0 else (236 if idx == 1 else 255)
             t.px(x, y, p[idx], 255, h, 238, 0, 0, ao)
-    # Iconic Jappa soil clods & tiny pebbles
     pebbles = [
-        (2, 2, "#8e8983", "#523826"),
-        (11, 1, "#9a958e", "#503523"),
-        (6, 6, "#857d76", "#4e3422"),
-        (13, 8, "#ab9d8a", "#523826"),
-        (3, 11, "#928c85", "#4c3220"),
-        (9, 13, "#89837c", "#503523"),
-        (14, 14, "#a6957e", "#523826"),
-        (0, 7, "#918980", "#4d3321"),
+        (2, 2, "#8c7f74", "#583d2a"),
+        (11, 1, "#968a7e", "#563b28"),
+        (6, 6, "#85786e", "#543926"),
+        (13, 8, "#a29280", "#583d2a"),
+        (3, 11, "#8f8276", "#533825"),
+        (9, 13, "#887c72", "#563b28"),
+        (14, 14, "#9e8d78", "#583d2a"),
+        (0, 7, "#8d8074", "#543926"),
     ]
     for px, py, col, sh in pebbles:
-        t.px(px, py, hex_rgb(col), 255, 0.80, 218, 0, 0, 255)
-        t.px(px, (py + 1) % 16, hex_rgb(sh), 255, 0.22, 244, 0, 0, 186)
+        t.px(px, py, hex_rgb(col), 255, 0.76, 222, 0, 0, 255)
+        t.px(px, (py + 1) % 16, hex_rgb(sh), 255, 0.28, 242, 0, 0, 198)
         if (px + py) % 2 == 0:
-            t.px((px + 1) % 16, py, shift_rgb(hex_rgb(col), -18), 255, 0.68, 224, 0, 0, 248)
-    # Warm soil highlights
+            t.px((px + 1) % 16, py, shift_rgb(hex_rgb(col), -14), 255, 0.66, 226, 0, 0, 248)
     for hx, hy in [(4, 3), (8, 4), (1, 13), (12, 5), (7, 10), (14, 3)]:
-        t.px(hx, hy, hex_rgb("#b08159"), 255, 0.72, 230, 0, 0, 255)
+        t.px(hx, hy, hex_rgb("#ab7e58"), 255, 0.70, 230, 0, 0, 255)
 
 
 def paint_cobblestone(t, seed=13, mossy=False):
-    """Crisp beveled interlocking Jappa cobblestone stones with deep mortar crevices."""
-    # Exact Voronoi-seeded irregular masonry matching modern Minecraft cobblestone
+    """Soft, natural Jappa 1.21.5 cobblestone (medium contrast, rounded gray stones)."""
     stones = [
         (2, 2, 0), (7, 1, 1), (13, 2, -1),
         (1, 6, 1), (6, 6, -1), (11, 6, 0), (15, 7, 1),
         (3, 11, -1), (8, 11, 1), (13, 12, 0),
         (1, 15, 0), (6, 14, 1), (11, 15, -1),
     ]
-    base_gray = [hex_rgb("#545454"), hex_rgb("#6c6c6c"), hex_rgb("#7e7e7e"), hex_rgb("#909090"), hex_rgb("#a2a2a2")]
+    base_gray = [hex_rgb("#666668"), hex_rgb("#747477"), hex_rgb("#818184"), hex_rgb("#8e8e91"), hex_rgb("#9a9a9d")]
     for y in range(16):
         for x in range(16):
             d1, d2, best = 999.0, 999.0, stones[0]
@@ -321,13 +318,12 @@ def paint_cobblestone(t, seed=13, mossy=False):
                 elif d < d2:
                     d2 = d
             edge = d2 - d1
-            micro = (hash2(x, y, seed, 16) - 0.5) * 14
-            if edge < 0.48:
-                # Deep crisp mortar crevice
+            micro = (hash2(x, y, seed, 16) - 0.5) * 10
+            if edge < 0.44:
                 if mossy and fbm(x, y, seed + 77, 4) > 0.44:
-                    t.px(x, y, (56 + micro * 0.3, 88 + micro * 0.3, 42), 255, 0.24, 232, 0, 195, 196)
+                    t.px(x, y, (60 + micro * 0.3, 92 + micro * 0.3, 46), 255, 0.28, 232, 0, 195, 206)
                 else:
-                    t.px(x, y, (72 + micro * 0.4, 72 + micro * 0.4, 74 + micro * 0.4), 255, 0.14, 246, 0, 0, 158)
+                    t.px(x, y, (88 + micro * 0.4, 88 + micro * 0.4, 90 + micro * 0.4), 255, 0.24, 240, 0, 0, 186)
             else:
                 dx = x - best[0]
                 if dx > 8: dx -= 16
@@ -762,16 +758,15 @@ def generate_tile(name):
                 n2 = vnoise(x, y, 151, 8)
                 g = hash2(x, y, 159, 16)
                 v = clamp(n1 * 0.48 + n2 * 0.34 + g * 0.18, 0.0, 1.0)
-                lum = int(162 + v * 62)
-                h = 0.40 + v * 0.38
-                ao = 212 + int(v * 43)
+                lum = int(152 + v * 56)
+                h = 0.40 + v * 0.36
+                ao = 216 + int(v * 39)
                 t.px(x, y, (lum, lum, lum), 255, h, 224, 0, 224, ao)
-        # Subtle tuft blades for tactile grass top relief without noisy speckles
         rng = RNG(152)
         for _ in range(14):
             bx, by = rng.randint(0, 15), rng.randint(0, 15)
-            t.px(bx, by, (230, 230, 230), 255, 0.84, 214, 0, 230, 255)
-            t.px(bx, (by + 1) % 16, (168, 168, 168), 255, 0.38, 230, 0, 218, 214)
+            t.px(bx, by, (220, 220, 220), 255, 0.80, 214, 0, 230, 255)
+            t.px(bx, (by + 1) % 16, (162, 162, 162), 255, 0.40, 230, 0, 218, 218)
 
     elif name == "grass_side":
         paint_dirt(t, 14)
@@ -965,11 +960,11 @@ def generate_tile(name):
 
     # --- All 7 Wood Families ---
     elif name == "oak_log_side":
-        paint_log_side(t, ["#48351e", "#61492a", "#785c36", "#907247"], 23, 4)
+        paint_log_side(t, ["#523e25", "#654c2c", "#7a5e38", "#917348"], 23, 4)
     elif name == "oak_log_top":
         paint_log_top(t, hex_rgb("#644c2b"), hex_rgb("#8e7045"), hex_rgb("#b8955f"), hex_rgb("#947244"), 24)
     elif name == "oak_planks":
-        paint_planks(t, ["#88643a", "#9c7646", "#af8852", "#c6a066", "#684926"], 25)
+        paint_planks(t, ["#8f6a3f", "#a07a49", "#b28a54", "#c6a066", "#7b5830"], 25)
     elif name == "oak_leaves":
         paint_leaves(t, 26, "oak")
 
@@ -989,7 +984,7 @@ def generate_tile(name):
     elif name == "birch_log_top":
         paint_log_top(t, hex_rgb("#dcd8cf"), hex_rgb("#b0a488"), hex_rgb("#d2be8d"), hex_rgb("#a89262"), 29)
     elif name == "birch_planks":
-        paint_planks(t, ["#a89668", "#bca977", "#ccb986", "#ded09c", "#84724a"], 30)
+        paint_planks(t, ["#ad9b6d", "#bea978", "#ceb987", "#ded09c", "#98855c"], 30)
     elif name == "birch_leaves":
         paint_leaves(t, 31, "birch")
 
@@ -998,7 +993,7 @@ def generate_tile(name):
     elif name == "spruce_log_top":
         paint_log_top(t, hex_rgb("#392615"), hex_rgb("#5a3e24"), hex_rgb("#825c39"), hex_rgb("#624227"), 33)
     elif name == "spruce_planks":
-        paint_planks(t, ["#5a3f23", "#6a4c2b", "#7a5833", "#8f6940", "#422c17"], 34)
+        paint_planks(t, ["#604426", "#6e4f2d", "#7d5b36", "#8f6940", "#51371f"], 34)
     elif name == "spruce_leaves":
         paint_leaves(t, 35, "spruce")
 

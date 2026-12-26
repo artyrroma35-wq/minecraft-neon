@@ -7,10 +7,10 @@ Versioning tracks the real development stages: **Alpha (`0.0.1`–`0.0.5`)** -> 
 
 - **207-Tile Minecraft 1.21.5–1.21.6+ PBR Texture Atlas:**
   - Added deterministic generator `tools/build_texture_atlas.py` producing `atlas_albedo.png` (`53.0 KB`), opaque `atlas_normal.png` (`97.7 KB`, `A=255`), `atlas_height.png` (`36.9 KB`), `atlas_pbr.png` (`29.6 KB`), and `atlas_manifest.json` (`15.8 KB`) calibrated directly from 50 official Minecraft 1.21.4–1.21.6+ / Vibrant Visuals gameplay screenshots.
-  - Replaced legacy 3-file `blockOverrides` with atomic master-atlas loading (`js/textures.js`, `?v=15`), wired `heightTexture` (`js/main.js`, including `webglcontextrestored`), and added per-texel crisp pixel-edge bevel + tangent-space directional sun self-shadowing clamped strictly to `[tileMin, tileMax]` (`js/mesher.js`).
-  - Fixed non-greedy `grass_side_overlay` UV projection (`js/mesher.js`), solid `nether_wart_block` mapping (`js/blocks.js`), `stone` horizontal stripes, water polka-dot grid, lava ACES white-out, and `nether_portal` bullseyes; calibrated `BIOME_COLORS` (`js/constants.js`).
+  - Replaced legacy 3-file `blockOverrides` with atomic master-atlas loading (`js/textures.js`, `?v=16`), wired `heightTexture` (`js/main.js`, including `webglcontextrestored`), and added per-texel crisp pixel-edge bevel + tangent-space directional sun self-shadowing clamped strictly to `[tileMin, tileMax]` (`js/mesher.js`).
+  - Fixed non-greedy `grass_side_overlay` UV projection (`js/mesher.js`), solid `nether_wart_block` mapping (`js/blocks.js`), `stone` horizontal stripes, water polka-dot grid, lava ACES white-out, `nether_portal` bullseyes, softened `cobblestone`/`dirt`/`planks`/`oak_log_side` contrast, ghostly pale Nether `ghast` shading (`js/mob-assets.js`), and calibrated `BIOME_COLORS` (`js/constants.js`).
 - **Synchronized Branding, Media, Tests & PWA:**
-  - Updated `0.4 PRE-RELEASE` emblem (`assets/logo.webp`), hero key art (`assets/og-cover.jpg`), desktop & mobile title backgrounds (`assets/title-bg*.webp`), `docs/media/` live PBR captures (incl. `pbr-showcase.webp`), SVG diagrams, Project Hub, README, ROADMAP, SECURITY, CITATION, and `sw.js` (`mc-neon-shell-v16` / `mc-neon-media-v6`).
+  - Updated `0.4 PRE-RELEASE` emblem (`assets/logo.webp`), hero key art (`assets/og-cover.jpg`), desktop & mobile title backgrounds (`assets/title-bg*.webp`), `docs/media/` live PBR captures (incl. `pbr-showcase.webp`), SVG diagrams, Project Hub, README, ROADMAP, SECURITY, CITATION, and `sw.js` (`mc-neon-shell-v17` / `mc-neon-media-v7`).
   - Added automated atlas integrity suite `tests/textures.test.mjs` (`7/7 PASS`, wired into `package.json` & `tools/audit.mjs`).
 
 ## [0.3.5 pre-release] — 2026-12-25 — EGM Audit Hardening & Release Sync

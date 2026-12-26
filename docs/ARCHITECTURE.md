@@ -125,7 +125,7 @@ This separation guarantees that `tests/*.test.mjs`, `tools/bench.mjs`, and `js/m
 | --- | --- | --- |
 | Block IDs & Atlas | `Uint8Array` (`175/200` IDs) & `256`-tile atlas (`207/256` used) | Keeps per-chunk memory tiny; migrate to `Uint16Array` / `32×32` atlas before `0.4.x` expansion |
 | RTDB Demo Rooms | Unauthenticated schema-validated demo rooms | Zero-friction play without login wall; enable Firebase Anonymous Auth in Console when hardening public lobbies |
-| Offline PWA | `mc-neon-shell-v16` + `mc-neon-media-v6` + `mc-neon-cdn-v1` | Pinned CDN libs (`three`, `simplex-noise`, `firebasejs`) cached on first visit; zero build step |
+| Offline PWA | `mc-neon-shell-v17` + `mc-neon-media-v7` + `mc-neon-cdn-v1` | Pinned CDN libs (`three`, `simplex-noise`, `firebasejs`) cached on first visit; zero build step |
 | Worldgen Threading | Main-thread terrain gen, Worker-pool greedy meshing | Keeps `world.js` deterministic and simple; greedy meshing is off-thread (`<=2` workers) |
 
 ## Web Worker Transferable Lifecycle

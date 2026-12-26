@@ -427,7 +427,7 @@ export const BIOME_TO_IDX = Object.freeze(
 
 export const BIOME_COLORS = Object.freeze({
   // Calibrated to official Minecraft 1.21.5-1.21.6 / Vibrant Visuals grass, foliage & water colormaps
-  [BIOME.PLAINS]: { grass: [0.57, 0.74, 0.35], foliage: [0.46, 0.68, 0.25], water: [0.24, 0.46, 0.89] },
+  [BIOME.PLAINS]: { grass: [0.51, 0.69, 0.30], foliage: [0.43, 0.64, 0.23], water: [0.24, 0.46, 0.89] },
   [BIOME.FOREST]: { grass: [0.47, 0.71, 0.29], foliage: [0.35, 0.62, 0.20], water: [0.23, 0.45, 0.86] },
   [BIOME.BIRCH_FOREST]: { grass: [0.53, 0.72, 0.35], foliage: [0.45, 0.66, 0.27], water: [0.24, 0.47, 0.87] },
   [BIOME.TAIGA]: { grass: [0.52, 0.65, 0.45], foliage: [0.39, 0.56, 0.39], water: [0.16, 0.42, 0.74] },
