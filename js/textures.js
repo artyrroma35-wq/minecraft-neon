@@ -1653,8 +1653,9 @@ function drawTile(s, ox, oy, name) {
       }
       break;
     }
-    case 'nether_wart': {
-      drawStoneBase(s, 421, [[96, 12, 16], [118, 18, 22], [136, 24, 28], [156, 32, 34], [174, 42, 42]], 215);
+    case 'nether_wart':
+    case 'nether_wart_block': {
+      drawStoneBase(s, 421, [[82, 11, 18], [109, 16, 24], [132, 21, 30], [158, 30, 38], [174, 42, 42]], 215);
       break;
     }
     case 'end_frame_top': {
@@ -2749,6 +2750,16 @@ export function createTextureAtlas(onAssetsUpdated = null) {
   const { normalData, pbrData } = buildNormalAndPbr(tileMap, surface);
   const normalCanvas = makeCanvasFromRGBA(normalData);
   const pbrCanvas = makeCanvasFromRGBA(pbrData);
+  const heightRGBA = new Uint8ClampedArray(ATLAS_PX * ATLAS_PX * 4);
+  for (let i = 0; i < ATLAS_PX * ATLAS_PX; i++) {
+    const hv = clamp255(surface.height[i] * 255);
+    const i4 = i * 4;
+    heightRGBA[i4] = hv;
+    heightRGBA[i4 + 1] = hv;
+    heightRGBA[i4 + 2] = hv;
+    heightRGBA[i4 + 3] = 255;
+  }
+  const heightCanvas = makeCanvasFromRGBA(heightRGBA);
 
   const makeTex = (c, isColor) => {
     const tex = new THREE.CanvasTexture(c);
@@ -2763,6 +2774,7 @@ export function createTextureAtlas(onAssetsUpdated = null) {
   const texture = makeTex(canvas, true);
   const normalTexture = makeTex(normalCanvas, false);
   const pbrTexture = makeTex(pbrCanvas, false);
+  const heightTexture = makeTex(heightCanvas, false);
 
   const inset = 0.0008;
   const tileUVCache = new Map();
@@ -3055,97 +3067,73 @@ export function createTextureAtlas(onAssetsUpdated = null) {
       }, 60);
     };
 
-    const blockOverrides = [
-      // stone.png / iron_ore.png / sandstone_side.png excluded: dark slate banding looked like surface deepslate.
-      { name: 'grass_top', rough: 226, emMode: 'none' },
-      { name: 'amethyst_block', rough: 128, emMode: 'crystal' },
-      { name: 'sea_lantern', rough: 112, emMode: 'lantern' },
-    ];
-    const mainCtx = canvas.getContext('2d');
-    const normCtx = normalCanvas.getContext('2d');
-    const pbrCtx = pbrCanvas.getContext('2d');
-    const tmpBlockCanvas = document.createElement('canvas');
-    tmpBlockCanvas.width = TILE_SIZE;
-    tmpBlockCanvas.height = TILE_SIZE;
-    const tbCtx = tmpBlockCanvas.getContext('2d', { willReadFrequently: true });
-
-    for (const ov of blockOverrides) {
-      const pos = tileMap.get(ov.name);
-      if (!pos) continue;
+    // Atomic master 1.21.5+ Jappa PBR atlas loader (albedo + opaque normal + height + PBR)
+    const loadImg = (url) => new Promise((resolve, reject) => {
       const img = new Image();
       img.decoding = 'async';
-      img.onload = () => {
-        const ox = pos.col * TILE_SIZE;
-        const oy = pos.row * TILE_SIZE;
-        tbCtx.clearRect(0, 0, TILE_SIZE, TILE_SIZE);
-        tbCtx.imageSmoothingEnabled = false;
-        tbCtx.drawImage(img, 0, 0, TILE_SIZE, TILE_SIZE);
-        const px = tbCtx.getImageData(0, 0, TILE_SIZE, TILE_SIZE).data;
+      img.onload = () => resolve(img);
+      img.onerror = (err) => reject(err);
+      img.src = url;
+    });
 
-        // Write albedo directly onto atlas canvas & update height/PBR surface
-        mainCtx.putImageData(new ImageData(px, TILE_SIZE, TILE_SIZE), ox, oy);
-        const nImg = normCtx.createImageData(TILE_SIZE, TILE_SIZE);
-        const pImg = pbrCtx.createImageData(TILE_SIZE, TILE_SIZE);
-        for (let y = 0; y < TILE_SIZE; y++) {
-          for (let x = 0; x < TILE_SIZE; x++) {
-            const p4 = (y * TILE_SIZE + x) * 4;
-            const lum = (0.299 * px[p4] + 0.587 * px[p4 + 1] + 0.114 * px[p4 + 2]) / 255;
-            const i = (oy + y) * ATLAS_PX + (ox + x);
-            surface.albedo[i * 4] = px[p4];
-            surface.albedo[i * 4 + 1] = px[p4 + 1];
-            surface.albedo[i * 4 + 2] = px[p4 + 2];
-            surface.albedo[i * 4 + 3] = px[p4 + 3];
-            surface.height[i] = 0.35 + lum * 0.42;
-            let em = 0;
-            if (ov.emMode === 'lantern') {
-              const cyan = (px[p4 + 1] + px[p4 + 2]) * 0.5 - px[p4] * 0.25;
-              em = cyan > 150 ? 255 : cyan > 110 ? 110 : 0;
-            } else if (ov.emMode === 'crystal') {
-              em = lum > 0.72 ? 64 : lum > 0.55 ? 24 : 0;
-            }
-            surface.rough[i] = ov.rough;
-            surface.emissive[i] = em;
-            pImg.data[p4] = ov.rough;
-            pImg.data[p4 + 1] = em;
-            pImg.data[p4 + 2] = surface.special[i];
-            pImg.data[p4 + 3] = surface.ao[i];
-          }
+    const atlasVer = '?v=15';
+    Promise.all([
+      fetch(`./assets/textures/atlas_manifest.json${atlasVer}`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`manifest ${r.status}`)))),
+      loadImg(`./assets/textures/atlas_albedo.png${atlasVer}`),
+      loadImg(`./assets/textures/atlas_normal.png${atlasVer}`),
+      loadImg(`./assets/textures/atlas_height.png${atlasVer}`),
+      loadImg(`./assets/textures/atlas_pbr.png${atlasVer}`),
+    ]).then(([manifest, aImg, nImg, hImg, pImg]) => {
+      const mainCtx = canvas.getContext('2d');
+      const normCtx = normalCanvas.getContext('2d');
+      const hCtx = heightCanvas.getContext('2d');
+      const pbrCtx = pbrCanvas.getContext('2d');
+      mainCtx.imageSmoothingEnabled = false;
+      normCtx.imageSmoothingEnabled = false;
+      hCtx.imageSmoothingEnabled = false;
+      pbrCtx.imageSmoothingEnabled = false;
+
+      const mTiles = manifest?.tiles || {};
+      const srcTile = Number(manifest?.tileSize) || TILE_SIZE;
+      let orderMatch = true;
+      for (const [name, pos] of tileMap.entries()) {
+        const mp = mTiles[name];
+        if (!mp || mp.col !== pos.col || mp.row !== pos.row) { orderMatch = false; break; }
+      }
+
+      if (orderMatch && srcTile === TILE_SIZE && aImg.width === ATLAS_PX && aImg.height === ATLAS_PX) {
+        mainCtx.clearRect(0, 0, ATLAS_PX, ATLAS_PX);
+        mainCtx.drawImage(aImg, 0, 0);
+        normCtx.drawImage(nImg, 0, 0);
+        hCtx.drawImage(hImg, 0, 0);
+        pbrCtx.drawImage(pImg, 0, 0);
+      } else {
+        for (const [name, dst] of tileMap.entries()) {
+          const src = mTiles[name];
+          if (!src) continue;
+          const sx = src.col * srcTile, sy = src.row * srcTile;
+          const dx = dst.col * TILE_SIZE, dy = dst.row * TILE_SIZE;
+          mainCtx.clearRect(dx, dy, TILE_SIZE, TILE_SIZE);
+          mainCtx.drawImage(aImg, sx, sy, srcTile, srcTile, dx, dy, TILE_SIZE, TILE_SIZE);
+          normCtx.drawImage(nImg, sx, sy, srcTile, srcTile, dx, dy, TILE_SIZE, TILE_SIZE);
+          hCtx.drawImage(hImg, sx, sy, srcTile, srcTile, dx, dy, TILE_SIZE, TILE_SIZE);
+          pbrCtx.drawImage(pImg, sx, sy, srcTile, srcTile, dx, dy, TILE_SIZE, TILE_SIZE);
         }
-        const hAt = (lx, ly) => {
-          const wx = ((lx % 16) + 16) % 16;
-          const wy = ((ly % 16) + 16) % 16;
-          return surface.height[(oy + wy) * ATLAS_PX + (ox + wx)];
-        };
-        const strength = ov.name === 'stone' || ov.name === 'grass_top' ? 1.5 : 2.3;
-        for (let y = 0; y < TILE_SIZE; y++) {
-          for (let x = 0; x < TILE_SIZE; x++) {
-            const dx = (hAt(x + 1, y - 1) + 2 * hAt(x + 1, y) + hAt(x + 1, y + 1)) -
-                       (hAt(x - 1, y - 1) + 2 * hAt(x - 1, y) + hAt(x - 1, y + 1));
-            const dy = (hAt(x - 1, y + 1) + 2 * hAt(x, y + 1) + hAt(x + 1, y + 1)) -
-                       (hAt(x - 1, y - 1) + 2 * hAt(x, y - 1) + hAt(x + 1, y - 1));
-            let nx = -dx * strength, ny = dy * strength, nz = 1.0;
-            const l = Math.hypot(nx, ny, nz) || 1;
-            const p4 = (y * TILE_SIZE + x) * 4;
-            nImg.data[p4] = clamp255((nx / l * 0.5 + 0.5) * 255);
-            nImg.data[p4 + 1] = clamp255((ny / l * 0.5 + 0.5) * 255);
-            nImg.data[p4 + 2] = clamp255((nz / l * 0.5 + 0.5) * 255);
-            nImg.data[p4 + 3] = 255;
-          }
-        }
-        normCtx.putImageData(nImg, ox, oy);
-        pbrCtx.putImageData(pImg, ox, oy);
-        texture.needsUpdate = true;
-        normalTexture.needsUpdate = true;
-        pbrTexture.needsUpdate = true;
-        iconCache.clear();
-        for (const mats of cubeMatCache.values()) {
-          if (Array.isArray(mats)) mats.forEach((m) => { m?.map?.dispose?.(); m?.dispose?.(); });
-        }
-        cubeMatCache.clear();
-        scheduleNotify();
-      };
-      img.src = `./assets/textures/blocks/${ov.name}.png`;
-    }
+      }
+
+      texture.needsUpdate = true;
+      normalTexture.needsUpdate = true;
+      heightTexture.needsUpdate = true;
+      pbrTexture.needsUpdate = true;
+      iconCache.clear();
+      for (const mats of cubeMatCache.values()) {
+        if (Array.isArray(mats)) mats.forEach((m) => { m?.map?.dispose?.(); m?.dispose?.(); });
+      }
+      cubeMatCache.clear();
+      if (onAssetsUpdated) onAssetsUpdated();
+    }).catch(() => {
+      // Keep synchronous procedural atlas fallback if assets fail offline
+    });
 
     const itemOverrides = [
       [ITEM.MACE, 'mace'],
@@ -3192,9 +3180,11 @@ export function createTextureAtlas(onAssetsUpdated = null) {
     canvas,
     normalCanvas,
     pbrCanvas,
+    heightCanvas,
     texture,
     normalTexture,
     pbrTexture,
+    heightTexture,
     tileMap,
     tileUV,
     tileUVTable,

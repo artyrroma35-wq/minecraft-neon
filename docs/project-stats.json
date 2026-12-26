@@ -3,9 +3,9 @@
   "project": {
     "name": "Minecraft Neon Edition",
     "packageName": "minecraft-neon-edition",
-    "version": "0.3.5-pre",
-    "displayVersion": "0.3.5 pre-release",
-    "releaseTitle": "0.3.5 pre-release — EGM Hardening & Living World",
+    "version": "0.4.0-pre",
+    "displayVersion": "0.4 pre-release",
+    "releaseTitle": "0.4 pre-release — Vibrant 1.21.5+ PBR Atlas & Relief",
     "license": "MIT",
     "repository": "https://github.com/artyrroma35-wq/minecraft-neon",
     "liveDemo": "https://minecraft-neon-2026.web.app",
@@ -21,9 +21,9 @@
     "pureCoreModules": 16,
     "pureShellModules": 11,
     "threeModules": 11,
-    "totalLoc": 26666,
-    "deployableFiles": 132,
-    "deployableKB": 3469.8,
+    "totalLoc": 26700,
+    "deployableFiles": 137,
+    "deployableKB": 3820.7,
     "chunkSize": 16,
     "chunkHeight": 128,
     "seaLevel": 58,
@@ -42,9 +42,9 @@
     "bosses": 3,
     "audioClips": 44,
     "audioTotalKB": 993,
-    "atlasSlotsUsed": 206,
+    "atlasSlotsUsed": 207,
     "atlasSlotsTotal": 256,
-    "showcaseCount": 6,
+    "showcaseCount": 7,
     "galleryCount": 9
   },
   "enums": {
@@ -289,9 +289,21 @@
   ],
   "roadmap": [
     {
+      "version": "0.4.0-pre",
+      "title": "Vibrant 1.21.5+ PBR Atlas & Relief",
+      "status": "current",
+      "summary": "Rebuilt all 207 block tiles and 4 PBR maps from 50 official Minecraft 1.21.4-1.21.6+ screenshots with per-texel pixel-bevel & directional micro-shadowing.",
+      "items": [
+        "Deterministic tools/build_texture_atlas.py (207 tiles, 233 KB)",
+        "Per-texel bevel & tangent-space sun self-shadowing (js/mesher.js)",
+        "Fixed water polka-dots, lava white-out, nether_portal & nether_wart_block",
+        "Added tests/textures.test.mjs (7/7 PASS) & synced 0.4 PRE-RELEASE branding"
+      ]
+    },
+    {
       "version": "0.3.5-pre",
       "title": "EGM Hardening & Living World",
-      "status": "current",
+      "status": "done",
       "summary": "Closed 34-subagent EGM audit findings: crashes, metadata/shulker preservation, pistons/redstone/gold visuals, physics substepping, GPU disposals, MP hardening, XSS escapes, offline CDN SW cache, and CI matrix.",
       "items": [
         "Fixed mob kill ReferenceError, Efficiency I-V, pistons, redstone_wire, gold palette & rain-vs-snow",
@@ -352,7 +364,7 @@
     },
     {
       "cmd": "npm test",
-      "desc": "Run core (22), multiplayer (8), and GLB models (15) unit suites"
+      "desc": "Run core (23), multiplayer (8), GLB models (15), and texture atlas (7) unit suites"
     },
     {
       "cmd": "npm run deps",
@@ -383,7 +395,7 @@
     {
       "cmd": "/livingkit",
       "group": "Kit",
-      "desc": "Grant 0.3.5 pre-release kit (Gold Helmet, Trident, Snowballs, Treasure Map, Water Breathing, Recovery Compass, Sculk Sensors)"
+      "desc": "Grant 0.4 pre-release kit (Gold Helmet, Trident, Snowballs, Treasure Map, Water Breathing, Recovery Compass, Sculk Sensors)"
     },
     {
       "cmd": "/kit",
@@ -859,7 +871,7 @@
     },
     {
       "file": "constants.js",
-      "loc": 489,
+      "loc": 490,
       "layer": "pure-core",
       "usesThree": false,
       "imports": [],
@@ -1076,7 +1088,7 @@
     },
     {
       "file": "main.js",
-      "loc": 2930,
+      "loc": 2932,
       "layer": "three-renderer",
       "usesThree": true,
       "imports": [
@@ -1140,7 +1152,7 @@
     },
     {
       "file": "mesher.js",
-      "loc": 376,
+      "loc": 417,
       "layer": "three-renderer",
       "usesThree": true,
       "imports": [
@@ -1307,7 +1319,7 @@
     },
     {
       "file": "textures.js",
-      "loc": 3207,
+      "loc": 3197,
       "layer": "three-renderer",
       "usesThree": true,
       "imports": [

@@ -3,7 +3,7 @@ import { buildChunkMeshData, buildChunkMeshDataFromVolume, packChunkVolume } fro
 
 export { buildChunkMeshData, buildChunkMeshDataFromVolume, packChunkVolume };
 
-export function createChunkMaterials(atlasTexture, normalTexture = null, pbrTexture = null, grassOverlayUV = null) {
+export function createChunkMaterials(atlasTexture, normalTexture = null, pbrTexture = null, grassOverlayUV = null, heightTexture = null) {
   const ovRect = grassOverlayUV
     ? new THREE.Vector4(grassOverlayUV.u0, grassOverlayUV.v0, grassOverlayUV.u1 - grassOverlayUV.u0, grassOverlayUV.v1 - grassOverlayUV.v0)
     : new THREE.Vector4(0, 0, 0.0609, 0.0609);
@@ -71,7 +71,9 @@ export function createChunkMaterials(atlasTexture, normalTexture = null, pbrText
     uniform sampler2D uAtlas;
     uniform sampler2D uNormalAtlas;
     uniform sampler2D uPbrAtlas;
+    uniform sampler2D uHeightAtlas;
     uniform float uHasPbr;
+    uniform float uHasHeight;
     uniform float uTime;
     uniform vec3 uSunDir;
     uniform vec3 uSunColor;
@@ -130,21 +132,26 @@ export function createChunkMaterials(atlasTexture, normalTexture = null, pbrText
       bool isTorch = vFlag > 5.5 && vFlag < 6.5;
 
       vec2 sampleUv = vUv;
-      vec2 localUv = fract(vUv);
+      vec2 baseLocal;
       if (vTileIdx >= -0.5) {
+        baseLocal = fract(vUv);
         float ti = floor(vTileIdx + 0.5);
         float col = mod(ti, 16.0);
         float row = floor(ti / 16.0);
         vec2 tMin = vec2(col * 0.0625 + 0.0008, 1.0 - (row + 1.0) * 0.0625 + 0.0008);
-        sampleUv = tMin + localUv * 0.0609;
+        sampleUv = tMin + baseLocal * 0.0609;
+      } else {
+        vec2 sCell = floor(sampleUv * 16.0);
+        vec2 sMin = sCell * 0.0625 + vec2(0.0008);
+        baseLocal = clamp((sampleUv - sMin) / 0.0609, 0.0, 1.0);
       }
 
-      // Resolve grass side overlay BEFORE fetching PBR/normal maps so they are sampled ONCE!
+      // Resolve grass side overlay BEFORE fetching PBR/normal/height maps so they are sampled ONCE!
       vec3 vColLin = vColorLin;
       vec2 matUv = sampleUv;
       vec4 tex = texture2D(uAtlas, sampleUv);
       if (isGrassSide) {
-        vec2 ovUv = uGrassOverlayRect.xy + localUv * uGrassOverlayRect.zw;
+        vec2 ovUv = uGrassOverlayRect.xy + baseLocal * uGrassOverlayRect.zw;
         vec4 ov = texture2D(uAtlas, ovUv);
         if (ov.a > 0.5) {
           tex = vec4(ov.rgb, 1.0);
@@ -161,31 +168,65 @@ export function createChunkMaterials(atlasTexture, normalTexture = null, pbrText
       if (!isWater && !isLava && !isTorch) {
         float m1 = macroNoise(vWorldPos.xz * 0.14 + vWorldPos.y * 0.12);
         float m2 = macroNoise(vWorldPos.xz * 0.05 - vWorldPos.y * 0.04);
-        albedo *= 0.955 + (m1 * 0.6 + m2 * 0.4) * 0.09;
+        albedo *= 0.975 + (m1 * 0.6 + m2 * 0.4) * 0.05;
       }
 
       vec3 N = normalize(vNormal);
       vec3 worldN = N;
-      if (uHasPbr > 0.5 && vFogDist < 56.0 && !isWater && !isLava) {
-        vec3 tn = texture2D(uNormalAtlas, matUv).xyz * 2.0 - 1.0;
-        vec3 T;
-        vec3 B;
-        if (abs(N.y) > 0.5) {
-          T = vec3(1.0, 0.0, 0.0);
-          B = vec3(0.0, 0.0, N.y > 0.0 ? -1.0 : 1.0);
-        } else if (abs(N.x) > 0.5) {
-          T = vec3(0.0, 0.0, N.x > 0.0 ? -1.0 : 1.0);
-          B = vec3(0.0, 1.0, 0.0);
-        } else {
-          T = vec3(N.z > 0.0 ? 1.0 : -1.0, 0.0, 0.0);
-          B = vec3(0.0, 1.0, 0.0);
-        }
-        float bumpFade = 1.0 - smoothstep(10.0, 56.0, vFogDist);
-        float bumpStrength = isPlant ? 0.25 : 0.72 * bumpFade;
-        worldN = normalize(T * (tn.x * bumpStrength) + B * (tn.y * bumpStrength) + N);
+      vec3 sunDir = uSunDir; // normalized on CPU
+      float microShadow = 1.0;
+      vec3 T = vec3(1.0, 0.0, 0.0);
+      vec3 B = vec3(0.0, 1.0, 0.0);
+      if (abs(N.y) > 0.5) {
+        T = vec3(1.0, 0.0, 0.0);
+        B = vec3(0.0, 0.0, N.y > 0.0 ? -1.0 : 1.0);
+      } else if (abs(N.x) > 0.5) {
+        T = vec3(0.0, 0.0, N.x > 0.0 ? -1.0 : 1.0);
+        B = vec3(0.0, 1.0, 0.0);
+      } else {
+        T = vec3(N.z > 0.0 ? 1.0 : -1.0, 0.0, 0.0);
+        B = vec3(0.0, 1.0, 0.0);
       }
 
-      vec3 sunDir = uSunDir; // normalized on CPU
+      if (uHasPbr > 0.5 && vFogDist < 56.0 && !isWater && !isLava) {
+        float bumpFade = 1.0 - smoothstep(10.0, 56.0, vFogDist);
+        vec3 tn = texture2D(uNormalAtlas, matUv).xyz * 2.0 - 1.0;
+        vec2 nXY = tn.xy;
+
+        // Per-texel pixel-aligned 3D micro-bevel & directional tangent-space sun self-shadowing
+        if (uHasHeight > 0.5 && !isPlant && vFogDist < 48.0) {
+          vec2 tileCell = floor(matUv * 16.0);
+          vec2 tileMin = tileCell * 0.0625 + vec2(0.0008);
+          vec2 tileMax = tileMin + vec2(0.0609);
+          vec2 tileLocal = clamp((matUv - tileMin) / 0.0609, 0.0, 1.0);
+          float texelStep = 0.0609 / 16.0;
+          float h0 = texture2D(uHeightAtlas, matUv).r;
+          float hR = texture2D(uHeightAtlas, clamp(matUv + vec2(texelStep, 0.0), tileMin, tileMax)).r;
+          float hL = texture2D(uHeightAtlas, clamp(matUv - vec2(texelStep, 0.0), tileMin, tileMax)).r;
+          float hU = texture2D(uHeightAtlas, clamp(matUv + vec2(0.0, texelStep), tileMin, tileMax)).r;
+          float hD = texture2D(uHeightAtlas, clamp(matUv - vec2(0.0, texelStep), tileMin, tileMax)).r;
+
+          vec2 sub = fract(tileLocal * 16.0);
+          float bevR = smoothstep(0.80, 1.0, sub.x) * (h0 - hR);
+          float bevL = (1.0 - smoothstep(0.0, 0.20, sub.x)) * (hL - h0);
+          float bevU = smoothstep(0.80, 1.0, sub.y) * (h0 - hU);
+          float bevD = (1.0 - smoothstep(0.0, 0.20, sub.y)) * (hD - h0);
+          float edgeMask = step(0.06, abs(hR - h0) + abs(hL - h0) + abs(hU - h0) + abs(hD - h0));
+          nXY += vec2(bevR + bevL, bevU + bevD) * (1.85 * edgeMask);
+
+          float sunT = dot(sunDir, T);
+          float sunB = dot(sunDir, B);
+          vec2 sunStepUv = vec2(sign(sunT) * step(0.2, abs(sunT)), sign(sunB) * step(0.2, abs(sunB))) * texelStep;
+          float hSun = texture2D(uHeightAtlas, clamp(matUv + sunStepUv, tileMin, tileMax)).r;
+          float occ = smoothstep(0.06, 0.28, hSun - h0);
+          float dayGate = smoothstep(-0.08, 0.22, sunDir.y) * uSkyIntensity * smoothstep(0.0, 0.16, max(dot(N, sunDir), 0.0));
+          microShadow = 1.0 - occ * 0.26 * dayGate * bumpFade;
+        }
+
+        float bumpStrength = isPlant ? 0.30 : 0.86 * bumpFade;
+        worldN = normalize(T * (nXY.x * bumpStrength) + B * (nXY.y * bumpStrength) + N);
+      }
+
       vec3 viewDir = normalize(cameraPosition - vWorldPos);
       float sky = vLight.x * uSkyIntensity;
       float blk = vLight.y;
@@ -193,16 +234,16 @@ export function createChunkMaterials(atlasTexture, normalTexture = null, pbrText
       float rough = clamp(pbr.r, 0.08, 1.0);
       float emissive = pbr.g;
       float special = pbr.b;
-      float microAO = mix(0.68, 1.0, pbr.a);
+      float microAO = mix(0.58, 1.0, pbr.a);
       float isSSS = smoothstep(0.68, 0.90, special);
       float isMetal = smoothstep(0.32, 0.72, special) * (1.0 - isSSS);
 
       float ndotl = max(dot(worldN, sunDir), 0.0);
-      float wrapNdotL = clamp((dot(worldN, sunDir) + 0.48) / 1.48, 0.0, 1.0);
+      float wrapNdotL = clamp((dot(worldN, sunDir) + 0.44) / 1.44, 0.0, 1.0);
       float daySun = smoothstep(-0.08, 0.25, sunDir.y) * uSkyIntensity;
-      vec3 coolShadow = mix(vec3(0.42, 0.46, 0.54), uHorizonColor * 0.62 + vec3(0.18), 0.28);
-      vec3 sunTerm = uSunColor * mix(wrapNdotL * 0.52, ndotl * 1.05, 0.58) * daySun;
-      vec3 hemiTerm = mix(coolShadow, vec3(0.68, 0.74, 0.84), 0.5 + 0.5 * worldN.y) * (0.58 * sky + 0.14);
+      vec3 coolShadow = mix(vec3(0.39, 0.44, 0.54), uHorizonColor * 0.58 + vec3(0.16), 0.28);
+      vec3 sunTerm = uSunColor * mix(wrapNdotL * 0.48, ndotl * 1.12, 0.64) * daySun * microShadow;
+      vec3 hemiTerm = mix(coolShadow, vec3(0.68, 0.75, 0.86), 0.5 + 0.5 * worldN.y) * (0.56 * sky + 0.13);
 
       float rgbPeak = max(max(vLightRGB.r, vLightRGB.g), vLightRGB.b);
       vec3 blkWarm = vec3(1.0, 0.74, 0.38) * pow(max(blk, 0.0), 1.32) * 1.42;
@@ -245,35 +286,33 @@ export function createChunkMaterials(atlasTexture, normalTexture = null, pbrText
       float alpha = ${isTransparentPass ? 'tex.a' : '1.0'};
 
       if (isWater) {
-        vec2 wp = floor(vWorldPos.xz * 8.0) / 8.0;
-        float w1 = sin(wp.x * 1.9 + uTime * 2.1 + wp.y * 0.8);
-        float w2 = cos(wp.y * 2.3 - uTime * 1.7 + wp.x * 1.1);
-        float w3 = sin((wp.x - wp.y) * 3.1 + uTime * 2.6);
-        vec3 waterN = normalize(vec3((w1 + w3 * 0.5) * 0.14, 1.0, (w2 - w3 * 0.5) * 0.14));
+        vec2 wp = vWorldPos.xz;
+        float w1 = sin(wp.x * 1.15 + wp.y * 0.42 + uTime * 1.15);
+        float w2 = sin(wp.x * -0.78 + wp.y * 1.37 - uTime * 0.92);
+        float w3 = sin(wp.x * 2.13 - wp.y * 1.61 + uTime * 1.48);
+        vec3 waterN = normalize(vec3((w1 * 0.55 + w3 * 0.25) * 0.09, 1.0, (w2 * 0.55 - w3 * 0.25) * 0.09));
         float ndotv = max(dot(waterN, viewDir), 0.0);
-        float fresnel = 0.02 + 0.98 * pow(max(1.0 - ndotv, 0.0), 5.0);
+        float fresnel = 0.02 + 0.98 * pow(max(1.0 - ndotv, 0.0), 4.5);
         vec3 reflDir = reflect(-viewDir, waterN);
         float skyGrad = clamp(reflDir.y * 1.2 + 0.1, 0.0, 1.0);
-        vec3 skyRefl = mix(uHorizonColor, uZenithColor, skyGrad) * vec3(0.66, 0.82, 1.0);
-        float glint = pow(max(dot(waterN, H), 0.0), 82.0) * daySun * 2.1;
-        float caustic = smoothstep(0.54, 0.94, (w1 * 0.5 + 0.5) * (w2 * 0.5 + 0.5)) * 0.36 * sky;
+        vec3 skyRefl = mix(uHorizonColor, uZenithColor, skyGrad) * vec3(0.68, 0.84, 1.0);
+        float glint = pow(max(dot(waterN, H), 0.0), 110.0) * daySun * 0.85;
         vec3 biomeWater = vColLin;
-        float depthBlocks = max(0.8, vWaterDepth * 8.0);
-        vec3 beer = exp(-depthBlocks * vec3(0.46, 0.18, 0.08));
-        vec3 shallow = mix(vec3(0.06, 0.44, 0.56), biomeWater, 0.42);
-        vec3 deep = vec3(0.012, 0.11, 0.36);
-        vec3 waterBody = mix(deep, shallow, beer) * (0.08 + 0.92 * sky) + vec3(0.09, 0.38, 0.70) * caustic;
-        vec3 crest = vec3(0.36, 0.72, 0.99) * smoothstep(0.80, 0.96, (w1 + w2) * 0.5) * 0.25 * sky;
-        float reflMix = clamp(0.06 + fresnel * 0.42, 0.0, 0.46) * (0.25 + 0.75 * uSkyIntensity);
-        col = mix(waterBody, skyRefl * (0.22 + 0.78 * uSkyIntensity), reflMix) + uSunColor * glint + crest;
-        alpha = clamp(mix(0.48, 0.88, clamp(vWaterDepth * 1.15, 0.0, 1.0)) + fresnel * 0.18, 0.46, 0.92);
+        float depthBlocks = max(0.7, vWaterDepth * 8.0);
+        vec3 beer = exp(-depthBlocks * vec3(0.48, 0.19, 0.09));
+        vec3 shallow = mix(vec3(0.05, 0.38, 0.52), biomeWater, 0.46);
+        vec3 deep = vec3(0.010, 0.095, 0.34);
+        vec3 waterBody = mix(deep, shallow, beer) * (0.10 + 0.90 * sky);
+        float reflMix = clamp(0.05 + fresnel * 0.40, 0.0, 0.44) * (0.25 + 0.75 * uSkyIntensity);
+        col = mix(waterBody, skyRefl * (0.22 + 0.78 * uSkyIntensity), reflMix) + uSunColor * glint;
+        alpha = clamp(mix(0.46, 0.86, clamp(vWaterDepth * 1.12, 0.0, 1.0)) + fresnel * 0.16, 0.44, 0.90);
       }
 
       if (isLava) {
-        vec2 lp = floor((vWorldPos.xz + vWorldPos.y) * 6.0) / 6.0;
-        float pulse = sin(uTime * 1.4 + lp.x * 1.3 + lp.y * 0.9) * 0.5 + 0.5;
-        vec3 magma = mix(albedo * 0.85, vec3(1.0, 0.62, 0.10), pulse * 0.42);
-        col = magma * (1.25 + pulse * 0.45);
+        vec2 lp = vWorldPos.xz + vec2(vWorldPos.y * 0.37, -vWorldPos.y * 0.23);
+        float pulse = sin(uTime * 1.15 + lp.x * 0.72 + lp.y * 0.58) * 0.5 + 0.5;
+        vec3 magma = mix(albedo * 0.72, vec3(0.95, 0.36, 0.05), pulse * 0.25);
+        col = magma * (0.94 + pulse * 0.16);
         alpha = 1.0;
       }
 
@@ -302,7 +341,9 @@ export function createChunkMaterials(atlasTexture, normalTexture = null, pbrText
     uAtlas: { value: atlasTexture },
     uNormalAtlas: { value: normalTexture || atlasTexture },
     uPbrAtlas: { value: pbrTexture || atlasTexture },
+    uHeightAtlas: { value: heightTexture || atlasTexture },
     uHasPbr: { value: normalTexture && pbrTexture ? 1.0 : 0.0 },
+    uHasHeight: { value: heightTexture ? 1.0 : 0.0 },
     uTime: { value: 0.0 },
     uSunDir: { value: new THREE.Vector3(0.55, 0.72, -0.38).normalize() },
     uSunColor: { value: new THREE.Color(1.0, 0.95, 0.84) },

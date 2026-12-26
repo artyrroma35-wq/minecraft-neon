@@ -83,7 +83,7 @@ record(
 );
 
 // 2. Test suites
-for (const testRel of ['tests/core.test.mjs', 'tests/multiplayer.test.mjs', 'tests/models.test.mjs']) {
+for (const testRel of ['tests/core.test.mjs', 'tests/multiplayer.test.mjs', 'tests/models.test.mjs', 'tests/textures.test.mjs']) {
   if (fs.existsSync(path.join(ROOT, testRel))) {
     runNode([testRel], `Test suite (${testRel})`);
   } else {

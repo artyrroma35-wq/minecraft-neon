@@ -4,13 +4,13 @@ This roadmap tracks **Minecraft Neon Edition** as a long-term browser-based WebG
 
 ![Parity Matrix Progress](docs/assets/parity-matrix.svg)
 
-## 12-Subsystem Parity Checklist (`v0.3.5 Pre-release` vs Minecraft Java `1.21.4`)
+## 12-Subsystem Parity Checklist (`v0.4 Pre-release` vs Minecraft Java `1.21.4`)
 
 Counts below are verified deterministically from source via `npm run stats` (`docs/project-stats.json`). Subjective percentage estimates have been replaced with concrete Done / Remaining checklists.
 
-| Subsystem | Status | Done in `v0.3.5 Pre-release` | Remaining for `1.21.4` Parity |
+| Subsystem | Status | Done in `v0.4 Pre-release` | Remaining for `1.21.4` Parity |
 | --- | --- | --- | --- |
-| **WebGL2 Engine, Workers & PWA** | Live | Zero-build ESM, 2 greedy Workers, `38 B/vert`, RGB light, Beer-Lambert water, Distant Horizons, `mc-neon-cdn-v1` offline CDN cache | WebGPU compute meshing backend (long-term) |
+| **WebGL2 Engine, Workers & PWA** | Live | Zero-build ESM, 2 greedy Workers, `38 B/vert`, 207-tile PBR atlas + per-texel bevel/micro-shadowing, RGB light, Beer-Lambert water, Distant Horizons, `mc-neon-cdn-v1` offline CDN cache | WebGPU compute meshing backend (long-term) |
 | **Worldgen & Biomes** | Live | `19` biomes (`14` Overworld + `5` Nether), `CHUNK_HEIGHT = 128`, `SEA_LEVEL = 58`, `4×4×4` cave mask, Badlands continuity | Pale Garden Creaking mob, Swamp Mangroves, Ice Spikes |
 | **P2P Multiplayer & RTDB** | Live | WebRTC P2P DataChannels + Firebase RTDB relay, room codes, SHA-256 passcodes, all 5 `worldType` presets, bounded delta batches, host command guards | Optional Firebase Anonymous Auth + TURN relays for strict NATs |
 | **Deep Caves & Deep Dark** | Live | Deepslate stratigraphy (`y <= 23`), Lush & Dripstone Caves, Ancient City, Sculk & **Warden** (`500 HP`) | Amethyst bud growth cycles, Underground Mineshafts |
@@ -25,13 +25,16 @@ Counts below are verified deterministically from source via `npm run stats` (`do
 
 ## Upcoming Milestones
 
-### `0.3.5-pre` — EGM Hardening & Stability *(current)*
-- Closed Tier-1/Tier-2 game engine, rendering, GPU-leak, multiplayer, storage, XSS, and texture bugs identified by the 34-subagent EGM audit.
-- Disabled dark slate-like `stone.png`/`iron_ore.png`/`sandstone_side.png` overrides in favor of clean procedural Minecraft-style tiles.
-- Added pinned CDN offline caching (`mc-neon-cdn-v1`), `sw.js` `v13`, Node `20`/`22` CI matrix, and regression tests (`23/23`).
-- Next: promote to stable `v0.3.5` / `v0.4.0`.
+### `0.4.0-pre` — Vibrant 1.21.5+ PBR Texture Atlas & Relief Overhaul *(current)*
+- Rebuilt all **207 block tiles** (albedo, opaque normal, physical heightmap, roughness/emissive/SSS/micro-AO) from **50 official Minecraft 1.21.4–1.21.6+ / Vibrant Visuals screenshots** via `tools/build_texture_atlas.py`.
+- Added per-texel pixel-edge bevel + tangent-space directional sun self-shadowing clamped inside each tile (`js/mesher.js`), fixed non-greedy `grass_side_overlay` UV, smooth Beer-Lambert water waves, rich magma lava, swirled `nether_portal`, solid `nether_wart_block`, and calibrated `BIOME_COLORS`.
+- Synchronized `0.4 PRE-RELEASE` branding/media and added automated atlas suite `tests/textures.test.mjs` (`7/7 PASS`).
 
-### `0.4.0` — Trial Chambers & Village Raids *(planned)*
+### `0.3.5-pre` — EGM Hardening & Stability *(completed)*
+- Closed Tier-1/Tier-2 game engine, rendering, GPU-leak, multiplayer, storage, XSS, and texture bugs identified by the 34-subagent EGM audit.
+- Added pinned CDN offline caching (`mc-neon-cdn-v1`), `sw.js` `v13`, Node `20`/`22` CI matrix, and regression tests (`23/23`).
+
+### `0.4.x` — Trial Chambers & Village Raids *(planned)*
 - **Trial Chambers** with procedural corridors, Trial Spawners, and Vault loot tables.
 - **Breeze** mob with knockback wind projectiles and craftable Wind Charge item.
 - **Pillager Outposts**, Bad Omen effect, and multi-wave **Village Raids**.

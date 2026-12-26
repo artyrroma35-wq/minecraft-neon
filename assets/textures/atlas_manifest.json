@@ -1,0 +1,1043 @@
+{
+  "tileSize": 16,
+  "grid": 16,
+  "atlasPx": 256,
+  "count": 207,
+  "tiles": {
+    "bedrock": {
+      "idx": 0,
+      "col": 0,
+      "row": 0
+    },
+    "stone": {
+      "idx": 1,
+      "col": 1,
+      "row": 0
+    },
+    "cobblestone": {
+      "idx": 2,
+      "col": 2,
+      "row": 0
+    },
+    "dirt": {
+      "idx": 3,
+      "col": 3,
+      "row": 0
+    },
+    "grass_top": {
+      "idx": 4,
+      "col": 4,
+      "row": 0
+    },
+    "grass_side": {
+      "idx": 5,
+      "col": 5,
+      "row": 0
+    },
+    "sand": {
+      "idx": 6,
+      "col": 6,
+      "row": 0
+    },
+    "sandstone_top": {
+      "idx": 7,
+      "col": 7,
+      "row": 0
+    },
+    "sandstone_side": {
+      "idx": 8,
+      "col": 8,
+      "row": 0
+    },
+    "gravel": {
+      "idx": 9,
+      "col": 9,
+      "row": 0
+    },
+    "water": {
+      "idx": 10,
+      "col": 10,
+      "row": 0
+    },
+    "lava": {
+      "idx": 11,
+      "col": 11,
+      "row": 0
+    },
+    "oak_log_top": {
+      "idx": 12,
+      "col": 12,
+      "row": 0
+    },
+    "oak_log_side": {
+      "idx": 13,
+      "col": 13,
+      "row": 0
+    },
+    "oak_planks": {
+      "idx": 14,
+      "col": 14,
+      "row": 0
+    },
+    "oak_leaves": {
+      "idx": 15,
+      "col": 15,
+      "row": 0
+    },
+    "birch_log_top": {
+      "idx": 16,
+      "col": 0,
+      "row": 1
+    },
+    "birch_log_side": {
+      "idx": 17,
+      "col": 1,
+      "row": 1
+    },
+    "birch_planks": {
+      "idx": 18,
+      "col": 2,
+      "row": 1
+    },
+    "birch_leaves": {
+      "idx": 19,
+      "col": 3,
+      "row": 1
+    },
+    "spruce_log_top": {
+      "idx": 20,
+      "col": 4,
+      "row": 1
+    },
+    "spruce_log_side": {
+      "idx": 21,
+      "col": 5,
+      "row": 1
+    },
+    "spruce_planks": {
+      "idx": 22,
+      "col": 6,
+      "row": 1
+    },
+    "spruce_leaves": {
+      "idx": 23,
+      "col": 7,
+      "row": 1
+    },
+    "glass": {
+      "idx": 24,
+      "col": 8,
+      "row": 1
+    },
+    "bricks": {
+      "idx": 25,
+      "col": 9,
+      "row": 1
+    },
+    "coal_ore": {
+      "idx": 26,
+      "col": 10,
+      "row": 1
+    },
+    "iron_ore": {
+      "idx": 27,
+      "col": 11,
+      "row": 1
+    },
+    "gold_ore": {
+      "idx": 28,
+      "col": 12,
+      "row": 1
+    },
+    "diamond_ore": {
+      "idx": 29,
+      "col": 13,
+      "row": 1
+    },
+    "redstone_ore": {
+      "idx": 30,
+      "col": 14,
+      "row": 1
+    },
+    "emerald_ore": {
+      "idx": 31,
+      "col": 15,
+      "row": 1
+    },
+    "coal_block": {
+      "idx": 32,
+      "col": 0,
+      "row": 2
+    },
+    "iron_block": {
+      "idx": 33,
+      "col": 1,
+      "row": 2
+    },
+    "gold_block": {
+      "idx": 34,
+      "col": 2,
+      "row": 2
+    },
+    "diamond_block": {
+      "idx": 35,
+      "col": 3,
+      "row": 2
+    },
+    "crafting_top": {
+      "idx": 36,
+      "col": 4,
+      "row": 2
+    },
+    "crafting_side": {
+      "idx": 37,
+      "col": 5,
+      "row": 2
+    },
+    "crafting_front": {
+      "idx": 38,
+      "col": 6,
+      "row": 2
+    },
+    "furnace_top": {
+      "idx": 39,
+      "col": 7,
+      "row": 2
+    },
+    "furnace_side": {
+      "idx": 40,
+      "col": 8,
+      "row": 2
+    },
+    "furnace_front": {
+      "idx": 41,
+      "col": 9,
+      "row": 2
+    },
+    "furnace_front_lit": {
+      "idx": 42,
+      "col": 10,
+      "row": 2
+    },
+    "chest_top": {
+      "idx": 43,
+      "col": 11,
+      "row": 2
+    },
+    "chest_side": {
+      "idx": 44,
+      "col": 12,
+      "row": 2
+    },
+    "chest_front": {
+      "idx": 45,
+      "col": 13,
+      "row": 2
+    },
+    "torch": {
+      "idx": 46,
+      "col": 14,
+      "row": 2
+    },
+    "tnt_top": {
+      "idx": 47,
+      "col": 15,
+      "row": 2
+    },
+    "tnt_bottom": {
+      "idx": 48,
+      "col": 0,
+      "row": 3
+    },
+    "tnt_side": {
+      "idx": 49,
+      "col": 1,
+      "row": 3
+    },
+    "obsidian": {
+      "idx": 50,
+      "col": 2,
+      "row": 3
+    },
+    "netherrack": {
+      "idx": 51,
+      "col": 3,
+      "row": 3
+    },
+    "glowstone": {
+      "idx": 52,
+      "col": 4,
+      "row": 3
+    },
+    "snow": {
+      "idx": 53,
+      "col": 5,
+      "row": 3
+    },
+    "ice": {
+      "idx": 54,
+      "col": 6,
+      "row": 3
+    },
+    "clay": {
+      "idx": 55,
+      "col": 7,
+      "row": 3
+    },
+    "cactus_top": {
+      "idx": 56,
+      "col": 8,
+      "row": 3
+    },
+    "cactus_side": {
+      "idx": 57,
+      "col": 9,
+      "row": 3
+    },
+    "sugar_cane": {
+      "idx": 58,
+      "col": 10,
+      "row": 3
+    },
+    "tall_grass": {
+      "idx": 59,
+      "col": 11,
+      "row": 3
+    },
+    "poppy": {
+      "idx": 60,
+      "col": 12,
+      "row": 3
+    },
+    "dandelion": {
+      "idx": 61,
+      "col": 13,
+      "row": 3
+    },
+    "bookshelf": {
+      "idx": 62,
+      "col": 14,
+      "row": 3
+    },
+    "wool_white": {
+      "idx": 63,
+      "col": 15,
+      "row": 3
+    },
+    "wool_red": {
+      "idx": 64,
+      "col": 0,
+      "row": 4
+    },
+    "wool_blue": {
+      "idx": 65,
+      "col": 1,
+      "row": 4
+    },
+    "farmland_top": {
+      "idx": 66,
+      "col": 2,
+      "row": 4
+    },
+    "ladder": {
+      "idx": 67,
+      "col": 3,
+      "row": 4
+    },
+    "sea_lantern": {
+      "idx": 68,
+      "col": 4,
+      "row": 4
+    },
+    "amethyst_block": {
+      "idx": 69,
+      "col": 5,
+      "row": 4
+    },
+    "hay_top": {
+      "idx": 70,
+      "col": 6,
+      "row": 4
+    },
+    "hay_side": {
+      "idx": 71,
+      "col": 7,
+      "row": 4
+    },
+    "cobweb": {
+      "idx": 72,
+      "col": 8,
+      "row": 4
+    },
+    "soul_sand": {
+      "idx": 73,
+      "col": 9,
+      "row": 4
+    },
+    "magma_block": {
+      "idx": 74,
+      "col": 10,
+      "row": 4
+    },
+    "campfire_log": {
+      "idx": 75,
+      "col": 11,
+      "row": 4
+    },
+    "campfire_fire": {
+      "idx": 76,
+      "col": 12,
+      "row": 4
+    },
+    "stone_slab_top": {
+      "idx": 77,
+      "col": 13,
+      "row": 4
+    },
+    "stone_slab_side": {
+      "idx": 78,
+      "col": 14,
+      "row": 4
+    },
+    "oak_door": {
+      "idx": 79,
+      "col": 15,
+      "row": 4
+    },
+    "lantern": {
+      "idx": 80,
+      "col": 0,
+      "row": 5
+    },
+    "pale_oak_log_top": {
+      "idx": 81,
+      "col": 1,
+      "row": 5
+    },
+    "pale_oak_log_side": {
+      "idx": 82,
+      "col": 2,
+      "row": 5
+    },
+    "pale_oak_leaves": {
+      "idx": 83,
+      "col": 3,
+      "row": 5
+    },
+    "slime_block": {
+      "idx": 84,
+      "col": 4,
+      "row": 5
+    },
+    "wheat_0": {
+      "idx": 85,
+      "col": 5,
+      "row": 5
+    },
+    "wheat_1": {
+      "idx": 86,
+      "col": 6,
+      "row": 5
+    },
+    "wheat_2": {
+      "idx": 87,
+      "col": 7,
+      "row": 5
+    },
+    "wheat_3": {
+      "idx": 88,
+      "col": 8,
+      "row": 5
+    },
+    "oak_sapling": {
+      "idx": 89,
+      "col": 9,
+      "row": 5
+    },
+    "birch_sapling": {
+      "idx": 90,
+      "col": 10,
+      "row": 5
+    },
+    "spruce_sapling": {
+      "idx": 91,
+      "col": 11,
+      "row": 5
+    },
+    "farmland_wet": {
+      "idx": 92,
+      "col": 12,
+      "row": 5
+    },
+    "bed_top": {
+      "idx": 93,
+      "col": 13,
+      "row": 5
+    },
+    "bed_side": {
+      "idx": 94,
+      "col": 14,
+      "row": 5
+    },
+    "enchant_top": {
+      "idx": 95,
+      "col": 15,
+      "row": 5
+    },
+    "enchant_bottom": {
+      "idx": 96,
+      "col": 0,
+      "row": 6
+    },
+    "enchant_side": {
+      "idx": 97,
+      "col": 1,
+      "row": 6
+    },
+    "anvil": {
+      "idx": 98,
+      "col": 2,
+      "row": 6
+    },
+    "brewing_stand": {
+      "idx": 99,
+      "col": 3,
+      "row": 6
+    },
+    "lapis_ore": {
+      "idx": 100,
+      "col": 4,
+      "row": 6
+    },
+    "mossy_cobblestone": {
+      "idx": 101,
+      "col": 5,
+      "row": 6
+    },
+    "spawner": {
+      "idx": 102,
+      "col": 6,
+      "row": 6
+    },
+    "redstone_wire": {
+      "idx": 103,
+      "col": 7,
+      "row": 6
+    },
+    "redstone_torch": {
+      "idx": 104,
+      "col": 8,
+      "row": 6
+    },
+    "redstone_torch_off": {
+      "idx": 105,
+      "col": 9,
+      "row": 6
+    },
+    "lever": {
+      "idx": 106,
+      "col": 10,
+      "row": 6
+    },
+    "repeater": {
+      "idx": 107,
+      "col": 11,
+      "row": 6
+    },
+    "redstone_lamp": {
+      "idx": 108,
+      "col": 12,
+      "row": 6
+    },
+    "redstone_lamp_lit": {
+      "idx": 109,
+      "col": 13,
+      "row": 6
+    },
+    "piston_top": {
+      "idx": 110,
+      "col": 14,
+      "row": 6
+    },
+    "piston_bottom": {
+      "idx": 111,
+      "col": 15,
+      "row": 6
+    },
+    "piston_side": {
+      "idx": 112,
+      "col": 0,
+      "row": 7
+    },
+    "piston_sticky_top": {
+      "idx": 113,
+      "col": 1,
+      "row": 7
+    },
+    "rail": {
+      "idx": 114,
+      "col": 2,
+      "row": 7
+    },
+    "powered_rail": {
+      "idx": 115,
+      "col": 3,
+      "row": 7
+    },
+    "nether_portal": {
+      "idx": 116,
+      "col": 4,
+      "row": 7
+    },
+    "nether_bricks": {
+      "idx": 117,
+      "col": 5,
+      "row": 7
+    },
+    "nether_quartz_ore": {
+      "idx": 118,
+      "col": 6,
+      "row": 7
+    },
+    "quartz_block": {
+      "idx": 119,
+      "col": 7,
+      "row": 7
+    },
+    "basalt_top": {
+      "idx": 120,
+      "col": 8,
+      "row": 7
+    },
+    "basalt_side": {
+      "idx": 121,
+      "col": 9,
+      "row": 7
+    },
+    "nether_wart_block": {
+      "idx": 122,
+      "col": 10,
+      "row": 7
+    },
+    "end_frame_top": {
+      "idx": 123,
+      "col": 11,
+      "row": 7
+    },
+    "end_stone": {
+      "idx": 124,
+      "col": 12,
+      "row": 7
+    },
+    "end_frame_side": {
+      "idx": 125,
+      "col": 13,
+      "row": 7
+    },
+    "end_portal": {
+      "idx": 126,
+      "col": 14,
+      "row": 7
+    },
+    "end_stone_bricks": {
+      "idx": 127,
+      "col": 15,
+      "row": 7
+    },
+    "purpur_block": {
+      "idx": 128,
+      "col": 0,
+      "row": 8
+    },
+    "dragon_egg": {
+      "idx": 129,
+      "col": 1,
+      "row": 8
+    },
+    "wool_orange": {
+      "idx": 130,
+      "col": 2,
+      "row": 8
+    },
+    "chiseled_sandstone": {
+      "idx": 131,
+      "col": 3,
+      "row": 8
+    },
+    "ancient_debris_top": {
+      "idx": 132,
+      "col": 4,
+      "row": 8
+    },
+    "ancient_debris_side": {
+      "idx": 133,
+      "col": 5,
+      "row": 8
+    },
+    "netherite_block": {
+      "idx": 134,
+      "col": 6,
+      "row": 8
+    },
+    "emerald_block": {
+      "idx": 135,
+      "col": 7,
+      "row": 8
+    },
+    "smithing_table_top": {
+      "idx": 136,
+      "col": 8,
+      "row": 8
+    },
+    "smithing_table_front": {
+      "idx": 137,
+      "col": 9,
+      "row": 8
+    },
+    "smithing_table_side": {
+      "idx": 138,
+      "col": 10,
+      "row": 8
+    },
+    "shulker_box_top": {
+      "idx": 139,
+      "col": 11,
+      "row": 8
+    },
+    "shulker_box_side": {
+      "idx": 140,
+      "col": 12,
+      "row": 8
+    },
+    "beacon": {
+      "idx": 141,
+      "col": 13,
+      "row": 8
+    },
+    "end_rod": {
+      "idx": 142,
+      "col": 14,
+      "row": 8
+    },
+    "wither_skull": {
+      "idx": 143,
+      "col": 15,
+      "row": 8
+    },
+    "deepslate_top": {
+      "idx": 144,
+      "col": 0,
+      "row": 9
+    },
+    "deepslate_side": {
+      "idx": 145,
+      "col": 1,
+      "row": 9
+    },
+    "deepslate_bricks": {
+      "idx": 146,
+      "col": 2,
+      "row": 9
+    },
+    "deepslate_coal_ore": {
+      "idx": 147,
+      "col": 3,
+      "row": 9
+    },
+    "deepslate_iron_ore": {
+      "idx": 148,
+      "col": 4,
+      "row": 9
+    },
+    "deepslate_gold_ore": {
+      "idx": 149,
+      "col": 5,
+      "row": 9
+    },
+    "deepslate_diamond_ore": {
+      "idx": 150,
+      "col": 6,
+      "row": 9
+    },
+    "deepslate_redstone_ore": {
+      "idx": 151,
+      "col": 7,
+      "row": 9
+    },
+    "deepslate_lapis_ore": {
+      "idx": 152,
+      "col": 8,
+      "row": 9
+    },
+    "moss_block": {
+      "idx": 153,
+      "col": 9,
+      "row": 9
+    },
+    "glow_berries_vine": {
+      "idx": 154,
+      "col": 10,
+      "row": 9
+    },
+    "dripstone_block": {
+      "idx": 155,
+      "col": 11,
+      "row": 9
+    },
+    "pointed_dripstone": {
+      "idx": 156,
+      "col": 12,
+      "row": 9
+    },
+    "sculk": {
+      "idx": 157,
+      "col": 13,
+      "row": 9
+    },
+    "sculk_vein": {
+      "idx": 158,
+      "col": 14,
+      "row": 9
+    },
+    "sculk_sensor": {
+      "idx": 159,
+      "col": 15,
+      "row": 9
+    },
+    "sculk_shrieker": {
+      "idx": 160,
+      "col": 0,
+      "row": 10
+    },
+    "reinforced_deepslate_top": {
+      "idx": 161,
+      "col": 1,
+      "row": 10
+    },
+    "reinforced_deepslate_side": {
+      "idx": 162,
+      "col": 2,
+      "row": 10
+    },
+    "kelp": {
+      "idx": 163,
+      "col": 3,
+      "row": 10
+    },
+    "seagrass": {
+      "idx": 164,
+      "col": 4,
+      "row": 10
+    },
+    "coral_pink": {
+      "idx": 165,
+      "col": 5,
+      "row": 10
+    },
+    "coral_blue": {
+      "idx": 166,
+      "col": 6,
+      "row": 10
+    },
+    "coral_yellow": {
+      "idx": 167,
+      "col": 7,
+      "row": 10
+    },
+    "coral_red": {
+      "idx": 168,
+      "col": 8,
+      "row": 10
+    },
+    "coral_fan": {
+      "idx": 169,
+      "col": 9,
+      "row": 10
+    },
+    "prismarine": {
+      "idx": 170,
+      "col": 10,
+      "row": 10
+    },
+    "dark_prismarine": {
+      "idx": 171,
+      "col": 11,
+      "row": 10
+    },
+    "sponge": {
+      "idx": 172,
+      "col": 12,
+      "row": 10
+    },
+    "crimson_nylium_top": {
+      "idx": 173,
+      "col": 13,
+      "row": 10
+    },
+    "crimson_nylium_side": {
+      "idx": 174,
+      "col": 14,
+      "row": 10
+    },
+    "warped_nylium_top": {
+      "idx": 175,
+      "col": 15,
+      "row": 10
+    },
+    "warped_nylium_side": {
+      "idx": 176,
+      "col": 0,
+      "row": 11
+    },
+    "crimson_stem_top": {
+      "idx": 177,
+      "col": 1,
+      "row": 11
+    },
+    "crimson_stem_side": {
+      "idx": 178,
+      "col": 2,
+      "row": 11
+    },
+    "warped_stem_top": {
+      "idx": 179,
+      "col": 3,
+      "row": 11
+    },
+    "warped_stem_side": {
+      "idx": 180,
+      "col": 4,
+      "row": 11
+    },
+    "warped_wart_block": {
+      "idx": 181,
+      "col": 5,
+      "row": 11
+    },
+    "shroomlight": {
+      "idx": 182,
+      "col": 6,
+      "row": 11
+    },
+    "soul_soil": {
+      "idx": 183,
+      "col": 7,
+      "row": 11
+    },
+    "blackstone": {
+      "idx": 184,
+      "col": 8,
+      "row": 11
+    },
+    "gilded_blackstone": {
+      "idx": 185,
+      "col": 9,
+      "row": 11
+    },
+    "bone_block_top": {
+      "idx": 186,
+      "col": 10,
+      "row": 11
+    },
+    "bone_block_side": {
+      "idx": 187,
+      "col": 11,
+      "row": 11
+    },
+    "jungle_log_top": {
+      "idx": 188,
+      "col": 12,
+      "row": 11
+    },
+    "jungle_log_side": {
+      "idx": 189,
+      "col": 13,
+      "row": 11
+    },
+    "jungle_leaves": {
+      "idx": 190,
+      "col": 14,
+      "row": 11
+    },
+    "bamboo": {
+      "idx": 191,
+      "col": 15,
+      "row": 11
+    },
+    "acacia_log_top": {
+      "idx": 192,
+      "col": 0,
+      "row": 12
+    },
+    "acacia_log_side": {
+      "idx": 193,
+      "col": 1,
+      "row": 12
+    },
+    "acacia_leaves": {
+      "idx": 194,
+      "col": 2,
+      "row": 12
+    },
+    "red_sand": {
+      "idx": 195,
+      "col": 3,
+      "row": 12
+    },
+    "terracotta": {
+      "idx": 196,
+      "col": 4,
+      "row": 12
+    },
+    "orange_terracotta": {
+      "idx": 197,
+      "col": 5,
+      "row": 12
+    },
+    "yellow_terracotta": {
+      "idx": 198,
+      "col": 6,
+      "row": 12
+    },
+    "red_terracotta": {
+      "idx": 199,
+      "col": 7,
+      "row": 12
+    },
+    "cherry_log_top": {
+      "idx": 200,
+      "col": 8,
+      "row": 12
+    },
+    "cherry_log_side": {
+      "idx": 201,
+      "col": 9,
+      "row": 12
+    },
+    "cherry_leaves": {
+      "idx": 202,
+      "col": 10,
+      "row": 12
+    },
+    "cherry_planks": {
+      "idx": 203,
+      "col": 11,
+      "row": 12
+    },
+    "pink_petals": {
+      "idx": 204,
+      "col": 12,
+      "row": 12
+    },
+    "soul_lantern": {
+      "idx": 205,
+      "col": 13,
+      "row": 12
+    },
+    "grass_side_overlay": {
+      "idx": 206,
+      "col": 14,
+      "row": 12
+    }
+  }
+}

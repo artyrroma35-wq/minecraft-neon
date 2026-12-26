@@ -567,7 +567,7 @@ export const BLOCK_DEFS = {
   [BLOCK.NETHER_WART_BLOCK]: {
     name: 'Nether Wart Block', solid: true, transparent: false, liquid: false, cross: false,
     hardness: 1.0, tool: 'none', minTier: 0, drop: { id: ITEM.NETHER_WART, min: 2, max: 4 }, light: 0,
-    flammable: false, gravity: false, interactive: false, textures: { all: 'nether_wart' }, sound: 'grass',
+    flammable: false, gravity: false, interactive: false, textures: { all: 'nether_wart_block' }, sound: 'grass',
   },
   [BLOCK.END_PORTAL_FRAME]: {
     name: 'End Portal Frame', solid: true, transparent: true, liquid: false, cross: false, model: 'end_frame', halfHeight: 0.8125,

@@ -113,7 +113,8 @@ class MinecraftNeonApp {
       this.atlas.texture,
       this.atlas.normalTexture,
       this.atlas.pbrTexture,
-      this.atlas.tileUV('grass_side_overlay')
+      this.atlas.tileUV('grass_side_overlay'),
+      this.atlas.heightTexture
     );
     this.chunkMeshes = new Map(); // key -> { opaqueMesh, transparentMesh }
     this._dimEpoch = 0;
@@ -397,6 +398,7 @@ class MinecraftNeonApp {
         if (this.atlas.texture) this.atlas.texture.needsUpdate = true;
         if (this.atlas.normalTexture) this.atlas.normalTexture.needsUpdate = true;
         if (this.atlas.pbrTexture) this.atlas.pbrTexture.needsUpdate = true;
+        if (this.atlas.heightTexture) this.atlas.heightTexture.needsUpdate = true;
         if (Array.isArray(this.atlas.crackTextures)) {
           for (const tex of this.atlas.crackTextures) {
             if (tex) tex.needsUpdate = true;

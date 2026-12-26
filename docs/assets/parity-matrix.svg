@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 360" width="960" height="360" role="img" aria-labelledby="title desc">
   <title id="title">Minecraft Neon Edition Parity Matrix</title>
-  <desc id="desc">Verified subsystem parity progress toward 99 percent Minecraft sandbox coverage in 0.3 pre-release.</desc>
+  <desc id="desc">Verified subsystem parity progress toward 99 percent Minecraft sandbox coverage in 0.4 pre-release.</desc>
   <defs>
     <style>
       .sans { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
@@ -13,7 +13,7 @@
 
   <rect x="0.5" y="0.5" width="959" height="359" rx="12" fill="#0d1117" stroke="#2b313a" />
 
-  <text x="28" y="34" class="sans" font-size="16" font-weight="700" fill="#e6edf3">99% Minecraft Parity Progress — 0.3 pre-release</text>
+  <text x="28" y="34" class="sans" font-size="16" font-weight="700" fill="#e6edf3">99% Minecraft Parity Progress — 0.4 pre-release</text>
   <text x="28" y="53" class="mono" font-size="11" fill="#8b949e">8 core domains snapshot · full 12-subsystem matrix in ROADMAP.md and docs/</text>
   <rect x="780" y="21" width="152" height="24" rx="5" fill="#132624" stroke="#1f5f58" />
   <text x="856" y="37" text-anchor="middle" class="mono" font-size="10.5" font-weight="600" fill="#2dd4bf">OVERALL: ~88% PARITY</text>
