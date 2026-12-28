@@ -4,8 +4,8 @@
 
 | Version | Supported |
 | --- | --- |
-| `0.4.5 pre-release` | Yes |
-| `< 0.4.5 pre-release` | No (upgrade to latest release) |
+| `0.5 pre-release` | Yes |
+| `< 0.5 pre-release` | No (upgrade to latest release) |
 
 ## Reporting a Vulnerability
 

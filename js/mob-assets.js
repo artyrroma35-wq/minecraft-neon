@@ -28,6 +28,13 @@ export const MOB_MODEL_TYPES = [
   'dolphin',
   'guardian',
   'elder_guardian',
+  // 0.5 pre-release Tricky Trials, Illagers, Horses & Pale Garden
+  'breeze',
+  'pillager',
+  'vindicator',
+  'evoker',
+  'horse',
+  'creaking',
 ];
 
 export const BOSS_MODEL_TYPES = [
@@ -434,6 +441,7 @@ export function instantiateMobRig(type) {
   const body = findNode(clone, 'Body') || findNode(clone, 'Torso');
   const tail = findNode(clone, 'TailPivot');
   const collar = findNode(clone, 'Collar');
+  const saddle = findNode(clone, 'Saddle');
   const lid = findNode(clone, 'LidPivot');
   const tridentMesh = findNode(clone, 'Trident');
   const wings = [findNode(clone, 'WingLPivot'), findNode(clone, 'WingRPivot')].filter(Boolean);
@@ -448,7 +456,7 @@ export function instantiateMobRig(type) {
     spiderLeftLegs = [0, 1, 2, 3].map((i) => findNode(clone, `LegL${i}Pivot`)).filter(Boolean);
     spiderRightLegs = [0, 1, 2, 3].map((i) => findNode(clone, `LegR${i}Pivot`)).filter(Boolean);
     legs = [...spiderLeftLegs, ...spiderRightLegs];
-  } else if (type === 'pig' || type === 'cow' || type === 'sheep' || type === 'creeper' || type === 'wolf' || type === 'fox' || type === 'axolotl') {
+  } else if (type === 'pig' || type === 'cow' || type === 'sheep' || type === 'creeper' || type === 'wolf' || type === 'fox' || type === 'axolotl' || type === 'horse') {
     legs = [
       findNode(clone, 'LegFLPivot'),
       findNode(clone, 'LegBRPivot'),
@@ -497,6 +505,7 @@ export function instantiateMobRig(type) {
     body,
     tail,
     collar,
+    saddle,
     lid,
     tridentMesh,
     legs,

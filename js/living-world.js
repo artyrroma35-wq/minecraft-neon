@@ -213,6 +213,19 @@ export function locateFeature(world, rawQuery, fromX = 0, fromZ = 0) {
   if (q === 'ancient_city') {
     return { label: 'Ancient City (Deep Dark)', ...(world.ancientCityPos || { x: -72, y: 12, z: 104 }) };
   }
+  if (q === 'trial_chamber') {
+    return { label: 'Trial Chamber', ...(world.trialChamberPos || { x: 72, y: 26, z: 88 }) };
+  }
+  if (q === 'pillager_outpost') {
+    const p = world.outpostPos || { x: -56, y: SEA_LEVEL + 6, z: -56 };
+    const y = world.noise ? world.noise.getHeight(p.x, p.z) + 2 : p.y;
+    return { label: 'Pillager Outpost', x: p.x, y, z: p.z };
+  }
+  if (q === 'woodland_mansion') {
+    const p = world.mansionPos || { x: 120, y: SEA_LEVEL + 6, z: 120 };
+    const y = world.noise ? world.noise.getHeight(p.x, p.z) + 2 : p.y;
+    return { label: 'Woodland Mansion', x: p.x, y, z: p.z };
+  }
 
   const maxR = 640;
   const step = 16;

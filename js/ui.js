@@ -19,6 +19,10 @@ import {
   computeSmithingResult,
   evaluateBeaconPyramid,
 } from './endgame.js';
+import {
+  applyArmorTrim,
+  oxidizeCopperBlock,
+} from './trails-trials.js';
 import { locateFeature } from './living-world.js';
 
 export class UIManager {
@@ -753,8 +757,84 @@ export class UIManager {
 
     switch (cmd) {
       case 'help':
-        this.addChat('/livingkit, /kit, /bosskit, /redstonekit, /dimension <overworld|nether|end>, /enchant <name> [lvl], /effect <name|clear>, /locate <structure|biome>, /summon <mob>, /time, /weather, /tp, /give', 'sys');
+        this.addChat('/v05kit, /raid <start|stop>, /trim <silence|bolt|flow> <mat>, /oxidize, /livingkit, /kit, /bosskit, /redstonekit, /locate <target>, /summon <mob>, /dimension, /enchant, /effect, /tp, /give', 'sys');
         break;
+      case 'v05kit': {
+        if (isClient) { this.addChat('Only host can run /v05kit.', 'err'); break; }
+        const items = [
+          [ITEM.WIND_CHARGE, 32],
+          [ITEM.CROSSBOW, 1, 465],
+          [ITEM.SPECTRAL_ARROW, 32],
+          [ITEM.TRIAL_KEY, 4],
+          [ITEM.HEAVY_CORE, 1],
+          [ITEM.BREEZE_ROD, 8],
+          [ITEM.HONEYCOMB, 16],
+          [ITEM.SADDLE, 2],
+          [ITEM.OMINOUS_BOTTLE, 2],
+          [ITEM.TRIM_SILENCE, 1],
+          [ITEM.TRIM_BOLT, 1],
+          [ITEM.TRIM_FLOW, 1],
+          [BLOCK.COPPER_BLOCK, 16],
+          [BLOCK.COPPER_BULB, 4],
+          [BLOCK.COPPER_GRATE, 8],
+          [BLOCK.TUFF_BRICKS, 16],
+          [BLOCK.OBSERVER, 4],
+          [BLOCK.COMPARATOR, 4],
+          [BLOCK.DISPENSER, 2],
+          [BLOCK.HOPPER, 2],
+          [BLOCK.STONECUTTER, 1],
+        ];
+        for (const [id, cnt, dur] of items) this.app.inventory.addItem(id, cnt, dur ?? null);
+        this.lastHotbarHash = '';
+        this.addChat('Granted 0.5 pre-release Tricky Trials, Copper Age & Redstone+ Kit!', 'sys');
+        break;
+      }
+      case 'raid': {
+        if (isClient) { this.addChat('Only host can start a raid.', 'err'); break; }
+        const sub = (args[0] || 'start').toLowerCase();
+        if (sub === 'stop') {
+          this.app.raid.stop();
+          this.addChat('Village Raid stopped.', 'sys');
+          break;
+        }
+        const st = this.app.raid.start(this.app.player.pos.x, this.app.player.pos.z);
+        for (let i = 0; i < st.spawns.length; i++) {
+          const ang = (i / st.spawns.length) * Math.PI * 2;
+          const sx = Math.floor(this.app.player.pos.x + Math.cos(ang) * 14);
+          const sz = Math.floor(this.app.player.pos.z + Math.sin(ang) * 14);
+          const sy = this.app.world.getSurfaceY(sx, sz);
+          this.app.mobs.spawnMob(st.spawns[i], sx + 0.5, sy, sz + 0.5);
+        }
+        this.app.sound.playPortal();
+        this.addChat(`VILLAGE RAID STARTED! Wave ${st.wave}/${st.maxWaves} (${st.spawns.length} raiders spawned).`, 'sys');
+        break;
+      }
+      case 'trim': {
+        const pat = (args[0] || 'silence').toLowerCase();
+        const mat = (args[1] || 'diamond').toLowerCase();
+        const slotKey = this.app.inventory.armor.chestplate ? 'chestplate' : (this.app.inventory.armor.helmet ? 'helmet' : null);
+        if (!slotKey) {
+          this.addChat('Equip an armor piece first (chestplate or helmet), then run /trim <silence|bolt|flow> <gold|diamond|emerald|copper|redstone|amethyst|netherite>.', 'err');
+          break;
+        }
+        const trimmed = applyArmorTrim(this.app.inventory.armor[slotKey], pat, mat);
+        if (!trimmed) {
+          this.addChat('Invalid trim. Patterns: silence, bolt, flow. Materials: gold, diamond, emerald, copper, redstone, amethyst, netherite.', 'err');
+        } else {
+          this.app.inventory.armor[slotKey] = trimmed;
+          this.app.sound.playEnchant();
+          this.addChat(`Applied ${trimmed.trim.label} Armor Trim to your ${slotKey}!`, 'sys');
+        }
+        break;
+      }
+      case 'oxidize': {
+        if (this.app.targetHit?.hit && oxidizeCopperBlock(this.app.world, this.app.targetHit.x, this.app.targetHit.y, this.app.targetHit.z)) {
+          this.addChat('Advanced Copper block oxidation by 1 stage.', 'sys');
+        } else {
+          this.addChat('Look at an unwaxed Copper block to oxidize it.', 'err');
+        }
+        break;
+      }
       case 'livingkit': {
         if (isClient) { this.addChat('Only host can run /livingkit.', 'err'); break; }
         this.app.inventory.armor.helmet = { id: ITEM.GOLD_HELMET, count: 1, durability: 77 };
@@ -771,7 +851,7 @@ export class UIManager {
         ];
         for (const [id, cnt, dur, ench] of items) this.app.inventory.addItem(id, cnt, dur ?? null, ench ?? null);
         this.lastHotbarHash = '';
-        this.addChat('Granted 0.4.5 pre-release Living World Kit!', 'sys');
+        this.addChat('Granted 0.5 pre-release Living World Kit!', 'sys');
         break;
       }
       case 'kit': {
@@ -890,7 +970,7 @@ export class UIManager {
           break;
         }
         const ok = this.app.mobs.spawnMob(mobType, px + 0.5, mobType === 'ghast' ? py + 8 : py, pz + 0.5);
-        this.addChat(ok ? `Summoned ${mobType}.` : `Unknown mob: ${mobType}. Try: warden, wither, shulker, wither_skeleton, axolotl, drowned, squid, dolphin, guardian, elder_guardian, piglin_brute, blaze, ghast, piglin, wolf, villager, enderman, slime, fox, iron_golem, pig, creeper.`, ok ? 'sys' : 'err');
+        this.addChat(ok ? `Summoned ${mobType}.` : `Unknown mob: ${mobType}. Try: breeze, creaking, pillager, vindicator, evoker, horse, warden, wither, ender_dragon, shulker, axolotl, drowned, guardian, piglin_brute, blaze, ghast, wolf, iron_golem.`, ok ? 'sys' : 'err');
         break;
       }
       case 'waypoint': {
@@ -1547,7 +1627,16 @@ export class UIManager {
   renderPaletteModal(filter = '') {
     if (!this.els.paletteList) return;
     const actions = [
-      { label: 'Give 0.4.5 pre-release Living World Kit (Trident + Gold Armor)', run: () => this.handleChatSubmit('/livingkit') },
+      { label: 'Give 0.5 pre-release Tricky Trials & Copper Kit', run: () => this.handleChatSubmit('/v05kit') },
+      { label: 'Locate Trial Chamber (1.21)', run: () => this.handleChatSubmit('/locate trial_chamber') },
+      { label: 'Locate Pillager Outpost', run: () => this.handleChatSubmit('/locate pillager_outpost') },
+      { label: 'Locate Woodland Mansion', run: () => this.handleChatSubmit('/locate woodland_mansion') },
+      { label: 'Start 3-Wave Village Raid', run: () => this.handleChatSubmit('/raid start') },
+      { label: 'Summon: Breeze (Trial Chamber)', run: () => this.handleChatSubmit('/summon breeze') },
+      { label: 'Summon: Creaking (Pale Garden)', run: () => this.handleChatSubmit('/summon creaking') },
+      { label: 'Summon: Horse (Tame with Saddle)', run: () => this.handleChatSubmit('/summon horse') },
+      { label: 'Summon: Evoker (Drops Totem)', run: () => this.handleChatSubmit('/summon evoker') },
+      { label: 'Give 0.5 pre-release Living World Kit (Trident + Gold Armor)', run: () => this.handleChatSubmit('/livingkit') },
       { label: 'Locate Ancient City (Deep Dark)', run: () => this.handleChatSubmit('/locate ancient_city') },
       { label: 'Locate Ocean Monument', run: () => this.handleChatSubmit('/locate monument') },
       { label: 'Locate Cherry Grove', run: () => this.handleChatSubmit('/locate cherry_grove') },
@@ -2186,7 +2275,7 @@ export class UIManager {
         const calls = this.app._lastSceneCalls ?? this.app.renderer?.info?.render?.calls ?? 0;
         const tris = this.app._lastSceneTris ?? this.app.renderer?.info?.render?.triangles ?? 0;
         this.els.debugOverlay.innerHTML = [
-          `Minecraft Neon 0.4.5 pre-release • ${fps} FPS • Dim: ${this._escape(world.dimension)} (${this._escape(this.app.worldMeta.worldType)})`,
+          `Minecraft Neon 0.5 pre-release • ${fps} FPS • Dim: ${this._escape(world.dimension)} (${this._escape(this.app.worldMeta.worldType)})`,
           `Calls: ${calls} | Tris: ${tris} | Workers: ${this.app._meshWorkers?.length || 0}`,
           `XYZ: ${player.pos.x.toFixed(1)} / ${player.pos.y.toFixed(1)} / ${player.pos.z.toFixed(1)}`,
           `Chunk: ${Math.floor(bx / 16)}, ${Math.floor(bz / 16)} (${((bx % 16) + 16) % 16}, ${by}, ${((bz % 16) + 16) % 16})`,

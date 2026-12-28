@@ -21,6 +21,7 @@ const PURE_CORE_MODULES = new Set([
   'lighting.js',
   'mesher-core.js',
   'living-world.js',
+  'trails-trials.js',
   'endgame.js',
   'fluids.js',
   'redstone.js',
@@ -32,7 +33,7 @@ const PURE_CORE_MODULES = new Set([
   'net-protocol.js',
 ]);
 
-const EXPECTED_PURE_COUNT = 27;
+const EXPECTED_PURE_COUNT = 28;
 const EXPECTED_THREE_COUNT = 11;
 const ENTRY_ROOTS = new Set(['main.js', 'mesh-worker.js']);
 

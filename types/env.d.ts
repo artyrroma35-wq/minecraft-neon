@@ -1,4 +1,4 @@
-// Ambient workspace types for Minecraft Neon Edition (0.4.5 pre-release).
+// Ambient workspace types for Minecraft Neon Edition (0.5 pre-release).
 
 export interface MCWorldCoord {
   x: number;

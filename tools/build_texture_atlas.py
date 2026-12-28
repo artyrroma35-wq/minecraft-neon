@@ -1910,6 +1910,175 @@ def generate_tile(name):
         for x, y in [(3, 4), (4, 3), (11, 4), (12, 3), (3, 11), (4, 12), (11, 11), (12, 12)]:
             t.px(x, y, c, 200, 0.55, 236)
 
+    # --- 0.5 pre-release: Tricky Trials, Copper Age & Redstone+ ---
+    elif name in ("copper_ore", "deepslate_copper_ore"):
+        is_ds = name.startswith("deepslate_")
+        if is_ds:
+            paint_stone(t, 177, [hex_rgb("#363840"), hex_rgb("#42444d"), hex_rgb("#4e515c"), hex_rgb("#5a5d68")], rough=214)
+        else:
+            paint_stone(t, 176, [hex_rgb("#6e6e72"), hex_rgb("#7c7c80"), hex_rgb("#88888c"), hex_rgb("#949498")], rough=210)
+        # Signature orange copper + verdigris teal ore flecks
+        blobs = [(3, 3), (4, 3), (4, 4), (5, 4), (10, 2), (11, 2), (11, 3), (2, 10), (3, 10), (3, 11), (9, 9), (10, 9), (10, 10), (11, 10), (12, 12), (6, 13)]
+        for idx, (bx, by) in enumerate(blobs):
+            c = hex_rgb("#52b898") if idx % 3 == 0 else (hex_rgb("#e88652") if idx % 2 == 0 else hex_rgb("#c46236"))
+            t.px(bx, by, c, h=0.86, rough=128, spec=120)
+            if by + 1 < 16:
+                t.px(bx, by + 1, hex_rgb("#2c2c30") if is_ds else hex_rgb("#56565a"), h=0.34, ao=168)
+
+    elif name in ("copper_block", "exposed_copper", "weathered_copper", "oxidized_copper"):
+        pals = {
+            "copper_block":     ["#b05434", "#c86842", "#dc7c52", "#ec966a"],
+            "exposed_copper":   ["#8a6c58", "#a2785c", "#74927c", "#b88a68"],
+            "weathered_copper": ["#548870", "#649c82", "#78ae92", "#8e7c64"],
+            "oxidized_copper":  ["#3c7e6c", "#4c9884", "#5eb29a", "#72c6ae"],
+        }
+        pal = [hex_rgb(c) for c in pals[name]]
+        paint_stone(t, 178 + list(pals).index(name), pal, rough=118 if name == "copper_block" else 164)
+        # Riveted copper plate frame + center seam
+        for i in range(16):
+            t.px(i, 0, shift_rgb(pal[3], 12), h=0.88, spec=135); t.px(i, 15, shift_rgb(pal[0], -18), h=0.28, ao=156)
+            t.px(0, i, shift_rgb(pal[3], 8), h=0.84, spec=135);  t.px(15, i, shift_rgb(pal[0], -18), h=0.28, ao=156)
+        for rx, ry in [(2, 2), (13, 2), (2, 13), (13, 13)]:
+            t.px(rx, ry, shift_rgb(pal[0], -22), h=0.42, ao=165)
+            t.px(rx, max(0, ry - 1), shift_rgb(pal[3], 18), h=0.92, spec=150)
+
+    elif name == "cut_copper":
+        pal = [hex_rgb("#b05434"), hex_rgb("#c86842"), hex_rgb("#dc7c52"), hex_rgb("#ec966a")]
+        paint_stone(t, 182, pal, rough=124)
+        for i in range(16):
+            t.px(i, 7, hex_rgb("#7a341e"), h=0.20, ao=148); t.px(i, 8, hex_rgb("#f09e72"), h=0.88, spec=140)
+            t.px(7, i, hex_rgb("#7a341e"), h=0.20, ao=148); t.px(8, i, hex_rgb("#f09e72"), h=0.88, spec=140)
+            t.px(i, 15, hex_rgb("#7a341e"), h=0.22, ao=152); t.px(15, i, hex_rgb("#7a341e"), h=0.22, ao=152)
+
+    elif name in ("copper_bulb", "copper_bulb_lit"):
+        is_lit = name == "copper_bulb_lit"
+        pal = [hex_rgb("#a85030"), hex_rgb("#c46640"), hex_rgb("#dc7c54")]
+        paint_stone(t, 183, pal, rough=130)
+        for i in range(16):
+            t.px(i, 0, hex_rgb("#dc865c"), h=0.86, spec=140); t.px(i, 15, hex_rgb("#6e301c"), h=0.28)
+            t.px(0, i, hex_rgb("#dc865c"), h=0.86, spec=140); t.px(15, i, hex_rgb("#6e301c"), h=0.28)
+        # Inner lantern window
+        t.rect(3, 3, 10, 10, hex_rgb("#4c2818"), elev=0.35, rough=180)
+        if is_lit:
+            t.rect(4, 4, 8, 8, hex_rgb("#ffaa36"), elev=0.76, rough=68, em=240)
+            t.rect(6, 6, 4, 4, hex_rgb("#fff6b4"), elev=0.88, rough=48, em=255)
+        else:
+            t.rect(4, 4, 8, 8, hex_rgb("#32221a"), elev=0.45, rough=180)
+            t.rect(6, 6, 4, 4, hex_rgb("#523a2c"), elev=0.58, rough=165)
+
+    elif name == "copper_grate":
+        # Industrial hollow copper grate with transparent holes
+        t.fill(hex_rgb("#000000"), a=0, h=0.0, rough=200)
+        frame = hex_rgb("#cc6e46")
+        hi = hex_rgb("#e89266")
+        dk = hex_rgb("#7c3820")
+        for i in range(16):
+            for band in (0, 1, 7, 8, 14, 15):
+                t.px(i, band, hi if band in (0, 7, 14) else frame, 255, 0.84, 128, spec=135)
+                t.px(band, i, frame if band in (0, 7, 14) else dk, 255, 0.80, 134, spec=130)
+
+    elif name == "tuff":
+        paint_stone(t, 186, [hex_rgb("#585a54"), hex_rgb("#666860"), hex_rgb("#72746c"), hex_rgb("#7e8076"), hex_rgb("#4c4e48")], rough=222)
+
+    elif name == "tuff_bricks":
+        pal = [hex_rgb("#52544e"), hex_rgb("#60625b"), hex_rgb("#6e7068"), hex_rgb("#7a7c72")]
+        paint_stone(t, 187, pal, rough=214)
+        for y in (0, 4, 8, 12):
+            for x in range(16):
+                t.px(x, y, hex_rgb("#3a3c38"), h=0.22, ao=156)
+                if y + 1 < 16:
+                    t.px(x, y + 1, hex_rgb("#82847a"), h=0.84)
+        for row_idx, y0 in enumerate((0, 4, 8, 12)):
+            for vx in ((0, 8) if row_idx % 2 == 0 else (4, 12)):
+                for dy in range(4):
+                    t.px(vx, y0 + dy, hex_rgb("#3a3c38"), h=0.24, ao=158)
+
+    elif name in ("trial_spawner_top", "trial_spawner_side"):
+        paint_stone(t, 188, [hex_rgb("#34444a"), hex_rgb("#42565c"), hex_rgb("#526870")], rough=168)
+        # Oxidized copper frame + fiery orange core
+        for i in range(16):
+            t.px(i, 0, hex_rgb("#c86e42"), h=0.88, spec=135); t.px(i, 15, hex_rgb("#7c3e22"), h=0.30)
+            t.px(0, i, hex_rgb("#c86e42"), h=0.88, spec=135); t.px(15, i, hex_rgb("#7c3e22"), h=0.30)
+        if name == "trial_spawner_top":
+            t.rect(4, 4, 8, 8, hex_rgb("#1c2428"), elev=0.28)
+            t.rect(5, 5, 6, 6, hex_rgb("#ff8a24"), elev=0.68, em=225)
+            t.rect(7, 7, 2, 2, hex_rgb("#fff2a0"), elev=0.84, em=255)
+        else:
+            t.rect(3, 4, 3, 8, hex_rgb("#ff8822"), elev=0.66, em=215)
+            t.rect(10, 4, 3, 8, hex_rgb("#ff8822"), elev=0.66, em=215)
+            t.rect(6, 5, 4, 6, hex_rgb("#242c30"), elev=0.40)
+
+    elif name in ("vault_top", "vault_front", "vault_side"):
+        paint_stone(t, 189, [hex_rgb("#2e3842"), hex_rgb("#3c4854"), hex_rgb("#4a5866")], rough=158)
+        for i in range(16):
+            t.px(i, 0, hex_rgb("#d47444"), h=0.88, spec=140); t.px(i, 15, hex_rgb("#5c2e1c"), h=0.30)
+            t.px(0, i, hex_rgb("#d47444"), h=0.88, spec=140); t.px(15, i, hex_rgb("#5c2e1c"), h=0.30)
+        if name == "vault_front":
+            # Iconic glowing skull keyhole vault lock
+            t.rect(3, 3, 10, 10, hex_rgb("#1a2028"), elev=0.34)
+            t.rect(4, 4, 3, 3, hex_rgb("#ff9c2a"), elev=0.80, em=235)
+            t.rect(9, 4, 3, 3, hex_rgb("#ff9c2a"), elev=0.80, em=235)
+            t.rect(7, 8, 2, 4, hex_rgb("#ffca48"), elev=0.84, em=245)
+        elif name == "vault_top":
+            t.rect(4, 4, 8, 8, hex_rgb("#52a892"), elev=0.72, spec=120)
+            t.rect(6, 6, 4, 4, hex_rgb("#ff9c2a"), elev=0.84, em=220)
+        else:
+            t.rect(3, 5, 10, 6, hex_rgb("#222a32"), elev=0.38)
+            t.rect(5, 6, 6, 4, hex_rgb("#489c86"), elev=0.68, em=90)
+
+    elif name == "lightning_rod":
+        t.rect(6, 3, 4, 13, hex_rgb("#d47448"), elev=0.82, rough=112, spec=145)
+        t.rect(5, 0, 6, 4, hex_rgb("#ec9668"), elev=0.92, rough=96, spec=165)
+
+    elif name in ("observer_front", "observer_back", "observer_side"):
+        paint_cobblestone(t, 191)
+        if name == "observer_front":
+            # Iconic scowling stone face!
+            t.rect(2, 4, 12, 2, hex_rgb("#2c2c30"), elev=0.40)
+            t.rect(3, 6, 3, 2, hex_rgb("#18181c"), elev=0.25)
+            t.rect(10, 6, 3, 2, hex_rgb("#18181c"), elev=0.25)
+            t.rect(5, 11, 6, 2, hex_rgb("#222226"), elev=0.30)
+        elif name == "observer_back":
+            t.rect(5, 5, 6, 6, hex_rgb("#3e3e44"), elev=0.52)
+            t.rect(6, 6, 4, 4, hex_rgb("#e0241c"), elev=0.86, em=215)
+        else:
+            t.rect(6, 2, 4, 12, hex_rgb("#4a4a50"), elev=0.64)
+            t.rect(4, 5, 8, 2, hex_rgb("#3c3c42"), elev=0.70)
+
+    elif name == "comparator":
+        paint_stone(t, 192, [hex_rgb("#8e8e94"), hex_rgb("#9e9ea4"), hex_rgb("#aeaeb4")], rough=210)
+        t.rect(2, 11, 3, 3, hex_rgb("#ff3a24"), elev=0.88, em=220)
+        t.rect(11, 11, 3, 3, hex_rgb("#ff3a24"), elev=0.88, em=220)
+        t.rect(6, 2, 4, 4, hex_rgb("#f4efe8"), elev=0.90, em=120)
+        t.rect(7, 6, 2, 6, hex_rgb("#b81c1c"), elev=0.76, em=110)
+
+    elif name == "dispenser_front":
+        paint_cobblestone(t, 193)
+        t.rect(4, 4, 8, 7, hex_rgb("#222226"), elev=0.25, ao=130)
+        t.rect(5, 5, 6, 5, hex_rgb("#121216"), elev=0.15, ao=110)
+        t.rect(6, 12, 4, 2, hex_rgb("#38383e"), elev=0.35)
+
+    elif name in ("hopper_top", "hopper_side"):
+        paint_stone(t, 194, [hex_rgb("#3c3e44"), hex_rgb("#484a52"), hex_rgb("#54565e")], rough=138)
+        if name == "hopper_top":
+            t.rect(2, 2, 12, 12, hex_rgb("#222428"), elev=0.24, ao=128)
+            t.rect(5, 5, 6, 6, hex_rgb("#14161a"), elev=0.10, ao=105)
+        else:
+            for i in range(16):
+                t.px(i, 0, hex_rgb("#686a74"), h=0.88, spec=130)
+                t.px(i, 9, hex_rgb("#282a30"), h=0.30)
+            t.rect(5, 10, 6, 6, hex_rgb("#32343a"), elev=0.58)
+
+    elif name in ("stonecutter_top", "stonecutter_side"):
+        paint_stone(t, 195, [hex_rgb("#7e7e84"), hex_rgb("#8e8e94"), hex_rgb("#9c9ca2")], rough=204)
+        if name == "stonecutter_top":
+            t.rect(2, 7, 12, 2, hex_rgb("#222428"), elev=0.20)
+            t.rect(4, 6, 8, 4, hex_rgb("#ced4dc"), elev=0.92, rough=88, spec=165)
+        else:
+            t.rect(0, 0, 16, 4, hex_rgb("#9e9ea4"), elev=0.84)
+            t.rect(2, 5, 12, 9, hex_rgb("#6c6c72"), elev=0.64)
+            t.rect(4, 7, 8, 5, hex_rgb("#4a4a50"), elev=0.45)
+
     else:
         raise ValueError(f"Unimplemented tile: {name}")
 

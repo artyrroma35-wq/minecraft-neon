@@ -141,24 +141,27 @@ def build_diorama():
     for pz in range(4):
         add_voxel_block(col, (4.8, 2.5, 0.5 + pz), (0.95, 0.95, 1.0), gold_blk if pz == 3 else deepslate, f"Pillar_{pz}")
 
-    # === HERO CAST: OUR REAL 30 BLENDER PBR .GLB MODELS ===
+    # === HERO CAST: OUR REAL 36 BLENDER PBR .GLB MODELS (incl. v0.5 Breeze, Creaking, Horse, Evoker!) ===
     # Remember: glTF +Z (front) imports as Blender -Y, so rot_z_deg=0 faces camera at -Y!
     import_mob("player", (0.0, -1.2, 0.0), rot_z_deg=12)
-    import_mob("warden", (3.1, 0.4, 0.0), rot_z_deg=-28)
-    import_mob("iron_golem", (-2.6, 0.6, 0.0), rot_z_deg=26)
-    import_mob("piglin_brute", (1.6, 1.5, 0.0), rot_z_deg=-15)
-    import_mob("blaze", (1.2, 2.8, 1.2), rot_z_deg=-10)
-    import_mob("creeper", (-1.3, 1.6, 0.0), rot_z_deg=16)
-    import_mob("wolf", (-1.4, -1.5, 0.0), rot_z_deg=28)
-    import_mob("fox", (-0.6, -2.3, 0.0), rot_z_deg=35)
-    import_mob("slime", (1.3, -1.8, 0.0), rot_z_deg=-22)
-    import_mob("pig", (-3.1, -0.8, 0.0), rot_z_deg=42)
-    import_mob("axolotl", (-3.5, -1.8, 0.0), rot_z_deg=30)
+    import_mob("warden", (3.2, 0.6, 0.0), rot_z_deg=-26)
+    import_mob("creaking", (4.5, 1.8, 0.0), rot_z_deg=-32)
+    import_mob("iron_golem", (-2.9, 0.7, 0.0), rot_z_deg=26)
+    import_mob("horse", (-4.3, -0.4, 0.0), rot_z_deg=40)
+    import_mob("breeze", (-1.5, 2.3, 1.3), rot_z_deg=18)
+    import_mob("piglin_brute", (1.6, 1.6, 0.0), rot_z_deg=-15)
+    import_mob("evoker", (2.2, -1.3, 0.0), rot_z_deg=-24)
+    import_mob("blaze", (1.2, 3.0, 1.5), rot_z_deg=-10)
+    import_mob("creeper", (-1.3, 1.5, 0.0), rot_z_deg=16)
+    import_mob("wolf", (-1.5, -1.7, 0.0), rot_z_deg=28)
+    import_mob("fox", (-0.6, -2.4, 0.0), rot_z_deg=35)
+    import_mob("slime", (1.2, -2.0, 0.0), rot_z_deg=-22)
+    import_mob("axolotl", (-3.4, -2.0, 0.0), rot_z_deg=30)
     import_mob("shulker", (4.2, -1.2, 0.0), rot_z_deg=-35)
     # Sky bosses soaring dramatically overhead!
-    import_mob("ender_dragon", (-0.6, 4.6, 4.5), rot_z_deg=165, scale=0.62)
-    import_mob("wither", (3.6, 3.8, 3.6), rot_z_deg=-22, scale=0.72)
-    import_mob("ghast", (-4.2, 4.2, 3.8), rot_z_deg=25, scale=0.55)
+    import_mob("ender_dragon", (-0.6, 4.6, 4.7), rot_z_deg=165, scale=0.62)
+    import_mob("wither", (3.7, 3.8, 3.8), rot_z_deg=-22, scale=0.72)
+    import_mob("ghast", (-4.3, 4.2, 4.0), rot_z_deg=25, scale=0.55)
 
     # Cinematic 3-point + thematic rim lighting
     def add_sun(name, energy, rot_deg, color):

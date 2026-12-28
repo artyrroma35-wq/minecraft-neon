@@ -1,5 +1,6 @@
 import { BLOCK, CHUNK_HEIGHT } from './constants.js';
 import { BLOCK_DEFS, isSolid } from './blocks.js';
+import { getContainerFillSignal } from './trails-trials.js';
 
 const DIRS6 = [
   [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1],
@@ -15,7 +16,7 @@ const IMMOVABLE = new Set([
   BLOCK.END_PORTAL, BLOCK.END_GATEWAY, BLOCK.NETHER_PORTAL, BLOCK.CHEST, BLOCK.SHULKER_BOX,
   BLOCK.FURNACE, BLOCK.FURNACE_LIT, BLOCK.BREWING_STAND, BLOCK.BED, BLOCK.BEACON,
   BLOCK.SPAWNER, BLOCK.ENCHANTING_TABLE, BLOCK.ANVIL, BLOCK.PISTON_HEAD,
-  BLOCK.REINFORCED_DEEPSLATE,
+  BLOCK.REINFORCED_DEEPSLATE, BLOCK.TRIAL_SPAWNER, BLOCK.VAULT, BLOCK.HOPPER, BLOCK.DISPENSER,
 ]);
 
 function isChunkLoaded(world, x, z) {
@@ -24,7 +25,8 @@ function isChunkLoaded(world, x, z) {
 
 function isConductive(id) {
   return id === BLOCK.REDSTONE_WIRE || id === BLOCK.REDSTONE_TORCH || id === BLOCK.REDSTONE_TORCH_OFF ||
-    id === BLOCK.LEVER || id === BLOCK.STONE_BUTTON || id === BLOCK.PRESSURE_PLATE || id === BLOCK.REPEATER;
+    id === BLOCK.LEVER || id === BLOCK.STONE_BUTTON || id === BLOCK.PRESSURE_PLATE || id === BLOCK.REPEATER ||
+    id === BLOCK.COMPARATOR || id === BLOCK.OBSERVER || id === BLOCK.LIGHTNING_ROD;
 }
 
 function emitStrength(world, x, y, z) {
@@ -33,6 +35,9 @@ function emitStrength(world, x, y, z) {
   if (id === BLOCK.REDSTONE_TORCH) return 15;
   if ((id === BLOCK.LEVER || id === BLOCK.STONE_BUTTON || id === BLOCK.PRESSURE_PLATE) && (meta & 1)) return 15;
   if (id === BLOCK.REPEATER && (meta & 16)) return 15;
+  if (id === BLOCK.OBSERVER && (meta & 8)) return 15;
+  if (id === BLOCK.LIGHTNING_ROD && (meta & 1)) return 15;
+  if (id === BLOCK.COMPARATOR) return world.getPower(x, y, z);
   return 0;
 }
 
@@ -152,13 +157,15 @@ export function updateRedstoneNetwork(world, ox, oy, oz) {
           wires.set(key, { x: nx, y: ny, z: nz });
           q.push({ x: nx, y: ny, z: nz });
         } else if (isConductive(nb) || nb === BLOCK.REDSTONE_LAMP || nb === BLOCK.REDSTONE_LAMP_LIT ||
+          nb === BLOCK.COPPER_BULB || nb === BLOCK.COPPER_BULB_LIT || nb === BLOCK.DISPENSER ||
           nb === BLOCK.PISTON || nb === BLOCK.STICKY_PISTON || nb === BLOCK.OAK_DOOR_CLOSED ||
           nb === BLOCK.OAK_DOOR_OPEN || nb === BLOCK.TNT || nb === BLOCK.POWERED_RAIL) {
           visit.add(key);
           actuators.set(key, { x: nx, y: ny, z: nz, id: nb });
           if (emitStrength(world, nx, ny, nz) > 0) sources.push({ x: nx, y: ny, z: nz });
           if (nb === BLOCK.REDSTONE_TORCH || nb === BLOCK.REDSTONE_TORCH_OFF || nb === BLOCK.LEVER ||
-              nb === BLOCK.STONE_BUTTON || nb === BLOCK.PRESSURE_PLATE || nb === BLOCK.REPEATER) {
+              nb === BLOCK.STONE_BUTTON || nb === BLOCK.PRESSURE_PLATE || nb === BLOCK.REPEATER ||
+              nb === BLOCK.COMPARATOR || nb === BLOCK.OBSERVER) {
             q.push({ x: nx, y: ny, z: nz });
           }
         }
@@ -256,6 +263,57 @@ export function updateRedstoneNetwork(world, ox, oy, oz) {
         world.setBlockWithMeta(act.x, act.y, act.z, BLOCK.REDSTONE_LAMP_LIT, 0, true, false);
       } else if (id === BLOCK.REDSTONE_LAMP_LIT && pwr === 0) {
         world.setBlockWithMeta(act.x, act.y, act.z, BLOCK.REDSTONE_LAMP, 0, true, false);
+      } else if (id === BLOCK.COPPER_BULB || id === BLOCK.COPPER_BULB_LIT) {
+        // True T-flip-flop: rising edge toggles lit state and latches when unpowered
+        const meta = world.getMeta(act.x, act.y, act.z);
+        const wasPowered = Boolean(meta & 1);
+        const nowPowered = pwr > 0;
+        if (nowPowered && !wasPowered) {
+          const nextId = id === BLOCK.COPPER_BULB ? BLOCK.COPPER_BULB_LIT : BLOCK.COPPER_BULB;
+          world.setBlockWithMeta(act.x, act.y, act.z, nextId, 1, true, false);
+        } else if (!nowPowered && wasPowered) {
+          world.setMeta(act.x, act.y, act.z, 0, true);
+        }
+      } else if (id === BLOCK.DISPENSER) {
+        const meta = world.getMeta(act.x, act.y, act.z);
+        const wasPowered = Boolean(meta & 8);
+        const nowPowered = pwr > 0;
+        if (nowPowered && !wasPowered) {
+          world.setMeta(act.x, act.y, act.z, meta | 8, true);
+          world.onDispenser?.(act.x, act.y, act.z, meta & 3);
+        } else if (!nowPowered && wasPowered) {
+          world.setMeta(act.x, act.y, act.z, meta & ~8, true);
+        }
+      } else if (id === BLOCK.COMPARATOR) {
+        const meta = world.getMeta(act.x, act.y, act.z);
+        const facing = meta & 3;
+        const subtract = Boolean(meta & 4);
+        const fv = FACING_VEC_4[facing];
+        const bx = act.x - fv[0], bz = act.z - fv[2];
+        const backB = world.getBlock(bx, act.y, bz);
+        let rearP = 0;
+        if (backB === BLOCK.CHEST || backB === BLOCK.SHULKER_BOX) {
+          const chest = world.chests?.get(`${bx},${act.y},${bz}`);
+          rearP = getContainerFillSignal(chest);
+        } else if (backB === BLOCK.REDSTONE_WIRE) {
+          rearP = world.getPower(bx, act.y, bz);
+        } else {
+          rearP = emitStrength(world, bx, act.y, bz);
+        }
+        // Check left/right side inputs
+        const leftV = FACING_VEC_4[(facing + 1) & 3];
+        const rightV = FACING_VEC_4[(facing + 3) & 3];
+        const sideP = Math.max(
+          world.getPower(act.x + leftV[0], act.y, act.z + leftV[2]),
+          emitStrength(world, act.x + leftV[0], act.y, act.z + leftV[2]),
+          world.getPower(act.x + rightV[0], act.y, act.z + rightV[2]),
+          emitStrength(world, act.x + rightV[0], act.y, act.z + rightV[2]),
+        );
+        const outP = subtract ? Math.max(0, rearP - sideP) : (rearP >= sideP ? rearP : 0);
+        if (world.getPower(act.x, act.y, act.z) !== outP) {
+          world.setPower(act.x, act.y, act.z, outP);
+          world.markDirty(Math.floor(act.x / 16), Math.floor(act.z / 16));
+        }
       } else if (id === BLOCK.OAK_DOOR_CLOSED && pwr > 0) {
         world.setBlockWithMeta(act.x, act.y, act.z, BLOCK.OAK_DOOR_OPEN, 0, true, false);
         world.onDoorToggle?.(act.x, act.y, act.z, true);
@@ -343,6 +401,28 @@ export function tickRedstone(world, dt) {
       world.setMeta(t.x, t.y, t.z, world.getMeta(t.x, t.y, t.z) & ~16, true);
       world.markDirty(Math.floor(t.x / 16), Math.floor(t.z / 16));
       updateRedstoneNetwork(world, t.x, t.y, t.z);
+    } else if (t.action === 'observer_off' && id === BLOCK.OBSERVER) {
+      world.setMeta(t.x, t.y, t.z, world.getMeta(t.x, t.y, t.z) & ~8, true);
+      world.markDirty(Math.floor(t.x / 16), Math.floor(t.z / 16));
+      updateRedstoneNetwork(world, t.x, t.y, t.z);
+    } else if (t.action === 'rod_off' && id === BLOCK.LIGHTNING_ROD) {
+      world.setMeta(t.x, t.y, t.z, 0, true);
+      world.markDirty(Math.floor(t.x / 16), Math.floor(t.z / 16));
+      updateRedstoneNetwork(world, t.x, t.y, t.z);
     }
+  }
+}
+
+export function triggerNearbyObservers(world, x, y, z) {
+  for (const [dx, dy, dz] of DIRS6) {
+    const ox = x + dx, oy = y + dy, oz = z + dz;
+    if (oy < 0 || oy >= CHUNK_HEIGHT || !isChunkLoaded(world, ox, oz)) continue;
+    if (world.getBlock(ox, oy, oz) !== BLOCK.OBSERVER) continue;
+    const meta = world.getMeta(ox, oy, oz);
+    if (meta & 8) continue;
+    world.setMeta(ox, oy, oz, meta | 8, true);
+    world.markDirty(Math.floor(ox / 16), Math.floor(oz / 16));
+    scheduleRedstoneTimer(world, ox, oy, oz, 0.16, 'observer_off');
+    updateRedstoneNetwork(world, ox, oy, oz);
   }
 }

@@ -2,7 +2,7 @@
   "tileSize": 16,
   "grid": 16,
   "atlasPx": 256,
-  "count": 207,
+  "count": 234,
   "tiles": {
     "bedrock": {
       "idx": 0,
@@ -1034,10 +1034,145 @@
       "col": 13,
       "row": 12
     },
-    "grass_side_overlay": {
+    "copper_ore": {
       "idx": 206,
       "col": 14,
       "row": 12
+    },
+    "deepslate_copper_ore": {
+      "idx": 207,
+      "col": 15,
+      "row": 12
+    },
+    "copper_block": {
+      "idx": 208,
+      "col": 0,
+      "row": 13
+    },
+    "exposed_copper": {
+      "idx": 209,
+      "col": 1,
+      "row": 13
+    },
+    "weathered_copper": {
+      "idx": 210,
+      "col": 2,
+      "row": 13
+    },
+    "oxidized_copper": {
+      "idx": 211,
+      "col": 3,
+      "row": 13
+    },
+    "cut_copper": {
+      "idx": 212,
+      "col": 4,
+      "row": 13
+    },
+    "copper_bulb": {
+      "idx": 213,
+      "col": 5,
+      "row": 13
+    },
+    "copper_bulb_lit": {
+      "idx": 214,
+      "col": 6,
+      "row": 13
+    },
+    "copper_grate": {
+      "idx": 215,
+      "col": 7,
+      "row": 13
+    },
+    "tuff": {
+      "idx": 216,
+      "col": 8,
+      "row": 13
+    },
+    "tuff_bricks": {
+      "idx": 217,
+      "col": 9,
+      "row": 13
+    },
+    "trial_spawner_top": {
+      "idx": 218,
+      "col": 10,
+      "row": 13
+    },
+    "trial_spawner_side": {
+      "idx": 219,
+      "col": 11,
+      "row": 13
+    },
+    "vault_top": {
+      "idx": 220,
+      "col": 12,
+      "row": 13
+    },
+    "vault_front": {
+      "idx": 221,
+      "col": 13,
+      "row": 13
+    },
+    "vault_side": {
+      "idx": 222,
+      "col": 14,
+      "row": 13
+    },
+    "lightning_rod": {
+      "idx": 223,
+      "col": 15,
+      "row": 13
+    },
+    "observer_side": {
+      "idx": 224,
+      "col": 0,
+      "row": 14
+    },
+    "observer_front": {
+      "idx": 225,
+      "col": 1,
+      "row": 14
+    },
+    "observer_back": {
+      "idx": 226,
+      "col": 2,
+      "row": 14
+    },
+    "comparator": {
+      "idx": 227,
+      "col": 3,
+      "row": 14
+    },
+    "dispenser_front": {
+      "idx": 228,
+      "col": 4,
+      "row": 14
+    },
+    "hopper_top": {
+      "idx": 229,
+      "col": 5,
+      "row": 14
+    },
+    "hopper_side": {
+      "idx": 230,
+      "col": 6,
+      "row": 14
+    },
+    "stonecutter_top": {
+      "idx": 231,
+      "col": 7,
+      "row": 14
+    },
+    "stonecutter_side": {
+      "idx": 232,
+      "col": 8,
+      "row": 14
+    },
+    "grass_side_overlay": {
+      "idx": 233,
+      "col": 9,
+      "row": 14
     }
   }
 }

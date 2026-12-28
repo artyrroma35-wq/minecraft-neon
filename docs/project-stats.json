@@ -3,9 +3,9 @@
   "project": {
     "name": "Minecraft Neon Edition",
     "packageName": "minecraft-neon-edition",
-    "version": "0.4.5-pre",
-    "displayVersion": "0.4.5 pre-release",
-    "releaseTitle": "0.4.5 pre-release — Vibrant 1.21.5+ PBR Atlas & Relief",
+    "version": "0.5.0-pre",
+    "displayVersion": "0.5 pre-release",
+    "releaseTitle": "0.5 pre-release — Vibrant 1.21.5+ PBR Atlas & Relief",
     "license": "MIT",
     "repository": "https://github.com/artyrroma35-wq/minecraft-neon",
     "liveDemo": "https://minecraft-neon-2026.web.app",
@@ -16,35 +16,35 @@
     "npmDependencies": 0
   },
   "counts": {
-    "jsModules": 38,
-    "pureJsModules": 27,
+    "jsModules": 39,
+    "pureJsModules": 28,
     "pureCoreModules": 16,
-    "pureShellModules": 11,
+    "pureShellModules": 12,
     "threeModules": 11,
-    "totalLoc": 26801,
-    "deployableFiles": 152,
-    "deployableKB": 3892.5,
+    "totalLoc": 28090,
+    "deployableFiles": 159,
+    "deployableKB": 4110.4,
     "chunkSize": 16,
     "chunkHeight": 128,
     "seaLevel": 58,
     "dimensions": 3,
-    "blocksExclAir": 175,
-    "maxBlockId": 175,
-    "items": 128,
-    "maxItemId": 358,
+    "blocksExclAir": 195,
+    "maxBlockId": 195,
+    "items": 142,
+    "maxItemId": 372,
     "biomes": 19,
-    "recipes": 163,
+    "recipes": 179,
     "enchantments": 17,
-    "glbRigs": 30,
-    "glbTotalKB": 606.7,
-    "mobSpecCount": 26,
+    "glbRigs": 36,
+    "glbTotalKB": 724.7,
+    "mobSpecCount": 32,
     "proceduralMobsCount": 0,
     "bosses": 3,
     "audioClips": 44,
     "audioTotalKB": 993,
     "atlasSlotsUsed": 207,
     "atlasSlotsTotal": 256,
-    "showcaseCount": 9,
+    "showcaseCount": 10,
     "galleryCount": 9
   },
   "enums": {
@@ -100,26 +100,37 @@
       "squid",
       "dolphin",
       "guardian",
-      "elder_guardian"
+      "elder_guardian",
+      "breeze",
+      "pillager",
+      "vindicator",
+      "evoker",
+      "horse",
+      "creaking"
     ],
     "glbMobs": [
       "axolotl",
       "blaze",
+      "breeze",
       "chicken",
       "cow",
+      "creaking",
       "creeper",
       "dolphin",
       "drowned",
       "elder_guardian",
       "ender_dragon",
       "enderman",
+      "evoker",
       "fox",
       "ghast",
       "guardian",
+      "horse",
       "iron_golem",
       "pig",
       "piglin",
       "piglin_brute",
+      "pillager",
       "sheep",
       "shulker",
       "skeleton",
@@ -127,6 +138,7 @@
       "spider",
       "squid",
       "villager",
+      "vindicator",
       "warden",
       "wither",
       "wither_skeleton",
@@ -235,42 +247,42 @@
     {
       "id": "mobs",
       "domain": "Mobs, Bosses & AI",
-      "pct": 90,
+      "pct": 95,
       "status": "Live",
-      "current": "30 Blender 5.2.5 LTS GLB rigs (26 mobs + player + Warden, Wither & Ender Dragon bosses)",
-      "gap": "Horses/Donkeys/Llamas, Villager professions, Pillagers & Breeze"
+      "current": "36 Blender 5.2.5 LTS PBR GLB rigs (32 mobs incl. Breeze, Creaking, Horse, Illagers + player + 3 bosses)",
+      "gap": "Villager job professions, Donkeys/Llamas"
     },
     {
       "id": "redstone",
       "domain": "Redstone & Fluids",
-      "pct": 80,
+      "pct": 91,
       "status": "Live",
-      "current": "Wire decay, torches, repeaters, levers/buttons/plates, lamps, doors, TNT, pistons, rails & cellular water/lava",
-      "gap": "Comparators, Hoppers, Droppers, Dispensers, Observers"
+      "current": "Wire decay, torches, repeaters, levers/buttons/plates, lamps, Copper Bulb T-flip-flop, Observer, Comparator, Dispenser, Hopper, pistons, rails & cellular fluids",
+      "gap": "Crafter auto-crafting block"
     },
     {
       "id": "crafting",
       "domain": "Crafting & Stations",
-      "pct": 89,
+      "pct": 93,
       "status": "Live",
-      "current": "163 recipes, Furnace, Chest, Crafting, Enchanting (17 enchants), Anvil, Brewing, Smithing & Beacon",
-      "gap": "Stonecutter, Loom, Cartography Table, Armor Trims"
+      "current": "179 recipes, Furnace, Chest, Crafting, Enchanting (17 enchants), Anvil, Brewing, Smithing, Armor Trims, Stonecutter & Beacon",
+      "gap": "Loom, Cartography Table"
     },
     {
       "id": "combat",
       "domain": "Combat & Gear",
-      "pct": 87,
+      "pct": 93,
       "status": "Live",
-      "current": "Offhand dual-wield, Shields, Bows, Tridents (4 enchants), Mace, Totem, Potions & Netherite armor",
-      "gap": "Crossbows, Sweeping Edge, Spectral Arrows"
+      "current": "Offhand dual-wield, Shields, Bows, Crossbow, Spectral Arrows, Wind Charge rocket-jump, Tridents (4 enchants), Mace (Heavy Core), Totem, Potions & Netherite armor",
+      "gap": "Sweeping Edge"
     },
     {
       "id": "structures",
       "domain": "Structures & Loot",
-      "pct": 82,
+      "pct": 92,
       "status": "Live",
-      "current": "Villages, Desert/Jungle Temples, Dungeons, Ruined Portals, Stronghold, Fortress, Bastion, Ancient City, Shipwreck, Monument, End City",
-      "gap": "Trial Chambers, Pillager Outpost, Woodland Mansion, Mineshaft"
+      "current": "Trial Chambers (Vault & Trial Spawner), Pillager Outpost, Woodland Mansion, Villages, Desert/Jungle Temples, Dungeons, Ruined Portals, Stronghold, Fortress, Bastion, Ancient City, Shipwreck, Monument, End City",
+      "gap": "Underground Mineshaft, Igloo, Swamp Hut"
     },
     {
       "id": "multiplayer",
@@ -291,15 +303,15 @@
   ],
   "roadmap": [
     {
-      "version": "0.4.5-pre",
-      "title": "Vibrant 1.21.5+ PBR Atlas & 30 Blender GLB Models",
+      "version": "0.5.0-pre",
+      "title": "Tricky Trials, Copper Age, Redstone+ & 36 PBR Models",
       "status": "current",
-      "summary": "Rebuilt all 207 block tiles from 50 official Minecraft 1.21.4-1.21.6+ screenshots and rebuilt all 30 mob, player & boss .glb rigs in Blender 5.2.5 LTS.",
+      "summary": "Delivered Trial Chambers, Pillager Outpost, Woodland Mansion, 4-stage Copper oxidation & waxing, Redstone+ (Copper Bulb, Observer, Comparator, Dispenser, Hopper), 3-Wave Village Raids, Armor Trims, Mountable Horses, Wind Charge & 36 Blender 5.2.5 LTS PBR GLB rigs.",
       "items": [
-        "30 articulated Blender 5.2.5 LTS .glb rigs (tools/build_models_blender.py, 463.2 KB)",
-        "Deterministic tools/build_texture_atlas.py (207 tiles, 233 KB) + per-texel bevel & micro-shadows",
-        "Tests expanded to 68/68 PASS (30/30 models + 7/7 textures) & live WebGL2 verified",
-        "Synced 0.4.5 PRE-RELEASE branding, docs/media captures & sw.js v18/v8"
+        "20 new blocks (195 total), 14 items (142 total), 16 recipes (179 total), 234/256 PBR tiles",
+        "6 new Blender PBR GLBs: breeze, creaking (gaze-freeze), horse, pillager, vindicator, evoker (36 total)",
+        "Trial Chambers, Vaults, 3-Wave Village Raids (/raid), Armor Trims (/trim), Wind Charge & Crossbow",
+        "75/75 automated tests PASS + Blender Cycles+OIDN+Real-ESRGAN 4x art & RIFE 60 FPS turntable"
       ]
     },
     {
@@ -366,7 +378,7 @@
     },
     {
       "cmd": "npm test",
-      "desc": "Run core (23), multiplayer (8), GLB models (30), and texture atlas (7) unit suites"
+      "desc": "Run core (24), multiplayer (8), GLB models (36), and texture atlas (7) unit suites (75 total)"
     },
     {
       "cmd": "npm run deps",
@@ -395,9 +407,29 @@
   ],
   "slashCommands": [
     {
+      "cmd": "/v05kit",
+      "group": "Kit",
+      "desc": "Grant 0.5 pre-release Tricky Trials, Copper Age & Redstone+ kit (Wind Charges, Crossbow, Trial Keys, Saddle, Armor Trims, Copper Bulbs, Observer, Comparator)"
+    },
+    {
+      "cmd": "/raid <start|stop>",
+      "group": "World",
+      "desc": "Launch or stop a 3-Wave Village Raid (Pillagers, Vindicators, Evoker -> Hero of the Village)"
+    },
+    {
+      "cmd": "/trim <silence|bolt|flow> <mat>",
+      "group": "Gear",
+      "desc": "Apply an Armor Trim pattern & material to equipped armor"
+    },
+    {
+      "cmd": "/oxidize",
+      "group": "Builder",
+      "desc": "Advance targeted unwaxed Copper block oxidation by 1 stage"
+    },
+    {
       "cmd": "/livingkit",
       "group": "Kit",
-      "desc": "Grant 0.4.5 pre-release kit (Gold Helmet, Trident, Snowballs, Treasure Map, Water Breathing, Recovery Compass, Sculk Sensors)"
+      "desc": "Grant Living World kit (Gold Helmet, Trident, Snowballs, Treasure Map, Water Breathing, Recovery Compass, Sculk Sensors)"
     },
     {
       "cmd": "/kit",
@@ -422,7 +454,7 @@
     {
       "cmd": "/summon <mob>",
       "group": "Entity",
-      "desc": "Summon any of 30 Blender GLB rigs (26 mobs + Warden, Wither, Ender Dragon)"
+      "desc": "Summon any of 36 Blender PBR GLB rigs (incl. breeze, creaking, horse, pillager, vindicator, evoker, warden, wither, ender_dragon)"
     },
     {
       "cmd": "/dim <overworld|nether|end>",
@@ -486,12 +518,20 @@
         "bytes": 18820
       },
       {
+        "name": "breeze.glb",
+        "bytes": 18464
+      },
+      {
         "name": "chicken.glb",
         "bytes": 16780
       },
       {
         "name": "cow.glb",
         "bytes": 19792
+      },
+      {
+        "name": "creaking.glb",
+        "bytes": 19940
       },
       {
         "name": "creeper.glb",
@@ -518,6 +558,10 @@
         "bytes": 14080
       },
       {
+        "name": "evoker.glb",
+        "bytes": 16672
+      },
+      {
         "name": "fox.glb",
         "bytes": 18356
       },
@@ -528,6 +572,10 @@
       {
         "name": "guardian.glb",
         "bytes": 32472
+      },
+      {
+        "name": "horse.glb",
+        "bytes": 27228
       },
       {
         "name": "iron_golem.glb",
@@ -544,6 +592,10 @@
       {
         "name": "piglin_brute.glb",
         "bytes": 22764
+      },
+      {
+        "name": "pillager.glb",
+        "bytes": 19184
       },
       {
         "name": "player.glb",
@@ -576,6 +628,10 @@
       {
         "name": "villager.glb",
         "bytes": 16444
+      },
+      {
+        "name": "vindicator.glb",
+        "bytes": 19380
       },
       {
         "name": "warden.glb",
@@ -816,8 +872,15 @@
     ],
     "showcase": [
       {
+        "file": "v05-tricky-trials.webp",
+        "title": "v0.5 Tricky Trials, Copper Age & 6 New PBR Mobs",
+        "caption": "Live WebGL2 showcase: Horse, Breeze, Pillager, Vindicator, Evoker & Creaking in front of 4-stage Copper, Bulbs, Grate, Vault, Trial Spawner, Observer, Dispenser, Hopper & Stonecutter.",
+        "width": 1280,
+        "height": 720
+      },
+      {
         "file": "mobs-overworld-30.webp",
-        "title": "30 Blender 5.2.5 LTS GLB Mobs (Overworld)",
+        "title": "Overworld Blender 5.2.5 LTS PBR Mobs",
         "caption": "Live WebGL2 lineup of pixel-accurate Blender GLB rigs: Pig, Cow, Sheep, translucent Slime, Iron Golem, Fox & Wolf.",
         "width": 1280,
         "height": 720
@@ -831,15 +894,8 @@
       },
       {
         "file": "pbr-showcase.webp",
-        "title": "207-Tile 1.21.5+ PBR Material Showcase",
+        "title": "234-Tile 1.21.5+ PBR Material Showcase",
         "caption": "Deterministic 16x16 albedo, opaque normal, height & PBR atlas with per-texel bevel and micro-shadows.",
-        "width": 1280,
-        "height": 720
-      },
-      {
-        "file": "overworld-biomes.webp",
-        "title": "Overworld Biomes & Water Optics",
-        "caption": "Calibrated 1.21.5+ grass/foliage colormaps, Beer-Lambert water waves, and sun-lit terrain.",
         "width": 1280,
         "height": 720
       },
@@ -876,7 +932,7 @@
     },
     {
       "file": "blocks.js",
-      "loc": 1360,
+      "loc": 1485,
       "layer": "pure-core",
       "usesThree": false,
       "imports": [
@@ -899,6 +955,7 @@
         "redstone.js",
         "remote-players.js",
         "textures.js",
+        "trails-trials.js",
         "ui.js",
         "vehicles.js",
         "world.js"
@@ -934,7 +991,7 @@
     },
     {
       "file": "constants.js",
-      "loc": 490,
+      "loc": 526,
       "layer": "pure-core",
       "usesThree": false,
       "imports": [],
@@ -964,6 +1021,7 @@
         "sky.js",
         "structures.js",
         "textures.js",
+        "trails-trials.js",
         "ui.js",
         "vehicles.js",
         "world.js",
@@ -983,7 +1041,7 @@
     },
     {
       "file": "crafting.js",
-      "loc": 1029,
+      "loc": 1147,
       "layer": "pure-core",
       "usesThree": false,
       "imports": [
@@ -1055,14 +1113,15 @@
     },
     {
       "file": "entities.js",
-      "loc": 1271,
+      "loc": 1347,
       "layer": "three-renderer",
       "usesThree": true,
       "imports": [
         "blocks.js",
         "constants.js",
         "living-world.js",
-        "mob-assets.js"
+        "mob-assets.js",
+        "trails-trials.js"
       ],
       "description": "Mob AI/spawning (GLB + procedural), item drops & single InstancedMesh particle renderer",
       "dependents": [
@@ -1135,7 +1194,7 @@
     },
     {
       "file": "living-world.js",
-      "loc": 319,
+      "loc": 332,
       "layer": "pure-core",
       "usesThree": false,
       "imports": [
@@ -1151,7 +1210,7 @@
     },
     {
       "file": "main.js",
-      "loc": 2932,
+      "loc": 3125,
       "layer": "three-renderer",
       "usesThree": true,
       "imports": [
@@ -1179,6 +1238,7 @@
         "sky.js",
         "storage.js",
         "textures.js",
+        "trails-trials.js",
         "ui.js",
         "vehicles.js",
         "world.js",
@@ -1228,7 +1288,7 @@
     },
     {
       "file": "mob-assets.js",
-      "loc": 589,
+      "loc": 598,
       "layer": "three-renderer",
       "usesThree": true,
       "imports": [],
@@ -1299,13 +1359,14 @@
     },
     {
       "file": "projectiles.js",
-      "loc": 498,
+      "loc": 528,
       "layer": "three-renderer",
       "usesThree": true,
       "imports": [
         "blocks.js",
         "constants.js",
-        "living-world.js"
+        "living-world.js",
+        "trails-trials.js"
       ],
       "description": "Arrows, snowballs, eggs, pearls, eyes, fireballs, Wither skulls, Shulker bullets, Tridents & TNT",
       "dependents": [
@@ -1314,12 +1375,13 @@
     },
     {
       "file": "redstone.js",
-      "loc": 349,
+      "loc": 429,
       "layer": "pure-core",
       "usesThree": false,
       "imports": [
         "blocks.js",
-        "constants.js"
+        "constants.js",
+        "trails-trials.js"
       ],
       "description": "Wire decay (15..1), levers, buttons, plates, torches, repeaters, lamps, doors, TNT, pistons & rails",
       "dependents": [
@@ -1370,7 +1432,7 @@
     },
     {
       "file": "structures.js",
-      "loc": 719,
+      "loc": 859,
       "layer": "pure-core",
       "usesThree": false,
       "imports": [
@@ -1383,7 +1445,7 @@
     },
     {
       "file": "textures.js",
-      "loc": 3197,
+      "loc": 3263,
       "layer": "three-renderer",
       "usesThree": true,
       "imports": [
@@ -1396,8 +1458,26 @@
       ]
     },
     {
+      "file": "trails-trials.js",
+      "loc": 296,
+      "layer": "pure-shell",
+      "usesThree": false,
+      "imports": [
+        "blocks.js",
+        "constants.js"
+      ],
+      "description": "",
+      "dependents": [
+        "entities.js",
+        "main.js",
+        "projectiles.js",
+        "redstone.js",
+        "ui.js"
+      ]
+    },
+    {
       "file": "ui.js",
-      "loc": 2422,
+      "loc": 2511,
       "layer": "pure-shell",
       "usesThree": false,
       "imports": [
@@ -1410,7 +1490,8 @@
         "living-world.js",
         "net-protocol.js",
         "remote-players.js",
-        "storage.js"
+        "storage.js",
+        "trails-trials.js"
       ],
       "description": "Modals, crafting/furnace/enchant/anvil/brewing/smithing/beacon UI, slash commands & dirty-checked HUD",
       "dependents": [
@@ -1433,7 +1514,7 @@
     },
     {
       "file": "world.js",
-      "loc": 1743,
+      "loc": 1761,
       "layer": "pure-core",
       "usesThree": false,
       "imports": [

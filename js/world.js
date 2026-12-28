@@ -20,7 +20,7 @@ import {
 import { WorldNoise, hashSeed, mulberry32 } from './noise.js';
 import { computeChunkLighting as runChunkLighting, relightBordersAfterGen } from './lighting.js';
 import { stepFluids } from './fluids.js';
-import { tickRedstone, updateRedstoneNetwork } from './redstone.js';
+import { tickRedstone, triggerNearbyObservers, updateRedstoneNetwork } from './redstone.js';
 import {
   generateEndIslandChunk,
   placeAncientCity,
@@ -30,10 +30,13 @@ import {
   placeJungleTemple,
   placeNetherFortress,
   placeOceanMonument,
+  placePillagerOutpost,
   placeRuinedPortal,
   placeShipwreck,
   placeStrongholdPortalRoom,
+  placeTrialChamber,
   placeVillage,
+  placeWoodlandMansion,
 } from './structures.js';
 
 export function chunkCoord(v) {
@@ -217,6 +220,9 @@ export class World {
     this.randomTickAccum = 0;
     this.strongholdPos = { x: 6 * 16 + 8, y: 26, z: -5 * 16 + 8 };
     this.ancientCityPos = { x: -5 * 16 + 8, y: 12, z: 6 * 16 + 8 };
+    this.trialChamberPos = { x: 4 * 16 + 8, y: 26, z: 5 * 16 + 8 };
+    this.outpostPos = { x: -4 * 16 + 8, y: SEA_LEVEL + 8, z: -4 * 16 + 8 };
+    this.mansionPos = { x: 7 * 16 + 8, y: SEA_LEVEL + 8, z: 7 * 16 + 8 };
     this.endCrystals = [];
     this.endPillarsInit = false;
     this.dragonDefeated = false;
@@ -518,6 +524,7 @@ export class World {
       const pDef = BLOCK_DEFS[prev];
       if (def?.redstone || pDef?.redstone || this._hasAdjacentRedstone(wx, wy, wz)) {
         updateRedstoneNetwork(this, wx, wy, wz);
+        triggerNearbyObservers(this, wx, wy, wz);
       }
     }
 
@@ -793,8 +800,10 @@ export class World {
                   else if (y <= 24 && oreRoll < 0.013) block = BLOCK.DEEPSLATE_REDSTONE_ORE;
                   else if (oreRoll < 0.020) block = BLOCK.DEEPSLATE_LAPIS_ORE;
                   else if (oreRoll < 0.030) block = BLOCK.DEEPSLATE_GOLD_ORE;
-                  else if (oreRoll < 0.046) block = BLOCK.DEEPSLATE_IRON_ORE;
-                  else if (oreRoll < 0.058) block = BLOCK.DEEPSLATE_COAL_ORE;
+                  else if (oreRoll < 0.044) block = BLOCK.DEEPSLATE_IRON_ORE;
+                  else if (oreRoll < 0.056) block = BLOCK.DEEPSLATE_COPPER_ORE;
+                  else if (oreRoll < 0.066) block = BLOCK.DEEPSLATE_COAL_ORE;
+                  else if (oreRoll > 0.92) block = BLOCK.TUFF;
                 } else {
                   if (y <= 32 && oreRoll < 0.003) block = BLOCK.DIAMOND_ORE;
                   else if (y <= 36 && oreRoll < 0.010) block = BLOCK.REDSTONE_ORE;
@@ -802,9 +811,11 @@ export class World {
                   else if (y <= 48 && biome === BIOME.MOUNTAINS && oreRoll < 0.020) block = BLOCK.EMERALD_ORE;
                   else if (y <= 44 && oreRoll < 0.026) block = BLOCK.GOLD_ORE;
                   else if (y <= 78 && oreRoll < 0.044) block = BLOCK.IRON_ORE;
-                  else if (y <= 96 && oreRoll < 0.064) block = BLOCK.COAL_ORE;
+                  else if (y <= 82 && oreRoll < 0.058) block = BLOCK.COPPER_ORE;
+                  else if (y <= 96 && oreRoll < 0.072) block = BLOCK.COAL_ORE;
                   else if (oreRoll > 0.985) block = BLOCK.GRAVEL;
                   else if (oreRoll > 0.972) block = BLOCK.DIRT;
+                  else if (y <= 36 && oreRoll > 0.945) block = BLOCK.TUFF;
                 }
                 blocks[idx] = block;
               } else if (y <= 7) {
@@ -1032,11 +1043,18 @@ export class World {
         this._placeAmethystGeode(chunk, 8, 22 + Math.floor(rng() * 14), 8, rng);
       }
 
-      // v4.0 + 0.3 pre-release Procedural Overworld Structures
+      // v4.0 + 0.3 + 0.5 pre-release Procedural Overworld Structures
+      const centerH0 = heights[7 * CHUNK_SIZE + 7];
       if (cx === 6 && cz === -5) {
         placeStrongholdPortalRoom(this, chunk, wx0, wz0);
       } else if (cx === -5 && cz === 6) {
         placeAncientCity(this, chunk, wx0, wz0, rng);
+      } else if (cx === 4 && cz === 5) {
+        placeTrialChamber(this, chunk, wx0, wz0, rng);
+      } else if (cx === -4 && cz === -4) {
+        placePillagerOutpost(this, chunk, wx0, wz0, Math.max(SEA_LEVEL + 2, centerH0), rng);
+      } else if (cx === 7 && cz === 7) {
+        placeWoodlandMansion(this, chunk, wx0, wz0, Math.max(SEA_LEVEL + 2, centerH0), rng);
       } else if (Math.abs(cx) + Math.abs(cz) >= 2) {
         const sRoll = rng();
         const centerH = heights[7 * CHUNK_SIZE + 7];

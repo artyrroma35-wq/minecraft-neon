@@ -110,8 +110,8 @@ This separation guarantees that `tests/*.test.mjs`, `tools/bench.mjs`, and `js/m
 | `js/main.js` | 2,888 | Application loop, renderer init, worker pool scheduler, chunk streaming, vibration router, `window.__MC_GAME__` QA hooks |
 | `js/mesher.js` | 418 | Builds chunk meshes, uploads `BufferGeometry`, custom chunk shader with per-texel pixel-edge bevel & directional sun self-shadowing |
 | `js/textures.js` | 3,195 | `256`-tile PBR atlas (`207/256` used), atomic master-atlas loader (`albedo`/`normal`/`height`/`pbr`), item sprites |
-| `js/entities.js` | 1,269 | Mob AI/spawning (`26` `.glb` mobs), item drops, `InstancedMesh` particles (`240 -> 1` draw call) |
-| `js/mob-assets.js` | 572 | Preloads & instantiates all `30` Blender 5.2.5 LTS `.glb` rigs (`26` mobs + `3` bosses + `player`) |
+| `js/entities.js` | 1,346 | Mob AI/spawning (`32` `.glb` mobs incl. Breeze, Creaking gaze-freeze, Horse, Illagers), item drops, `InstancedMesh` particles (`240 -> 1` draw call) |
+| `js/mob-assets.js` | 599 | Preloads & instantiates all `36` Blender 5.2.5 LTS PBR `.glb` rigs (`32` mobs + `3` bosses + `player`) with baked Normal + Metallic-Roughness maps |
 | `js/boss.js` | 838 | `EndBossManager`, `WitherBossManager`, and `WardenBossManager` (`.glb` boss rigs, vibration/anger, Darkness, Sonic Boom), Beacon sky beams |
 | `js/projectiles.js` | 493 | Arrows, snowballs, eggs, ender pearls, eyes of ender, fireballs, Wither skulls, Shulker bullets, Tridents, TNT, falling blocks |
 | `js/sky.js` | 536 | Day/night dome, Nether biome-tinted fog/sky, End sky, rain/snow particles, `InstancedMesh` clouds (`42 -> 1` draw call) |
@@ -119,13 +119,13 @@ This separation guarantees that `tests/*.test.mjs`, `tools/bench.mjs`, and `js/m
 | `js/remote-players.js` | 668 | Interpolated multiplayer avatars (`player.glb`), skin selection, held item visuals, nametags |
 | `js/vehicles.js` | 176 | Oak Boats and Minecarts on powered/standard rails |
 
-## Known Trade-Offs & Limits (`v0.4.5 Pre-release`)
+## Known Trade-Offs & Limits (`v0.5 Pre-release`)
 
 | Area | Current Design | Rationale / Next Step |
 | --- | --- | --- |
-| Block IDs & Atlas | `Uint8Array` (`175/200` IDs) & `256`-tile atlas (`207/256` used) | Keeps per-chunk memory tiny; migrate to `Uint16Array` / `32×32` atlas before `0.4.x` expansion |
+| Block IDs & Atlas | `Uint8Array` (`195/200` IDs) & `256`-tile atlas (`234/256` used) | Keeps per-chunk memory tiny; migrate to `Uint16Array` / `32×32` atlas before `0.6` expansion |
 | RTDB Demo Rooms | Unauthenticated schema-validated demo rooms | Zero-friction play without login wall; enable Firebase Anonymous Auth in Console when hardening public lobbies |
-| Offline PWA | `mc-neon-shell-v18` + `mc-neon-media-v8` + `mc-neon-cdn-v1` | Pinned CDN libs (`three`, `simplex-noise`, `firebasejs`) cached on first visit; zero build step |
+| Offline PWA | `mc-neon-shell-v20` + `mc-neon-media-v10` + `mc-neon-cdn-v1` | Pinned CDN libs (`three`, `simplex-noise`, `firebasejs`) cached on first visit; zero build step |
 | Worldgen Threading | Main-thread terrain gen, Worker-pool greedy meshing | Keeps `world.js` deterministic and simple; greedy meshing is off-thread (`<=2` workers) |
 
 ## Web Worker Transferable Lifecycle

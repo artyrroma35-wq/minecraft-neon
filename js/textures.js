@@ -2720,6 +2720,72 @@ function renderItemPixels16(id) {
       rect(4, 6, 8, 7, '#2c78e8'); rect(5, 7, 6, 5, '#46a8ff'); set(6, 8, '#b8f0ff');
       addOutline('#14284c');
       break;
+    // 0.5 pre-release Items
+    case ITEM.RAW_COPPER:
+      rect(4, 5, 8, 6, '#d06c44'); rect(5, 4, 6, 2, '#e88b5a'); rect(6, 7, 3, 2, '#4ea88e'); set(9, 8, '#62c4a6');
+      addOutline('#5a2c1c');
+      break;
+    case ITEM.COPPER_INGOT:
+      rect(3, 6, 10, 5, '#d67448'); rect(4, 5, 8, 2, '#f09a6a'); rect(4, 9, 8, 2, '#a64f2c');
+      addOutline('#522414');
+      break;
+    case ITEM.WIND_CHARGE:
+      rect(5, 4, 6, 8, '#b8e8ff'); rect(4, 5, 8, 6, '#d8f4ff'); rect(6, 6, 4, 4, '#ffffff');
+      set(4, 6, '#7cb8e8'); set(11, 9, '#7cb8e8'); set(7, 4, '#8cc8f2');
+      addOutline('#3a688c');
+      break;
+    case ITEM.BREEZE_ROD:
+      for (let i = 0; i < 10; i++) {
+        rect(3 + i, 12 - i, 2, 2, i % 2 === 0 ? '#a8c6f0' : '#d6e6ff');
+      }
+      set(12, 3, '#ffffff');
+      addOutline('#3e4e72');
+      break;
+    case ITEM.TRIAL_KEY:
+      rect(6, 2, 4, 4, '#d87646'); rect(7, 3, 2, 2, '#42b89c');
+      rect(7, 6, 2, 7, '#c8683a'); rect(9, 10, 3, 1, '#e8905c'); rect(9, 12, 2, 1, '#e8905c');
+      addOutline('#4a2212');
+      break;
+    case ITEM.HEAVY_CORE:
+      rect(4, 4, 8, 8, '#4e545c'); rect(5, 5, 6, 6, '#6e7680'); rect(6, 6, 4, 4, '#2a2e34'); set(7, 7, '#98a2ac');
+      addOutline('#1e2024');
+      break;
+    case ITEM.HONEYCOMB:
+      rect(4, 4, 8, 8, '#f0a820'); rect(5, 5, 6, 6, '#ffca3a');
+      set(6, 6, '#b86c08'); set(9, 6, '#b86c08'); set(7, 9, '#b86c08'); set(10, 9, '#b86c08');
+      addOutline('#6c3e06');
+      break;
+    case ITEM.SADDLE:
+      rect(3, 5, 10, 6, '#8a461e'); rect(4, 4, 8, 2, '#a85a28'); rect(5, 11, 2, 2, '#c8c8cc'); rect(9, 11, 2, 2, '#c8c8cc');
+      addOutline('#3c1c0a');
+      break;
+    case ITEM.CROSSBOW:
+      rect(3, 4, 10, 2, '#7a4e26'); rect(7, 3, 2, 10, '#8e5c2e'); rect(4, 5, 8, 1, '#c8ced6');
+      rect(6, 6, 4, 2, '#9ea4ac'); set(7, 2, '#5ce6ff');
+      addOutline('#2c1a0c');
+      break;
+    case ITEM.SPECTRAL_ARROW:
+      for (let i = 0; i < 10; i++) set(3 + i, 12 - i, '#f8d442');
+      rect(11, 2, 3, 3, '#fff6a0'); rect(2, 11, 3, 3, '#ffe474');
+      addOutline('#7c5a10');
+      break;
+    case ITEM.OMINOUS_BOTTLE:
+      rect(6, 2, 4, 2, '#5c4230'); rect(5, 4, 6, 2, '#8a929e');
+      rect(4, 6, 8, 7, '#222634'); rect(5, 7, 6, 5, '#4c5a74'); set(7, 8, '#a8d8ff'); set(9, 10, '#8844c8');
+      addOutline('#10121a');
+      break;
+    case ITEM.TRIM_SILENCE:
+      rect(4, 2, 8, 12, '#183844'); rect(5, 3, 6, 10, '#225866'); rect(6, 5, 4, 6, '#4cf4ec');
+      addOutline('#0a1820');
+      break;
+    case ITEM.TRIM_BOLT:
+      rect(4, 2, 8, 12, '#a85432'); rect(5, 3, 6, 10, '#d87848'); rect(6, 5, 4, 6, '#50cca8');
+      addOutline('#461e10');
+      break;
+    case ITEM.TRIM_FLOW:
+      rect(4, 2, 8, 12, '#4a627c'); rect(5, 3, 6, 10, '#6e8eb0'); rect(6, 5, 4, 6, '#c8ecff');
+      addOutline('#1e2a38');
+      break;
     default:
       rect(4, 4, 8, 8, '#ff00ff');
       break;
@@ -3076,7 +3142,7 @@ export function createTextureAtlas(onAssetsUpdated = null) {
       img.src = url;
     });
 
-    const atlasVer = '?v=16';
+    const atlasVer = '?v=17';
     Promise.all([
       fetch(`./assets/textures/atlas_manifest.json${atlasVer}`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`manifest ${r.status}`)))),
       loadImg(`./assets/textures/atlas_albedo.png${atlasVer}`),

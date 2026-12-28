@@ -716,3 +716,143 @@ export function placeJungleTemple(world, chunk, wx0, wz0, groundY, rng) {
   }
   return true;
 }
+
+// ===========================================================================
+// 0.5 pre-release: Trial Chamber (1.21), Pillager Outpost & Woodland Mansion
+// ===========================================================================
+
+export function placeTrialChamber(world, chunk, wx0, wz0, rng) {
+  const baseY = 24;
+  // Grand 12x7x12 Copper & Tuff Bricks combat chamber with Copper Grate skylight, Bulbs, Trial Spawner & Vault!
+  for (let y = 0; y <= 6; y++) {
+    for (let dz = 2; dz <= 13; dz++) {
+      for (let dx = 2; dx <= 13; dx++) {
+        const edge = dx === 2 || dx === 13 || dz === 2 || dz === 13;
+        if (y === 0) {
+          const isTrim = (dx === 3 || dx === 12 || dz === 3 || dz === 12);
+          setSafe(chunk, dx, baseY, dz, isTrim ? BLOCK.CUT_COPPER : BLOCK.TUFF_BRICKS);
+        } else if (y === 6) {
+          const isGrate = dx >= 5 && dx <= 10 && dz >= 5 && dz <= 10 && ((dx + dz) % 2 === 0);
+          setSafe(chunk, dx, baseY + 6, dz, isGrate ? BLOCK.COPPER_GRATE : BLOCK.TUFF_BRICKS);
+        } else if (edge) {
+          const isCopperBand = y === 3 || (dx === 2 && dz === 7) || (dx === 13 && dz === 7);
+          const ox = rng() < 0.35 ? BLOCK.OXIDIZED_COPPER : (rng() < 0.65 ? BLOCK.WEATHERED_COPPER : BLOCK.COPPER_BLOCK);
+          setSafe(chunk, dx, baseY + y, dz, isCopperBand ? ox : BLOCK.TUFF_BRICKS);
+        } else {
+          setSafe(chunk, dx, baseY + y, dz, BLOCK.AIR);
+        }
+      }
+    }
+  }
+  // 4 Lit Copper Bulbs in corners
+  for (const [bx, bz] of [[3, 3], [12, 3], [3, 12], [12, 12]]) {
+    setSafe(chunk, bx, baseY + 4, bz, BLOCK.COPPER_BULB_LIT);
+    setSafe(chunk, bx, baseY + 1, bz, BLOCK.CUT_COPPER);
+  }
+  // Center Trial Spawner pedestal + Trial Vault on north wall + Dispenser trap
+  setSafe(chunk, 7, baseY + 1, 7, BLOCK.TRIAL_SPAWNER);
+  setSafe(chunk, 8, baseY + 1, 7, BLOCK.CUT_COPPER);
+  setSafe(chunk, 7, baseY + 1, 3, BLOCK.VAULT);
+  setSafe(chunk, 8, baseY + 1, 3, BLOCK.VAULT);
+  setSafe(chunk, 12, baseY + 2, 7, BLOCK.DISPENSER);
+  setSafe(chunk, 11, baseY + 1, 7, BLOCK.PRESSURE_PLATE);
+  // Supply chest
+  setSafe(chunk, 3, baseY + 1, 7, BLOCK.CHEST);
+  const chest = world.getOrCreateChest(wx0 + 3, baseY + 1, wz0 + 7);
+  chest[0] = { id: ITEM.TRIAL_KEY, count: 2 };
+  chest[1] = { id: ITEM.WIND_CHARGE, count: 16 };
+  chest[2] = { id: ITEM.COPPER_INGOT, count: 12 };
+  chest[3] = { id: ITEM.HONEYCOMB, count: 6 };
+  chest[4] = { id: ITEM.TRIM_BOLT, count: 1 };
+  chest[5] = { id: ITEM.BREEZE_ROD, count: 4 };
+  chest[6] = { id: ITEM.GOLDEN_APPLE, count: 2 };
+  return true;
+}
+
+export function placePillagerOutpost(world, chunk, wx0, wz0, groundY, rng) {
+  if (groundY < SEA_LEVEL + 1 || groundY > SEA_LEVEL + 26) return false;
+  const x0 = 4, z0 = 4;
+  // 7x11x7 Dark-Spruce & Cobblestone Watchtower
+  for (let y = 0; y <= 10; y++) {
+    for (let dz = 0; dz < 7; dz++) {
+      for (let dx = 0; dx < 7; dx++) {
+        const edge = dx === 0 || dx === 6 || dz === 0 || dz === 6;
+        const corner = (dx === 0 || dx === 6) && (dz === 0 || dz === 6);
+        if (y === 0) {
+          for (let fy = groundY - 3; fy <= groundY; fy++) {
+            setSafe(chunk, x0 + dx, fy, z0 + dz, BLOCK.COBBLESTONE);
+          }
+        } else if (y <= 3) {
+          setSafe(chunk, x0 + dx, groundY + y, z0 + dz, corner ? BLOCK.SPRUCE_LOG : (edge ? BLOCK.COBBLESTONE : BLOCK.AIR));
+        } else if (y === 4 || y === 8) {
+          setSafe(chunk, x0 + dx, groundY + y, z0 + dz, BLOCK.SPRUCE_PLANKS);
+        } else if (y <= 7) {
+          setSafe(chunk, x0 + dx, groundY + y, z0 + dz, corner ? BLOCK.SPRUCE_LOG : (edge && y === 5 ? BLOCK.SPRUCE_PLANKS : BLOCK.AIR));
+        } else if (y === 9) {
+          setSafe(chunk, x0 + dx, groundY + y, z0 + dz, edge ? BLOCK.SPRUCE_LOG : BLOCK.AIR);
+        } else if (y === 10 && edge && (dx + dz) % 2 === 0) {
+          setSafe(chunk, x0 + dx, groundY + y, z0 + dz, BLOCK.SPRUCE_PLANKS);
+        }
+      }
+    }
+  }
+  // Entrance & top loot chest
+  setSafe(chunk, x0 + 3, groundY + 1, z0 + 6, BLOCK.AIR);
+  setSafe(chunk, x0 + 3, groundY + 2, z0 + 6, BLOCK.AIR);
+  setSafe(chunk, x0 + 3, groundY + 9, z0 + 3, BLOCK.CHEST);
+  setSafe(chunk, x0 + 1, groundY + 9, z0 + 1, BLOCK.LANTERN);
+  const chest = world.getOrCreateChest(wx0 + x0 + 3, groundY + 9, wz0 + z0 + 3);
+  chest[0] = { id: ITEM.CROSSBOW, count: 1 };
+  chest[1] = { id: ITEM.SPECTRAL_ARROW, count: 16 };
+  chest[2] = { id: ITEM.OMINOUS_BOTTLE, count: 2 };
+  chest[3] = { id: ITEM.EMERALD, count: 4 + Math.floor(rng() * 4) };
+  chest[4] = { id: ITEM.SADDLE, count: 1 };
+  chest[5] = { id: ITEM.IRON_INGOT, count: 6 };
+  return true;
+}
+
+export function placeWoodlandMansion(world, chunk, wx0, wz0, groundY, rng) {
+  if (groundY < SEA_LEVEL + 1 || groundY > SEA_LEVEL + 26) return false;
+  // Grand 12x9x12 Dark-Oak / Spruce & Cobblestone Estate
+  for (let y = 0; y <= 8; y++) {
+    for (let dz = 2; dz <= 13; dz++) {
+      for (let dx = 2; dx <= 13; dx++) {
+        const edge = dx === 2 || dx === 13 || dz === 2 || dz === 13;
+        const corner = (dx === 2 || dx === 13) && (dz === 2 || dz === 13);
+        if (y === 0) {
+          for (let fy = groundY - 3; fy <= groundY; fy++) {
+            setSafe(chunk, dx, fy, dz, BLOCK.COBBLESTONE);
+          }
+        } else if (y === 4) {
+          setSafe(chunk, dx, groundY + 4, dz, BLOCK.OAK_PLANKS);
+        } else if (y === 8) {
+          setSafe(chunk, dx, groundY + 8, dz, BLOCK.SPRUCE_PLANKS);
+        } else if (edge) {
+          const isWin = (y === 2 || y === 6) && (dx === 5 || dx === 10 || dz === 5 || dz === 10);
+          setSafe(chunk, dx, groundY + y, dz, corner ? BLOCK.SPRUCE_LOG : (isWin ? BLOCK.GLASS : BLOCK.SPRUCE_PLANKS));
+        } else {
+          setSafe(chunk, dx, groundY + y, dz, BLOCK.AIR);
+        }
+      }
+    }
+  }
+  // Red carpet hall + grand entrance + Evoker treasury chest
+  for (let dz = 4; dz <= 12; dz++) {
+    setSafe(chunk, 7, groundY, dz, BLOCK.WOOL_RED);
+    setSafe(chunk, 8, groundY, dz, BLOCK.WOOL_RED);
+  }
+  setSafe(chunk, 7, groundY + 1, 13, BLOCK.AIR); setSafe(chunk, 8, groundY + 1, 13, BLOCK.AIR);
+  setSafe(chunk, 7, groundY + 2, 13, BLOCK.AIR); setSafe(chunk, 8, groundY + 2, 13, BLOCK.AIR);
+  setSafe(chunk, 7, groundY + 5, 4, BLOCK.CHEST);
+  setSafe(chunk, 8, groundY + 5, 4, BLOCK.BOOKSHELF);
+  setSafe(chunk, 4, groundY + 3, 4, BLOCK.LANTERN);
+  setSafe(chunk, 11, groundY + 3, 4, BLOCK.LANTERN);
+  const chest = world.getOrCreateChest(wx0 + 7, groundY + 5, wz0 + 4);
+  chest[0] = { id: ITEM.TOTEM_OF_UNDYING, count: 1 };
+  chest[1] = { id: ITEM.DIAMOND, count: 3 + Math.floor(rng() * 3) };
+  chest[2] = { id: ITEM.EMERALD, count: 6 + Math.floor(rng() * 5) };
+  chest[3] = { id: ITEM.TRIM_SILENCE, count: 1 };
+  chest[4] = { id: ITEM.OMINOUS_BOTTLE, count: 2 };
+  chest[5] = { id: ITEM.SADDLE, count: 1 };
+  return true;
+}

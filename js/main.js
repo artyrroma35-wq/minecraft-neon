@@ -38,6 +38,18 @@ import {
   isVibrationSilent,
   locateFeature,
 } from './living-world.js';
+import {
+  RaidManager,
+  applyArmorTrim,
+  computeWindChargeImpulse,
+  getCopperStage,
+  getStonecutterOutputs,
+  getTrialSpawnerWave,
+  oxidizeCopperBlock,
+  tryScrapeCopper,
+  tryWaxCopper,
+  unlockTrialVault,
+} from './trails-trials.js';
 import { ProjectileManager } from './projectiles.js';
 import { VehicleManager } from './vehicles.js';
 import { BeaconBeamManager, EndBossManager, WardenBossManager, WitherBossManager } from './boss.js';
@@ -206,6 +218,42 @@ class MinecraftNeonApp {
       onHitWither: (pos, dmg) => this.wither.checkProjectileHit(pos, dmg),
       onHitWarden: (pos, dmg) => this.warden.checkProjectileHit(pos, dmg),
       onVibration: (x, y, z, strength, fromPlayer) => this.emitVibration(x, y, z, strength, fromPlayer),
+      onWindBurst: (pos, owner) => {
+        this.particles.emit('sparkle', pos.x, pos.y, pos.z, 18);
+        this.sound.playBow();
+        const pImp = computeWindChargeImpulse(pos, this.player.pos, true);
+        if (pImp) {
+          this.player.vel.x += pImp.vx;
+          this.player.vel.y = Math.max(this.player.vel.y, pImp.vy);
+          this.player.vel.z += pImp.vz;
+          this.player.fallStartY = this.player.pos.y;
+        }
+        for (const m of this.mobs.mobs) {
+          const mImp = computeWindChargeImpulse(pos, m.pos, false);
+          if (mImp) {
+            m.vel.x += mImp.vx;
+            m.vel.y = Math.max(m.vel.y, mImp.vy);
+            m.vel.z += mImp.vz;
+            if (owner === 'player') this.mobs.damageMob(m, 2);
+          }
+        }
+        // Wind Charge flips adjacent levers & copper bulbs!
+        const cx = Math.floor(pos.x), cy = Math.floor(pos.y), cz = Math.floor(pos.z);
+        for (let dx = -1; dx <= 1; dx++) {
+          for (let dy = -1; dy <= 1; dy++) {
+            for (let dz = -1; dz <= 1; dz++) {
+              const bx = cx + dx, by = cy + dy, bz = cz + dz;
+              const bid = this.world.getBlock(bx, by, bz);
+              if (bid === BLOCK.COPPER_BULB || bid === BLOCK.COPPER_BULB_LIT) {
+                this.world.setBlockWithMeta(bx, by, bz, bid === BLOCK.COPPER_BULB ? BLOCK.COPPER_BULB_LIT : BLOCK.COPPER_BULB, 0, true);
+              } else if (bid === BLOCK.LEVER) {
+                this.world.setMeta(bx, by, bz, this.world.getMeta(bx, by, bz) ^ 1, true);
+                updateRedstoneNetwork(this.world, bx, by, bz);
+              }
+            }
+          }
+        }
+      },
       isRaining: () => this.sky.weather === 'rain',
       onReturnTrident: (stack) => {
         const rem = this.inventory.addItem(stack.id, 1, stack.durability ?? 250, stack.enchants || null, stack.customName || null);
@@ -587,7 +635,31 @@ class MinecraftNeonApp {
       onParticle: (kind, x, y, z, cnt) => this.particles.emit(kind, x, y, z, cnt),
       onShootArrow: (origin, dir, owner) => {
         this.sound.playBow();
-        this.projectiles.spawnArrow(origin, dir, 22, { owner, dmg: 3 });
+        this.projectiles.spawnArrow(origin, dir, 22, { owner, dmg: owner === 'pillager' ? 4 : 3 });
+      },
+      onShootWindCharge: (origin, dir, owner) => {
+        this.sound.playBow();
+        this.projectiles.spawnWindCharge(origin, dir, owner);
+      },
+      onRaiderKilled: () => {
+        if (!this.raid?.active) return;
+        const res = this.raid.onRaiderKilled();
+        if (res.status === 'next_wave') {
+          this.ui?.addChat(`RAID Wave ${res.wave}/${res.maxWaves} incoming!`, 'sys');
+          this.sound.playPortal();
+          for (let i = 0; i < res.spawns.length; i++) {
+            const ang = (i / res.spawns.length) * Math.PI * 2;
+            const sx = Math.floor(this.player.pos.x + Math.cos(ang) * 14);
+            const sz = Math.floor(this.player.pos.z + Math.sin(ang) * 14);
+            const sy = this.world.getSurfaceY(sx, sz);
+            this.mobs.spawnMob(res.spawns[i], sx + 0.5, sy, sz + 0.5);
+          }
+        } else if (res.status === 'victory') {
+          this.applyEffect('hero_of_the_village', 300, 1);
+          for (const rw of res.rewards) this.inventory.addItem(rw.id, rw.count);
+          this.sound.playLevelUp();
+          this.ui?.addChat('RAID VICTORY! Granted Hero of the Village + 12 Emeralds + Totem + Silence Trim!', 'sys');
+        }
       },
       onShootFireball: (origin, dir, explosive) => {
         this.projectiles.spawnFireball(origin, dir, { owner: 'mob', explosive, dmg: explosive ? 6 : 4 });
@@ -623,6 +695,15 @@ class MinecraftNeonApp {
     };
     this.world.onIgniteTNT = (x, y, z) => {
       this.projectiles.spawnPrimedTNT(x, y, z, 2.5, 3.5);
+    };
+    this.raid = new RaidManager();
+    this.world.onDispenser = (x, y, z, facing) => {
+      const dirs = [[0, 0, 1], [-1, 0, 0], [0, 0, -1], [1, 0, 0]];
+      const fv = dirs[facing & 3] || [0, 0, 1];
+      const o = new THREE.Vector3(x + 0.5 + fv[0] * 0.8, y + 0.5, z + 0.5 + fv[2] * 0.8);
+      const d = new THREE.Vector3(fv[0], 0.06, fv[2]).normalize();
+      this.projectiles.spawnArrow(o, d, 26, { owner: 'dispenser', dmg: 5 });
+      this.sound.playBow();
     };
     this.world.onPiston = () => this.sound.playPiston();
     this.world.onDoorToggle = (x, y, z, open) => this.sound.playDoor(open);
@@ -1900,6 +1981,44 @@ class MinecraftNeonApp {
       this.useCooldown = 0.25;
       return;
     }
+    if (sel?.id === ITEM.WIND_CHARGE) {
+      this.projectiles.spawnWindCharge(origin.clone().addScaledVector(lookVec, 0.7), lookVec, 'player');
+      this.sound.playBow();
+      if (this.player.mode === 'survival') this.inventory.consumeSelected(1);
+      this.useCooldown = 0.35;
+      return;
+    }
+    if (sel?.id === ITEM.CROSSBOW) {
+      const useSpectral = this.inventory.countItem(ITEM.SPECTRAL_ARROW) > 0;
+      const hasArrows = useSpectral || this.inventory.countItem(ITEM.ARROW) > 0 || this.player.mode === 'creative';
+      if (hasArrows) {
+        if (this.player.mode === 'survival') {
+          this.inventory.removeItem(useSpectral ? ITEM.SPECTRAL_ARROW : ITEM.ARROW, 1);
+        }
+        this.projectiles.spawnArrow(origin.clone().addScaledVector(lookVec, 0.7), lookVec, 36, {
+          owner: 'player', dmg: useSpectral ? 11 : 9, spectral: useSpectral, crit: true,
+        });
+        this.sound.playBow();
+        this.useCooldown = 0.55;
+        return;
+      }
+    }
+    if (sel?.id === ITEM.SADDLE) {
+      for (const m of this.mobs.mobs) {
+        if (m.type === 'horse' && Math.hypot(m.pos.x - this.player.pos.x, m.pos.z - this.player.pos.z) < 4.5) {
+          m.tamed = true;
+          m.saddled = true;
+          if (this.player.mode === 'survival') this.inventory.consumeSelected(1);
+          this.applyEffect('speed', 90, 2);
+          this.applyEffect('jump_boost', 90, 1);
+          this.sound.playLevelUp();
+          this.particles.emit('sparkle', m.pos.x, m.pos.y + 1.4, m.pos.z, 12);
+          this.ui?.addChat('Horse tamed & saddled! Mounted Gallop boost active.', 'sys');
+          this.useCooldown = 0.4;
+          return;
+        }
+      }
+    }
     if (sel?.id === ITEM.EYE_OF_ENDER) {
       if (this.targetHit.hit && this.targetHit.blockId === BLOCK.END_PORTAL_FRAME) {
         const { x, y, z } = this.targetHit;
@@ -2093,6 +2212,80 @@ class MinecraftNeonApp {
       }
 
       if (isInteractive(blockId) && !this.player.sneaking) {
+        // 0.5 pre-release: Copper waxing (Honeycomb) & Axe scraping
+        if (getCopperStage(blockId) >= 0) {
+          if (sel?.id === ITEM.HONEYCOMB && tryWaxCopper(this.world, x, y, z)) {
+            if (this.player.mode === 'survival') this.inventory.consumeSelected(1);
+            this.particles.emit('sparkle', x + 0.5, y + 0.6, z + 0.5, 10);
+            this.sound.playEnchant();
+            this.ui?.addChat('Waxed Copper block (oxidation locked).', 'sys');
+            return;
+          }
+          if (selDef?.toolType === 'axe') {
+            const act = tryScrapeCopper(this.world, x, y, z);
+            if (act) {
+              this.particles.emit('sparkle', x + 0.5, y + 0.6, z + 0.5, 8);
+              this.sound.playBlockBreak('stone');
+              this.ui?.addChat(act === 'unwaxed' ? 'Scraped wax off Copper.' : 'Scraped oxidation layer off Copper.', 'sys');
+              return;
+            }
+          }
+        }
+        // 0.5 pre-release: Trial Vault unlock with Trial Key
+        if (blockId === BLOCK.VAULT) {
+          if (sel?.id !== ITEM.TRIAL_KEY) {
+            this.ui?.addChat('Hold a Trial Key to unlock this Trial Vault!', 'sys');
+            return;
+          }
+          const res = unlockTrialVault(this.world, x, y, z);
+          if (res?.alreadyOpened) {
+            this.ui?.addChat('This Trial Vault has already been looted.', 'sys');
+          } else if (res) {
+            if (this.player.mode === 'survival') this.inventory.consumeSelected(1);
+            for (const item of res.loot) this.drops.spawn(item.id, item.count, x + 0.5, y + 1.2, z + 0.5);
+            this.particles.emit('sparkle', x + 0.5, y + 1.0, z + 0.5, 22);
+            this.sound.playLevelUp();
+            this.ui?.addChat(`Trial Vault unlocked! Ejected ${res.loot.length} treasure stacks!`, 'sys');
+          }
+          return;
+        }
+        // 0.5 pre-release: Trial Spawner activation
+        if (blockId === BLOCK.TRIAL_SPAWNER) {
+          const ominous = Boolean(this.player.effects?.bad_omen);
+          const wave = getTrialSpawnerWave(ominous);
+          for (let i = 0; i < wave.mobs.length; i++) {
+            const ang = (i / wave.mobs.length) * Math.PI * 2;
+            this.mobs.spawnMob(wave.mobs[i], x + 0.5 + Math.cos(ang) * 2.8, y + 0.5, z + 0.5 + Math.sin(ang) * 2.8);
+          }
+          for (const rw of wave.reward) this.drops.spawn(rw.id, rw.count, x + 0.5, y + 1.3, z + 0.5);
+          this.particles.emit('flame', x + 0.5, y + 1.0, z + 0.5, 18);
+          this.sound.playPortal();
+          this.ui?.addChat(`Trial Spawner activated! (${wave.mobs.join(', ')}) + Trial Key ejected!`, 'sys');
+          return;
+        }
+        // 0.5 pre-release: Comparator Compare/Subtract mode toggle
+        if (blockId === BLOCK.COMPARATOR) {
+          const m = this.world.getMeta(x, y, z) ^ 4;
+          this.world.setMeta(x, y, z, m, true);
+          updateRedstoneNetwork(this.world, x, y, z);
+          this.sound.playClick?.();
+          this.ui?.addChat(`Comparator mode: ${(m & 4) ? 'SUBTRACT' : 'COMPARE'}.`, 'sys');
+          return;
+        }
+        // 0.5 pre-release: Stonecutter instant 1-to-1 cut
+        if (blockId === BLOCK.STONECUTTER) {
+          const outs = sel ? getStonecutterOutputs(sel.id) : [];
+          if (outs.length > 0) {
+            const cut = outs[0];
+            if (this.player.mode === 'survival') this.inventory.consumeSelected(1);
+            this.inventory.addItem(cut.output, cut.count);
+            this.sound.playBlockBreak('stone');
+            this.ui?.addChat(`Stonecutter cut -> ${cut.count}x ${getDef(cut.output)?.name || cut.output}`, 'sys');
+          } else {
+            this.ui?.addChat('Hold Stone, Tuff, Deepslate, Copper Block, Sandstone, or End Stone to cut.', 'sys');
+          }
+          return;
+        }
         if (blockId === BLOCK.CRAFTING_TABLE) { this.ui.openModal('crafting'); return; }
         if (blockId === BLOCK.ENCHANTING_TABLE) { this.ui.openModal('enchant', { x, y, z }); return; }
         if (blockId === BLOCK.ANVIL) { this.ui.openModal('anvil'); return; }

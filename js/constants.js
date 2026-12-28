@@ -228,6 +228,27 @@ export const BLOCK = Object.freeze({
   CHERRY_PLANKS: 173,
   PINK_PETALS: 174,
   SOUL_LANTERN: 175,
+  // 0.5 pre-release: Tricky Trials, Copper Age & Redstone+
+  COPPER_ORE: 176,
+  DEEPSLATE_COPPER_ORE: 177,
+  COPPER_BLOCK: 178,
+  EXPOSED_COPPER: 179,
+  WEATHERED_COPPER: 180,
+  OXIDIZED_COPPER: 181,
+  CUT_COPPER: 182,
+  COPPER_BULB: 183,
+  COPPER_BULB_LIT: 184,
+  COPPER_GRATE: 185,
+  TUFF: 186,
+  TUFF_BRICKS: 187,
+  TRIAL_SPAWNER: 188,
+  VAULT: 189,
+  LIGHTNING_ROD: 190,
+  OBSERVER: 191,
+  COMPARATOR: 192,
+  DISPENSER: 193,
+  HOPPER: 194,
+  STONECUTTER: 195,
 });
 
 export const ITEM = Object.freeze({
@@ -375,6 +396,21 @@ export const ITEM = Object.freeze({
   GOLD_LEGGINGS: 356,
   GOLD_BOOTS: 357,
   POTION_WATER_BREATHING: 358,
+  // 0.5 pre-release: Tricky Trials, Copper Age, Horses & Armor Trims
+  RAW_COPPER: 359,
+  COPPER_INGOT: 360,
+  WIND_CHARGE: 361,
+  BREEZE_ROD: 362,
+  TRIAL_KEY: 363,
+  HEAVY_CORE: 364,
+  HONEYCOMB: 365,
+  SADDLE: 366,
+  CROSSBOW: 367,
+  SPECTRAL_ARROW: 368,
+  OMINOUS_BOTTLE: 369,
+  TRIM_SILENCE: 370,
+  TRIM_BOLT: 371,
+  TRIM_FLOW: 372,
 });
 
 export const BIOME = Object.freeze({

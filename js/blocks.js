@@ -939,6 +939,113 @@ export const BLOCK_DEFS = {
     hardness: 0.8, tool: 'pickaxe', minTier: 0, drop: BLOCK.SOUL_LANTERN, light: 12, lightRGB: [4, 13, 15],
     flammable: false, gravity: false, interactive: false, textures: { all: 'soul_lantern' }, sound: 'stone',
   },
+  // 0.5 pre-release: Tricky Trials, Copper Age & Redstone+ Blocks
+  [BLOCK.COPPER_ORE]: {
+    name: 'Copper Ore', solid: true, transparent: false, liquid: false, cross: false,
+    hardness: 3.0, tool: 'pickaxe', minTier: TOOL_TIER.STONE, drop: { id: ITEM.RAW_COPPER, min: 2, max: 5 }, xp: 1, light: 0,
+    flammable: false, gravity: false, interactive: false, textures: { all: 'copper_ore' }, sound: 'stone',
+  },
+  [BLOCK.DEEPSLATE_COPPER_ORE]: {
+    name: 'Deepslate Copper Ore', solid: true, transparent: false, liquid: false, cross: false,
+    hardness: 4.0, tool: 'pickaxe', minTier: TOOL_TIER.STONE, drop: { id: ITEM.RAW_COPPER, min: 2, max: 5 }, xp: 1, light: 0,
+    flammable: false, gravity: false, interactive: false, textures: { all: 'deepslate_copper_ore' }, sound: 'stone',
+  },
+  [BLOCK.COPPER_BLOCK]: {
+    name: 'Block of Copper', solid: true, transparent: false, liquid: false, cross: false, copperStage: 0,
+    hardness: 3.0, tool: 'pickaxe', minTier: TOOL_TIER.STONE, drop: BLOCK.COPPER_BLOCK, light: 0,
+    flammable: false, gravity: false, interactive: true, textures: { all: 'copper_block' }, sound: 'stone',
+  },
+  [BLOCK.EXPOSED_COPPER]: {
+    name: 'Exposed Copper', solid: true, transparent: false, liquid: false, cross: false, copperStage: 1,
+    hardness: 3.0, tool: 'pickaxe', minTier: TOOL_TIER.STONE, drop: BLOCK.EXPOSED_COPPER, light: 0,
+    flammable: false, gravity: false, interactive: true, textures: { all: 'exposed_copper' }, sound: 'stone',
+  },
+  [BLOCK.WEATHERED_COPPER]: {
+    name: 'Weathered Copper', solid: true, transparent: false, liquid: false, cross: false, copperStage: 2,
+    hardness: 3.0, tool: 'pickaxe', minTier: TOOL_TIER.STONE, drop: BLOCK.WEATHERED_COPPER, light: 0,
+    flammable: false, gravity: false, interactive: true, textures: { all: 'weathered_copper' }, sound: 'stone',
+  },
+  [BLOCK.OXIDIZED_COPPER]: {
+    name: 'Oxidized Copper', solid: true, transparent: false, liquid: false, cross: false, copperStage: 3,
+    hardness: 3.0, tool: 'pickaxe', minTier: TOOL_TIER.STONE, drop: BLOCK.OXIDIZED_COPPER, light: 0,
+    flammable: false, gravity: false, interactive: true, textures: { all: 'oxidized_copper' }, sound: 'stone',
+  },
+  [BLOCK.CUT_COPPER]: {
+    name: 'Cut Copper', solid: true, transparent: false, liquid: false, cross: false,
+    hardness: 3.0, tool: 'pickaxe', minTier: TOOL_TIER.STONE, drop: BLOCK.CUT_COPPER, light: 0,
+    flammable: false, gravity: false, interactive: false, textures: { all: 'cut_copper' }, sound: 'stone',
+  },
+  [BLOCK.COPPER_BULB]: {
+    name: 'Copper Bulb', solid: true, transparent: false, liquid: false, cross: false, redstone: true,
+    hardness: 3.0, tool: 'pickaxe', minTier: TOOL_TIER.STONE, drop: BLOCK.COPPER_BULB, light: 0,
+    flammable: false, gravity: false, interactive: false, textures: { all: 'copper_bulb' }, sound: 'stone',
+  },
+  [BLOCK.COPPER_BULB_LIT]: {
+    name: 'Lit Copper Bulb', solid: true, transparent: false, liquid: false, cross: false, redstone: true,
+    hardness: 3.0, tool: 'pickaxe', minTier: TOOL_TIER.STONE, drop: BLOCK.COPPER_BULB, light: 15, lightRGB: [15, 11, 5],
+    flammable: false, gravity: false, interactive: false, textures: { all: 'copper_bulb_lit' }, sound: 'stone',
+  },
+  [BLOCK.COPPER_GRATE]: {
+    name: 'Copper Grate', solid: true, transparent: true, liquid: false, cross: false,
+    hardness: 2.5, tool: 'pickaxe', minTier: TOOL_TIER.STONE, drop: BLOCK.COPPER_GRATE, light: 0,
+    flammable: false, gravity: false, interactive: false, textures: { all: 'copper_grate' }, sound: 'stone',
+  },
+  [BLOCK.TUFF]: {
+    name: 'Tuff', solid: true, transparent: false, liquid: false, cross: false,
+    hardness: 1.5, tool: 'pickaxe', minTier: TOOL_TIER.WOOD, drop: BLOCK.TUFF, light: 0,
+    flammable: false, gravity: false, interactive: false, textures: { all: 'tuff' }, sound: 'stone',
+  },
+  [BLOCK.TUFF_BRICKS]: {
+    name: 'Tuff Bricks', solid: true, transparent: false, liquid: false, cross: false,
+    hardness: 1.8, tool: 'pickaxe', minTier: TOOL_TIER.WOOD, drop: BLOCK.TUFF_BRICKS, light: 0,
+    flammable: false, gravity: false, interactive: false, textures: { all: 'tuff_bricks' }, sound: 'stone',
+  },
+  [BLOCK.TRIAL_SPAWNER]: {
+    name: 'Trial Spawner', solid: true, transparent: false, liquid: false, cross: false,
+    hardness: 50.0, tool: 'pickaxe', minTier: TOOL_TIER.NETHERITE, drop: null, light: 8, lightRGB: [15, 9, 3],
+    flammable: false, gravity: false, interactive: true,
+    textures: { top: 'trial_spawner_top', bottom: 'trial_spawner_top', side: 'trial_spawner_side' }, sound: 'stone',
+  },
+  [BLOCK.VAULT]: {
+    name: 'Trial Vault', solid: true, transparent: false, liquid: false, cross: false,
+    hardness: 50.0, tool: 'pickaxe', minTier: TOOL_TIER.NETHERITE, drop: null, light: 10, lightRGB: [15, 10, 4],
+    flammable: false, gravity: false, interactive: true,
+    textures: { top: 'vault_top', bottom: 'vault_top', front: 'vault_front', side: 'vault_side' }, sound: 'stone',
+  },
+  [BLOCK.LIGHTNING_ROD]: {
+    name: 'Lightning Rod', solid: false, transparent: true, liquid: false, cross: false, model: 'end_rod', redstone: true,
+    hardness: 2.0, tool: 'pickaxe', minTier: TOOL_TIER.STONE, drop: BLOCK.LIGHTNING_ROD, light: 0,
+    flammable: false, gravity: false, interactive: false, textures: { all: 'lightning_rod' }, sound: 'stone',
+  },
+  [BLOCK.OBSERVER]: {
+    name: 'Observer', solid: true, transparent: false, liquid: false, cross: false, redstone: true,
+    hardness: 3.0, tool: 'pickaxe', minTier: TOOL_TIER.WOOD, drop: BLOCK.OBSERVER, light: 0,
+    flammable: false, gravity: false, interactive: false,
+    textures: { top: 'observer_side', bottom: 'observer_side', front: 'observer_front', back: 'observer_back', side: 'observer_side' }, sound: 'stone',
+  },
+  [BLOCK.COMPARATOR]: {
+    name: 'Redstone Comparator', solid: false, transparent: true, liquid: false, cross: false, model: 'repeater', redstone: true,
+    hardness: 0.2, tool: 'none', minTier: 0, drop: BLOCK.COMPARATOR, light: 0,
+    flammable: false, gravity: false, interactive: true, textures: { all: 'comparator' }, sound: 'stone',
+  },
+  [BLOCK.DISPENSER]: {
+    name: 'Dispenser', solid: true, transparent: false, liquid: false, cross: false, redstone: true,
+    hardness: 3.5, tool: 'pickaxe', minTier: TOOL_TIER.WOOD, drop: BLOCK.DISPENSER, light: 0,
+    flammable: false, gravity: false, interactive: true,
+    textures: { top: 'furnace_top', bottom: 'furnace_top', front: 'dispenser_front', side: 'furnace_side' }, sound: 'stone',
+  },
+  [BLOCK.HOPPER]: {
+    name: 'Hopper', solid: true, transparent: false, liquid: false, cross: false, redstone: true,
+    hardness: 3.0, tool: 'pickaxe', minTier: TOOL_TIER.WOOD, drop: BLOCK.HOPPER, light: 0,
+    flammable: false, gravity: false, interactive: true,
+    textures: { top: 'hopper_top', bottom: 'hopper_side', side: 'hopper_side' }, sound: 'stone',
+  },
+  [BLOCK.STONECUTTER]: {
+    name: 'Stonecutter', solid: true, transparent: false, liquid: false, cross: false, halfHeight: 0.56,
+    hardness: 3.0, tool: 'pickaxe', minTier: TOOL_TIER.WOOD, drop: BLOCK.STONECUTTER, light: 0,
+    flammable: false, gravity: false, interactive: true,
+    textures: { top: 'stonecutter_top', bottom: 'stone', side: 'stonecutter_side' }, sound: 'stone',
+  },
 };
 
 const TOOL_SPECS = [
@@ -1045,6 +1152,21 @@ export const ITEM_DEFS = {
   [ITEM.ECHO_SHARD]: { name: 'Echo Shard', stack: MAX_STACK },
   [ITEM.RECOVERY_COMPASS]: { name: 'Recovery Compass', stack: 1 },
   [ITEM.POTION_WATER_BREATHING]: { name: 'Potion of Water Breathing', stack: 1, drinkable: true, effect: { id: 'water_breathing', duration: 180 } },
+  // 0.5 pre-release: Tricky Trials, Copper Age, Horses & Armor Trims Items
+  [ITEM.RAW_COPPER]: { name: 'Raw Copper', stack: MAX_STACK },
+  [ITEM.COPPER_INGOT]: { name: 'Copper Ingot', stack: MAX_STACK },
+  [ITEM.WIND_CHARGE]: { name: 'Wind Charge', stack: MAX_STACK, windCharge: true },
+  [ITEM.BREEZE_ROD]: { name: 'Breeze Rod', stack: MAX_STACK },
+  [ITEM.TRIAL_KEY]: { name: 'Trial Key', stack: MAX_STACK },
+  [ITEM.HEAVY_CORE]: { name: 'Heavy Core', stack: MAX_STACK },
+  [ITEM.HONEYCOMB]: { name: 'Honeycomb', stack: MAX_STACK },
+  [ITEM.SADDLE]: { name: 'Saddle', stack: 1 },
+  [ITEM.CROSSBOW]: { name: 'Crossbow', stack: 1, toolType: 'crossbow', maxDurability: 465, enchantCat: 'bow' },
+  [ITEM.SPECTRAL_ARROW]: { name: 'Spectral Arrow', stack: MAX_STACK },
+  [ITEM.OMINOUS_BOTTLE]: { name: 'Ominous Bottle', stack: 16, drinkable: true, effect: { id: 'bad_omen', duration: 300 } },
+  [ITEM.TRIM_SILENCE]: { name: 'Silence Armor Trim', stack: MAX_STACK, trimPattern: 'silence' },
+  [ITEM.TRIM_BOLT]: { name: 'Bolt Armor Trim', stack: MAX_STACK, trimPattern: 'bolt' },
+  [ITEM.TRIM_FLOW]: { name: 'Flow Armor Trim', stack: MAX_STACK, trimPattern: 'flow' },
 };
 
 for (const [mat, tier, durability, speedMult, dmgBonus] of TOOL_SPECS) {
@@ -1109,6 +1231,9 @@ export const SMELT_RECIPES = {
   [BLOCK.NETHER_QUARTZ_ORE]: { output: ITEM.QUARTZ, count: 1, xp: 0.6 },
   [BLOCK.LAPIS_ORE]: { output: ITEM.LAPIS_LAZULI, count: 1, xp: 0.5 },
   [BLOCK.ANCIENT_DEBRIS]: { output: ITEM.NETHERITE_SCRAP, count: 1, xp: 2.0 },
+  [ITEM.RAW_COPPER]: { output: ITEM.COPPER_INGOT, count: 1, xp: 0.7 },
+  [BLOCK.COPPER_ORE]: { output: ITEM.COPPER_INGOT, count: 1, xp: 0.7 },
+  [BLOCK.DEEPSLATE_COPPER_ORE]: { output: ITEM.COPPER_INGOT, count: 1, xp: 0.7 },
 };
 
 // Burn time in seconds (smelting 1 item takes 5.0 seconds in this fast-paced clone)
@@ -1342,7 +1467,7 @@ export function isHalfBlock(id) {
 const HIDDEN_CATALOG = new Set([
   BLOCK.AIR, BLOCK.FURNACE_LIT, BLOCK.OAK_DOOR_OPEN,
   BLOCK.WHEAT_0, BLOCK.WHEAT_1, BLOCK.WHEAT_2, BLOCK.WHEAT_3, BLOCK.FARMLAND_WET,
-  BLOCK.REDSTONE_TORCH_OFF, BLOCK.REDSTONE_LAMP_LIT, BLOCK.PISTON_HEAD,
+  BLOCK.REDSTONE_TORCH_OFF, BLOCK.REDSTONE_LAMP_LIT, BLOCK.COPPER_BULB_LIT, BLOCK.PISTON_HEAD,
   BLOCK.NETHER_PORTAL, BLOCK.END_PORTAL, BLOCK.END_PORTAL_FRAME_EYE,
   BLOCK.END_GATEWAY,
 ]);

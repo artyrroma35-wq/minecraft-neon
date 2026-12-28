@@ -1,7 +1,18 @@
 # Changelog
 
 All notable changes to **Minecraft Neon Edition** are documented in this file.
-Versioning tracks the real development stages: **Alpha (`0.0.1`–`0.0.5`)** -> **Beta (`0.1.0`–`0.2.5`)** -> **Pre-Release (`0.3` / `0.3.5` / `0.4` / `0.4.5 pre-release`)**.
+Versioning tracks the real development stages: **Alpha (`0.0.1`–`0.0.5`)** -> **Beta (`0.1.0`–`0.2.5`)** -> **Pre-Release (`0.3` / `0.3.5` / `0.4` / `0.4.5` / `0.5 pre-release`)**.
+
+## [0.5 pre-release] — 2026-12-28 — Tricky Trials (1.21), Copper Age, Redstone+, Horses, Raids & Pale Garden Creaking
+
+- **Tricky Trials (`1.21`), Copper Age & Redstone+ (`js/trails-trials.js`, `js/redstone.js`, `js/structures.js`, `js/world.js`):**
+  - Added **20 new blocks** (`176..195` -> `195` blocks total): `COPPER_ORE`, `DEEPSLATE_COPPER_ORE`, 4-stage oxidation chain (`COPPER_BLOCK` -> `EXPOSED_COPPER` -> `WEATHERED_COPPER` -> `OXIDIZED_COPPER` with Honeycomb waxing & Axe scraping), `CUT_COPPER`, `COPPER_BULB`/`COPPER_BULB_LIT` (true rising-edge redstone T-flip-flop!), `COPPER_GRATE`, `TUFF`, `TUFF_BRICKS`, `TRIAL_SPAWNER`, `VAULT` (single-use Trial Key loot eruption), `LIGHTNING_ROD`, `OBSERVER` (block-change pulse emitter), `COMPARATOR` (Compare/Subtract + container fill signal), `DISPENSER` (fires Arrows on redstone pulse), `HOPPER`, and `STONECUTTER` (instant 1-to-1 cuts).
+  - Added **14 new items** (`359..372` -> `142` items total): `RAW_COPPER`, `COPPER_INGOT`, `WIND_CHARGE` (rocket-jumping & mob knockback + flips levers/bulbs!), `BREEZE_ROD`, `TRIAL_KEY`, `HEAVY_CORE` (crafts Mace!), `HONEYCOMB`, `SADDLE`, `CROSSBOW`, `SPECTRAL_ARROW`, `OMINOUS_BOTTLE`, and 3 Armor Trims (`TRIM_SILENCE`, `TRIM_BOLT`, `TRIM_FLOW` across 7 trim materials via `/trim`), plus **16 new crafting recipes** (`179` recipes total) and **27 new PBR atlas tiles** (`234/256` tiles).
+  - Added **3 new landmark structures** (`Trial Chamber`, `Pillager Outpost`, `Woodland Mansion`) with `/locate` support, plus a full **3-Wave Village Raid** system (`RaidManager`, `/raid start`, `Hero of the Village` + Emeralds + Totem + Silence Trim victory rewards) and `/v05kit` / `/oxidize`.
+- **6 Brand-New Blender 5.2.5 LTS PBR `.glb` Models (`36` Total Models, `727 KB`):**
+  - Added `tools/models_v05.py` building `breeze.glb` (translucent swirling wind vortex + glowing yellow eyes + Wind Charge shooter), `pillager.glb` (Crossbow illager), `vindicator.glb` (Iron Axe raider), `evoker.glb` (gold-trimmed robe, drops Totem of Undying), `horse.glb` (tameable & saddleable chestnut horse with Mounted Gallop boost), and `creaking.glb` (Pale Garden 1.21.4 horror with 3 glowing orange eyes that freezes completely whenever the player looks at it!).
+- **Tests, Cinema Branding & Docs Sync:**
+  - Expanded automated tests to **`75/75 PASS`** (`24` core incl. full `v0.5` suite + `8` multiplayer + `36` PBR models + `7` texture atlas), updated `0.5 PRE-RELEASE` emblem (`assets/logo.webp`), re-rendered Blender Cycles + Intel OIDN 2.5.1 + Real-ESRGAN 4× cinema key art & title backgrounds with the `v0.5` hero cast, synced all docs/Project Hub, and bumped `sw.js` to `mc-neon-shell-v20` / `mc-neon-media-v10`.
 
 ## [0.4.5 pre-release] — 2026-12-28 — Blender 5.2.5 LTS PBR Mob Baking, Cycles+OIDN+ESRGAN Cinema Art & RIFE 60 FPS Turntable
 

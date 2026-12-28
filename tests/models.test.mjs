@@ -129,6 +129,31 @@ const EXPECTED = {
     pivots: ['Torso', 'Heart', 'HeadPivot', 'TendrilLPivot', 'TendrilRPivot', 'ArmLPivot', 'ArmRPivot', 'LegLPivot', 'LegRPivot'],
     minH: 2.70, maxH: 3.40, images: 2, requireEmissive: true,
   },
+  // 0.5 pre-release Tricky Trials, Illagers, Horses & Pale Garden
+  breeze: {
+    pivots: ['HeadPivot', 'Body', 'Rod0', 'Rod1', 'Rod2', 'Rod3'],
+    minH: 1.20, maxH: 1.95, images: 2, requireEmissive: true, allowFloating: true,
+  },
+  pillager: {
+    pivots: ['Torso', 'HeadPivot', 'ArmLPivot', 'ArmRPivot', 'Crossbow', 'LegLPivot', 'LegRPivot'],
+    minH: 1.85, maxH: 2.25, images: 1,
+  },
+  vindicator: {
+    pivots: ['Torso', 'HeadPivot', 'ArmLPivot', 'ArmRPivot', 'IronAxe', 'LegLPivot', 'LegRPivot'],
+    minH: 1.85, maxH: 2.25, images: 1,
+  },
+  evoker: {
+    pivots: ['Torso', 'HeadPivot', 'ArmLPivot', 'ArmRPivot', 'LegLPivot', 'LegRPivot'],
+    minH: 1.85, maxH: 2.25, images: 1,
+  },
+  horse: {
+    pivots: ['Body', 'Saddle', 'HeadPivot', 'TailPivot', 'LegFLPivot', 'LegFRPivot', 'LegBLPivot', 'LegBRPivot'],
+    minH: 1.55, maxH: 2.25, images: 1,
+  },
+  creaking: {
+    pivots: ['Torso', 'HeadPivot', 'ArmLPivot', 'ArmRPivot', 'LegLPivot', 'LegRPivot'],
+    minH: 2.55, maxH: 3.10, images: 2, requireEmissive: true,
+  },
 };
 
 function quatToRotMat(q) {

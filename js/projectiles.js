@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { BLOCK, ITEM } from './constants.js';
 import { BLOCK_DEFS, isSolid } from './blocks.js';
 import { AQUATIC_MOBS, getTridentDamage } from './living-world.js';
+import { computeWindChargeImpulse } from './trails-trials.js';
 
 export class ProjectileManager {
   constructor(scene, world, cb = {}) {
@@ -37,6 +38,8 @@ export class ProjectileManager {
       shulkerBullet: new THREE.MeshBasicMaterial({ color: 0xf4ecff }),
       firework: new THREE.MeshBasicMaterial({ color: 0xff5a5a }),
       trident: new THREE.MeshBasicMaterial({ color: 0x58f0ea }),
+      windCharge: new THREE.MeshBasicMaterial({ color: 0xc4f0ff, transparent: true, opacity: 0.85 }),
+      spectralArrow: new THREE.MeshBasicMaterial({ color: 0xffe45c }),
     };
   }
 
@@ -47,7 +50,7 @@ export class ProjectileManager {
   }
 
   spawnArrow(origin, dir, speed = 28, opts = {}) {
-    const mat = opts.flame ? this.sharedMats.arrowFlame : this.sharedMats.arrow;
+    const mat = opts.spectral ? this.sharedMats.spectralArrow : (opts.flame ? this.sharedMats.arrowFlame : this.sharedMats.arrow);
     const mesh = new THREE.Mesh(this.sharedArrowGeo, mat);
     mesh.position.copy(origin);
     const vel = dir.clone().normalize().multiplyScalar(speed);
@@ -57,8 +60,20 @@ export class ProjectileManager {
       owner: opts.owner || 'player',
       dmg: opts.dmg || 6,
       flame: Boolean(opts.flame),
+      spectral: Boolean(opts.spectral),
       crit: Boolean(opts.crit),
       stuck: false, age: 0, maxAge: 28,
+    });
+  }
+
+  spawnWindCharge(origin, dir, owner = 'player') {
+    const mesh = new THREE.Mesh(this.sharedSphereGeo, this.sharedMats.windCharge);
+    mesh.scale.setScalar(1.4);
+    mesh.position.copy(origin);
+    return this._spawn({
+      kind: 'wind_charge', mesh, mat: null, pos: origin.clone(),
+      vel: dir.clone().normalize().multiplyScalar(24),
+      owner, dmg: 2, age: 0, maxAge: 5,
     });
   }
 
@@ -390,13 +405,17 @@ export class ProjectileManager {
         continue;
       }
 
-      // Ballistic integration for arrow, trident, pearl, snowball, egg, fireball, wither_skull
-      const grav = (e.kind === 'fireball' || e.kind === 'wither_skull') ? 0 : 18;
+      // Ballistic integration for arrow, trident, pearl, snowball, egg, fireball, wither_skull, wind_charge
+      const grav = (e.kind === 'fireball' || e.kind === 'wither_skull' || e.kind === 'wind_charge') ? 0 : 18;
       e.vel.y -= grav * dt;
       const prev = e.pos.clone();
       e.pos.addScaledVector(e.vel, dt);
       e.mesh.position.copy(e.pos);
-      if (e.kind === 'arrow' || e.kind === 'trident') {
+      if (e.kind === 'wind_charge') {
+        e.mesh.rotation.y += dt * 12;
+        e.mesh.rotation.x += dt * 8;
+        if (Math.random() < dt * 22) this.cb.onParticle?.('sparkle', e.pos.x, e.pos.y, e.pos.z, 1);
+      } else if (e.kind === 'arrow' || e.kind === 'trident') {
         e.mesh.lookAt(e.pos.clone().add(e.vel));
         if (e.crit && Math.random() < dt * 24) this.cb.onParticle?.('crit', e.pos.x, e.pos.y, e.pos.z, 1);
         if (e.flame && Math.random() < dt * 24) this.cb.onParticle?.('flame', e.pos.x, e.pos.y, e.pos.z, 1);
@@ -431,6 +450,12 @@ export class ProjectileManager {
               this.cb.onSound?.('thunder');
             }
           }
+          if (e.kind === 'wind_charge') {
+            this.cb.onWindBurst?.(e.pos, e.owner);
+            this._removeAt(i);
+            hitMob = true;
+            break;
+          }
           this.cb.onHitMob?.(m, d, e.vel.clone().normalize(), e.flame);
           if (e.kind === 'fireball' && e.explosive) this.cb.onExplode?.(e.pos.x, e.pos.y, e.pos.z, 2.2);
           if (e.kind === 'egg' && Math.random() < 0.125) this.cb.onHatchChicken?.(e.pos.x, e.pos.y, e.pos.z);
@@ -462,6 +487,11 @@ export class ProjectileManager {
       const bx = Math.floor(e.pos.x), by = Math.floor(e.pos.y), bz = Math.floor(e.pos.z);
       if (by < 0 || isSolid(this.world.getBlock(bx, by, bz))) {
         this.cb.onVibration?.(prev.x, prev.y, prev.z, 20, false);
+        if (e.kind === 'wind_charge') {
+          this.cb.onWindBurst?.(prev, e.owner);
+          this._removeAt(i);
+          continue;
+        }
         if (e.kind === 'trident') {
           if (e.loyalty > 0 && e.owner === 'player') {
             e.returning = true;

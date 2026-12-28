@@ -870,6 +870,124 @@ export const RECIPES = [
     ],
     output: { id: ITEM.GOLD_BOOTS, count: 1 },
   },
+  // 0.5 pre-release: Tricky Trials, Copper Age & Redstone+ Recipes
+  {
+    id: 'copper_block',
+    pattern: [
+      [ITEM.COPPER_INGOT, ITEM.COPPER_INGOT, ITEM.COPPER_INGOT],
+      [ITEM.COPPER_INGOT, ITEM.COPPER_INGOT, ITEM.COPPER_INGOT],
+      [ITEM.COPPER_INGOT, ITEM.COPPER_INGOT, ITEM.COPPER_INGOT],
+    ],
+    output: { id: BLOCK.COPPER_BLOCK, count: 1 },
+  },
+  { id: 'copper_ingots_from_block', shapeless: [BLOCK.COPPER_BLOCK], output: { id: ITEM.COPPER_INGOT, count: 9 } },
+  {
+    id: 'cut_copper',
+    pattern: [
+      [BLOCK.COPPER_BLOCK, BLOCK.COPPER_BLOCK],
+      [BLOCK.COPPER_BLOCK, BLOCK.COPPER_BLOCK],
+    ],
+    output: { id: BLOCK.CUT_COPPER, count: 4 },
+  },
+  {
+    id: 'copper_grate',
+    pattern: [
+      [null, BLOCK.COPPER_BLOCK, null],
+      [BLOCK.COPPER_BLOCK, null, BLOCK.COPPER_BLOCK],
+      [null, BLOCK.COPPER_BLOCK, null],
+    ],
+    output: { id: BLOCK.COPPER_GRATE, count: 4 },
+  },
+  {
+    id: 'copper_bulb',
+    pattern: [
+      [null, BLOCK.COPPER_BLOCK, null],
+      [BLOCK.COPPER_BLOCK, ITEM.BLAZE_ROD, BLOCK.COPPER_BLOCK],
+      [null, ITEM.REDSTONE, null],
+    ],
+    output: { id: BLOCK.COPPER_BULB, count: 4 },
+  },
+  {
+    id: 'lightning_rod',
+    pattern: [[ITEM.COPPER_INGOT], [ITEM.COPPER_INGOT], [ITEM.COPPER_INGOT]],
+    output: { id: BLOCK.LIGHTNING_ROD, count: 1 },
+  },
+  {
+    id: 'tuff_bricks',
+    pattern: [
+      [BLOCK.TUFF, BLOCK.TUFF],
+      [BLOCK.TUFF, BLOCK.TUFF],
+    ],
+    output: { id: BLOCK.TUFF_BRICKS, count: 4 },
+  },
+  { id: 'wind_charge_from_rod', shapeless: [ITEM.BREEZE_ROD], output: { id: ITEM.WIND_CHARGE, count: 4 } },
+  {
+    id: 'mace_heavy_core',
+    pattern: [[ITEM.HEAVY_CORE], [ITEM.BREEZE_ROD]],
+    output: { id: ITEM.MACE, count: 1 },
+  },
+  {
+    id: 'crossbow',
+    pattern: [
+      [ITEM.STICK, ITEM.IRON_INGOT, ITEM.STICK],
+      [ITEM.STRING, ITEM.STICK, ITEM.STRING],
+      [null, ITEM.STICK, null],
+    ],
+    output: { id: ITEM.CROSSBOW, count: 1 },
+  },
+  {
+    id: 'spectral_arrow',
+    pattern: [
+      [null, ITEM.GLOWSTONE_DUST, null],
+      [ITEM.GLOWSTONE_DUST, ITEM.ARROW, ITEM.GLOWSTONE_DUST],
+      [null, ITEM.GLOWSTONE_DUST, null],
+    ],
+    output: { id: ITEM.SPECTRAL_ARROW, count: 2 },
+  },
+  {
+    id: 'observer',
+    pattern: [
+      [BLOCK.COBBLESTONE, BLOCK.COBBLESTONE, BLOCK.COBBLESTONE],
+      [ITEM.REDSTONE, ITEM.REDSTONE, ITEM.QUARTZ],
+      [BLOCK.COBBLESTONE, BLOCK.COBBLESTONE, BLOCK.COBBLESTONE],
+    ],
+    output: { id: BLOCK.OBSERVER, count: 1 },
+  },
+  {
+    id: 'comparator',
+    pattern: [
+      [null, BLOCK.REDSTONE_TORCH, null],
+      [BLOCK.REDSTONE_TORCH, ITEM.QUARTZ, BLOCK.REDSTONE_TORCH],
+      [BLOCK.STONE, BLOCK.STONE, BLOCK.STONE],
+    ],
+    output: { id: BLOCK.COMPARATOR, count: 1 },
+  },
+  {
+    id: 'dispenser',
+    pattern: [
+      [BLOCK.COBBLESTONE, BLOCK.COBBLESTONE, BLOCK.COBBLESTONE],
+      [BLOCK.COBBLESTONE, ITEM.BOW, BLOCK.COBBLESTONE],
+      [BLOCK.COBBLESTONE, ITEM.REDSTONE, BLOCK.COBBLESTONE],
+    ],
+    output: { id: BLOCK.DISPENSER, count: 1 },
+  },
+  {
+    id: 'hopper',
+    pattern: [
+      [ITEM.IRON_INGOT, null, ITEM.IRON_INGOT],
+      [ITEM.IRON_INGOT, BLOCK.CHEST, ITEM.IRON_INGOT],
+      [null, ITEM.IRON_INGOT, null],
+    ],
+    output: { id: BLOCK.HOPPER, count: 1 },
+  },
+  {
+    id: 'stonecutter',
+    pattern: [
+      [null, ITEM.IRON_INGOT, null],
+      [BLOCK.STONE, BLOCK.STONE, BLOCK.STONE],
+    ],
+    output: { id: BLOCK.STONECUTTER, count: 1 },
+  },
 ];
 
 function trimGrid(grid, size) {

@@ -3,6 +3,7 @@ import { BIOME, BLOCK, CHUNK_HEIGHT, DIMENSION, ITEM, SEA_LEVEL } from './consta
 import { getDef, isLiquid, isSolid, WATERLOGGED_LUT } from './blocks.js';
 import { instantiateMobRig, preloadAllModels } from './mob-assets.js';
 import { rollPiglinBarter } from './living-world.js';
+import { isPlayerLookingAtMob } from './trails-trials.js';
 
 export const MOB_SPECS = {
   pig: {
@@ -108,7 +109,32 @@ export const MOB_SPECS = {
   },
   elder_guardian: {
     hostile: true, aquatic: true, isGuardian: true, isElder: true, hp: 80, speed: 1.9, dmg: 8, width: 1.9, height: 1.9, shadowScale: 1.35,
-    drops: [{ id: BLOCK.SPONGE, min: 1, max: 1 }, { id: ITEM.PRISMARINE_SHARD, min: 2, max: 4 }, { id: ITEM.PRISMARINE_CRYSTALS, min: 1, max: 2 }], xp: 20,
+    drops: [{ id: BLOCK.SPONGE, min: 1, max: 1 }, { id: ITEM.PRISMARINE_SHARD, min: 2, max: 4 }, { id: ITEM.PRISMARINE_CRYSTALS, min: 2, max: 3 }], xp: 20,
+  },
+  // 0.5 pre-release Tricky Trials, Illagers, Horses & Pale Garden
+  breeze: {
+    hostile: true, isBreeze: true, hp: 30, speed: 3.4, dmg: 3, width: 0.72, height: 1.78, shadowScale: 1.18,
+    drops: [{ id: ITEM.BREEZE_ROD, min: 1, max: 2 }, { id: ITEM.WIND_CHARGE, min: 2, max: 4 }], xp: 10,
+  },
+  pillager: {
+    hostile: true, isRaider: true, isPillager: true, hp: 24, speed: 2.6, dmg: 4, width: 0.65, height: 2.0, shadowScale: 1.18,
+    drops: [{ id: ITEM.EMERALD, min: 0, max: 2 }, { id: ITEM.ARROW, min: 1, max: 3 }, { id: ITEM.OMINOUS_BOTTLE, min: 0, max: 1 }], xp: 6,
+  },
+  vindicator: {
+    hostile: true, isRaider: true, hp: 24, speed: 3.3, dmg: 9, width: 0.65, height: 2.0, shadowScale: 1.18,
+    drops: [{ id: ITEM.EMERALD, min: 1, max: 2 }], xp: 7,
+  },
+  evoker: {
+    hostile: true, isRaider: true, isEvoker: true, hp: 24, speed: 2.4, dmg: 6, width: 0.65, height: 2.0, shadowScale: 1.18,
+    drops: [{ id: ITEM.TOTEM_OF_UNDYING, min: 1, max: 1 }, { id: ITEM.EMERALD, min: 2, max: 4 }], xp: 14,
+  },
+  horse: {
+    hostile: false, tameable: true, rideable: true, hp: 26, speed: 3.6, dmg: 0, width: 1.15, height: 1.65, shadowScale: 1.35,
+    drops: [{ id: ITEM.SADDLE, min: 0, max: 1 }], xp: 3,
+  },
+  creaking: {
+    hostile: true, isCreaking: true, hp: 40, speed: 3.8, dmg: 7, width: 0.78, height: 2.75, shadowScale: 1.24,
+    drops: [{ id: BLOCK.PALE_OAK_LOG, min: 2, max: 4 }], xp: 12,
   },
 };
 
@@ -209,6 +235,9 @@ function animateMobRig(m, dt, spd, inAir = false) {
   }
   if (rig.collar) {
     rig.collar.visible = Boolean(m.tamed);
+  }
+  if (rig.saddle) {
+    rig.saddle.visible = Boolean(m.saddled);
   }
   if (rig.rods?.length) {
     rig.body.rotation.y += dt * 1.4;
@@ -573,6 +602,9 @@ export class MobManager {
   }
 
   _removeMob(mob) {
+    if (mob.spec?.isRaider && mob.hp <= 0) {
+      this.callbacks.onRaiderKilled?.(mob);
+    }
     this.scene.remove(mob.group);
     // Dispose ONLY per-instance cloned materials & contact shadow mesh (NEVER shared GLB template geometry or textures!)
     for (const mat of mob.allMats) mat.dispose();
@@ -783,6 +815,50 @@ export class MobManager {
           const origin = new THREE.Vector3(m.pos.x, m.pos.y + 1.45, m.pos.z);
           const aim = new THREE.Vector3(player.pos.x - origin.x, (player.pos.y + 1.0) - origin.y, player.pos.z - origin.z).normalize();
           this.callbacks.onShootTrident(origin, aim, 'drowned');
+        }
+      }
+      // 0.5 pre-release: Creaking freezes completely whenever the player looks directly at it!
+      if (m.spec.isCreaking && player.mode === 'survival') {
+        const cy = Math.cos(player.pitch || 0);
+        const lookDir = {
+          x: -Math.sin(player.yaw || 0) * cy,
+          y: Math.sin(player.pitch || 0),
+          z: -Math.cos(player.yaw || 0) * cy,
+        };
+        if (isPlayerLookingAtMob(player.pos, lookDir, m.pos, 28)) {
+          m.group.position.copy(m.pos);
+          m.group.rotation.y = m.yaw;
+          animateMobRig(m, dt, 0, false);
+          continue;
+        }
+      }
+      // 0.5 pre-release: Breeze leaps & shoots Wind Charges
+      if (m.spec.isBreeze && player.mode === 'survival' && dist > 2.5 && dist < 18) {
+        m.rangedCooldown = (m.rangedCooldown || 1.6) - dt;
+        if (m.onGround && Math.random() < dt * 1.4) m.vel.y = 7.8;
+        if (m.rangedCooldown <= 0 && this.callbacks.onShootWindCharge) {
+          m.rangedCooldown = 2.4;
+          const origin = new THREE.Vector3(m.pos.x, m.pos.y + 1.3, m.pos.z);
+          const aim = new THREE.Vector3(player.pos.x - origin.x, (player.pos.y + 0.9) - origin.y, player.pos.z - origin.z).normalize();
+          this.callbacks.onShootWindCharge(origin, aim, 'breeze');
+        }
+      }
+      // 0.5 pre-release: Pillager ranged Crossbow bolts & Evoker fang burst
+      if (m.spec.isPillager && player.mode === 'survival' && dist > 3.5 && dist < 20) {
+        m.rangedCooldown = (m.rangedCooldown || 2.0) - dt;
+        if (m.rangedCooldown <= 0 && this.callbacks.onShootArrow) {
+          m.rangedCooldown = 2.6;
+          const origin = new THREE.Vector3(m.pos.x, m.pos.y + 1.45, m.pos.z);
+          const aim = new THREE.Vector3(player.pos.x - origin.x, (player.pos.y + 1.0) - origin.y, player.pos.z - origin.z).normalize();
+          this.callbacks.onShootArrow(origin, aim, 'pillager');
+        }
+      }
+      if (m.spec.isEvoker && player.mode === 'survival' && dist < 14) {
+        m.rangedCooldown = (m.rangedCooldown || 3.0) - dt;
+        if (m.rangedCooldown <= 0) {
+          m.rangedCooldown = 3.8;
+          this.callbacks.onPlayerDamage?.(6, m.pos.x, m.pos.z);
+          this.callbacks.onParticle?.('portal', player.pos.x, player.pos.y + 0.4, player.pos.z, 14);
         }
       }
 

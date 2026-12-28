@@ -31,10 +31,12 @@ from mathutils import Vector
 
 from models_overworld import OVERWORLD_BUILDERS
 from models_extended import EXTENDED_BUILDERS
+from models_v05 import V05_BUILDERS
 
 ALL_BUILDERS = {}
 ALL_BUILDERS.update(OVERWORLD_BUILDERS)
 ALL_BUILDERS.update(EXTENDED_BUILDERS)
+ALL_BUILDERS.update(V05_BUILDERS)
 
 
 def parse_args():

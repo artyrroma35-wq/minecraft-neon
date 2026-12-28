@@ -786,4 +786,92 @@ test('EGM Regression Guards: metadata, pistons, redstone_wire, Elytra, treasure 
   assert.ok(p.pos.y >= 20.99, `Player must not tunnel through 1-block stone platform at y=20, got y=${p.pos.y}`);
 });
 
+const {
+  RaidManager,
+  applyArmorTrim,
+  computeWindChargeImpulse,
+  getContainerFillSignal,
+  getStonecutterOutputs,
+  getTrialSpawnerWave,
+  isPlayerLookingAtMob,
+  oxidizeCopperBlock,
+  tryScrapeCopper,
+  tryWaxCopper,
+  unlockTrialVault,
+} = await import('../js/trails-trials.js');
+const redstoneV05 = await import('../js/redstone.js');
+const livingV05 = await import('../js/living-world.js');
+
+test('0.5 pre-release: Copper oxidation, waxing, Redstone+, Trial Chambers, Raids, Trims, Creaking & Wind Charge', () => {
+  const w = new World({ seed: 5050, worldType: 'superflat' });
+  w.ensureChunk(0, 0);
+
+  // 1) Copper 4-stage oxidation, Honeycomb wax lock, and Axe scraping
+  w.setBlockWithMeta(2, 5, 2, BLOCK.COPPER_BLOCK, 0, true, false);
+  assert.equal(oxidizeCopperBlock(w, 2, 5, 2), true);
+  assert.equal(w.getBlock(2, 5, 2), BLOCK.EXPOSED_COPPER);
+  assert.equal(tryWaxCopper(w, 2, 5, 2), true);
+  assert.equal(oxidizeCopperBlock(w, 2, 5, 2), false, 'Waxed copper must not oxidize');
+  assert.equal(tryScrapeCopper(w, 2, 5, 2), 'unwaxed');
+  assert.equal(tryScrapeCopper(w, 2, 5, 2), 'scraped');
+  assert.equal(w.getBlock(2, 5, 2), BLOCK.COPPER_BLOCK);
+
+  // 2) Copper Bulb T-flip-flop (rising-edge latch)
+  w.setBlockWithMeta(5, 5, 5, BLOCK.COPPER_BULB, 0, true, false);
+  w.setBlockWithMeta(4, 5, 5, BLOCK.LEVER, 1, true, false);
+  redstoneV05.updateRedstoneNetwork(w, 4, 5, 5);
+  assert.equal(w.getBlock(5, 5, 5), BLOCK.COPPER_BULB_LIT, 'Rising edge must light Copper Bulb');
+  w.setMeta(4, 5, 5, 0, true);
+  redstoneV05.updateRedstoneNetwork(w, 4, 5, 5);
+  assert.equal(w.getBlock(5, 5, 5), BLOCK.COPPER_BULB_LIT, 'Copper Bulb must stay latched when unpowered');
+  w.setMeta(4, 5, 5, 1, true);
+  redstoneV05.updateRedstoneNetwork(w, 4, 5, 5);
+  assert.equal(w.getBlock(5, 5, 5), BLOCK.COPPER_BULB, 'Second rising edge must toggle Copper Bulb OFF');
+
+  // 3) Observer pulse & decay + Comparator container fullness signal
+  w.setBlockWithMeta(9, 5, 5, BLOCK.OBSERVER, 0, true, false);
+  redstoneV05.triggerNearbyObservers(w, 9, 5, 6);
+  assert.ok((w.getMeta(9, 5, 5) & 8) !== 0, 'Observer must pulse on adjacent block update');
+  redstoneV05.tickRedstone(w, 0.25);
+  assert.equal(w.getMeta(9, 5, 5) & 8, 0, 'Observer pulse must turn off after timer');
+  assert.equal(getContainerFillSignal([]), 0);
+  assert.ok(getContainerFillSignal([{ id: ITEM.DIAMOND, count: 64 }, null, null]) >= 5);
+
+  // 4) Trial Chamber, Pillager Outpost & Woodland Mansion generation + /locate + Vault single-use loot
+  const wd = new World({ seed: 421988, worldType: 'default' });
+  assert.equal(livingV05.locateFeature(wd, 'trial_chamber', 0, 0).label, 'Trial Chamber');
+  assert.equal(livingV05.locateFeature(wd, 'pillager_outpost', 0, 0).label, 'Pillager Outpost');
+  assert.equal(livingV05.locateFeature(wd, 'woodland_mansion', 0, 0).label, 'Woodland Mansion');
+  wd.ensureChunk(4, 5);
+  assert.equal(wd.getBlock(4 * 16 + 7, 25, 5 * 16 + 7), BLOCK.TRIAL_SPAWNER);
+  assert.equal(wd.getBlock(4 * 16 + 7, 25, 5 * 16 + 3), BLOCK.VAULT);
+  const v1 = unlockTrialVault(wd, 4 * 16 + 7, 25, 5 * 16 + 3, () => 0.1);
+  assert.equal(v1.alreadyOpened, false);
+  assert.ok(v1.loot.some((l) => l.id === ITEM.HEAVY_CORE), 'Vault must drop Heavy Core on lucky roll');
+  const v2 = unlockTrialVault(wd, 4 * 16 + 7, 25, 5 * 16 + 3, () => 0.1);
+  assert.equal(v2.alreadyOpened, true, 'Vault must not re-drop loot once unlocked');
+  assert.ok(getTrialSpawnerWave(true).mobs.includes('breeze'));
+
+  // 5) 3-wave Village Raid progression -> Victory rewards
+  const raid = new RaidManager();
+  const s = raid.start(10, 10);
+  assert.equal(s.wave, 1);
+  let last = null;
+  for (let i = 0; i < 14; i++) {
+    last = raid.onRaiderKilled();
+    if (last.status === 'victory') break;
+  }
+  assert.equal(last.status, 'victory');
+  assert.ok(last.rewards.some((r) => r.id === ITEM.TOTEM_OF_UNDYING));
+
+  // 6) Armor Trims, Stonecutter, Creaking gaze-freeze & Wind Charge rocket-jump
+  const trimmed = applyArmorTrim({ id: ITEM.DIAMOND_CHESTPLATE, count: 1, durability: 528 }, 'silence', 'gold');
+  assert.equal(trimmed.trim.label, 'Silence (Gold)');
+  assert.ok(getStonecutterOutputs(BLOCK.TUFF).some((r) => r.output === BLOCK.TUFF_BRICKS));
+  assert.equal(isPlayerLookingAtMob({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 }, { x: 0, y: 0, z: 10 }), true);
+  assert.equal(isPlayerLookingAtMob({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: -1 }, { x: 0, y: 0, z: 10 }), false);
+  const imp = computeWindChargeImpulse({ x: 0, y: 0, z: 0 }, { x: 0.5, y: 0, z: 0 }, true);
+  assert.ok(imp && imp.vy > 8, 'Wind Charge must grant strong upward jump impulse');
+});
+
 console.log(`ALL_TESTS_PASSED: ${passed}/${passed}`);

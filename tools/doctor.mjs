@@ -19,6 +19,7 @@ const PURE_MODULES = [
   'lighting.js',
   'mesher-core.js',
   'living-world.js',
+  'trails-trials.js',
   'endgame.js',
   'fluids.js',
   'redstone.js',
@@ -117,7 +118,7 @@ check(
   'Pure-JS module boundary & DAG',
   pureViolations.length === 0 &&
     missingPure.length === 0 &&
-    pureCount === 27 &&
+    pureCount === 28 &&
     threeUsers.length === 11 &&
     cycles.length === 0,
   pureViolations.length || missingPure.length || cycles.length
