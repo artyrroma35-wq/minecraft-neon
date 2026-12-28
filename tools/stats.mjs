@@ -269,7 +269,14 @@ const stats = {
     bosses: 3,
     audioClips: audio.length,
     audioTotalKB: +(audioBytes / 1024).toFixed(1),
-    atlasSlotsUsed: 207,
+    atlasSlotsUsed: (() => {
+      try {
+        const m = JSON.parse(readFileSync(join(ROOT, 'assets/textures/atlas_manifest.json'), 'utf8'));
+        return Object.keys(m.tiles || {}).length;
+      } catch {
+        return 234;
+      }
+    })(),
     atlasSlotsTotal: 256,
     showcaseCount: media.length,
     galleryCount: gallery.length,

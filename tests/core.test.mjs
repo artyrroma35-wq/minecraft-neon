@@ -7,6 +7,7 @@ const { buildChunkMeshData, buildChunkMeshDataFromVolume, packChunkVolume } = aw
 const { Inventory } = await import('../js/inventory.js');
 const { matchRecipe, getCraftableRecipes, craftFromInventory, RECIPES } = await import('../js/crafting.js');
 const { stepPlayerPhysics, raycastVoxel, aabbIntersectsBlock } = await import('../js/physics.js');
+const { CreakingHeartManager, TrialSpawnerManager, stepHorseMount, tryWaxCopper: tryWaxCopperIntegration } = await import('../js/trails-trials.js');
 
 let passed = 0;
 function test(name, fn) {
@@ -872,6 +873,93 @@ test('0.5 pre-release: Copper oxidation, waxing, Redstone+, Trial Chambers, Raid
   assert.equal(isPlayerLookingAtMob({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: -1 }, { x: 0, y: 0, z: 10 }), false);
   const imp = computeWindChargeImpulse({ x: 0, y: 0, z: 0 }, { x: 0.5, y: 0, z: 0 }, true);
   assert.ok(imp && imp.vy > 8, 'Wind Charge must grant strong upward jump impulse');
+});
+
+test('0.5 Audit Integration: Hopper transfer, Copper random ticks, Horse mount, Trial Spawner cycle & Creaking Heart', () => {
+  const tryWaxCopper = tryWaxCopperIntegration;
+
+  const w = new World({ seed: 2026, worldType: 'superflat' });
+  w.ensureChunk(0, 0);
+
+  // 1) Hopper real item transfer (horizontal chest -> hopper -> chest + vertical + redstone lock)
+  w.setBlock(2, 5, 2, BLOCK.CHEST, true, false);
+  w.setBlock(3, 5, 2, BLOCK.HOPPER, true, false);
+  w.setBlock(4, 5, 2, BLOCK.CHEST, true, false);
+  const srcChest = w.getOrCreateChest(2, 5, 2);
+  const dstChest = w.getOrCreateChest(4, 5, 2);
+  srcChest[0] = { id: ITEM.COPPER_INGOT, count: 16 };
+  for (let i = 0; i < 60; i++) w.tick(1.0);
+  const srcLeft = srcChest.reduce((acc, s) => acc + (s?.count || 0), 0);
+  const dstCount = dstChest.reduce((acc, s) => acc + (s?.count || 0), 0);
+  assert.equal(srcLeft, 0, 'All 16 ingots must leave source chest after 60s');
+  assert.equal(dstCount, 16, 'All 16 ingots must arrive in destination chest after 60s');
+
+  // Redstone lock pauses hopper
+  w.setBlock(3, 6, 2, BLOCK.REDSTONE_TORCH, true, false);
+  srcChest[0] = { id: ITEM.IRON_INGOT, count: 4 };
+  for (let i = 0; i < 10; i++) w.tick(0.5);
+  assert.equal(srcChest[0]?.count, 4, 'Redstone-locked hopper must not transfer items');
+  w.setBlock(3, 6, 2, BLOCK.AIR, true, false);
+
+  // 2) Natural Copper oxidation via world.randomTickBlock (and waxed immunity)
+  w.setBlockWithMeta(8, 5, 8, BLOCK.COPPER_BLOCK, 0, true, false);
+  w.setBlockWithMeta(9, 5, 8, BLOCK.COPPER_BLOCK, 0, true, false);
+  assert.equal(tryWaxCopper(w, 9, 5, 8), true);
+  let rngTick = 0;
+  const detRng = () => {
+    rngTick = (rngTick + 1) % 20;
+    return rngTick === 1 ? 0.01 : 0.9;
+  };
+  for (let i = 0; i < 200; i++) {
+    w.randomTickBlock(8, 5, 8, detRng);
+    w.randomTickBlock(9, 5, 8, detRng);
+  }
+  assert.equal(w.getBlock(8, 5, 8), BLOCK.OXIDIZED_COPPER, 'Unwaxed copper must naturally oxidize to OXIDIZED_COPPER via random ticks');
+  assert.equal(w.getBlock(9, 5, 8), BLOCK.COPPER_BLOCK, 'Waxed copper must never oxidize during random ticks');
+
+  // 3) Mountable & steerable Horse physics (gallop, 1-block step-up, high jump)
+  w.setBlock(5, 5, 10, BLOCK.STONE, true, false); // 1-block step obstacle in front (-Z)
+  const horse = { type: 'horse', pos: { x: 5.5, y: 5, z: 13.5 }, vel: { x: 0, y: 0, z: 0 }, yaw: 0, onGround: true, walkPhase: 0 };
+  const rider = { pos: { x: 5.5, y: 6.15, z: 13.5 }, vel: { x: 0, y: 0, z: 0 }, yaw: 0, onGround: true };
+  for (let i = 0; i < 20; i++) {
+    stepHorseMount(horse, rider, { forward: 1, strafe: 0, jump: false }, w, 0.04);
+  }
+  assert.ok(horse.pos.z < 10.0, 'Horse must gallop forward & step over 1-block obstacle along rider yaw');
+  assert.equal(rider.pos.z, horse.pos.z, 'Rider must stay synced on horse saddle');
+  // Settle on ground after stepping over obstacle, then jump
+  for (let i = 0; i < 15; i++) {
+    stepHorseMount(horse, rider, { forward: 0, strafe: 0, jump: false }, w, 0.04);
+  }
+  const jumpEv = stepHorseMount(horse, rider, { forward: 0, strafe: 0, jump: true }, w, 0.04);
+  assert.equal(jumpEv.jumped, true, 'Horse must jump when Space/jump pressed on ground');
+  assert.ok(horse.vel.y > 8, 'Horse jump must impart strong upward velocity');
+
+  // 4) Trial Spawner full lifecycle: start (0 rewards) -> kill all mobs -> rewards + cooldown
+  const ts = new TrialSpawnerManager(60_000);
+  const t0 = 1_000_000;
+  const act = ts.activate(10, 5, 10, false, t0);
+  assert.equal(act.status, 'started');
+  assert.equal(act.rewards, undefined, 'Trial Spawner must NOT drop rewards on activation');
+  assert.equal(ts.activate(10, 5, 10, false, t0 + 1000).status, 'already_active');
+  for (let i = 0; i < act.mobs.length - 1; i++) {
+    assert.equal(ts.onMobKilled(act.spawnerKey, t0 + 2000).status, 'ongoing');
+  }
+  const done = ts.onMobKilled(act.spawnerKey, t0 + 5000);
+  assert.equal(done.status, 'completed', 'Last mob kill must complete Trial Spawner wave');
+  assert.ok(done.rewards.some((r) => r.id === ITEM.TRIAL_KEY), 'Completed Trial Spawner must eject Trial Key');
+  assert.equal(ts.activate(10, 5, 10, false, t0 + 10_000).status, 'cooldown', 'Spawner must stay on cooldown after clear');
+  assert.equal(ts.activate(10, 5, 10, false, t0 + 70_000).status, 'started', 'Spawner must reset after cooldown expires');
+
+  // 5) Creaking Heart invulnerability & heart-break kill
+  w.setBlockWithMeta(12, 6, 12, BLOCK.PALE_OAK_LOG, 0, true, false);
+  const hearts = new CreakingHeartManager();
+  const linked = hearts.linkNearestHeart(w, 77, 10.5, 5, 10.5, 12);
+  assert.ok(linked && linked.x === 12 && linked.y === 6 && linked.z === 12, 'Creaking must link to nearest Pale Oak Log');
+  assert.equal(hearts.isCreakingProtected(w, 77).protected, true, 'Creaking must be invulnerable while Heart is intact');
+  w.setBlock(12, 6, 12, BLOCK.AIR, true, false);
+  const killed = hearts.onHeartBroken(12, 6, 12);
+  assert.deepEqual(killed, [77], 'Breaking Creaking Heart must return linked Creaking IDs to destroy');
+  assert.equal(hearts.isCreakingProtected(w, 77).protected, false, 'Creaking must no longer be protected after Heart breaks');
 });
 
 console.log(`ALL_TESTS_PASSED: ${passed}/${passed}`);

@@ -1,7 +1,21 @@
 # Changelog
 
 All notable changes to **Minecraft Neon Edition** are documented in this file.
-Versioning tracks the real development stages: **Alpha (`0.0.1`–`0.0.5`)** -> **Beta (`0.1.0`–`0.2.5`)** -> **Pre-Release (`0.3` / `0.3.5` / `0.4` / `0.4.5` / `0.5 pre-release`)**.
+Versioning tracks the real development stages: **Alpha (`0.0.1`–`0.0.5`)** -> **Beta (`0.1.0`–`0.2.5`)** -> **Pre-Release (`0.3` / `0.3.5` / `0.4` / `0.4.5` / `0.5` / `0.5.2 pre-release`)**.
+
+## [0.5.2 pre-release] — 2026-12-28 — Real Mechanics Completion, Full WebGL Restore, CSP & Integration Tests
+
+- **Real Gameplay Mechanics Completed (`js/trails-trials.js`, `js/world.js`, `js/entities.js`, `js/main.js`):**
+  - **Hopper Item Transfer (`tickHoppers`):** Real 2.5 items/sec (`0.4s` cooldown) item transfer between Chests, Furnaces, and Hoppers (vertical and horizontal chains with persistent flow direction so items never ping-pong), plus Redstone Torch/power locking and delta persistence.
+  - **Natural Copper Oxidation in Random Ticks (`world.randomTickBlock`):** Wired unwaxed Copper oxidation directly into `world.tick(dt)` random ticks while preserving Honeycomb wax immunity.
+  - **Mountable & Steerable Horses (`stepHorseMount`):** Saddling or right-clicking a saddled horse actually mounts the player (`player.riding = horse`), enabling WASD gallop steering (`9.5` blocks/s), smooth 1-block hill step-up, Space high jump (`vel.y = 12.2`), synced leg animation, and Sneak dismount (replaced the old 90s potion-effect shortcut).
+  - **Trial Spawner Full Wave Lifecycle (`TrialSpawnerManager`):** Activation spawns mobs with **zero upfront loot**; rewards (`TRIAL_KEY`, `WIND_CHARGE`, `EMERALD`) eject only after defeating every spawned trial mob, then lock the spawner into a 5-minute cooldown.
+  - **Creaking Heart Mechanic (`CreakingHeartManager`):** Spawned Creakings link to the nearest `PALE_OAK_LOG` marked as a Creaking Heart (`meta & 1`), becoming invulnerable with a particle trail pointing toward the Heart until the player shatters the Heart block to crumble all linked Creakings.
+- **WebGL Recovery, Offline PWA, Security & CI Hardening (`js/main.js`, `js/mob-assets.js`, `js/net-protocol.js`, `sw.js`, `firebase.json`, `.github/workflows/ci.yml`):**
+  - Upgraded `webglcontextrestored` to call `renderer.resetState()`, refresh all 36 cached GLB model textures (`refreshGlbCacheTextures()`), traverse the entire scene (`sky`, `remotePlayers`, `drops.cubeMatCache`, `heldItem`), and mark all loaded chunks dirty.
+  - Added pure-JS FIPS 180-4 SHA-256 fallback in `sha256Hex(str, salt)` (per-room salted, works on HTTP and Node 18+ without `crypto.subtle`).
+  - Added `Content-Security-Policy` and standard security headers in `firebase.json`; synced `sw.js` (`mc-neon-shell-v22`, `mc-neon-media-v11`) so `.json` (`atlas_manifest.json`) and `.glb` use network-first consistent with `firebase.json`.
+  - Fixed `207 -> 234` PBR tile counts in `index.html` and dynamic `atlas_manifest.json` reading in `tools/stats.mjs`; added `npm test` step to `.github/workflows/ci.yml`; expanded automated tests to **`76/76 PASS`** (`25` core incl. full integration suite for Hopper, Copper ticks, Horse mount, Trial Spawner & Creaking Heart) and updated `assets/logo.webp` (`0.5.2 PRE-RELEASE`).
 
 ## [0.5 pre-release] — 2026-12-28 — Tricky Trials (1.21), Copper Age, Redstone+, Horses, Raids & Pale Garden Creaking
 

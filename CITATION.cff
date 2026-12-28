@@ -4,7 +4,7 @@ message: "If you reference or build upon Minecraft Neon Edition, please cite it 
 type: software
 authors:
   - alias: "artyrroma35-wq"
-version: "0.5.0-pre"
+version: "0.5.2-pre"
 date-released: "2026-12-26"
 license: MIT
 repository-code: "https://github.com/artyrroma35-wq/minecraft-neon"

@@ -21,6 +21,7 @@ import { WorldNoise, hashSeed, mulberry32 } from './noise.js';
 import { computeChunkLighting as runChunkLighting, relightBordersAfterGen } from './lighting.js';
 import { stepFluids } from './fluids.js';
 import { tickRedstone, triggerNearbyObservers, updateRedstoneNetwork } from './redstone.js';
+import { oxidizeCopperBlock, tickHoppers } from './trails-trials.js';
 import {
   generateEndIslandChunk,
   placeAncientCity,
@@ -208,6 +209,7 @@ export class World {
     this.savedMetaDeltas = new Map(); // chunkKey -> Map<idx, meta>
     this.furnaces = new Map(); // "x,y,z" -> { input, fuel, output, burnTime, burnTotal, cookTime }
     this.chests = new Map(); // "x,y,z" -> Array(27)
+    this.hoppers = new Map(); // "x,y,z" -> { x, y, z, slots: Array(5), cooldown }
     this.brewingStands = new Map(); // "x,y,z" -> { ingredient, fuel, bottles[3], brewTime, brewTotal, fuelCharges }
     this.beacons = new Map(); // "x,y,z" -> { x, y, z, primary, secondary, level }
     this.fluidQueue = [];
@@ -459,6 +461,9 @@ export class World {
     if (prev === BLOCK.CHEST && id !== BLOCK.CHEST) {
       this.chests.delete(posKey(wx, wy, wz));
     }
+    if (prev === BLOCK.HOPPER && id !== BLOCK.HOPPER) {
+      this.hoppers.delete(posKey(wx, wy, wz));
+    }
     if (prev === BLOCK.BREWING_STAND && id !== BLOCK.BREWING_STAND) {
       this.brewingStands.delete(posKey(wx, wy, wz));
     }
@@ -471,6 +476,8 @@ export class World {
       this.getOrCreateFurnace(wx, wy, wz);
     } else if (id === BLOCK.CHEST) {
       this.getOrCreateChest(wx, wy, wz);
+    } else if (id === BLOCK.HOPPER) {
+      this.getOrCreateHopper(wx, wy, wz);
     } else if (id === BLOCK.BREWING_STAND) {
       this.getOrCreateBrewingStand(wx, wy, wz);
     } else if (id === BLOCK.SPONGE) {
@@ -1446,6 +1453,54 @@ export class World {
     return b;
   }
 
+  getOrCreateHopper(wx, wy, wz) {
+    const key = posKey(wx, wy, wz);
+    let h = this.hoppers.get(key);
+    if (!h) {
+      h = { x: wx, y: wy, z: wz, slots: new Array(5).fill(null), cooldown: 0.4 };
+      this.hoppers.set(key, h);
+    }
+    return h;
+  }
+
+  randomTickBlock(wx, y, wz, rng = Math.random) {
+    const cx = chunkCoord(wx);
+    const cz = chunkCoord(wz);
+    const ch = this.chunkGrid.get(packChunkKey(cx, cz));
+    if (!ch || y < 1 || y >= CHUNK_HEIGHT - 1) return false;
+    const lx = localCoord(wx);
+    const lz = localCoord(wz);
+    const b = ch.getBlock(lx, y, lz);
+    if (b === BLOCK.FARMLAND || b === BLOCK.FARMLAND_WET) {
+      let nearWater = false;
+      for (let dz = -4; dz <= 4 && !nearWater; dz++) {
+        for (let dx = -4; dx <= 4 && !nearWater; dx++) {
+          if (this.getBlock(wx + dx, y, wz + dz) === BLOCK.WATER) nearWater = true;
+        }
+      }
+      if (nearWater && b === BLOCK.FARMLAND) return this.setBlock(wx, y, wz, BLOCK.FARMLAND_WET, true);
+      if (!nearWater && b === BLOCK.FARMLAND_WET && rng() < 0.25) return this.setBlock(wx, y, wz, BLOCK.FARMLAND, true);
+    } else if (b === BLOCK.WHEAT_0 || b === BLOCK.WHEAT_1 || b === BLOCK.WHEAT_2) {
+      const wet = this.getBlock(wx, y - 1, wz) === BLOCK.FARMLAND_WET;
+      if (rng() < (wet ? 0.6 : 0.28)) return this.setBlock(wx, y, wz, b + 1, true);
+    } else if (b === BLOCK.OAK_SAPLING || b === BLOCK.BIRCH_SAPLING || b === BLOCK.SPRUCE_SAPLING) {
+      if (rng() < 0.22 && ch.getSkyLight(lx, y, lz) >= 10) return this.growSapling(wx, y, wz, b);
+    } else if (b === BLOCK.DIRT && ch.getSkyLight(lx, y + 1, lz) >= 9 && this.getBlock(wx, y + 1, wz) === BLOCK.AIR) {
+      if (this.getBlock(wx + 1, y, wz) === BLOCK.GRASS || this.getBlock(wx - 1, y, wz) === BLOCK.GRASS ||
+          this.getBlock(wx, y, wz + 1) === BLOCK.GRASS || this.getBlock(wx, y, wz - 1) === BLOCK.GRASS) {
+        if (rng() < 0.15) return this.setBlock(wx, y, wz, BLOCK.GRASS, true);
+      }
+    } else if (b === BLOCK.COPPER_BLOCK || b === BLOCK.EXPOSED_COPPER || b === BLOCK.WEATHERED_COPPER) {
+      if (!(ch.getMeta(lx, y, lz) & 1) && rng() < 0.06) {
+        return oxidizeCopperBlock(this, wx, y, wz);
+      }
+    } else if (b === BLOCK.SPAWNER && this.onSpawnerTick) {
+      this.onSpawnerTick(wx, y, wz);
+      return true;
+    }
+    return false;
+  }
+
   tick(dt) {
     // 1. Tick all active furnaces
     for (const f of this.furnaces.values()) {
@@ -1500,6 +1555,11 @@ export class World {
       for (const stand of this.brewingStands.values()) this.onBrewTick(stand, dt);
     }
 
+    // 1c. Tick Hoppers (2.5 items/sec transfer between Chests, Furnaces & Hoppers)
+    if (this.hoppers.size > 0) {
+      tickHoppers(this, dt);
+    }
+
     // 2. Sand, Gravel & Anvil gravity ticks
     if (this.gravityQueue.length > 0) {
       this.gravityTickAccum += dt;
@@ -1531,7 +1591,7 @@ export class World {
     // 4. Redstone delayed timers (buttons, pressure plates, repeaters, torch inversion)
     tickRedstone(this, dt);
 
-    // 5. Random block ticks (farmland hydration, wheat crops, saplings, grass spread, spawners)
+    // 5. Random block ticks (farmland hydration, wheat crops, saplings, grass spread, copper oxidation, spawners)
     this.randomTickAccum += dt;
     if (this.randomTickAccum >= 0.6) {
       this.randomTickAccum = 0;
@@ -1542,33 +1602,7 @@ export class World {
           const lx = Math.floor(Math.random() * CHUNK_SIZE);
           const lz = Math.floor(Math.random() * CHUNK_SIZE);
           const y = 2 + Math.floor(Math.random() * (CHUNK_HEIGHT - 4));
-          const b = ch.getBlock(lx, y, lz);
-          const wx = ch.cx * CHUNK_SIZE + lx;
-          const wz = ch.cz * CHUNK_SIZE + lz;
-          if (b === BLOCK.FARMLAND || b === BLOCK.FARMLAND_WET) {
-            let nearWater = false;
-            for (let dz = -4; dz <= 4 && !nearWater; dz++) {
-              for (let dx = -4; dx <= 4 && !nearWater; dx++) {
-                if (this.getBlock(wx + dx, y, wz + dz) === BLOCK.WATER) nearWater = true;
-              }
-            }
-            if (nearWater && b === BLOCK.FARMLAND) this.setBlock(wx, y, wz, BLOCK.FARMLAND_WET, true);
-            else if (!nearWater && b === BLOCK.FARMLAND_WET && Math.random() < 0.25) this.setBlock(wx, y, wz, BLOCK.FARMLAND, true);
-          } else if (b === BLOCK.WHEAT_0 || b === BLOCK.WHEAT_1 || b === BLOCK.WHEAT_2) {
-            const wet = this.getBlock(wx, y - 1, wz) === BLOCK.FARMLAND_WET;
-            if (Math.random() < (wet ? 0.6 : 0.28)) this.setBlock(wx, y, wz, b + 1, true);
-          } else if (b === BLOCK.OAK_SAPLING || b === BLOCK.BIRCH_SAPLING || b === BLOCK.SPRUCE_SAPLING) {
-            if (Math.random() < 0.22 && ch.getSkyLight(lx, y, lz) >= 10) {
-              this.growSapling(wx, y, wz, b);
-            }
-          } else if (b === BLOCK.DIRT && ch.getSkyLight(lx, y + 1, lz) >= 9 && this.getBlock(wx, y + 1, wz) === BLOCK.AIR) {
-            if (this.getBlock(wx + 1, y, wz) === BLOCK.GRASS || this.getBlock(wx - 1, y, wz) === BLOCK.GRASS ||
-                this.getBlock(wx, y, wz + 1) === BLOCK.GRASS || this.getBlock(wx, y, wz - 1) === BLOCK.GRASS) {
-              if (Math.random() < 0.15) this.setBlock(wx, y, wz, BLOCK.GRASS, true);
-            }
-          } else if (b === BLOCK.SPAWNER && this.onSpawnerTick) {
-            this.onSpawnerTick(wx, y, wz);
-          }
+          this.randomTickBlock(ch.cx * CHUNK_SIZE + lx, y, ch.cz * CHUNK_SIZE + lz);
         }
       }
     }
@@ -1683,6 +1717,7 @@ export class World {
       metaDeltas,
       furnaces: Array.from(this.furnaces.entries()),
       chests: Array.from(this.chests.entries()),
+      hoppers: Array.from(this.hoppers.entries()),
       brewingStands: Array.from(this.brewingStands.entries()),
       beacons: Array.from(this.beacons.entries()),
       dragonDefeated: this.dragonDefeated,
@@ -1737,6 +1772,13 @@ export class World {
         for (const [k, v] of data.chests) this.chests.set(k, v);
       } else {
         this.chests = new Map(data.chests);
+      }
+    }
+    if (Array.isArray(data.hoppers)) {
+      if (merge) {
+        for (const [k, v] of data.hoppers) this.hoppers.set(k, v);
+      } else {
+        this.hoppers = new Map(data.hoppers);
       }
     }
     if (Array.isArray(data.brewingStands)) {

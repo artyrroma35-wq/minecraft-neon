@@ -177,7 +177,7 @@ export class MultiplayerManager {
 
     const cleanName = sanitizeRoomName(name || `${this.playerName}'s World`);
     const cleanMax = Math.max(2, Math.min(MAX_PLAYERS_LIMIT, parseInt(maxPlayers, 10) || 8));
-    const passHash = password ? await sha256Hex(password) : '';
+    const passHash = password ? await sha256Hex(password, code) : '';
     this._roomPassHash = passHash;
     const now = Date.now();
 
@@ -383,7 +383,7 @@ export class MultiplayerManager {
       throw new Error(`Room is full (${memberCount}/${meta.maxPlayers}).`);
     }
 
-    const passHash = password ? await sha256Hex(password) : '';
+    const passHash = password ? await sha256Hex(password, code) : '';
     if (meta.hasPassword && !passHash) {
       throw new Error('This room requires a password.');
     }

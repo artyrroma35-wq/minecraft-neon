@@ -443,6 +443,9 @@ export class MobManager {
       if (mob.rig?.head) mob.rig.head.scale.setScalar(1.45);
     }
     this.mobs.push(mob);
+    if (type === 'creaking') {
+      this.callbacks.onCreakingSpawned?.(mob);
+    }
     return mob;
   }
 
@@ -553,6 +556,27 @@ export class MobManager {
 
   damageMob(mob, amount, knockDir = null, lootingLvl = 0) {
     if (!mob || mob.hp <= 0) return;
+    if (mob.spec.isCreaking && this.callbacks.onCheckCreakingHeart) {
+      const heartCheck = this.callbacks.onCheckCreakingHeart(mob);
+      if (heartCheck?.protected) {
+        mob.hitFlash = 0.2;
+        const h = heartCheck.heart;
+        if (h) {
+          for (let step = 1; step <= 6; step++) {
+            const t = step / 6;
+            this.callbacks.onParticle?.(
+              'flame',
+              mob.pos.x + (h.x + 0.5 - mob.pos.x) * t,
+              mob.pos.y + 1.2 + (h.y + 0.5 - (mob.pos.y + 1.2)) * t,
+              mob.pos.z + (h.z + 0.5 - mob.pos.z) * t,
+              1
+            );
+          }
+        }
+        this.callbacks.onSound?.('wood');
+        return;
+      }
+    }
     const finalDmg = mob.spec.isShulker && !mob.shulkerOpen ? Math.max(1, amount * 0.5) : amount;
     mob.hp -= finalDmg;
     mob.hitFlash = 0.25;
@@ -605,6 +629,7 @@ export class MobManager {
     if (mob.spec?.isRaider && mob.hp <= 0) {
       this.callbacks.onRaiderKilled?.(mob);
     }
+    this.callbacks.onMobRemoved?.(mob);
     this.scene.remove(mob.group);
     // Dispose ONLY per-instance cloned materials & contact shadow mesh (NEVER shared GLB template geometry or textures!)
     for (const mat of mob.allMats) mat.dispose();
@@ -706,6 +731,16 @@ export class MobManager {
           m.group.scale.setScalar(1);
           if (m.rig?.head) m.rig.head.scale.setScalar(1);
         }
+      }
+      if (m.ridden) {
+        const swing = Math.sin(m.walkPhase || 0) * Math.min(0.65, Math.hypot(m.vel.x, m.vel.z) * 0.08);
+        if (m.parts?.legs?.length >= 4) {
+          m.parts.legs[0].rotation.x = swing;
+          m.parts.legs[1].rotation.x = -swing;
+          m.parts.legs[2].rotation.x = -swing;
+          m.parts.legs[3].rotation.x = swing;
+        }
+        continue;
       }
       if (m.breedCooldown > 0) m.breedCooldown -= dt;
       if (m.loveTimer > 0) {

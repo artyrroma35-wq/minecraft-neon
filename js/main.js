@@ -45,7 +45,10 @@ import {
   getCopperStage,
   getStonecutterOutputs,
   getTrialSpawnerWave,
+  CreakingHeartManager,
+  TrialSpawnerManager,
   oxidizeCopperBlock,
+  stepHorseMount,
   tryScrapeCopper,
   tryWaxCopper,
   unlockTrialVault,
@@ -61,7 +64,7 @@ import { DistantHorizons } from './distant-horizons.js';
 import { WorldMapSystem } from './worldmap.js';
 import { BuilderTools } from './builder.js';
 import { DropManager, MobManager, ParticleManager } from './entities.js';
-import { whenModelsReady } from './mob-assets.js';
+import { refreshGlbCacheTextures, whenModelsReady } from './mob-assets.js';
 import { SoundEngine } from './audio.js';
 import { loadWorld, saveWorld } from './storage.js';
 import { GameControls } from './controls.js';
@@ -442,6 +445,15 @@ class MinecraftNeonApp {
     this.canvas.addEventListener('webglcontextrestored', () => {
       this.contextLost = false;
       this._lastTime = performance.now();
+      this.renderer?.resetState?.();
+      const TEX_KEYS = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap', 'alphaMap'];
+      const markMat = (m) => {
+        if (!m) return;
+        for (const k of TEX_KEYS) {
+          if (m[k]) m[k].needsUpdate = true;
+        }
+        m.needsUpdate = true;
+      };
       if (this.atlas) {
         if (this.atlas.texture) this.atlas.texture.needsUpdate = true;
         if (this.atlas.normalTexture) this.atlas.normalTexture.needsUpdate = true;
@@ -452,6 +464,29 @@ class MinecraftNeonApp {
             if (tex) tex.needsUpdate = true;
           }
         }
+      }
+      refreshGlbCacheTextures();
+      this.scene?.traverse?.((obj) => {
+        if (Array.isArray(obj.material)) {
+          for (const m of obj.material) markMat(m);
+        } else if (obj.material) {
+          markMat(obj.material);
+        }
+      });
+      if (this.heldItem?.group) {
+        this.heldItem.group.traverse?.((obj) => {
+          if (Array.isArray(obj.material)) {
+            for (const m of obj.material) markMat(m);
+          } else if (obj.material) {
+            markMat(obj.material);
+          }
+        });
+      }
+      if (this.drops?.cubeMatCache) {
+        for (const m of this.drops.cubeMatCache.values()) markMat(m);
+      }
+      if (this.world?.chunks) {
+        for (const ch of this.world.chunks.values()) ch.dirty = true;
       }
       this._onResize();
       lostModal?.classList.add('hidden');
@@ -641,6 +676,39 @@ class MinecraftNeonApp {
         this.sound.playBow();
         this.projectiles.spawnWindCharge(origin, dir, owner);
       },
+      onCreakingSpawned: (mob) => {
+        if (this.creakingHearts) {
+          this.creakingHearts.linkNearestHeart(this.world, mob.id, mob.pos.x, mob.pos.y, mob.pos.z, 12);
+        }
+      },
+      onCheckCreakingHeart: (mob) => {
+        if (!this.creakingHearts) return { protected: false, heart: null };
+        const res = this.creakingHearts.isCreakingProtected(this.world, mob.id);
+        if (res.protected) {
+          this.ui?.addChat('Creaking is protected by its Creaking Heart! Follow the trail and break the Pale Oak Heart.', 'sys');
+        }
+        return res;
+      },
+      onMobRemoved: (mob) => {
+        if (this.creakingHearts) this.creakingHearts.unlinkMob(mob.id);
+        if (this.player?.riding === mob) {
+          mob.ridden = false;
+          this.player.riding = null;
+        }
+        if (mob.trialSpawnerKey && mob.hp <= 0 && this.trialSpawners) {
+          const res = this.trialSpawners.onMobKilled(mob.trialSpawnerKey);
+          if (res.status === 'completed') {
+            for (const rw of res.rewards) {
+              this.drops.spawn(rw.id, rw.count, res.x + 0.5, res.y + 1.3, res.z + 0.5);
+            }
+            this.particles.emit('sparkle', res.x + 0.5, res.y + 1.1, res.z + 0.5, 24);
+            this.sound.playLevelUp();
+            this.ui?.addChat(`Trial Spawner cleared! Rewards ejected (cooldown ${res.cooldownSec}s).`, 'sys');
+          } else if (res.status === 'ongoing') {
+            this.ui?.addChat(`Trial Spawner: ${res.remaining} mob(s) remaining.`, 'sys');
+          }
+        }
+      },
       onRaiderKilled: () => {
         if (!this.raid?.active) return;
         const res = this.raid.onRaiderKilled();
@@ -697,6 +765,8 @@ class MinecraftNeonApp {
       this.projectiles.spawnPrimedTNT(x, y, z, 2.5, 3.5);
     };
     this.raid = new RaidManager();
+    this.trialSpawners = new TrialSpawnerManager();
+    this.creakingHearts = new CreakingHeartManager();
     this.world.onDispenser = (x, y, z, facing) => {
       const dirs = [[0, 0, 1], [-1, 0, 0], [0, 0, -1], [1, 0, 0]];
       const fv = dirs[facing & 3] || [0, 0, 1];
@@ -1929,9 +1999,30 @@ class MinecraftNeonApp {
       return;
     }
 
-    // 0.5. Mob interaction: milk Cow, breed animals, tame/sit Wolf, trade with Villager
+    // 0.5. Mob interaction: mount Horse, milk Cow, breed animals, tame/sit Wolf, trade with Villager
     const hitMob = this.mobs.raycastHitMob(origin, lookVec, 4.0);
     if (hitMob) {
+      if (hitMob.type === 'horse' && !this.player.riding) {
+        if (sel?.id === ITEM.SADDLE && !hitMob.saddled) {
+          hitMob.tamed = true;
+          hitMob.saddled = true;
+          if (this.player.mode === 'survival') this.inventory.consumeSelected(1);
+          this.player.riding = hitMob;
+          hitMob.ridden = true;
+          this.sound.playLevelUp();
+          this.particles.emit('sparkle', hitMob.pos.x, hitMob.pos.y + 1.4, hitMob.pos.z, 12);
+          this.ui?.addChat('Horse tamed, saddled & mounted! Move with WASD, Jump with Space, Sneak to dismount.', 'sys');
+          this.useCooldown = 0.4;
+          return;
+        }
+        if (hitMob.saddled) {
+          this.player.riding = hitMob;
+          hitMob.ridden = true;
+          this.ui?.addChat('Mounted Horse! Press Sneak to dismount.', 'sys');
+          this.useCooldown = 0.35;
+          return;
+        }
+      }
       if (hitMob.type === 'piglin' && sel?.id === ITEM.GOLD_INGOT) {
         if (this.player.mode === 'survival') this.inventory.consumeSelected(1);
         hitMob.admireTimer = 2.2;
@@ -2011,17 +2102,17 @@ class MinecraftNeonApp {
         return;
       }
     }
-    if (sel?.id === ITEM.SADDLE) {
+    if (sel?.id === ITEM.SADDLE && !this.player.riding) {
       for (const m of this.mobs.mobs) {
         if (m.type === 'horse' && Math.hypot(m.pos.x - this.player.pos.x, m.pos.z - this.player.pos.z) < 4.5) {
           m.tamed = true;
           m.saddled = true;
           if (this.player.mode === 'survival') this.inventory.consumeSelected(1);
-          this.applyEffect('speed', 90, 2);
-          this.applyEffect('jump_boost', 90, 1);
+          this.player.riding = m;
+          m.ridden = true;
           this.sound.playLevelUp();
           this.particles.emit('sparkle', m.pos.x, m.pos.y + 1.4, m.pos.z, 12);
-          this.ui?.addChat('Horse tamed & saddled! Mounted Gallop boost active.', 'sys');
+          this.ui?.addChat('Horse tamed, saddled & mounted! Move with WASD, Jump with Space, Sneak to dismount.', 'sys');
           this.useCooldown = 0.4;
           return;
         }
@@ -2257,18 +2348,26 @@ class MinecraftNeonApp {
           }
           return;
         }
-        // 0.5 pre-release: Trial Spawner activation
+        // 0.5 pre-release: Trial Spawner activation (wave -> defeat all mobs -> reward + cooldown)
         if (blockId === BLOCK.TRIAL_SPAWNER) {
           const ominous = Boolean(this.player.effects?.bad_omen);
-          const wave = getTrialSpawnerWave(ominous);
-          for (let i = 0; i < wave.mobs.length; i++) {
-            const ang = (i / wave.mobs.length) * Math.PI * 2;
-            this.mobs.spawnMob(wave.mobs[i], x + 0.5 + Math.cos(ang) * 2.8, y + 0.5, z + 0.5 + Math.sin(ang) * 2.8);
+          const res = this.trialSpawners.activate(x, y, z, ominous);
+          if (res.status === 'already_active') {
+            this.ui?.addChat(`Trial Spawner already active (${res.remaining} mob(s) remaining).`, 'sys');
+            return;
           }
-          for (const rw of wave.reward) this.drops.spawn(rw.id, rw.count, x + 0.5, y + 1.3, z + 0.5);
+          if (res.status === 'cooldown') {
+            this.ui?.addChat(`Trial Spawner is cooling down (${res.cooldownLeftSec}s left).`, 'sys');
+            return;
+          }
+          for (let i = 0; i < res.mobs.length; i++) {
+            const ang = (i / res.mobs.length) * Math.PI * 2;
+            const spawned = this.mobs.spawnMob(res.mobs[i], x + 0.5 + Math.cos(ang) * 2.8, y + 0.5, z + 0.5 + Math.sin(ang) * 2.8);
+            if (spawned) spawned.trialSpawnerKey = res.spawnerKey;
+          }
           this.particles.emit('flame', x + 0.5, y + 1.0, z + 0.5, 18);
           this.sound.playPortal();
-          this.ui?.addChat(`Trial Spawner activated! (${wave.mobs.join(', ')}) + Trial Key ejected!`, 'sys');
+          this.ui?.addChat(`Trial Spawner activated! Defeat all ${res.mobs.length} mobs (${res.mobs.join(', ')}) to unlock rewards.`, 'sys');
           return;
         }
         // 0.5 pre-release: Comparator Compare/Subtract mode toggle
@@ -2644,8 +2743,14 @@ class MinecraftNeonApp {
     this.player.hasElytra = this.inventory.hasWorkingElytra();
     if (this.player.riding) {
       if (input.sneak) {
+        if (this.player.riding.type === 'horse') {
+          this.player.riding.ridden = false;
+        }
         this.player.pos.y += 0.5;
         this.player.riding = null;
+      } else if (this.player.riding.type === 'horse') {
+        const hEv = stepHorseMount(this.player.riding, this.player, input, this.world, dt);
+        if (hEv.jumped) this.sound.playStep('grass');
       }
       this.vehicles.update(dt, this.player, input);
     } else {
@@ -2937,7 +3042,25 @@ class MinecraftNeonApp {
           if (blockId === BLOCK.BEACON) {
             this.world.beacons.delete(`${x},${y},${z}`);
           }
+          const prevMeta = this.world.getMeta(x, y, z);
           this.world.setBlock(x, y, z, BLOCK.AIR, true);
+          if (blockId === BLOCK.PALE_OAK_LOG && (prevMeta & 1) && this.creakingHearts) {
+            const killedIds = this.creakingHearts.onHeartBroken(x, y, z);
+            for (const cid of killedIds) {
+              const cm = this.mobs.getMobById(cid);
+              if (cm) {
+                this.particles.burst(cm.pos.x, cm.pos.y + 1.2, cm.pos.z, 0x7b7168, 18, 4.5);
+                this.drops.spawn(BLOCK.PALE_OAK_LOG, 3, cm.pos.x, cm.pos.y + 0.6, cm.pos.z);
+                this.projectiles.spawnXPOrb(cm.pos.x, cm.pos.y + 0.6, cm.pos.z, 12);
+                cm.hp = 0;
+                this.mobs._removeMob(cm);
+              }
+            }
+            if (killedIds.length > 0) {
+              this.sound.playLevelUp();
+              this.ui?.addChat(`Creaking Heart shattered! ${killedIds.length} Creaking crumbled.`, 'sys');
+            }
+          }
           this.emitVibration(x + 0.5, y + 0.5, z + 0.5, 25, true);
           if (this.mp.isClient()) this.mp.sendBlockEdit(x, y, z, BLOCK.AIR);
           this.mp.sendSwing();

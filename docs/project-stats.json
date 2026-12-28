@@ -3,8 +3,8 @@
   "project": {
     "name": "Minecraft Neon Edition",
     "packageName": "minecraft-neon-edition",
-    "version": "0.5.0-pre",
-    "displayVersion": "0.5 pre-release",
+    "version": "0.5.2-pre",
+    "displayVersion": "0.5.2 pre-release",
     "releaseTitle": "0.5 pre-release — Vibrant 1.21.5+ PBR Atlas & Relief",
     "license": "MIT",
     "repository": "https://github.com/artyrroma35-wq/minecraft-neon",
@@ -21,9 +21,9 @@
     "pureCoreModules": 16,
     "pureShellModules": 12,
     "threeModules": 11,
-    "totalLoc": 28099,
+    "totalLoc": 28899,
     "deployableFiles": 159,
-    "deployableKB": 4111,
+    "deployableKB": 4115,
     "chunkSize": 16,
     "chunkHeight": 128,
     "seaLevel": 58,
@@ -42,7 +42,7 @@
     "bosses": 3,
     "audioClips": 44,
     "audioTotalKB": 993,
-    "atlasSlotsUsed": 207,
+    "atlasSlotsUsed": 234,
     "atlasSlotsTotal": 256,
     "showcaseCount": 10,
     "galleryCount": 9
@@ -1113,7 +1113,7 @@
     },
     {
       "file": "entities.js",
-      "loc": 1347,
+      "loc": 1382,
       "layer": "three-renderer",
       "usesThree": true,
       "imports": [
@@ -1210,7 +1210,7 @@
     },
     {
       "file": "main.js",
-      "loc": 3133,
+      "loc": 3256,
       "layer": "three-renderer",
       "usesThree": true,
       "imports": [
@@ -1288,7 +1288,7 @@
     },
     {
       "file": "mob-assets.js",
-      "loc": 598,
+      "loc": 613,
       "layer": "three-renderer",
       "usesThree": true,
       "imports": [],
@@ -1302,7 +1302,7 @@
     },
     {
       "file": "net-protocol.js",
-      "loc": 346,
+      "loc": 398,
       "layer": "pure-core",
       "usesThree": false,
       "imports": [
@@ -1459,7 +1459,7 @@
     },
     {
       "file": "trails-trials.js",
-      "loc": 296,
+      "loc": 829,
       "layer": "pure-shell",
       "usesThree": false,
       "imports": [
@@ -1472,7 +1472,8 @@
         "main.js",
         "projectiles.js",
         "redstone.js",
-        "ui.js"
+        "ui.js",
+        "world.js"
       ]
     },
     {
@@ -1514,7 +1515,7 @@
     },
     {
       "file": "world.js",
-      "loc": 1761,
+      "loc": 1803,
       "layer": "pure-core",
       "usesThree": false,
       "imports": [
@@ -1524,7 +1525,8 @@
         "lighting.js",
         "noise.js",
         "redstone.js",
-        "structures.js"
+        "structures.js",
+        "trails-trials.js"
       ],
       "description": "Chunk storage (packChunkKey), Overworld/Nether/End generation, Deepslate, caves, flora & save snapshots",
       "dependents": [

@@ -28,6 +28,9 @@ jobs:
       - name: Run full verification (doctor + deps + stats:check + audit)
         run: npm run verify
 
+      - name: Run unit & integration test suites
+        run: npm test
+
       - name: Run engine benchmark summary
         if: matrix.node-version == '22'
         run: |

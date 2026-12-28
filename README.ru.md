@@ -2,9 +2,9 @@
 
 [English](README.md) · **Русский**
 
-<img src="assets/logo.webp" alt="Minecraft Neon Edition 0.5 pre-release" width="460" />
+<img src="assets/logo.webp" alt="Minecraft Neon Edition 0.5.2 pre-release" width="460" />
 
-# Minecraft Neon Edition 0.5 pre-release — Vibrant PBR и Живой мир
+# Minecraft Neon Edition 0.5.2 pre-release — Vibrant PBR и Живой мир
 
 **Браузерный 3D воксельный движок и песочница выживания на WebGL2 без сборки (`0` npm-зависимостей): Three.js, greedy-мешинг в Web Worker, 3 измерения, P2P мультиплеер и dual-cache PWA.**
 
@@ -41,7 +41,7 @@
 | Производительность (ARM64) | `~4.17 мс/чанк` ген · `~0.78 мс/чанк` свет · `~10.26 мс/чанк` greedy-меш · `38 B/vert` |
 | Автопроверки | `doctor` + `deps` + `stats:check` + `audit` (`49/49` JS · `24/24` core · `8/8` MP · `36/36` models · `7/7` textures · `0` утечек) |
 
-## Витрина 0.5 pre-release
+## Витрина 0.5.2 pre-release
 
 | Tricky Trials, Медный век и 6 новых PBR-мобов (`v0.5`) | 36 PBR-моделей Blender 5.2.5 LTS и Warden |
 | :---: | :---: |
@@ -63,7 +63,7 @@
 
 Подробная матрица из 12 подсистем и планы на `0.3.0 / 0.4.0 / 0.5.0 / 1.0.0`: [`ROADMAP.md`](ROADMAP.md).
 
-## Главное в 0.5 pre-release — Tricky Trials, Медный век, Redstone+ и 36 PBR-моделей Blender
+## Главное в 0.5.2 pre-release — Tricky Trials, Медный век, Redstone+ и 36 PBR-моделей Blender
 
 - **Tricky Trials (`1.21`), Медный век и Redstone+ (`js/trails-trials.js`, `js/redstone.js`, `js/structures.js`):** добавлены `20` новых блоков (`195` всего), `14` предметов (`142` всего), `16` рецептов (`179` всего) и `27` PBR-тайлов (`234/256`): **Trial Chamber**, **Trial Spawner**, **Trial Vault** (`TRIAL_KEY` -> `HEAVY_CORE` + Armor Trims), **Pillager Outpost**, **Woodland Mansion**, 4 стадии окисления меди + вощение сотами + зачистка топором, **Медная лампа** (T-триггер), **Observer**, **Comparator**, **Dispenser**, **Hopper**, **Stonecutter**, **Арбалет**, **Спектральные стрелы**, **Заряды ветра** (рокет-джамп!), **3-волновые Рейды деревни** (`/raid start`) и **Отделка брони** (`/trim`).
 - **36 PBR `.glb`-моделей в Blender 5.2.5 LTS (`tools/build_models_blender.py`, `assets/models/`):** добавлены `6` новых моделей (**`breeze`**, **`creaking`** со стоп-кадром при взгляде игрока, приручаемый **`horse`** с седлом, **`pillager`**, **`vindicator`**, **`evoker`**) поверх `30` PBR-моделей (`727 KB`, `36/36 PASS`).
@@ -97,7 +97,7 @@ npm run manifest      # SHA-256 манифест всех деплой-файл�
 | [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) | Воспроизводимые замеры `CHUNK_HEIGHT = 128` и разбор оптимизаций |
 | [`docs/DEPLOY.md`](docs/DEPLOY.md) | Локальный сервер, Firebase Hosting/RTDB, GitHub Pages, GitHub Actions CI |
 | [`ROADMAP.md`](ROADMAP.md) | Матрица паритета (12 подсистем) и вехи `0.3.0 / 0.4.0 / 0.5.0 / 1.0.0` |
-| [`CHANGELOG.md`](CHANGELOG.md) | История версий от `Alpha 0.0.1` до `0.5 pre-release` |
+| [`CHANGELOG.md`](CHANGELOG.md) | История версий от `Alpha 0.0.1` до `0.5.2 pre-release` |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Правила контрибьюта и чеклист перед PR |
 | [`.github/SUPPORT.md`](.github/SUPPORT.md) | Решение проблем с WebGL2, кэшем PWA, звуком и мультиплеером |
 | [`SECURITY.md`](SECURITY.md) | Политика безопасности и проверка секретов |

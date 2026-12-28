@@ -595,3 +595,18 @@ export function instantiatePlayerRig() {
     matStates,
   };
 }
+
+export function refreshGlbCacheTextures() {
+  const TEX_KEYS = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap', 'alphaMap'];
+  for (const tpl of loadedTemplates.values()) {
+    tpl?.traverse?.((obj) => {
+      const mats = Array.isArray(obj.material) ? obj.material : (obj.material ? [obj.material] : []);
+      for (const m of mats) {
+        for (const k of TEX_KEYS) {
+          if (m[k]) m[k].needsUpdate = true;
+        }
+        m.needsUpdate = true;
+      }
+    });
+  }
+}

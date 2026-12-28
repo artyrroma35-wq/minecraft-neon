@@ -2,9 +2,9 @@
 
 **English** · [Русский](README.ru.md)
 
-<img src="assets/logo.webp" alt="Minecraft Neon Edition 0.5 pre-release" width="460" />
+<img src="assets/logo.webp" alt="Minecraft Neon Edition 0.5.2 pre-release" width="460" />
 
-# Minecraft Neon Edition 0.5 pre-release — Vibrant PBR & Living World
+# Minecraft Neon Edition 0.5.2 pre-release — Vibrant PBR & Living World
 
 **Zero-build 3D WebGL2 voxel engine & survival sandbox powered by Three.js, greedy Web Worker meshing, 3 dimensions, P2P multiplayer, and dual-cache PWA.**
 
@@ -41,7 +41,7 @@
 | Engine perf (ARM64) | `~4.17 ms/chunk` gen · `~0.78 ms/chunk` light · `~10.26 ms/chunk` greedy mesh · `38 B/vert` |
 | Automated checks | `doctor` + `deps` + `stats:check` + `audit` (`49/49` JS · `24/24` core · `8/8` MP · `36/36` models · `7/7` textures · `0` leaks) |
 
-## 0.5 pre-release Showcase
+## 0.5.2 pre-release Showcase
 
 | Tricky Trials, Copper Age & 6 New PBR Mobs (`v0.5`) | 36 Blender 5.2.5 LTS PBR GLB Mobs & Warden Boss |
 | :---: | :---: |
@@ -79,7 +79,7 @@ Pure voxel simulation runs completely free of `three` imports so test suites, be
 
 Full 12-subsystem matrix, `0.3.0 / 0.4.0 / 0.5.0 / 1.0.0` milestones, and open gaps: [`ROADMAP.md`](ROADMAP.md) · [Interactive Roadmap Tab](https://artyrroma35-wq.github.io/minecraft-neon/docs/?tab=roadmap).
 
-## What's New in 0.5 pre-release — Tricky Trials, Copper Age, Redstone+ & 36 Blender PBR Models
+## What's New in 0.5.2 pre-release — Tricky Trials, Copper Age, Redstone+ & 36 Blender PBR Models
 
 - **Tricky Trials (`1.21`), Copper Age & Redstone+ ([`js/trails-trials.js`](js/trails-trials.js), [`js/redstone.js`](js/redstone.js), [`js/structures.js`](js/structures.js)):** Added `20` new blocks (`195` total), `14` items (`142` total), `16` recipes (`179` total), and `27` PBR atlas tiles (`234/256`): **Trial Chambers**, **Trial Spawner**, **Trial Vault** (`TRIAL_KEY` -> `HEAVY_CORE` + Armor Trims), **Pillager Outpost**, **Woodland Mansion**, 4-stage **Copper oxidation** + Honeycomb waxing + Axe scraping, **Copper Bulb** T-flip-flop, **Observer**, **Comparator**, **Dispenser**, **Hopper**, **Stonecutter**, **Crossbow**, **Spectral Arrows**, **Wind Charge** rocket-jumping, **3-Wave Village Raids** (`/raid start`), and **Armor Trims** (`/trim`).
 - **36 Articulated Blender 5.2.5 LTS PBR `.glb` Models ([`tools/build_models_blender.py`](tools/build_models_blender.py), `assets/models/`):** Added `6` new models (**`breeze`**, **`creaking`** with gaze-freeze Pale Garden AI, tameable **`horse`** with `Saddle`, **`pillager`**, **`vindicator`**, **`evoker`**) on top of our `30` PBR-baked models (`727 KB` total, `36/36` validated in [`tests/models.test.mjs`](tests/models.test.mjs)).
@@ -134,7 +134,7 @@ Editor support works without `node_modules` via [`jsconfig.json`](jsconfig.json)
 | [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) | Reproducible 0.3 pre-release `CHUNK_HEIGHT = 128` benchmarks & optimization breakdown |
 | [`docs/DEPLOY.md`](docs/DEPLOY.md) | Local dev server, Firebase Hosting/RTDB, GitHub Pages, GitHub Actions CI, releases |
 | [`ROADMAP.md`](ROADMAP.md) | 12-subsystem 99% parity matrix and `0.3.0 / 0.4.0 / 0.5.0 / 1.0.0` milestones |
-| [`CHANGELOG.md`](CHANGELOG.md) | Versioned release history (`Alpha 0.0.1` through `0.5 pre-release`) |
+| [`CHANGELOG.md`](CHANGELOG.md) | Versioned release history (`Alpha 0.0.1` through `0.5.2 pre-release`) |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Contribution workflow, pure-JS boundary rules, pre-PR checklist |
 | [`.github/SUPPORT.md`](.github/SUPPORT.md) | Troubleshooting WebGL2, PWA caches, mobile audio, and multiplayer |
 | [`SECURITY.md`](SECURITY.md) | Vulnerability reporting, Firebase RTDB security model, secret scanning |

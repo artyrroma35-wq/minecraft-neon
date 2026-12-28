@@ -1,9 +1,9 @@
-const SHELL_CACHE = 'mc-neon-shell-v21';
-const MEDIA_CACHE = 'mc-neon-media-v10';
+const SHELL_CACHE = 'mc-neon-shell-v22';
+const MEDIA_CACHE = 'mc-neon-media-v11';
 const CDN_CACHE = 'mc-neon-cdn-v1';
 
-const SHELL_EXT = /\.(?:html|js|css|webmanifest)$/i;
-const MEDIA_EXT = /\.(?:glb|mp3|png|webp|jpg)$/i;
+const SHELL_EXT = /\.(?:html|js|css|json|glb|webmanifest)$/i;
+const MEDIA_EXT = /\.(?:mp3|png|webp|jpg)$/i;
 const PINNED_CDN_HOSTS = new Set(['cdn.jsdelivr.net', 'www.gstatic.com']);
 
 self.addEventListener('install', (event) => {
