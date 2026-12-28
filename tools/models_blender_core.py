@@ -361,12 +361,78 @@ class BlenderModelBuilder:
         self._materials: Dict[str, bpy.types.Material] = {}
         self._mesh_counter = 0
 
+    def _build_pbr_maps(self):
+        """
+        Derive crisp per-texel tangent-space Normal Map (A=255) and glTF
+        Metallic-Roughness Map (G=roughness, B=metalness) from the pixel-art albedo.
+        """
+        w, h = self.tex_w, self.tex_h
+        nm = Canvas(w, h, (128, 128, 255, 255))
+        mr = Canvas(w, h, (255, 224, 0, 255))
+
+        def luma(x: int, y: int) -> float:
+            r, g, b, a = self.cv.get(max(0, min(w - 1, x)), max(0, min(h - 1, y)))
+            if a < 16:
+                return 0.5
+            return (0.299 * r + 0.587 * g + 0.114 * b) / 255.0
+
+        for y in range(h):
+            for x in range(w):
+                r, g, b, a = self.cv.get(x, y)
+                if a < 16:
+                    continue
+                # Sobel gradient for subtle tactile pixel-art relief
+                gx = (luma(x + 1, y) - luma(x - 1, y)) * 1.65
+                gy = (luma(x, y + 1) - luma(x, y - 1)) * 1.65
+                nz = 1.0
+                inv = 1.0 / math.sqrt(gx * gx + gy * gy + nz * nz)
+                nx, ny, nz = -gx * inv, gy * inv, nz * inv
+                nm.set(x, y, (
+                    clamp_u8((nx * 0.5 + 0.5) * 255.0),
+                    clamp_u8((ny * 0.5 + 0.5) * 255.0),
+                    clamp_u8((nz * 0.5 + 0.5) * 255.0),
+                    255,
+                ))
+
+                # Detect metallic gold / iron / diamond / trident highlights vs matte organic
+                is_gold = (r > 205 and g > 155 and b < 95)
+                is_cyan_metal = (b > 195 and g > 195 and r < 140)
+                is_iron = (abs(r - g) < 14 and abs(g - b) < 14 and 170 <= r <= 235 and self.name == "iron_golem")
+                if is_gold:
+                    rough, metal = 92, 185   # gleaming gold sword/axe/belt/bracer
+                elif is_cyan_metal:
+                    rough, metal = 105, 140  # glowing trident / sculk core sheen
+                elif is_iron:
+                    rough, metal = 148, 115  # forged iron golem plates
+                else:
+                    # Subtle micro-roughness variation tied to pixel luminance
+                    lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255.0
+                    rough = clamp_u8(215 + (0.5 - lum) * 32)
+                    metal = 0
+                mr.set(x, y, (255, rough, metal, 255))
+        return nm, mr
+
     def _create_materials(self, tmp_dir: str):
         albedo_path = os.path.join(tmp_dir, f"{self.name}_albedo.png")
         self.cv.save_png(albedo_path)
         albedo_img = bpy.data.images.load(albedo_path)
         albedo_img.name = f"{self.name}_albedo"
         albedo_img.pack()
+
+        nm_cv, mr_cv = self._build_pbr_maps()
+        nm_path = os.path.join(tmp_dir, f"{self.name}_normal.png")
+        nm_cv.save_png(nm_path)
+        nm_img = bpy.data.images.load(nm_path)
+        nm_img.name = f"{self.name}_normal"
+        nm_img.colorspace_settings.name = "Non-Color"
+        nm_img.pack()
+
+        mr_path = os.path.join(tmp_dir, f"{self.name}_mr.png")
+        mr_cv.save_png(mr_path)
+        mr_img = bpy.data.images.load(mr_path)
+        mr_img.name = f"{self.name}_mr"
+        mr_img.colorspace_settings.name = "Non-Color"
+        mr_img.pack()
 
         em_img = None
         if self.em is not None:
@@ -382,16 +448,34 @@ class BlenderModelBuilder:
             mat.use_backface_culling = not (double_sided or self.double_sided)
             nt = mat.node_tree
             bsdf = nt.nodes["Principled BSDF"]
-            bsdf.inputs["Roughness"].default_value = 0.90
-            bsdf.inputs["Metallic"].default_value = 0.0
             if "Specular IOR Level" in bsdf.inputs:
-                bsdf.inputs["Specular IOR Level"].default_value = 0.15
+                bsdf.inputs["Specular IOR Level"].default_value = 0.25
 
             tex = nt.nodes.new("ShaderNodeTexImage")
             tex.image = albedo_img
             tex.interpolation = "Closest"
             tex.extension = "EXTEND"
             nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+
+            # Packed glTF Metallic-Roughness (G=Roughness, B=Metallic)
+            mr_tex = nt.nodes.new("ShaderNodeTexImage")
+            mr_tex.image = mr_img
+            mr_tex.interpolation = "Closest"
+            mr_tex.extension = "EXTEND"
+            sep = nt.nodes.new("ShaderNodeSeparateColor")
+            nt.links.new(mr_tex.outputs["Color"], sep.inputs["Color"])
+            nt.links.new(sep.outputs["Green"], bsdf.inputs["Roughness"])
+            nt.links.new(sep.outputs["Blue"], bsdf.inputs["Metallic"])
+
+            # Tangent-space pixel-bevel Normal Map
+            nm_tex = nt.nodes.new("ShaderNodeTexImage")
+            nm_tex.image = nm_img
+            nm_tex.interpolation = "Closest"
+            nm_tex.extension = "EXTEND"
+            nm_node = nt.nodes.new("ShaderNodeNormalMap")
+            nm_node.inputs["Strength"].default_value = 0.55
+            nt.links.new(nm_tex.outputs["Color"], nm_node.inputs["Color"])
+            nt.links.new(nm_node.outputs["Normal"], bsdf.inputs["Normal"])
 
             if blend_mode == "BLEND":
                 nt.links.new(tex.outputs["Alpha"], bsdf.inputs["Alpha"])

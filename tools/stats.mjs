@@ -232,7 +232,7 @@ const stats = {
     packageName: pkg.name,
     version: pkg.version,
     displayVersion,
-    releaseTitle: '0.4 pre-release — Vibrant 1.21.5+ PBR Atlas & Relief',
+    releaseTitle: '0.4.5 pre-release — Vibrant 1.21.5+ PBR Atlas & Relief',
     license: pkg.license,
     repository: 'https://github.com/artyrroma35-wq/minecraft-neon',
     liveDemo: 'https://minecraft-neon-2026.web.app',
@@ -333,11 +333,11 @@ const stats = {
   ],
   roadmap: [
     {
-      version: '0.4.0-pre',
+      version: '0.4.5-pre',
       title: 'Vibrant 1.21.5+ PBR Atlas & 30 Blender GLB Models',
       status: 'current',
       summary: 'Rebuilt all 207 block tiles from 50 official Minecraft 1.21.4-1.21.6+ screenshots and rebuilt all 30 mob, player & boss .glb rigs in Blender 5.2.5 LTS.',
-      items: ['30 articulated Blender 5.2.5 LTS .glb rigs (tools/build_models_blender.py, 463.2 KB)', 'Deterministic tools/build_texture_atlas.py (207 tiles, 233 KB) + per-texel bevel & micro-shadows', 'Tests expanded to 68/68 PASS (30/30 models + 7/7 textures) & live WebGL2 verified', 'Synced 0.4 PRE-RELEASE branding, docs/media captures & sw.js v18/v8'],
+      items: ['30 articulated Blender 5.2.5 LTS .glb rigs (tools/build_models_blender.py, 463.2 KB)', 'Deterministic tools/build_texture_atlas.py (207 tiles, 233 KB) + per-texel bevel & micro-shadows', 'Tests expanded to 68/68 PASS (30/30 models + 7/7 textures) & live WebGL2 verified', 'Synced 0.4.5 PRE-RELEASE branding, docs/media captures & sw.js v18/v8'],
     },
     {
       version: '0.3.5-pre',
@@ -381,7 +381,7 @@ const stats = {
     { cmd: 'npm run manifest', desc: 'Emit deterministic SHA-256 checksums for all deployable files' },
   ],
   slashCommands: [
-    { cmd: '/livingkit', group: 'Kit', desc: 'Grant 0.4 pre-release kit (Gold Helmet, Trident, Snowballs, Treasure Map, Water Breathing, Recovery Compass, Sculk Sensors)' },
+    { cmd: '/livingkit', group: 'Kit', desc: 'Grant 0.4.5 pre-release kit (Gold Helmet, Trident, Snowballs, Treasure Map, Water Breathing, Recovery Compass, Sculk Sensors)' },
     { cmd: '/kit', group: 'Kit', desc: 'Grant sandbox kit (Bow, Shield, Mace, Hoe, Farming, Bed, Enchanting, Boat, Minecart, Portal items)' },
     { cmd: '/bosskit', group: 'Kit', desc: 'Grant Diamond Prot III armor, Sharpness V sword, Power V bow, Golden Apples, Pearls & potions' },
     { cmd: '/redstonekit', group: 'Kit', desc: 'Grant redstone testing kit (dust, torches, repeaters, pistons, levers, rails, lamps)' },

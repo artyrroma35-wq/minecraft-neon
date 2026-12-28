@@ -64,9 +64,21 @@ function tuneLoadedScene(root) {
         mat.emissiveMap.colorSpace = THREE.SRGBColorSpace;
         tuneTextureNearest(mat.emissiveMap);
       }
-      if ('roughness' in mat) mat.roughness = Math.max(0.84, mat.roughness ?? 0.92);
-      if ('metalness' in mat) mat.metalness = 0.0;
-      if ('envMapIntensity' in mat) mat.envMapIntensity = 0.0;
+      if (mat.normalMap) {
+        tuneTextureNearest(mat.normalMap);
+        if (mat.normalScale) mat.normalScale.set(0.55, 0.55);
+      }
+      if (mat.roughnessMap) {
+        tuneTextureNearest(mat.roughnessMap);
+      } else if ('roughness' in mat) {
+        mat.roughness = Math.max(0.84, mat.roughness ?? 0.92);
+      }
+      if (mat.metalnessMap) {
+        tuneTextureNearest(mat.metalnessMap);
+      } else if ('metalness' in mat) {
+        mat.metalness = 0.0;
+      }
+      if ('envMapIntensity' in mat) mat.envMapIntensity = mat.metalnessMap ? 0.35 : 0.0;
       mat.needsUpdate = true;
     }
   });
@@ -130,6 +142,9 @@ function cloneTemplateWithInstanceMaterials(template) {
       // Keep shared texture references from template so _disposeInstance never kills cached GPU textures
       m.map = orig.map || null;
       m.emissiveMap = orig.emissiveMap || null;
+      m.normalMap = orig.normalMap || null;
+      m.roughnessMap = orig.roughnessMap || null;
+      m.metalnessMap = orig.metalnessMap || null;
       const baseEmissive = m.emissive ? m.emissive.clone() : new THREE.Color(0x000000);
       const baseEmissiveIntensity = typeof m.emissiveIntensity === 'number' ? m.emissiveIntensity : 1.0;
       matCache.set(orig.uuid, m);

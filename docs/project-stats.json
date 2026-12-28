@@ -3,9 +3,9 @@
   "project": {
     "name": "Minecraft Neon Edition",
     "packageName": "minecraft-neon-edition",
-    "version": "0.4.0-pre",
-    "displayVersion": "0.4 pre-release",
-    "releaseTitle": "0.4 pre-release — Vibrant 1.21.5+ PBR Atlas & Relief",
+    "version": "0.4.5-pre",
+    "displayVersion": "0.4.5 pre-release",
+    "releaseTitle": "0.4.5 pre-release — Vibrant 1.21.5+ PBR Atlas & Relief",
     "license": "MIT",
     "repository": "https://github.com/artyrroma35-wq/minecraft-neon",
     "liveDemo": "https://minecraft-neon-2026.web.app",
@@ -21,9 +21,9 @@
     "pureCoreModules": 16,
     "pureShellModules": 11,
     "threeModules": 11,
-    "totalLoc": 26786,
+    "totalLoc": 26801,
     "deployableFiles": 152,
-    "deployableKB": 4060.1,
+    "deployableKB": 3892.5,
     "chunkSize": 16,
     "chunkHeight": 128,
     "seaLevel": 58,
@@ -36,7 +36,7 @@
     "recipes": 163,
     "enchantments": 17,
     "glbRigs": 30,
-    "glbTotalKB": 463.2,
+    "glbTotalKB": 606.7,
     "mobSpecCount": 26,
     "proceduralMobsCount": 0,
     "bosses": 3,
@@ -291,7 +291,7 @@
   ],
   "roadmap": [
     {
-      "version": "0.4.0-pre",
+      "version": "0.4.5-pre",
       "title": "Vibrant 1.21.5+ PBR Atlas & 30 Blender GLB Models",
       "status": "current",
       "summary": "Rebuilt all 207 block tiles from 50 official Minecraft 1.21.4-1.21.6+ screenshots and rebuilt all 30 mob, player & boss .glb rigs in Blender 5.2.5 LTS.",
@@ -299,7 +299,7 @@
         "30 articulated Blender 5.2.5 LTS .glb rigs (tools/build_models_blender.py, 463.2 KB)",
         "Deterministic tools/build_texture_atlas.py (207 tiles, 233 KB) + per-texel bevel & micro-shadows",
         "Tests expanded to 68/68 PASS (30/30 models + 7/7 textures) & live WebGL2 verified",
-        "Synced 0.4 PRE-RELEASE branding, docs/media captures & sw.js v18/v8"
+        "Synced 0.4.5 PRE-RELEASE branding, docs/media captures & sw.js v18/v8"
       ]
     },
     {
@@ -397,7 +397,7 @@
     {
       "cmd": "/livingkit",
       "group": "Kit",
-      "desc": "Grant 0.4 pre-release kit (Gold Helmet, Trident, Snowballs, Treasure Map, Water Breathing, Recovery Compass, Sculk Sensors)"
+      "desc": "Grant 0.4.5 pre-release kit (Gold Helmet, Trident, Snowballs, Treasure Map, Water Breathing, Recovery Compass, Sculk Sensors)"
     },
     {
       "cmd": "/kit",
@@ -479,123 +479,123 @@
     "models": [
       {
         "name": "axolotl.glb",
-        "bytes": 16088
+        "bytes": 19436
       },
       {
         "name": "blaze.glb",
-        "bytes": 16620
+        "bytes": 18820
       },
       {
         "name": "chicken.glb",
-        "bytes": 14048
+        "bytes": 16780
       },
       {
         "name": "cow.glb",
-        "bytes": 13968
+        "bytes": 19792
       },
       {
         "name": "creeper.glb",
-        "bytes": 10428
+        "bytes": 14124
       },
       {
         "name": "dolphin.glb",
-        "bytes": 12576
+        "bytes": 16888
       },
       {
         "name": "drowned.glb",
-        "bytes": 16232
+        "bytes": 21040
       },
       {
         "name": "elder_guardian.glb",
-        "bytes": 28392
+        "bytes": 32968
       },
       {
         "name": "ender_dragon.glb",
-        "bytes": 43116
+        "bytes": 54836
       },
       {
         "name": "enderman.glb",
-        "bytes": 10756
+        "bytes": 14080
       },
       {
         "name": "fox.glb",
-        "bytes": 14648
+        "bytes": 18356
       },
       {
         "name": "ghast.glb",
-        "bytes": 16516
+        "bytes": 21408
       },
       {
         "name": "guardian.glb",
-        "bytes": 28012
+        "bytes": 32472
       },
       {
         "name": "iron_golem.glb",
-        "bytes": 14668
+        "bytes": 23540
       },
       {
         "name": "pig.glb",
-        "bytes": 11548
+        "bytes": 15468
       },
       {
         "name": "piglin.glb",
-        "bytes": 18248
+        "bytes": 23124
       },
       {
         "name": "piglin_brute.glb",
-        "bytes": 17332
+        "bytes": 22764
       },
       {
         "name": "player.glb",
-        "bytes": 10692
+        "bytes": 14904
       },
       {
         "name": "sheep.glb",
-        "bytes": 15248
+        "bytes": 20788
       },
       {
         "name": "shulker.glb",
-        "bytes": 6964
+        "bytes": 13632
       },
       {
         "name": "skeleton.glb",
-        "bytes": 14648
+        "bytes": 18348
       },
       {
         "name": "slime.glb",
-        "bytes": 4852
+        "bytes": 7256
       },
       {
         "name": "spider.glb",
-        "bytes": 18456
+        "bytes": 22916
       },
       {
         "name": "squid.glb",
-        "bytes": 15004
+        "bytes": 18584
       },
       {
         "name": "villager.glb",
-        "bytes": 11956
+        "bytes": 16444
       },
       {
         "name": "warden.glb",
-        "bytes": 18284
+        "bytes": 32264
       },
       {
         "name": "wither.glb",
-        "bytes": 12468
+        "bytes": 15412
       },
       {
         "name": "wither_skeleton.glb",
-        "bytes": 14448
+        "bytes": 18032
       },
       {
         "name": "wolf.glb",
-        "bytes": 17404
+        "bytes": 21744
       },
       {
         "name": "zombie.glb",
-        "bytes": 10712
+        "bytes": 14996
       }
     ],
     "audio": [
@@ -1228,7 +1228,7 @@
     },
     {
       "file": "mob-assets.js",
-      "loc": 574,
+      "loc": 589,
       "layer": "three-renderer",
       "usesThree": true,
       "imports": [],

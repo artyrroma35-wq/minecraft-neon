@@ -1,7 +1,17 @@
 # Changelog
 
 All notable changes to **Minecraft Neon Edition** are documented in this file.
-Versioning tracks the real development stages: **Alpha (`0.0.1`–`0.0.5`)** -> **Beta (`0.1.0`–`0.2.5`)** -> **Pre-Release (`0.3` / `0.3.5` / `0.4 pre-release`)**.
+Versioning tracks the real development stages: **Alpha (`0.0.1`–`0.0.5`)** -> **Beta (`0.1.0`–`0.2.5`)** -> **Pre-Release (`0.3` / `0.3.5` / `0.4` / `0.4.5 pre-release`)**.
+
+## [0.4.5 pre-release] — 2026-12-28 — Blender 5.2.5 LTS PBR Mob Baking, Cycles+OIDN+ESRGAN Cinema Art & RIFE 60 FPS Turntable
+
+- **Baked PBR Normal & Metallic-Roughness Maps Across All 30 `.glb` Models:**
+  - Upgraded `tools/models_blender_core.py` to bake crisp per-texel tangent-space Normal Maps (`A=255`) and glTF `metallicRoughnessTexture` (`G=roughness`, `B=metalness` for gold weapons/armor, tridents, sculk cores & forged iron) into every single one of the `30` `.glb` rigs.
+  - Updated `js/mob-assets.js` (`tuneLoadedScene` & `cloneTemplateWithInstanceMaterials`) to keep strict `THREE.NearestFilter` on `normalMap`/`roughnessMap`/`metalnessMap` and preserve GPU textures on instance disposal; updated `tests/models.test.mjs` (`30/30 PASS`, asserting embedded `normalTexture` + `metallicRoughnessTexture`).
+- **Blender 5.2.5 LTS Cycles + Intel OIDN 2.5.1 + Real-ESRGAN 4× Cinema Branding:**
+  - Added `tools/render_cinema_045.py` importing our live PBR `.glb` hero cast (`player`, `warden`, `iron_golem`, `piglin_brute`, `blaze`, `creeper`, `wolf`, `fox`, `slime`, `pig`, `axolotl`, `shulker`, `ender_dragon`, `wither`, `ghast`) into a twilight voxel diorama rendered with Cycles + Intel OIDN 2.5.1 (`RGB_ALBEDO_NORMAL`) + AgX and upscaled `4×` via Adreno 829 Vulkan `Real-ESRGAN` into `assets/og-cover.jpg` (`1200×675`), `assets/title-bg.webp` (`1440×810`), and `assets/title-bg-portrait.webp` (`810×1440`).
+  - Rendered 360° diorama orbit via Cycles + OIDN 2.5.1 and interpolated to **60 FPS** via Adreno 829 Vulkan `RIFE v4.6` (`docs/media/showcase-turntable-60fps.mp4`).
+  - Updated `assets/logo.webp` (`0.4.5 PRE-RELEASE`), synced all metadata/docs/Project Hub, and bumped `sw.js` to `mc-neon-shell-v19` / `mc-neon-media-v9`.
 
 ## [0.4 pre-release] — 2026-12-28 — Vibrant 1.21.5+ PBR Atlas & 30 Blender 5.2.5 LTS GLB Models
 

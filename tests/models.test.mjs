@@ -192,7 +192,11 @@ for (const [name, spec] of Object.entries(EXPECTED)) {
 
   assert.equal(gltf.asset?.version, '2.0');
   assert.ok(Array.isArray(gltf.nodes) && gltf.nodes.length > 0);
-  assert.ok(Array.isArray(gltf.images) && gltf.images.length === spec.images, `${name}: expected ${spec.images} images, got ${gltf.images?.length}`);
+  // Each Blender 5.2.5 PBR GLB embeds albedo + normal + metallicRoughness (+ emissive when required)
+  const minImages = spec.requireEmissive ? 4 : 3;
+  assert.ok(Array.isArray(gltf.images) && gltf.images.length >= minImages, `${name}: expected >=${minImages} PBR images, got ${gltf.images?.length}`);
+  assert.ok(gltf.materials.some((m) => m.normalTexture != null), `${name}: missing baked normalTexture`);
+  assert.ok(gltf.materials.some((m) => m.pbrMetallicRoughness?.metallicRoughnessTexture != null), `${name}: missing baked metallicRoughnessTexture`);
 
   // Verify embedded PNG signatures and non-zero dimensions
   const pngMagic = Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);

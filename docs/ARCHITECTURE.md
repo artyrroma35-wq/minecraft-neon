@@ -119,7 +119,7 @@ This separation guarantees that `tests/*.test.mjs`, `tools/bench.mjs`, and `js/m
 | `js/remote-players.js` | 668 | Interpolated multiplayer avatars (`player.glb`), skin selection, held item visuals, nametags |
 | `js/vehicles.js` | 176 | Oak Boats and Minecarts on powered/standard rails |
 
-## Known Trade-Offs & Limits (`v0.4 Pre-release`)
+## Known Trade-Offs & Limits (`v0.4.5 Pre-release`)
 
 | Area | Current Design | Rationale / Next Step |
 | --- | --- | --- |
