@@ -812,7 +812,8 @@ class MinecraftNeonApp {
         const { x, y, z, id } = msg;
         if (!isValidBlockCoord(x, y, z) || !Number.isInteger(id) || (id !== 0 && !getDef(id))) return;
         const prev = this.world.getBlock(x, y, z);
-        if (this.player.mode === 'survival' && prev === BLOCK.BEDROCK) {
+        const peerMode = this.mp.peers.get(fromId)?.mode || this.mp.roomMeta?.mode || this.player.mode;
+        if (peerMode === 'survival' && (prev === BLOCK.BEDROCK || id === BLOCK.BEDROCK)) {
           const peer = this.mp.peers.get(fromId);
           if (peer) this.mp._sendToPeer(peer, { t: 'blk', x, y, z, id: prev, by: this.mp.peerId }, true);
           return;
@@ -928,7 +929,8 @@ class MinecraftNeonApp {
         const mob = this.mobs.getMobById(msg.id);
         if (!mob) return;
         const dmg = Math.max(1, Math.min(12, Number(msg.dmg) || 1));
-        this.mobs.damageMob(mob, dmg, new THREE.Vector3(msg.kx || 0, msg.ky || 0, msg.kz || 0));
+        const clampK = (v) => (Number.isFinite(Number(v)) ? Math.max(-2, Math.min(2, Number(v))) : 0);
+        this.mobs.damageMob(mob, dmg, new THREE.Vector3(clampK(msg.kx), clampK(msg.ky), clampK(msg.kz)));
       },
       onClientDropSpawn: (msg) => this.drops.spawn(msg.id, msg.count, msg.x, msg.y, msg.z, msg.dropId, false),
       onClientDropRemove: (dropId) => this.drops.removeById(dropId),
@@ -944,8 +946,10 @@ class MinecraftNeonApp {
       },
       onHostIgniteTNT: (fromId, x, y, z, r) => {
         if (!isValidBlockCoord(x, y, z)) return;
+        if (this.world.getBlock(x, y, z) !== BLOCK.TNT) return;
+        const radius = Number.isFinite(Number(r)) ? Math.max(1.5, Math.min(4.2, Number(r))) : 3.5;
         this.world.setBlock(x, y, z, BLOCK.AIR, true);
-        this.triggerExplosion(x + 0.5, y + 0.5, z + 0.5, Math.min(4.2, Number(r) || 3.5));
+        this.triggerExplosion(x + 0.5, y + 0.5, z + 0.5, radius);
       },
       onClientExplosion: (x, y, z, r) => {
         this._playDistSound(x, y, z, 'explosion');
@@ -963,17 +967,21 @@ class MinecraftNeonApp {
         if (!this.mp.roomMeta?.pvp) return;
         const targetId = msg.id;
         const dmg = Math.max(1, Math.min(12, Number(msg.dmg) || 2));
+        const clampK = (v) => (Number.isFinite(Number(v)) ? Math.max(-2, Math.min(2, Number(v))) : 0);
+        const kx = clampK(msg.kx);
+        const ky = clampK(msg.ky);
+        const kz = clampK(msg.kz);
         const attackerName = attackerId === this.mp.peerId ? this.mp.playerName : (this.mp.peers.get(attackerId)?.name || 'Player');
         if (targetId === this.mp.peerId) {
           this.damagePlayer(dmg, attackerName);
-          this.player.vel.x += (msg.kx || 0) * 6;
-          this.player.vel.z += (msg.kz || 0) * 6;
+          this.player.vel.x += kx * 6;
+          this.player.vel.z += kz * 6;
           this.player.vel.y = Math.max(this.player.vel.y, 4.0);
           this.mp.broadcast({ t: 'hurt', id: this.mp.peerId }, false);
         } else {
           const targetPeer = this.mp.peers.get(targetId);
           if (!targetPeer) return;
-          this.mp._sendToPeer(targetPeer, { t: 'dmg', dmg, kx: msg.kx || 0, ky: msg.ky || 0, kz: msg.kz || 0, byName: attackerName }, true);
+          this.mp._sendToPeer(targetPeer, { t: 'dmg', dmg, kx, ky, kz, byName: attackerName }, true);
           this.remotePlayers.flashHurt(targetId);
           this.mp.broadcast({ t: 'hurt', id: targetId }, false);
         }

@@ -8,7 +8,7 @@
         ".indexOn": ["updatedAt"],
         "$code": {
           ".validate": "$code.matches(/^[A-Z0-9]{6}$/)",
-          ".write": "!newData.exists() || (newData.hasChildren(['code', 'name', 'hostId', 'hostName', 'players', 'maxPlayers', 'mode', 'worldType', 'updatedAt']))",
+          ".write": "!newData.exists() || ((!data.exists() || data.child('updatedAt').val() < now - 120000 || newData.child('hostId').val() === data.child('hostId').val()) && newData.hasChildren(['code', 'name', 'hostId', 'hostName', 'players', 'maxPlayers', 'mode', 'worldType', 'updatedAt']))",
           "code": { ".validate": "newData.isString() && newData.val() === $code" },
           "name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 32" },
           "hostId": { ".validate": "newData.isString() && newData.val().length >= 4 && newData.val().length <= 24" },
@@ -30,7 +30,7 @@
           ".validate": "$code.matches(/^[A-Z0-9]{6}$/)",
           "meta": {
             ".read": true,
-            ".write": "!newData.exists() || newData.hasChildren(['hostId', 'name', 'maxPlayers', 'version', 'updatedAt'])",
+            ".write": "!newData.exists() || ((!data.exists() || data.child('updatedAt').val() < now - 120000 || newData.child('hostId').val() === data.child('hostId').val()) && newData.hasChildren(['hostId', 'name', 'maxPlayers', 'version', 'updatedAt']))",
             "hostId": { ".validate": "newData.isString() && newData.val().length >= 4 && newData.val().length <= 24" },
             "name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 32" },
             "hostName": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 24" },
@@ -39,7 +39,6 @@
             "seed": { ".validate": "newData.isNumber() || (newData.isString() && newData.val().length <= 40)" },
             "maxPlayers": { ".validate": "newData.isNumber() && newData.val() >= 2 && newData.val() <= 12" },
             "hasPassword": { ".validate": "newData.isBoolean()" },
-            "passHash": { ".validate": "newData.isString() && newData.val().length <= 80" },
             "pvp": { ".validate": "newData.isBoolean()" },
             "isPublic": { ".validate": "newData.isBoolean()" },
             "version": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 999" },
@@ -56,7 +55,7 @@
               "id": { ".validate": "newData.isString() && newData.val() === $peerId" },
               "name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 24" },
               "skin": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 20" },
-              "isHost": { ".validate": "newData.isBoolean()" },
+              "isHost": { ".validate": "newData.isBoolean() && (newData.val() === false || $peerId === root.child('mp/rooms/' + $code + '/meta/hostId').val())" },
               "joinedAt": { ".validate": "newData.isNumber()" },
               "$other": { ".validate": false }
             }
@@ -84,7 +83,7 @@
               ".write": "!newData.exists()",
               "$msgId": {
                 ".write": true,
-                "from": { ".validate": "newData.isString() && newData.val().length >= 4 && newData.val().length <= 24" },
+                "from": { ".validate": "newData.isString() && newData.val().length >= 4 && newData.val().length <= 24 && root.child('mp/rooms/' + $code + '/members/' + newData.val()).exists()" },
                 "p": { ".validate": "newData.isString() && newData.val().length <= 49152" },
                 "ts": { ".validate": "newData.isNumber()" },
                 "$other": { ".validate": false }

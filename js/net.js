@@ -178,6 +178,7 @@ export class MultiplayerManager {
     const cleanName = sanitizeRoomName(name || `${this.playerName}'s World`);
     const cleanMax = Math.max(2, Math.min(MAX_PLAYERS_LIMIT, parseInt(maxPlayers, 10) || 8));
     const passHash = password ? await sha256Hex(password) : '';
+    this._roomPassHash = passHash;
     const now = Date.now();
 
     this.roomMeta = {
@@ -189,7 +190,6 @@ export class MultiplayerManager {
       seed: worldMeta.seed,
       maxPlayers: cleanMax,
       hasPassword: Boolean(passHash),
-      passHash,
       pvp: Boolean(pvp),
       isPublic: Boolean(isPublic),
       version: MP_PROTOCOL_VERSION,
@@ -384,8 +384,8 @@ export class MultiplayerManager {
     }
 
     const passHash = password ? await sha256Hex(password) : '';
-    if (meta.hasPassword && meta.passHash && passHash !== meta.passHash) {
-      throw new Error('Incorrect room password.');
+    if (meta.hasPassword && !passHash) {
+      throw new Error('This room requires a password.');
     }
 
     this.peerId = generatePeerId();
@@ -779,7 +779,7 @@ export class MultiplayerManager {
           this._sendRelay(fromId, { t: 'kick', r: 'Protocol version mismatch.' }).catch(() => {});
           return;
         }
-        if (this.roomMeta.hasPassword && msg.passHash !== this.roomMeta.passHash) {
+        if (this.roomMeta.hasPassword && msg.passHash !== this._roomPassHash) {
           this._sendRelay(fromId, { t: 'kick', r: 'Invalid password.' }).catch(() => {});
           return;
         }
@@ -928,7 +928,8 @@ export class MultiplayerManager {
       return;
     }
 
-    // Client handling
+    // Client handling — strictly accept authoritative packets from room host only
+    if (fromId !== this.hostId) return;
     switch (msg.t) {
       case 'welcome':
         this.playerName = msg.assignedName || this.playerName;
