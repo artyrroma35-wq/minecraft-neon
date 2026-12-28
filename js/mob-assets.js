@@ -16,6 +16,24 @@ export const MOB_MODEL_TYPES = [
   'slime',
   'fox',
   'iron_golem',
+  'blaze',
+  'ghast',
+  'piglin',
+  'piglin_brute',
+  'wither_skeleton',
+  'shulker',
+  'axolotl',
+  'drowned',
+  'squid',
+  'dolphin',
+  'guardian',
+  'elder_guardian',
+];
+
+export const BOSS_MODEL_TYPES = [
+  'ender_dragon',
+  'wither',
+  'warden',
 ];
 
 const MODEL_BASE_URL = './assets/models';
@@ -76,14 +94,18 @@ function loadOne(name) {
 
 export function preloadAllModels() {
   if (!preloadPromise) {
-    const all = [...MOB_MODEL_TYPES, 'player'];
+    const all = [...MOB_MODEL_TYPES, ...BOSS_MODEL_TYPES, 'player'];
     preloadPromise = Promise.all(all.map((n) => loadOne(n))).then(() => true);
   }
   return preloadPromise;
 }
 
 export function areModelsReady() {
-  return MOB_MODEL_TYPES.every((n) => templateCache.has(n)) && templateCache.has('player');
+  return (
+    MOB_MODEL_TYPES.every((n) => templateCache.has(n)) &&
+    BOSS_MODEL_TYPES.every((n) => templateCache.has(n)) &&
+    templateCache.has('player')
+  );
 }
 
 export function whenModelsReady() {
@@ -397,8 +419,12 @@ export function instantiateMobRig(type) {
   const body = findNode(clone, 'Body') || findNode(clone, 'Torso');
   const tail = findNode(clone, 'TailPivot');
   const collar = findNode(clone, 'Collar');
+  const lid = findNode(clone, 'LidPivot');
+  const tridentMesh = findNode(clone, 'Trident');
   const wings = [findNode(clone, 'WingLPivot'), findNode(clone, 'WingRPivot')].filter(Boolean);
   const arms = [findNode(clone, 'ArmLPivot'), findNode(clone, 'ArmRPivot')].filter(Boolean);
+  const rods = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => findNode(clone, `Rod${i}`)).filter(Boolean);
+  const tentacles = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => findNode(clone, `Tentacle${i}`)).filter(Boolean);
 
   let legs = [];
   let spiderLeftLegs = [];
@@ -407,7 +433,7 @@ export function instantiateMobRig(type) {
     spiderLeftLegs = [0, 1, 2, 3].map((i) => findNode(clone, `LegL${i}Pivot`)).filter(Boolean);
     spiderRightLegs = [0, 1, 2, 3].map((i) => findNode(clone, `LegR${i}Pivot`)).filter(Boolean);
     legs = [...spiderLeftLegs, ...spiderRightLegs];
-  } else if (type === 'pig' || type === 'cow' || type === 'sheep' || type === 'creeper' || type === 'wolf' || type === 'fox') {
+  } else if (type === 'pig' || type === 'cow' || type === 'sheep' || type === 'creeper' || type === 'wolf' || type === 'fox' || type === 'axolotl') {
     legs = [
       findNode(clone, 'LegFLPivot'),
       findNode(clone, 'LegBRPivot'),
@@ -426,12 +452,15 @@ export function instantiateMobRig(type) {
   track(head);
   track(body);
   track(tail);
+  track(lid);
   legs.forEach(track);
   arms.forEach(track);
   wings.forEach(track);
+  rods.forEach(track);
+  tentacles.forEach(track);
 
-  // Classic Zombie outstretched arms pose (and Skeleton slight aiming raise holding bow)
-  if (type === 'zombie' && arms.length === 2) {
+  // Classic Zombie / Drowned outstretched arms pose (and Skeleton aiming raise holding bow)
+  if ((type === 'zombie' || type === 'drowned') && arms.length === 2) {
     arms[0].rotation.x = -Math.PI * 0.48;
     arms[1].rotation.x = -Math.PI * 0.48;
     restRot.set(arms[0], arms[0].rotation.clone());
@@ -453,15 +482,64 @@ export function instantiateMobRig(type) {
     body,
     tail,
     collar,
+    lid,
+    tridentMesh,
     legs,
     arms,
     wings,
+    rods,
+    tentacles,
     spiderLeftLegs,
     spiderRightLegs,
     restRot,
     bow: findNode(clone, 'Bow'),
     isGlb: true,
   };
+}
+
+export function instantiateBossRig(type) {
+  const template = templateCache.get(type);
+  if (!template) return null;
+
+  const { clone, allMats, matStates } = cloneTemplateWithInstanceMaterials(template);
+
+  if (type === 'ender_dragon') {
+    const headGroup = findNode(clone, 'HeadPivot');
+    const jaw = findNode(clone, 'JawPivot');
+    const wingL = findNode(clone, 'WingLPivot');
+    const wingR = findNode(clone, 'WingRPivot');
+    const tailSegs = [0, 1, 2, 3, 4].map((i) => findNode(clone, `Tail${i}`)).filter(Boolean);
+    return { root: clone, headGroup, jaw, wingL, wingR, tailSegs, mats: allMats, matStates, isGlb: true };
+  }
+
+  if (type === 'wither') {
+    const headMain = findNode(clone, 'HeadMainPivot');
+    const headL = findNode(clone, 'HeadLPivot');
+    const headR = findNode(clone, 'HeadRPivot');
+    const armorMat = new THREE.MeshBasicMaterial({ color: 0x3aa8ff, wireframe: true, transparent: true, opacity: 0.45 });
+    const armor = new THREE.Mesh(new THREE.IcosahedronGeometry(2.1, 1), armorMat);
+    armor.position.y = 1.9;
+    armor.visible = false;
+    clone.add(armor);
+    return { root: clone, headMain, headL, headR, armor, bodyMat: allMats[0], mats: [...allMats, armorMat], matStates, isGlb: true };
+  }
+
+  if (type === 'warden') {
+    const head = findNode(clone, 'HeadPivot');
+    const heart = findNode(clone, 'Heart');
+    const tendrilL = findNode(clone, 'TendrilLPivot');
+    const tendrilR = findNode(clone, 'TendrilRPivot');
+    const armL = findNode(clone, 'ArmLPivot');
+    const armR = findNode(clone, 'ArmRPivot');
+    const legL = findNode(clone, 'LegLPivot');
+    const legR = findNode(clone, 'LegRPivot');
+    return {
+      root: clone, head, heart, tendrilL, tendrilR, armL, armR, legL, legR,
+      bodyMat: allMats[0], coreMat: allMats[0], mats: allMats, matStates, isGlb: true,
+    };
+  }
+
+  return null;
 }
 
 export function instantiatePlayerRig() {

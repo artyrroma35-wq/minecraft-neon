@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { BLOCK, CHUNK_HEIGHT, DIMENSION, ITEM } from './constants.js';
 import { evaluateBeaconPyramid } from './endgame.js';
+import { instantiateBossRig } from './mob-assets.js';
 
 function createDragonRig() {
   const root = new THREE.Group();
@@ -86,7 +87,7 @@ export class EndBossManager {
     this.phaseTimer = 9;
     this.pos.set(0, 62, -22);
 
-    this.rig = createDragonRig();
+    this.rig = instantiateBossRig('ender_dragon') || createDragonRig();
     this.rig.root.position.copy(this.pos);
     this.scene.add(this.rig.root);
 
@@ -253,15 +254,16 @@ export class EndBossManager {
     this.rig.wingL.rotation.z = flap;
     this.rig.wingR.rotation.z = -flap;
     this.rig.jaw.rotation.x = this.phase === 'dive' ? 0.35 : 0.06;
+    const tailBaseY = this.rig.isGlb ? 1.375 : 0;
     this.rig.tailSegs.forEach((s, idx) => {
-      s.position.y = Math.sin(performance.now() * 0.006 + idx * 0.7) * 0.35;
+      s.position.y = tailBaseY + Math.sin(performance.now() * 0.006 + idx * 0.7) * 0.35;
     });
 
     if (this.hitFlash > 0) {
       this.hitFlash -= dt;
-      this.rig.mats[0].color.setHex(0x881422);
+      this.rig.mats[0].color.setHex(this.rig.isGlb ? 0xff6868 : 0x881422);
     } else {
-      this.rig.mats[0].color.setHex(0x16161c);
+      this.rig.mats[0].color.setHex(this.rig.isGlb ? 0xffffff : 0x16161c);
     }
 
     // Crystal rotation + nearest healing beam
@@ -364,7 +366,7 @@ export class WitherBossManager {
     this.shotCount = 0;
     this.shotCooldown = 1.4;
     this.pos.set(x, y + 1.4, z);
-    this.rig = createWitherRig();
+    this.rig = instantiateBossRig('wither') || createWitherRig();
     this.rig.root.position.copy(this.pos);
     this.scene.add(this.rig.root);
     this.cb.onSound?.('roar');
@@ -473,9 +475,9 @@ export class WitherBossManager {
 
     if (this.hitFlash > 0) {
       this.hitFlash -= dt;
-      this.rig.bodyMat.color.setHex(0x881422);
+      this.rig.bodyMat.color.setHex(this.rig.isGlb ? 0xff6868 : 0x881422);
     } else {
-      this.rig.bodyMat.color.setHex(0x1e1a20);
+      this.rig.bodyMat.color.setHex(this.rig.isGlb ? 0xffffff : 0x1e1a20);
     }
 
     this.shotCooldown -= dt;
@@ -655,7 +657,7 @@ export class WardenBossManager {
     this.investigatePos = new THREE.Vector3(x, y, z);
     this.sonicCooldown = 4.5;
     this.darknessTimer = 0;
-    this.rig = createWardenRig();
+    this.rig = instantiateBossRig('warden') || createWardenRig();
     this.rig.root.position.copy(this.pos);
     this.scene.add(this.rig.root);
     this.cb.onSound?.('roar');
@@ -750,7 +752,13 @@ export class WardenBossManager {
       }
     }
     const pulse = 0.55 + Math.abs(Math.sin(t * (this.anger >= 80 ? 5.0 : 2.2))) * 0.45;
-    this.rig.coreMat.color.setRGB(0.18 * pulse, 0.96 * pulse, 0.92 * pulse);
+    if (this.rig.isGlb) {
+      for (const m of this.rig.mats || []) {
+        if ('emissiveIntensity' in m) m.emissiveIntensity = 0.65 + 0.85 * pulse;
+      }
+    } else {
+      this.rig.coreMat.color.setRGB(0.18 * pulse, 0.96 * pulse, 0.92 * pulse);
+    }
     const tWob = Math.sin(t * (this.anger >= 80 ? 16 : 5)) * 0.22;
     this.rig.tendrilL.rotation.z = tWob;
     this.rig.tendrilR.rotation.z = -tWob;
@@ -805,7 +813,7 @@ export class WardenBossManager {
     else if (chasePlayer) this.pos.y += (goal.y - this.pos.y) * Math.min(1, dt * 2.5);
 
     this.rig.root.position.copy(this.pos);
-    this.rig.bodyMat.color.setHex(this.hitFlash > 0 ? 0x6a1a2a : 0x0b2029);
+    this.rig.bodyMat.color.setHex(this.hitFlash > 0 ? (this.rig.isGlb ? 0xff6868 : 0x6a1a2a) : (this.rig.isGlb ? 0xffffff : 0x0b2029));
     if (this.hitFlash > 0) this.hitFlash -= dt;
 
     // Melee strike

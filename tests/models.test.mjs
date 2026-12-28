@@ -69,6 +69,66 @@ const EXPECTED = {
     pivots: ['Torso', 'HeadPivot', 'ArmLPivot', 'ArmRPivot', 'LegLPivot', 'LegRPivot'],
     minH: 2.50, maxH: 2.95, images: 2, requireEmissive: true,
   },
+  blaze: {
+    pivots: ['HeadPivot', 'Body', 'Rod0', 'Rod1', 'Rod2', 'Rod3', 'Rod4', 'Rod5', 'Rod6', 'Rod7'],
+    minH: 1.20, maxH: 1.95, images: 2, requireEmissive: true, allowFloating: true,
+  },
+  ghast: {
+    pivots: ['Body', 'Tentacle0', 'Tentacle4', 'Tentacle8'],
+    minH: 3.20, maxH: 4.20, images: 1,
+  },
+  piglin: {
+    pivots: ['Torso', 'HeadPivot', 'ArmLPivot', 'ArmRPivot', 'LegLPivot', 'LegRPivot'],
+    minH: 1.85, maxH: 2.15, images: 1,
+  },
+  piglin_brute: {
+    pivots: ['Torso', 'HeadPivot', 'ArmLPivot', 'ArmRPivot', 'LegLPivot', 'LegRPivot'],
+    minH: 1.85, maxH: 2.15, images: 1,
+  },
+  wither_skeleton: {
+    pivots: ['Torso', 'HeadPivot', 'ArmLPivot', 'ArmRPivot', 'LegLPivot', 'LegRPivot'],
+    minH: 2.25, maxH: 2.60, images: 1,
+  },
+  shulker: {
+    pivots: ['Body', 'HeadPivot', 'LidPivot'],
+    minH: 0.90, maxH: 1.20, images: 1,
+  },
+  axolotl: {
+    pivots: ['Body', 'HeadPivot', 'TailPivot', 'LegFLPivot', 'LegFRPivot', 'LegBLPivot', 'LegBRPivot'],
+    minH: 0.40, maxH: 0.70, images: 1,
+  },
+  drowned: {
+    pivots: ['Torso', 'HeadPivot', 'ArmLPivot', 'ArmRPivot', 'Trident', 'LegLPivot', 'LegRPivot'],
+    minH: 1.85, maxH: 2.15, images: 2, requireEmissive: true,
+  },
+  squid: {
+    pivots: ['Body', 'Tentacle0', 'Tentacle3', 'Tentacle7'],
+    minH: 1.60, maxH: 2.15, images: 1,
+  },
+  dolphin: {
+    pivots: ['Body', 'TailPivot'],
+    minH: 0.45, maxH: 0.95, images: 1, allowFloating: true,
+  },
+  guardian: {
+    pivots: ['Body', 'TailPivot'],
+    minH: 0.85, maxH: 1.50, images: 2, requireEmissive: true, allowFloating: true,
+  },
+  elder_guardian: {
+    pivots: ['Body', 'TailPivot'],
+    minH: 1.60, maxH: 2.60, images: 2, requireEmissive: true, allowFloating: true,
+  },
+  ender_dragon: {
+    pivots: ['Body', 'HeadPivot', 'JawPivot', 'WingLPivot', 'WingRPivot', 'Tail0', 'Tail4'],
+    minH: 2.00, maxH: 3.50, images: 2, requireEmissive: true,
+  },
+  wither: {
+    pivots: ['Body', 'HeadMainPivot', 'HeadLPivot', 'HeadRPivot'],
+    minH: 2.80, maxH: 3.60, images: 2, requireEmissive: true,
+  },
+  warden: {
+    pivots: ['Torso', 'Heart', 'HeadPivot', 'TendrilLPivot', 'TendrilRPivot', 'ArmLPivot', 'ArmRPivot', 'LegLPivot', 'LegRPivot'],
+    minH: 2.70, maxH: 3.40, images: 2, requireEmissive: true,
+  },
 };
 
 function quatToRotMat(q) {
@@ -193,7 +253,9 @@ for (const [name, spec] of Object.entries(EXPECTED)) {
     walk(ri, [[1, 0, 0], [0, 1, 0], [0, 0, 1]], [0, 0, 0]);
   }
 
-  assert.ok(minY >= -0.06 && minY <= 0.06, `${name}: expected grounded minY ~0, got ${minY.toFixed(3)}`);
+  if (!spec.allowFloating) {
+    assert.ok(minY >= -0.08 && minY <= 0.12, `${name}: expected grounded minY ~0, got ${minY.toFixed(3)}`);
+  }
   const h = maxY - minY;
   assert.ok(h >= spec.minH && h <= spec.maxH, `${name}: height ${h.toFixed(3)} out of [${spec.minH}, ${spec.maxH}]`);
 

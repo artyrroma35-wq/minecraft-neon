@@ -21,9 +21,9 @@
     "pureCoreModules": 16,
     "pureShellModules": 11,
     "threeModules": 11,
-    "totalLoc": 26700,
-    "deployableFiles": 137,
-    "deployableKB": 3820.6,
+    "totalLoc": 26786,
+    "deployableFiles": 152,
+    "deployableKB": 4060.1,
     "chunkSize": 16,
     "chunkHeight": 128,
     "seaLevel": 58,
@@ -35,10 +35,10 @@
     "biomes": 19,
     "recipes": 163,
     "enchantments": 17,
-    "glbRigs": 15,
-    "glbTotalKB": 226.9,
+    "glbRigs": 30,
+    "glbTotalKB": 463.2,
     "mobSpecCount": 26,
-    "proceduralMobsCount": 12,
+    "proceduralMobsCount": 0,
     "bosses": 3,
     "audioClips": 44,
     "audioTotalKB": 993,
@@ -103,35 +103,37 @@
       "elder_guardian"
     ],
     "glbMobs": [
+      "axolotl",
+      "blaze",
       "chicken",
       "cow",
       "creeper",
+      "dolphin",
+      "drowned",
+      "elder_guardian",
+      "ender_dragon",
       "enderman",
       "fox",
+      "ghast",
+      "guardian",
       "iron_golem",
       "pig",
+      "piglin",
+      "piglin_brute",
       "sheep",
+      "shulker",
       "skeleton",
       "slime",
       "spider",
+      "squid",
       "villager",
+      "warden",
+      "wither",
+      "wither_skeleton",
       "wolf",
       "zombie"
     ],
-    "proceduralMobs": [
-      "blaze",
-      "ghast",
-      "piglin",
-      "piglin_brute",
-      "wither_skeleton",
-      "shulker",
-      "axolotl",
-      "drowned",
-      "squid",
-      "dolphin",
-      "guardian",
-      "elder_guardian"
-    ],
+    "proceduralMobs": [],
     "bossList": [
       "warden",
       "wither",
@@ -476,64 +478,124 @@
   "assets": {
     "models": [
       {
+        "name": "axolotl.glb",
+        "bytes": 16088
+      },
+      {
+        "name": "blaze.glb",
+        "bytes": 16620
+      },
+      {
         "name": "chicken.glb",
-        "bytes": 18248
+        "bytes": 14048
       },
       {
         "name": "cow.glb",
-        "bytes": 16276
+        "bytes": 13968
       },
       {
         "name": "creeper.glb",
-        "bytes": 12372
+        "bytes": 10428
+      },
+      {
+        "name": "dolphin.glb",
+        "bytes": 12576
+      },
+      {
+        "name": "drowned.glb",
+        "bytes": 16232
+      },
+      {
+        "name": "elder_guardian.glb",
+        "bytes": 28392
+      },
+      {
+        "name": "ender_dragon.glb",
+        "bytes": 43116
       },
       {
         "name": "enderman.glb",
-        "bytes": 11832
+        "bytes": 10756
       },
       {
         "name": "fox.glb",
-        "bytes": 15440
+        "bytes": 14648
+      },
+      {
+        "name": "ghast.glb",
+        "bytes": 16516
+      },
+      {
+        "name": "guardian.glb",
+        "bytes": 28012
       },
       {
         "name": "iron_golem.glb",
-        "bytes": 15816
+        "bytes": 14668
       },
       {
         "name": "pig.glb",
-        "bytes": 13520
+        "bytes": 11548
+      },
+      {
+        "name": "piglin.glb",
+        "bytes": 18248
+      },
+      {
+        "name": "piglin_brute.glb",
+        "bytes": 17332
       },
       {
         "name": "player.glb",
-        "bytes": 19248
+        "bytes": 10692
       },
       {
         "name": "sheep.glb",
-        "bytes": 19152
+        "bytes": 15248
+      },
+      {
+        "name": "shulker.glb",
+        "bytes": 6964
       },
       {
         "name": "skeleton.glb",
-        "bytes": 20908
+        "bytes": 14648
       },
       {
         "name": "slime.glb",
-        "bytes": 4752
+        "bytes": 4852
       },
       {
         "name": "spider.glb",
-        "bytes": 20512
+        "bytes": 18456
+      },
+      {
+        "name": "squid.glb",
+        "bytes": 15004
       },
       {
         "name": "villager.glb",
-        "bytes": 13628
+        "bytes": 11956
+      },
+      {
+        "name": "warden.glb",
+        "bytes": 18284
+      },
+      {
+        "name": "wither.glb",
+        "bytes": 12468
+      },
+      {
+        "name": "wither_skeleton.glb",
+        "bytes": 14448
       },
       {
         "name": "wolf.glb",
-        "bytes": 18472
+        "bytes": 17404
       },
       {
         "name": "zombie.glb",
-        "bytes": 12152
+        "bytes": 10712
       }
     ],
     "audio": [
@@ -844,12 +906,13 @@
     },
     {
       "file": "boss.js",
-      "loc": 834,
+      "loc": 842,
       "layer": "three-renderer",
       "usesThree": true,
       "imports": [
         "constants.js",
-        "endgame.js"
+        "endgame.js",
+        "mob-assets.js"
       ],
       "description": "EnderDragon, WitherBossManager, WardenBossManager (vibration/anger, Darkness, Sonic Boom) & Beacon sky beams",
       "dependents": [
@@ -1165,12 +1228,13 @@
     },
     {
       "file": "mob-assets.js",
-      "loc": 496,
+      "loc": 574,
       "layer": "three-renderer",
       "usesThree": true,
       "imports": [],
       "description": "Binary glTF 2.0 (.glb) loader + procedural articulated rigs for Nether, Ocean & End mobs",
       "dependents": [
+        "boss.js",
         "entities.js",
         "main.js",
         "remote-players.js"
