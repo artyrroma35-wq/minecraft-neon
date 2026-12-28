@@ -3,8 +3,12 @@
 All notable changes to **Minecraft Neon Edition** are documented in this file.
 Versioning tracks the real development stages: **Alpha (`0.0.1`–`0.0.5`)** -> **Beta (`0.1.0`–`0.2.5`)** -> **Pre-Release (`0.3` / `0.3.5` / `0.4 pre-release`)**.
 
-## [0.4 pre-release] — 2026-12-26 — Vibrant 1.21.5+ PBR Texture Atlas & Relief Overhaul
+## [0.4 pre-release] — 2026-12-28 — Vibrant 1.21.5+ PBR Atlas & 30 Blender 5.2.5 LTS GLB Models
 
+- **All 30 Articulated 3D Models Rebuilt in Blender 5.2.5 LTS (`993a6bb`):**
+  - Added modular Blender `bpy`/`bmesh` pipeline (`tools/build_models_blender.py`, `tools/models_blender_core.py`, `tools/models_overworld.py`, `tools/models_extended.py`) with lossless sRGB PNG textures, strict `NEAREST (9728)` glTF samplers, and headless Cycles visual audit contact sheets.
+  - Upgraded all `15` classic models (`pig`, `cow`, `sheep`, `chicken`, `zombie`, `skeleton`, `creeper`, `spider`, `wolf`, `villager`, `enderman`, `slime`, `fox`, `iron_golem`, `player`) and converted all `12` previously procedural mobs (`blaze`, `ghast`, `piglin`, `piglin_brute`, `wither_skeleton`, `shulker`, `axolotl`, `drowned`, `squid`, `dolphin`, `guardian`, `elder_guardian`) plus all `3` bosses (`ender_dragon`, `wither`, `warden`) into binary `.glb` rigs (`30` models, `463.2 KB` total).
+  - Wired all `30` `.glb` rigs into `js/mob-assets.js` (`BOSS_MODEL_TYPES`, `instantiateBossRig()`, `LidPivot`, `Trident`, `Rod0..7`, `Tentacle0..8`) and `js/boss.js` (GLB hit-flash & Warden emissive soul heartbeat), expanded `tests/models.test.mjs` to `30/30 PASS` (`68/68` total tests), captured live WebGL2 showcase images (`docs/media/mobs-overworld-30.webp`, `mobs-nether-bosses-30.webp`, refreshed `ancient-city-warden.webp`), and bumped `sw.js` to `mc-neon-shell-v18` / `mc-neon-media-v8`.
 - **207-Tile Minecraft 1.21.5–1.21.6+ PBR Texture Atlas:**
   - Added deterministic generator `tools/build_texture_atlas.py` producing `atlas_albedo.png` (`53.0 KB`), opaque `atlas_normal.png` (`97.7 KB`, `A=255`), `atlas_height.png` (`36.9 KB`), `atlas_pbr.png` (`29.6 KB`), and `atlas_manifest.json` (`15.8 KB`) calibrated directly from 50 official Minecraft 1.21.4–1.21.6+ / Vibrant Visuals gameplay screenshots.
   - Replaced legacy 3-file `blockOverrides` with atomic master-atlas loading (`js/textures.js`, `?v=16`), wired `heightTexture` (`js/main.js`, including `webglcontextrestored`), and added per-texel crisp pixel-edge bevel + tangent-space directional sun self-shadowing clamped strictly to `[tileMin, tileMax]` (`js/mesher.js`).

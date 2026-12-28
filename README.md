@@ -31,23 +31,23 @@
 
 | Metric | Value |
 | --- | --- |
-| Bundle & runtime | **Zero-build ESM** · `137` deployable files (`3,820.7 KB`) · `0` npm dependencies |
-| Codebase | `38` ES modules (`26,700` LOC) — **`27` pure-JS** / **`11` Three.js** (`0` cycles) |
+| Bundle & runtime | **Zero-build ESM** · `154` deployable files (`4,161 KB`) · `0` npm dependencies |
+| Codebase | `38` ES modules (`26,786` LOC) — **`27` pure-JS** / **`11` Three.js** (`0` cycles) |
 | Textures & PBR | `207`-tile `16×16` Minecraft `1.21.5+` atlas (`albedo` + opaque `normal` + `height` + `pbr`, `233 KB`) |
 | World & dimensions | `CHUNK_HEIGHT = 128` · `SEA_LEVEL = 58` · `3` dimensions (`overworld`, `nether`, `end`) |
 | Content | `175` blocks (excl. `AIR`) · `128` items · `19` biomes · `163` recipes · `17` enchantments |
-| Entities & bosses | `15` `.glb` rigs (`226.9 KB`) + `12` procedural mobs + **Warden**, **Wither** & **Ender Dragon** |
+| Entities & bosses | **`30` Blender 5.2.5 LTS `.glb` rigs (`463.2 KB`)** — `26` mobs + `player` + **Warden**, **Wither** & **Ender Dragon** |
 | Studio audio (MIT) | `44` MP3 clips (`993.0 KB`) + 14-ray room acoustics & reverb |
 | Engine perf (ARM64) | `~4.17 ms/chunk` gen · `~0.78 ms/chunk` light · `~10.26 ms/chunk` greedy mesh · `38 B/vert` |
-| Automated checks | `doctor` + `deps` + `stats:check` + `audit` (`48/48` JS · `23/23` core · `8/8` MP · `15/15` models · `7/7` textures · `0` leaks) |
+| Automated checks | `doctor` + `deps` + `stats:check` + `audit` (`48/48` JS · `23/23` core · `8/8` MP · `30/30` models · `7/7` textures · `0` leaks) |
 
 ## 0.4 pre-release / Beta 0.2.5 Showcase
 
-| 207-Tile 1.21.5+ PBR Material Showcase | Overworld (Water, Birch, Oak & Grass) |
+| 30 Blender 5.2.5 LTS GLB Mobs (Overworld) | 30 Blender 5.2.5 LTS GLB Mobs & Warden Boss |
 | :---: | :---: |
+| ![Overworld Blender GLB Mobs](docs/media/mobs-overworld-30.webp) | ![Nether, Ocean & Warden Blender GLB](docs/media/mobs-nether-bosses-30.webp) |
+| **207-Tile 1.21.5+ PBR Material Showcase** | **Overworld (Water, Birch, Oak & Grass)** |
 | ![PBR Material Showcase](docs/media/pbr-showcase.webp) | ![Overworld PBR](docs/media/overworld-biomes.webp) |
-| **Ancient City & Warden** | **Ocean World & Trident** |
-| ![Ancient City and Warden](docs/media/ancient-city-warden.webp) | ![Ocean World and Trident](docs/media/ocean-world.webp) |
 | **5 Nether Biomes (Portal, Lava & Wart)** | **The End & Ender Dragon** |
 | ![Nether Biomes and Piglins](docs/media/nether-biomes.webp) | ![Ender Dragon Boss Fight](docs/media/end-dragon.webp) |
 
@@ -79,12 +79,12 @@ Pure voxel simulation runs completely free of `three` imports so test suites, be
 
 Full 12-subsystem matrix, `0.3.0 / 0.4.0 / 0.5.0 / 1.0.0` milestones, and open gaps: [`ROADMAP.md`](ROADMAP.md) · [Interactive Roadmap Tab](https://artyrroma35-wq.github.io/minecraft-neon/docs/?tab=roadmap).
 
-## What's New in 0.4 pre-release — Vibrant 1.21.5+ PBR Atlas & Relief
+## What's New in 0.4 pre-release — Vibrant 1.21.5+ PBR Atlas & 30 Blender GLB Models
 
+- **30 Articulated Blender 5.2.5 LTS `.glb` Models ([`tools/build_models_blender.py`](tools/build_models_blender.py), `assets/models/`):** Rebuilt all `15` existing rigs and converted all `12` remaining procedural mobs (`blaze`, `ghast`, `piglin`, `piglin_brute`, `wither_skeleton`, `shulker`, `axolotl`, `drowned`, `squid`, `dolphin`, `guardian`, `elder_guardian`) plus all `3` bosses (`ender_dragon`, `wither`, `warden`) into pixel-accurate Minecraft 1.21.5+ `.glb` assets (`463.2 KB` total, `30/30` validated in [`tests/models.test.mjs`](tests/models.test.mjs) and wired into [`js/mob-assets.js`](js/mob-assets.js) & [`js/boss.js`](js/boss.js)).
 - **207-Tile Minecraft 1.21.5–1.21.6+ PBR Texture Atlas ([`tools/build_texture_atlas.py`](tools/build_texture_atlas.py), `assets/textures/`):** Rebuilt every block tile from **50 official Minecraft 1.21.4–1.21.6+ / Vibrant Visuals gameplay screenshots** into 4 deterministic maps (`atlas_albedo.png` 53.0 KB, opaque `atlas_normal.png` 97.7 KB `A=255`, `atlas_height.png` 36.9 KB, `atlas_pbr.png` 29.6 KB, `atlas_manifest.json` 15.8 KB).
 - **Per-Texel Pixel-Bevel & Directional Micro-Shadowing ([`js/mesher.js`](js/mesher.js), [`js/textures.js`](js/textures.js), `js/main.js`):** Atomic master-atlas loader (`?v=16`), tile-clamped 3D pixel-edge bevel normals + tangent-space sun self-shadowing, fixed non-greedy `grass_side_overlay` UV projection, smooth organic Beer-Lambert water waves (zero polka-dots), rich fiery magma lava (no white-out), swirled `nether_portal` plasma, solid `nether_wart_block`, and calibrated `BIOME_COLORS`.
-- **Automated Texture Test Suite ([`tests/textures.test.mjs`](tests/textures.test.mjs)):** Validates 100% tile coverage, `256×256` RGBA decoding, zero `#ff00ff` fallback pixels, 100% opaque normal alpha, non-flat heightmap variance, grayscale biome-tinted foliage/grass, and untinted pink `cherry_leaves` (`7/7 PASS`).
-- **PWA & Branding Sync ([`sw.js`](sw.js)):** Fresh `0.4 PRE-RELEASE` emblem, key art, desktop/mobile title panoramas, live PBR captures, and bumped `mc-neon-shell-v17` / `mc-neon-media-v7`.
+- **Automated Test Suites & PWA Sync ([`tests/textures.test.mjs`](tests/textures.test.mjs), [`tests/models.test.mjs`](tests/models.test.mjs), [`sw.js`](sw.js)):** `68/68` tests (`23` core + `8` MP + `30` models + `7` textures), fresh `0.4 PRE-RELEASE` emblem, key art, desktop/mobile panoramas, live WebGL2 captures in `docs/media/`, and `mc-neon-shell-v18` / `mc-neon-media-v8`.
 
 <details>
 <summary><strong>Previous Releases (0.3.5 pre-release, 0.3 pre-release, Beta 0.1–0.2.5 & Alpha 0.0.1–0.0.5)</strong></summary>

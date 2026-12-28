@@ -44,7 +44,7 @@
     "audioTotalKB": 993,
     "atlasSlotsUsed": 207,
     "atlasSlotsTotal": 256,
-    "showcaseCount": 7,
+    "showcaseCount": 9,
     "galleryCount": 9
   },
   "enums": {
@@ -235,9 +235,9 @@
     {
       "id": "mobs",
       "domain": "Mobs, Bosses & AI",
-      "pct": 84,
+      "pct": 90,
       "status": "Live",
-      "current": "15 GLB rigs + procedural aquatic/Nether/End mobs + 3 bosses (Warden, Wither, Dragon)",
+      "current": "30 Blender 5.2.5 LTS GLB rigs (26 mobs + player + Warden, Wither & Ender Dragon bosses)",
       "gap": "Horses/Donkeys/Llamas, Villager professions, Pillagers & Breeze"
     },
     {
@@ -292,14 +292,14 @@
   "roadmap": [
     {
       "version": "0.4.0-pre",
-      "title": "Vibrant 1.21.5+ PBR Atlas & Relief",
+      "title": "Vibrant 1.21.5+ PBR Atlas & 30 Blender GLB Models",
       "status": "current",
-      "summary": "Rebuilt all 207 block tiles and 4 PBR maps from 50 official Minecraft 1.21.4-1.21.6+ screenshots with per-texel pixel-bevel & directional micro-shadowing.",
+      "summary": "Rebuilt all 207 block tiles from 50 official Minecraft 1.21.4-1.21.6+ screenshots and rebuilt all 30 mob, player & boss .glb rigs in Blender 5.2.5 LTS.",
       "items": [
-        "Deterministic tools/build_texture_atlas.py (207 tiles, 233 KB)",
-        "Per-texel bevel & tangent-space sun self-shadowing (js/mesher.js)",
-        "Fixed water polka-dots, lava white-out, nether_portal & nether_wart_block",
-        "Added tests/textures.test.mjs (7/7 PASS) & synced 0.4 PRE-RELEASE branding"
+        "30 articulated Blender 5.2.5 LTS .glb rigs (tools/build_models_blender.py, 463.2 KB)",
+        "Deterministic tools/build_texture_atlas.py (207 tiles, 233 KB) + per-texel bevel & micro-shadows",
+        "Tests expanded to 68/68 PASS (30/30 models + 7/7 textures) & live WebGL2 verified",
+        "Synced 0.4 PRE-RELEASE branding, docs/media captures & sw.js v18/v8"
       ]
     },
     {
@@ -366,7 +366,7 @@
     },
     {
       "cmd": "npm test",
-      "desc": "Run core (23), multiplayer (8), GLB models (15), and texture atlas (7) unit suites"
+      "desc": "Run core (23), multiplayer (8), GLB models (30), and texture atlas (7) unit suites"
     },
     {
       "cmd": "npm run deps",
@@ -422,7 +422,7 @@
     {
       "cmd": "/summon <mob>",
       "group": "Entity",
-      "desc": "Summon bosses (warden, wither, ender_dragon), procedural mobs, or 14 GLB mobs"
+      "desc": "Summon any of 30 Blender GLB rigs (26 mobs + Warden, Wither, Ender Dragon)"
     },
     {
       "cmd": "/dim <overworld|nether|end>",
@@ -816,23 +816,30 @@
     ],
     "showcase": [
       {
-        "file": "ancient-city-warden.webp",
-        "title": "Ancient City & Warden",
-        "caption": "Sculk stratigraphy, Reinforced Deepslate frame, and Warden boss bar in Deep Dark.",
+        "file": "mobs-overworld-30.webp",
+        "title": "30 Blender 5.2.5 LTS GLB Mobs (Overworld)",
+        "caption": "Live WebGL2 lineup of pixel-accurate Blender GLB rigs: Pig, Cow, Sheep, translucent Slime, Iron Golem, Fox & Wolf.",
+        "width": 1280,
+        "height": 720
+      },
+      {
+        "file": "mobs-nether-bosses-30.webp",
+        "title": "Nether, Ocean & Warden Boss GLB Lineup",
+        "caption": "Piglin, Piglin Brute, Blaze, Drowned, Guardian, Shulker & glowing-heart Warden rendered live as Blender GLB rigs.",
+        "width": 1280,
+        "height": 720
+      },
+      {
+        "file": "pbr-showcase.webp",
+        "title": "207-Tile 1.21.5+ PBR Material Showcase",
+        "caption": "Deterministic 16x16 albedo, opaque normal, height & PBR atlas with per-texel bevel and micro-shadows.",
         "width": 1280,
         "height": 720
       },
       {
         "file": "overworld-biomes.webp",
-        "title": "Cherry Grove & Badlands",
-        "caption": "Untinted blossom leaves, pink petals, and stepped terracotta canyon biomes.",
-        "width": 1280,
-        "height": 720
-      },
-      {
-        "file": "ocean-world.webp",
-        "title": "Ocean World & Trident",
-        "caption": "Waterlogged kelp and coral reefs, Trident combat, Elder Guardian, and Dolphin.",
+        "title": "Overworld Biomes & Water Optics",
+        "caption": "Calibrated 1.21.5+ grass/foliage colormaps, Beer-Lambert water waves, and sun-lit terrain.",
         "width": 1280,
         "height": 720
       },
@@ -840,13 +847,6 @@
         "file": "nether-biomes.webp",
         "title": "5 Nether Biomes & Piglins",
         "caption": "Crimson/Warped forests, Soul Sand Valley, Basalt Deltas, Bastion, and bartering.",
-        "width": 1280,
-        "height": 720
-      },
-      {
-        "file": "wither-beacon.webp",
-        "title": "Wither Boss & Beacon Pyramid",
-        "caption": "300 HP Wither fight beside multi-tier stained Beacon sky beams.",
         "width": 1280,
         "height": 720
       },

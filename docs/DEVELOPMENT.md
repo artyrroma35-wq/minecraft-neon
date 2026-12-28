@@ -51,7 +51,7 @@ Editor intelligence is preconfigured without `node_modules`:
 4. Register the biome name in `locateFeature()` inside `js/living-world.js`.
 
 ### Adding a New Mob
-1. Either generate a binary glTF 2.0 `.glb` rig via `tools/generate_mob_glbs.py` (and validate with `npm run test:models`) or build a procedural rig in `js/mob-assets.js`.
+1. Generate a binary glTF 2.0 `.glb` rig via Blender 5.2.5 LTS (`tools/build_models_blender.py` + `tools/models_overworld.py` / `tools/models_extended.py`), add it to `MOB_MODEL_TYPES` in `js/mob-assets.js`, and validate with `npm run test:models`.
 2. Add AI/health/spawn specs to `MOB_SPECS` in `js/entities.js`.
 3. Register the mob in `/summon` inside `js/ui.js` and `spawnMob()` inside `js/main.js`.
 
