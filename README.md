@@ -2,9 +2,9 @@
 
 **English** · [Русский](README.ru.md)
 
-<img src="assets/logo.webp" alt="Minecraft Neon Edition 1.0.1" width="460" />
+<img src="assets/logo.webp" alt="Minecraft Neon Edition 1.0.2" width="460" />
 
-# Minecraft Neon Edition 1.0.1 — Hotfix & Audit Hardening
+# Minecraft Neon Edition 1.0.2 — Audit Cleanup & Migration Fix
 
 **Zero-build 3D WebGL2 voxel engine & survival sandbox powered by Three.js, H=256 16×16×16 subchunks, Vibrant Visuals 2.0 (CSM, SSAO, Bloom, God Rays, POM), 48 Blender PBR GLB models, 52 Advancements, 3D Voice P2P multiplayer, and dual-cache PWA.**
 
@@ -78,6 +78,13 @@ Pure voxel simulation runs completely free of `three` imports so test suites, be
 ![Parity Matrix Progress](docs/assets/parity-matrix.svg)
 
 Full 12-subsystem matrix, `0.3.0 / 0.4.0 / 0.5.0 / 1.0.0` milestones, and open gaps: [`ROADMAP.md`](ROADMAP.md) · [Interactive Roadmap Tab](https://artyrroma35-wq.github.io/minecraft-neon/docs/?tab=roadmap).
+
+## What's New in 1.0.2 — Cleanup, Context Restore & Migration Password Hygiene
+
+- **Replaced dead `this.drops?.cubeMatCache` (`js/main.js`, `js/textures.js`):** Exported `atlas.markCubeMaterialsDirty()` from `createTextureAtlas()` so `webglcontextrestored` refreshes cached block cube materials directly instead of referencing a nonexistent property on `DropManager`.
+- **Removed duplicate `passHash` send on Host Migration (`js/net.js`):** Deleted `_lastJoinPassHash` storage and stopped re-transmitting `passHash` in `migrated: true` `hello` packets (peers already present in the room roster bypass password re-check during migration).
+- **Updated gallery caption (`index.html`):** Fixed leftover `0.5.2 pre-release` caption to `1.0.2 — Vibrant Visuals 2.0 & Living World Key Art`.
+- **Honest Firebase Auth status:** Verified `firebase auth:export` returns `400 CONFIGURATION_NOT_FOUND` on `minecraft-neon-2026` — Firebase Authentication (Anonymous) is not yet enabled in Console, so `firebase.json` intentionally retains `database.rules.json` until Anonymous Auth is toggled on, after which `npm run deploy:strict-rules` activates `database.rules.strict-auth.json`.
 
 ## What's New in 1.0.1 — Audit Hotfix & Persistence Hardening
 

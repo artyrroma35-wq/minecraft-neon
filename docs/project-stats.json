@@ -3,9 +3,9 @@
   "project": {
     "name": "Minecraft Neon Edition",
     "packageName": "minecraft-neon-edition",
-    "version": "1.0.1",
-    "displayVersion": "1.0.1",
-    "releaseTitle": "1.0.1 — Audit Hotfix: Save Migration, 49+ Advancements & Trial Spawner Persistence",
+    "version": "1.0.2",
+    "displayVersion": "1.0.2",
+    "releaseTitle": "1.0.2 — Audit Cleanup, Migration Fix & Cube Material Restore",
     "license": "MIT",
     "repository": "https://github.com/artyrroma35-wq/minecraft-neon",
     "liveDemo": "https://minecraft-neon-2026.web.app",
@@ -21,9 +21,9 @@
     "pureCoreModules": 24,
     "pureShellModules": 12,
     "threeModules": 12,
-    "totalLoc": 34519,
+    "totalLoc": 34526,
     "deployableFiles": 180,
-    "deployableKB": 4569.9,
+    "deployableKB": 4570.1,
     "chunkSize": 16,
     "chunkHeight": 256,
     "seaLevel": 96,
@@ -1455,7 +1455,7 @@
     },
     {
       "file": "net.js",
-      "loc": 1702,
+      "loc": 1700,
       "layer": "pure-shell",
       "usesThree": false,
       "imports": [
@@ -1606,7 +1606,7 @@
     },
     {
       "file": "textures.js",
-      "loc": 3347,
+      "loc": 3356,
       "layer": "three-renderer",
       "usesThree": true,
       "imports": [

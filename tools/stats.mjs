@@ -251,7 +251,7 @@ const stats = {
     packageName: pkg.name,
     version: pkg.version,
     displayVersion,
-    releaseTitle: '1.0.1 — Audit Hotfix: Save Migration, 49+ Advancements & Trial Spawner Persistence',
+    releaseTitle: '1.0.2 — Audit Cleanup, Migration Fix & Cube Material Restore',
     license: pkg.license,
     repository: 'https://github.com/artyrroma35-wq/minecraft-neon',
     liveDemo: 'https://minecraft-neon-2026.web.app',

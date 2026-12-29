@@ -2,9 +2,9 @@
 
 [English](README.md) · **Русский**
 
-<img src="assets/logo.webp" alt="Minecraft Neon Edition 1.0.1" width="460" />
+<img src="assets/logo.webp" alt="Minecraft Neon Edition 1.0.2" width="460" />
 
-# Minecraft Neon Edition 1.0.1 — Исправление миграции и аудита
+# Minecraft Neon Edition 1.0.2 — Чистка хвостов, контекст и гигиена сети
 
 **Браузерный 3D воксельный движок и песочница выживания на WebGL2 без сборки (`0` npm-зависимостей): H=256 и субчанки 16³, Vibrant Visuals 2.0 (CSM, SSAO, Bloom, God Rays, POM), 48 PBR-моделей Blender, 52 достижения, 3D Voice P2P мультиплеер и dual-cache PWA.**
 
@@ -62,6 +62,13 @@
 ![Матрица паритета](docs/assets/parity-matrix.svg)
 
 Подробная матрица из 12 подсистем и планы на `0.3.0 / 0.4.0 / 0.5.0 / 1.0.0`: [`ROADMAP.md`](ROADMAP.md).
+
+## Главное в 1.0.2 — Чистка хвостов после аудита
+
+- **Убран мёртвый `this.drops?.cubeMatCache` (`js/main.js`, `js/textures.js`):** из `createTextureAtlas()` проброшен `markCubeMaterialsDirty()`, и `webglcontextrestored` теперь реально обновляет материалы кубов блоков из `textures.js`.
+- **Убрана повторная отправка `passHash` при миграции хоста (`js/net.js`):** удалено хранение `_lastJoinPassHash`; `migrated: true` больше не шлёт `passHash` в открытый relay (хост принимает уже известных участников из `roster`).
+- **Обновлена подпись в галерее (`index.html`):** убран хвост `0.5.2 pre-release` -> `1.0.2 — Vibrant Visuals 2.0 & Living World Key Art`.
+- **Честный статус Firebase Auth:** проверка `firebase auth:export` вернула `400 CONFIGURATION_NOT_FOUND` — Firebase Authentication в `minecraft-neon-2026` ещё не включён. До включения Anonymous Auth в консоли `firebase.json` намеренно оставляет `database.rules.json` (иначе живой мультиплеер ляжет с `PERMISSION_DENIED`); после включения переключается на `database.rules.strict-auth.json` командой `npm run deploy:strict-rules`.
 
 ## Главное в 1.0.1 — Критический фикс миграции, ачивок и Trial Spawner
 

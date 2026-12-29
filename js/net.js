@@ -82,7 +82,6 @@ export class MultiplayerManager {
     this.authUid = null;
     this._migrating = false;
     this._migrationTimer = null;
-    this._lastJoinPassHash = '';
 
     // 1.0 Opt-In WebRTC 3D Proximity Voice Chat
     this.voiceEnabled = false;
@@ -446,7 +445,6 @@ export class MultiplayerManager {
     }
 
     const passHash = password ? await sha256Hex(password, code) : '';
-    this._lastJoinPassHash = passHash;
     if (meta.hasPassword && !passHash) {
       throw new Error('This room requires a password.');
     }
@@ -694,7 +692,6 @@ export class MultiplayerManager {
       skin: this.skin,
       skinData: this.skinData,
       version: MP_PROTOCOL_VERSION,
-      passHash: this._lastJoinPassHash || '',
     }).catch(() => {});
 
     this.cb.onHostMigrated?.({ isSelf: false, newHostId: this.hostId, newHostName: newMeta.hostName || 'Host', hostEpoch: this.hostEpoch });
@@ -1100,7 +1097,8 @@ export class MultiplayerManager {
           this._sendRelay(fromId, { t: 'kick', r: 'Protocol version mismatch.' }).catch(() => {});
           return;
         }
-        if (this.roomMeta.hasPassword && msg.passHash !== this._roomPassHash) {
+        const knownMigratedPeer = Boolean(msg.migrated && this.roster.has(fromId));
+        if (this.roomMeta.hasPassword && !knownMigratedPeer && msg.passHash !== this._roomPassHash) {
           this._sendRelay(fromId, { t: 'kick', r: 'Invalid password.' }).catch(() => {});
           return;
         }

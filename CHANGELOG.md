@@ -1,7 +1,15 @@
 # Changelog
 
 All notable changes to **Minecraft Neon Edition** are documented in this file.
-Versioning tracks the real development stages: **Alpha (`0.0.1`–`0.0.5`)** -> **Beta (`0.1.0`–`0.2.5`)** -> **Pre-Release (`0.3`–`0.5.2 pre-release`)** -> **Flagship Release (`1.0.0`–`1.0.1`)**.
+Versioning tracks the real development stages: **Alpha (`0.0.1`–`0.0.5`)** -> **Beta (`0.1.0`–`0.2.5`)** -> **Pre-Release (`0.3`–`0.5.2 pre-release`)** -> **Flagship Release (`1.0.0`–`1.0.2`)**.
+
+## [1.0.2] — 2026-12-29 — Dead Cache Cleanup, Migration `passHash` Removal & Gallery Caption Sync
+
+- **Fixed dead `this.drops?.cubeMatCache` (`js/main.js`, `js/textures.js`):** Added `markCubeMaterialsDirty()` to `createTextureAtlas()` and called it on `webglcontextrestored`, removing the dead reference on `DropManager`.
+- **Removed duplicate `passHash` transmission on Host Migration (`js/net.js`):** Removed `_lastJoinPassHash` retention and dropped `passHash` from `migrated: true` `hello` packets (accepting already-rostered peers without re-sending password hashes).
+- **Updated stale gallery caption (`index.html`):** Changed `0.5.2 pre-release — Vibrant PBR & Living World Key Art` to `1.0.2 — Vibrant Visuals 2.0 & Living World Key Art`.
+- **Verified Firebase Auth state:** `firebase auth:export` returned `HTTP 400 CONFIGURATION_NOT_FOUND` on `minecraft-neon-2026`, confirming Anonymous Auth is disabled in Firebase Console. Left `firebase.json` pointing to `database.rules.json` intentionally until Anonymous Auth is enabled and `database.rules.strict-auth.json` is deployed.
+- **Bumped `sw.js` cache to `mc-neon-shell-v27`.**
 
 ## [1.0.1] — 2026-12-29 — Critical Migration Fix, Advancement Triggers, Trial Spawner Cooldown & `.mcneon` `seed=0`
 

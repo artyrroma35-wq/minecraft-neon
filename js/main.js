@@ -523,8 +523,8 @@ class MinecraftNeonApp {
           }
         });
       }
-      if (this.drops?.cubeMatCache) {
-        for (const m of this.drops.cubeMatCache.values()) markMat(m);
+      if (this.atlas?.markCubeMaterialsDirty) {
+        this.atlas.markCubeMaterialsDirty();
       }
       if (this.world?.chunks) {
         for (const ch of this.world.chunks.values()) ch.dirty = true;

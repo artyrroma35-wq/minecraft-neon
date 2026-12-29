@@ -3341,6 +3341,15 @@ export function createTextureAtlas(onAssetsUpdated = null) {
     crackTextures,
     getItemIcon,
     getBlockCubeMaterials,
+    markCubeMaterialsDirty: () => {
+      for (const mats of cubeMatCache.values()) {
+        if (!Array.isArray(mats)) continue;
+        for (const m of mats) {
+          if (m?.map) m.map.needsUpdate = true;
+          if (m) m.needsUpdate = true;
+        }
+      }
+    },
     buildHeldItemMesh,
   };
 }
