@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0e1116" />
   <meta name="color-scheme" content="dark light" />
   <title>Minecraft Neon Edition — Project &amp; Engineering Hub</title>
-  <meta name="description" content="Interactive module graph, Minecraft parity checklist, CHUNK_HEIGHT=256 benchmarks, showcase gallery, and CLI reference for Minecraft Neon Edition 1.1.0." />
+  <meta name="description" content="Interactive module graph, Minecraft parity checklist, CHUNK_HEIGHT=256 benchmarks, showcase gallery, and CLI reference for Minecraft Neon Edition 1.1.0.1 (Project On Hiatus, WebGPU 1.1.0)." />
   <link rel="icon" type="image/png" sizes="32x32" href="../assets/icons/favicon-32.png" />
   <link rel="stylesheet" href="./hub.css" />
   <script>
@@ -31,7 +31,7 @@
         <img src="../assets/icons/favicon-32.png" width="28" height="28" alt="" class="brand-mark" />
         <div class="brand-text">
           <span class="brand-title">Minecraft Neon Edition</span>
-          <span class="brand-meta" id="brand-version">1.1.0 · Project Hub</span>
+          <span class="brand-meta" id="brand-version">1.1.0.1 · On Hiatus · Project Hub</span>
         </div>
       </div>
 
@@ -66,9 +66,23 @@
       </div>
       <div class="kpi-strip" id="kpi-strip" aria-label="Verified repository metrics">
         <div class="kpi"><span class="kpi-label">Modules</span><span class="kpi-val tabular">48</span><span class="kpi-sub">36 pure / 12 Three.js</span></div>
-        <div class="kpi"><span class="kpi-label">Source LOC</span><span class="kpi-val tabular">34,000</span><span class="kpi-sub">0 npm dependencies</span></div>
+        <div class="kpi"><span class="kpi-label">Source LOC</span><span class="kpi-val tabular">34,302</span><span class="kpi-sub">0 npm dependencies</span></div>
         <div class="kpi"><span class="kpi-label">Content</span><span class="kpi-val tabular">236</span><span class="kpi-sub">blocks · 21 biomes</span></div>
-        <div class="kpi"><span class="kpi-label">Deploy Size</span><span class="kpi-val tabular">4,548 KB</span><span class="kpi-sub">180 static files</span></div>
+        <div class="kpi"><span class="kpi-label">Deploy Size</span><span class="kpi-val tabular">4,564 KB</span><span class="kpi-sub">180 static files</span></div>
+      </div>
+    </section>
+
+    <section class="hiatus-banner" aria-label="Project hiatus notice">
+      <div class="hiatus-copy">
+        <span class="hiatus-badge">1.1.0.1 · Project On Hiatus</span>
+        <p>
+          Active development of <strong>Minecraft Neon Edition</strong> is paused on top of the verified
+          <strong>v1.1.0 WebGPU</strong> release. The live game, GitHub Pages mirror, Project Hub, and signed
+          offline Android APK stay online under the MIT License. <em>The world is saved. The chunks will wait.</em>
+        </p>
+      </div>
+      <div class="hiatus-actions">
+        <a class="btn btn-secondary" href="https://github.com/artyrroma35-wq/minecraft-neon/blob/main/FAREWELL.md" target="_blank" rel="noopener noreferrer">Read FAREWELL.md</a>
       </div>
     </section>
 
@@ -128,10 +142,10 @@
       </div>
 
       <div class="filter-pills" role="group" aria-label="Filter modules by architecture layer">
-        <button type="button" class="pill is-active" data-layer="all">All (38)</button>
-        <button type="button" class="pill" data-layer="pure-core">Pure-JS Core (16)</button>
-        <button type="button" class="pill" data-layer="pure-shell">Pure-JS Shell (11)</button>
-        <button type="button" class="pill" data-layer="three-renderer">Three.js (11)</button>
+        <button type="button" class="pill is-active" data-layer="all">All (48)</button>
+        <button type="button" class="pill" data-layer="pure-core">Pure-JS Core (24)</button>
+        <button type="button" class="pill" data-layer="pure-shell">Pure-JS Shell (12)</button>
+        <button type="button" class="pill" data-layer="three-renderer">Three.js (12)</button>
       </div>
 
       <div class="arch-layout">
@@ -264,8 +278,9 @@
 
   <footer class="hub-footer">
     <div class="shell footer-inner">
-      <span>Minecraft Neon Edition · MIT License · Zero-Build Three.js WebGL2</span>
+      <span>Minecraft Neon Edition 1.1.0.1 (On Hiatus) · MIT License · Zero-Build Three.js WebGPU / WebGL2</span>
       <nav class="footer-links" aria-label="Project links">
+        <a href="https://github.com/artyrroma35-wq/minecraft-neon/blob/main/FAREWELL.md" target="_blank" rel="noopener noreferrer">Farewell</a>
         <a href="https://minecraft-neon-2026.web.app" target="_blank" rel="noopener noreferrer">Firebase Hosting</a>
         <a href="https://github.com/artyrroma35-wq/minecraft-neon/releases" target="_blank" rel="noopener noreferrer">Releases</a>
         <a href="https://github.com/artyrroma35-wq/minecraft-neon/blob/main/docs/ARCHITECTURE.md" target="_blank" rel="noopener noreferrer">Architecture MD</a>

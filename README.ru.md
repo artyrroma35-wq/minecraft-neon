@@ -4,10 +4,14 @@
 
 <img src="assets/logo.webp" alt="Minecraft Neon Edition 1.1.0" width="460" />
 
-# Minecraft Neon Edition 1.1.0 — Полный переход на WebGPU (WebGL2 fallback)
+# Minecraft Neon Edition 1.1.0.1 — Пауза проекта (WebGPU 1.1.0)
+
+> [!NOTE]
+> **Статус проекта: Пауза разработки (`1.1.0.1`, 2026-12-29).** Активная разработка приостановлена на стабильном и проверенном релизе **`v1.1.0`** (WebGPU + WebGL2 fallback). Веб-версия, зеркало GitHub Pages, интерактивный Project Hub и подписанный офлайн-APK остаются в сети под лицензией MIT. Подробное прощание и хроника пути: **[`FAREWELL.md`](FAREWELL.md)**.
 
 **Браузерный 3D воксельный движок и песочница выживания на WebGPU (с WebGL2 fallback) без сборки (`0` npm-зависимостей): Three.js 0.178 TSL, H=256 и субчанки 16³, PBR-атлас + Bloom, 48 PBR-моделей Blender, 52 достижения, 3D Voice P2P мультиплеер и dual-cache PWA.**
 
+[![Статус: Пауза](https://img.shields.io/badge/Статус-Пауза_(1.1.0.1)-f59e0b?style=flat-square)](FAREWELL.md)
 [![CI](https://github.com/artyrroma35-wq/minecraft-neon/actions/workflows/ci.yml/badge.svg)](https://github.com/artyrroma35-wq/minecraft-neon/actions/workflows/ci.yml)
 [![GitHub Pages](https://github.com/artyrroma35-wq/minecraft-neon/actions/workflows/pages.yml/badge.svg)](https://artyrroma35-wq.github.io/minecraft-neon/)
 [![Project Hub](https://img.shields.io/badge/Project_Hub-Интерактивный_хаб-14b8a6?style=flat-square)](https://artyrroma35-wq.github.io/minecraft-neon/docs/)
@@ -18,7 +22,7 @@
 [![Android APK](https://img.shields.io/badge/Android_APK-1.1.0_(4.3_MB)-3ddc84?style=flat-square&logo=android&logoColor=000)](https://github.com/artyrroma35-wq/minecraft-neon/releases/download/v1.1.0/Minecraft-Neon-1.1.0.apk)
 [![Engine](https://img.shields.io/badge/Three.js-0.178.0_WebGPU_/_WebGL2-049ef4?style=flat-square&logo=three.js&logoColor=fff)](#архитектура)
 
-[Играть онлайн](https://minecraft-neon-2026.web.app) · [Скачать Android APK](https://github.com/artyrroma35-wq/minecraft-neon/releases/download/v1.1.0/Minecraft-Neon-1.1.0.apk) · [Интерактивный Project Hub](https://artyrroma35-wq.github.io/minecraft-neon/docs/) · [Зеркало GitHub Pages](https://artyrroma35-wq.github.io/minecraft-neon/) · [Дорожная карта](ROADMAP.md) · [Скриншоты](#витрина-10) · [Архитектура](#архитектура) · [Бенчмарки](docs/BENCHMARKS.md)
+[Прощание и хроника (`1.1.0.1`)](FAREWELL.md) · [Играть онлайн](https://minecraft-neon-2026.web.app) · [Скачать Android APK](https://github.com/artyrroma35-wq/minecraft-neon/releases/download/v1.1.0/Minecraft-Neon-1.1.0.apk) · [Интерактивный Project Hub](https://artyrroma35-wq.github.io/minecraft-neon/docs/) · [Зеркало GitHub Pages](https://artyrroma35-wq.github.io/minecraft-neon/) · [Дорожная карта](ROADMAP.md) · [Скриншоты](#витрина-10) · [Архитектура](#архитектура) · [Бенчмарки](docs/BENCHMARKS.md)
 
 <br />
 
@@ -32,15 +36,15 @@
 
 | Метрика | Значение |
 | --- | --- |
-| Рантайм и бандл | **Zero-build ESM** · `180` деплой-файлов (`4,548.8 KB`) · `0` npm-зависимостей |
-| Кодовая база | `48` ES-модулей (`34,000` LOC) — **`36` pure-JS** / **`12` Three.js** (`0` циклов) |
+| Рантайм и бандл | **Zero-build ESM** · `180` деплой-файлов (`4,563.9 KB`) · `0` npm-зависимостей |
+| Кодовая база | `48` ES-модулей (`34,302` LOC) — **`36` pure-JS** / **`12` Three.js** (`0` циклов) |
 | Текстуры и PBR | `291/1024` слотов `32×32` (`512×512`) атлас Minecraft `1.21.5+` (`albedo`, `normal`, `height`, `pbr`) + TSL height micro-shadows |
 | Мир и измерения | `CHUNK_HEIGHT = 256` · `SEA_LEVEL = 96` · субчанки `16×16×16` · `Uint16Array` · `3` измерения |
 | Контент | `236` блоков (без `AIR`) · `175` предметов · `21` биом · `216` рецептов · `17` чар · `52` достижения |
 | Сущности и боссы | **`48` PBR-моделей `.glb` из Blender 5.2.5 LTS (`917.6 KB`)** — `44` моба (`0` заглушек) + `player` + **Warden**, **Wither** и **Ender Dragon** |
 | Студийный звук (MIT) | `44` MP3-клипа (`993.0 KB`) + 3D HRTF `PannerNode` + Note Block (16 инструментов) + 6 пластинок |
 | Производительность (ARM64) | `~9.1 мс/чанк` H=256 ген в Worker · `~1.19 мс/чанк` свет · `~3.54 мс` ремеш субчанка `16³` · `38 B/vert` |
-| Автопроверки | `doctor` + `deps` + `stats:check` + `audit` (`92/92` тестов: `28` core · `9` MP · `48` models · `7` textures · `0` утечек) |
+| Автопроверки | `doctor` + `deps` + `stats:check` + `audit` (`95/95` тестов: `29` core · `9` MP · `48` models · `9` textures/shaders · `0` утечек) |
 
 ## Витрина 1.0
 
@@ -54,7 +58,7 @@
 
 ## Архитектура
 
-Вся симуляция воксельного мира вынесена в чистые JS-модули без импортов `three`, благодаря чему тесты, бенчмарки и Web Workers работают без DOM и GPU. Полный интерактивный граф всех 38 модулей доступен в **[Project Hub](https://artyrroma35-wq.github.io/minecraft-neon/docs/)** и в [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+Вся симуляция воксельного мира вынесена в чистые JS-модули без импортов `three`, благодаря чему тесты, бенчмарки и Web Workers работают без DOM и GPU. Полный интерактивный граф всех 48 модулей доступен в **[Project Hub](https://artyrroma35-wq.github.io/minecraft-neon/docs/)** и в [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ![Пайплайн движка Minecraft Neon](docs/assets/engine-pipeline.svg)
 
@@ -113,7 +117,7 @@
 npm run mc -- status  # Сводка по проекту, Git, модулям и весу деплоя
 npm run dev           # Локальный сервер: игра (/) и Project Hub (/docs/)
 npm run verify        # Полная проверка: doctor + deps + stats:check + audit
-npm test              # Тесты core (28), multiplayer (9), models (48) и textures (7) (92 всего)
+npm test              # Тесты core (29), multiplayer (9), models (48) и textures (9) (95 всего)
 npm run deps          # Граф зависимостей ESM, циклы и граница 36/12
 npm run stats         # Пересчёт docs/project-stats.json из исходников
 npm run bench:md      # Бенчмарк CHUNK_HEIGHT=256 в формате Markdown
@@ -125,14 +129,15 @@ npm run manifest      # SHA-256 манифест всех деплой-файл�
 
 | Файл / ссылка | Описание |
 | --- | --- |
-| [Интерактивный Project Hub](https://artyrroma35-wq.github.io/minecraft-neon/docs/) | Обозреватель 38 модулей, матрица паритета, бенчмарки, галерея и команды |
-| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Архитектура движка, таблица 38 модулей, Workers, PWA и IndexedDB |
+| [`FAREWELL.md`](FAREWELL.md) | Прощальное письмо `1.1.0.1`, полная хроника `Alpha 0.0.1 -> 1.1.0` и финальный срез проекта |
+| [Интерактивный Project Hub](https://artyrroma35-wq.github.io/minecraft-neon/docs/) | Обозреватель 48 модулей, матрица паритета, бенчмарки, галерея и команды |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Архитектура движка (WebGPU/WebGL2), 48 модулей, Workers, PWA и IndexedDB |
 | [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) | Настройка IDE (`jsconfig.json`, `types/`), рецепты добавления блоков, биомов и мобов |
 | [`docs/COMMANDS.md`](docs/COMMANDS.md) | Управление, слэш-команды, `/locate`, `/summon` и QA-хуки `window.__MC_GAME__` |
 | [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) | Воспроизводимые замеры `CHUNK_HEIGHT = 128` и разбор оптимизаций |
 | [`docs/DEPLOY.md`](docs/DEPLOY.md) | Локальный сервер, Firebase Hosting/RTDB, GitHub Pages, GitHub Actions CI |
 | [`ROADMAP.md`](ROADMAP.md) | Матрица паритета (12 подсистем) и вехи `0.3.0 / 0.4.0 / 0.5.0 / 1.0.0` |
-| [`CHANGELOG.md`](CHANGELOG.md) | История версий от `Alpha 0.0.1` до `0.5.2 pre-release` |
+| [`CHANGELOG.md`](CHANGELOG.md) | История версий от `Alpha 0.0.1` до `1.1.0.1` (пауза проекта) |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Правила контрибьюта и чеклист перед PR |
 | [`.github/SUPPORT.md`](.github/SUPPORT.md) | Решение проблем с WebGL2, кэшем PWA, звуком и мультиплеером |
 | [`SECURITY.md`](SECURITY.md) | Политика безопасности и проверка секретов |

@@ -35,6 +35,7 @@ const SKIP_ROOT_FILES = new Set([
   'database.rules.strict-auth.json',
   'README.md',
   'README.ru.md',
+  'FAREWELL.md',
   'ROADMAP.md',
   'CITATION.cff',
   'jsconfig.json',

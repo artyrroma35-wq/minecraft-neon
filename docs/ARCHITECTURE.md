@@ -1,6 +1,9 @@
 # Architecture Overview
 
-Minecraft Neon Edition uses a **zero-build ES module architecture**: browsers load native ESM scripts directly with an `importmap` pinned to CDN packages (`three@0.170.0`, `simplex-noise@4.0.3`, plus Firebase Web SDK `11.1.0`), while all voxel simulation, world generation, lighting, greedy meshing, and protocol logic live in **pure JavaScript modules** with zero `three` imports.
+Minecraft Neon Edition uses a **zero-build ES module architecture**: browsers load native ESM scripts directly with an `importmap` pinned to CDN packages (`three@0.178.0` WebGPU/TSL with WebGL2 fallback, `simplex-noise@4.0.3`, plus Firebase Web SDK `11.1.0`), while all voxel simulation, world generation, lighting, greedy meshing, and protocol logic live in **pure JavaScript modules** with zero `three` imports.
+
+> [!NOTE]
+> **Project Status (`1.1.0.1`):** Active development is paused on top of **`v1.1.0`**. See [`../FAREWELL.md`](../FAREWELL.md).
 
 ## System Dataflow
 
@@ -8,14 +11,14 @@ Minecraft Neon Edition uses a **zero-build ES module architecture**: browsers lo
 flowchart LR
   subgraph Shell["Client Shell & PWA"]
     HTML["index.html + css/style.css"]
-    SW["sw.js (mc-neon-shell-v13 / media-v3 / cdn-v1)"]
+    SW["sw.js (mc-neon-shell-v31 / media-v12 / cdn-v1)"]
     IDB["IndexedDB (MinecraftNeonDB)"]
   end
 
   subgraph Core["Engine Core (Main Thread)"]
     MAIN["js/main.js"]
     UI["js/ui.js + js/controls.js"]
-    THREE_R["Three.js WebGL2 Renderer"]
+    THREE_R["Three.js 0.178 WebGPURenderer (WebGL2 fallback)"]
     MESH_M["js/mesher.js + js/sky.js + js/distant-horizons.js"]
     ENT["js/entities.js + js/boss.js + js/mob-assets.js"]
   end
@@ -58,7 +61,7 @@ flowchart LR
 
 Of the **48 ES modules** in `js/`:
 - **36 pure-JS modules** have zero `from 'three'` imports (`24` core modules are strictly gated by `npm run doctor` and `npm run audit`, and all `36` + zero cycles are enforced by `npm run deps`).
-- **12 Three.js modules** handle WebGL2 meshes, Vibrant Visuals 2.0 post-processing (`postfx.js`), shaders, skies, articulated `.glb` rigs, particles, projectiles, and remote avatars.
+- **12 Three.js modules** handle `WebGPURenderer` (with WebGL2 fallback) TSL node materials, `THREE.PostProcessing` + `BloomNode` (`postfx.js`), skies, articulated `.glb` rigs, particles, projectiles, and remote avatars.
 
 Interactive explorer: [Project Hub — Architecture Tab](https://artyrroma35-wq.github.io/minecraft-neon/docs/?tab=architecture). Vector pipeline diagram: [`assets/engine-pipeline.svg`](assets/engine-pipeline.svg).
 
@@ -119,14 +122,15 @@ This separation guarantees that `tests/*.test.mjs`, `tools/bench.mjs`, `js/mesh-
 | `js/remote-players.js` | 668 | Interpolated multiplayer avatars (`player.glb`), skin selection, held item visuals, nametags |
 | `js/vehicles.js` | 176 | Oak Boats and Minecarts on powered/standard rails |
 
-## Known Trade-Offs & Limits (`v1.0.0`)
+## Known Trade-Offs & Limits (`v1.1.0` / `1.1.0.1`)
 
 | Area | Current Design | Rationale / Next Step |
 | --- | --- | --- |
 | Block IDs & Atlas | `Uint16Array` (`236/1024` IDs) & `32×32` (`512×512`) PBR atlas (`291/1024` used, `733` free) | Room for hundreds of future blocks & resource packs while keeping chunk RAM lean |
+| WebGPU / TSL Pipeline | `THREE.WebGPURenderer` (`three@0.178.0`) with automatic WebGL2 fallback, height micro-shadows, smooth AO & `BloomNode` | Identical zero-crash TSL shader graph across WGSL WebGPU and WebGL2 fallback (replaces legacy WebGL2 `overrideMaterial` shadow cascades) |
 | RTDB Auth Rules | **Strict `auth.uid`-bound rules active** (`firebase.json` -> `database.rules.strict-auth.json`) with Firebase Anonymous Auth | Blocks unauthenticated access, spoofed `from`, foreign `relay`/`sig` reads, and foreign `meta`/`state` tampering (`14/14` verified live) |
-| Offline PWA | `mc-neon-shell-v27` + `mc-neon-media-v12` + `mc-neon-cdn-v1` | Pinned CDN libs (`three`, `simplex-noise`, `firebasejs`) cached on first visit; zero build step |
-| Worldgen & Meshing | Off-thread `world-worker.js` (`H=256` gen) + `mesh-worker.js` (`16×16×16` subchunks, `3.54 ms`) | Smooth frame pacing on Android ARM64 without blocking the WebGL2 render loop |
+| Offline PWA | `mc-neon-shell-v31` + `mc-neon-media-v12` + `mc-neon-cdn-v1` | Pinned CDN libs (`three@0.178.0`, `simplex-noise`, `firebasejs`) cached on first visit; zero build step |
+| Worldgen & Meshing | Off-thread `world-worker.js` (`H=256` gen) + `mesh-worker.js` (`16×16×16` subchunks, `3.54 ms`) | Smooth frame pacing on Android ARM64 without blocking the render loop |
 
 ## Web Worker Transferable Lifecycle
 
@@ -137,6 +141,6 @@ This separation guarantees that `tests/*.test.mjs`, `tools/bench.mjs`, `js/mesh-
 
 ## Dual-Cache PWA & Persistence
 
-- **`mc-neon-shell-v11`** (`sw.js`): network-first strategy for `/`, `.html`, `.js`, `.css`, `.webmanifest` so new releases land immediately while preserving offline launch.
-- **`mc-neon-media-v3`** (`sw.js`): cache-first with silent background refresh for `.glb`, `.mp3`, `.png`, `.webp`, `.jpg` (evicts older `mc-neon-media-*` caches on activate).
+- **`mc-neon-shell-v31`** (`sw.js`): network-first strategy for `/`, `.html`, `.js`, `.css`, `.json`, `.glb`, `.webmanifest` so new releases land immediately while preserving offline launch.
+- **`mc-neon-media-v12`** (`sw.js`): cache-first with silent background refresh for `.mp3`, `.png`, `.webp`, `.jpg` (evicts older `mc-neon-media-*` caches on activate).
 - **Save Storage (`js/storage.js`)**: `IndexedDB` database `MinecraftNeonDB`, object store `worlds` keyed by `id`. Stores multi-dimension block edits (`overworld`, `nether`, `end`), player inventory/offhand/armor, beacons, shulker contents, and waypoints while remaining backwards-compatible with earlier save snapshots.

@@ -22,7 +22,7 @@ Editor intelligence is preconfigured without `node_modules`:
 | --- | --- |
 | `npm run mc -- help` | List all subcommands of the unified CLI (`tools/cli.mjs`) |
 | `npm run verify` | Run `doctor.mjs` + `deps.mjs` + `stats.mjs --check` + `audit.mjs` |
-| `npm test` | Execute `core.test.mjs`, `multiplayer.test.mjs`, `models.test.mjs`, and `textures.test.mjs` (`92` tests) |
+| `npm test` | Execute `core.test.mjs`, `multiplayer.test.mjs`, `models.test.mjs`, and `textures.test.mjs` (`95` tests) |
 | `npm run deps` | Verify ES module DAG, cycles, orphans & `36` pure / `12` Three.js split |
 | `npm run stats` | Regenerate [`project-stats.json`](project-stats.json) deterministically |
 | `npm run bench:md` | Run reproducible `CHUNK_HEIGHT = 256` CPU & meshing benchmark |
@@ -40,7 +40,7 @@ Editor intelligence is preconfigured without `node_modules`:
 ### Adding a New Block
 1. Reserve the next integer ID in `js/constants.js` (`BLOCK` enum).
 2. Add block metadata, hardness, tool tier, drop, light, and LUT flags in `js/blocks.js`.
-3. Add a procedural 16×16 tile (or override) in `js/textures.js` (staying within the 256-slot atlas, currently `206/256`), and add a custom branch in `js/mesher-core.js` if it sets a custom `model`.
+3. Add a procedural 16×16 tile (or override) in `js/textures.js` (staying within the `32×32` 1024-slot atlas, currently `291/1024`), and add a custom branch in `js/mesher-core.js` if it sets a custom `model`.
 4. Add crafting/smelting recipes in `js/crafting.js` or `js/blocks.js` (`SMELT_RECIPES`), and update `IMMOVABLE` in `js/redstone.js` if non-pushable.
 5. Add unit assertions in `tests/core.test.mjs`, then run `npm run stats && npm run verify`.
 

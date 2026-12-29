@@ -339,6 +339,50 @@ a:hover {
   text-overflow: ellipsis;
 }
 
+/* Hiatus banner */
+.hiatus-banner {
+  margin-bottom: 20px;
+  padding: 14px 18px;
+  border-radius: var(--radius-md);
+  background: var(--warn-bg);
+  border: 1px solid var(--warn);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.hiatus-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 74ch;
+}
+
+.hiatus-badge {
+  display: inline-flex;
+  align-self: flex-start;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--warn);
+}
+
+.hiatus-copy p {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--text);
+}
+
+.hiatus-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 /* Error alert */
 .alert-error {
   margin-bottom: 16px;

@@ -9,11 +9,12 @@ date-released: "2026-12-29"
 license: MIT
 repository-code: "https://github.com/artyrroma35-wq/minecraft-neon"
 url: "https://minecraft-neon-2026.web.app"
-abstract: "Flagship zero-build 3D WebGL2 Minecraft 1.21.5+ voxel engine and survival sandbox featuring H=256 16x16x16 subchunks, Vibrant Visuals 2.0 (CSM, SSAO, Bloom, God Rays, POM), 48 Blender 5.2.5 PBR GLB models, 52 Advancements, WebRTC P2P + 3D Proximity Voice multiplayer, and dual-cache PWA."
+abstract: "Zero-build 3D WebGPU (with automatic WebGL2 fallback) Minecraft 1.21.5+ voxel engine and survival sandbox featuring Three.js 0.178 TSL shaders, H=256 16x16x16 subchunks, 291-tile 32x32 PBR atlas + Bloom, 48 Blender 5.2.5 PBR GLB models, 52 Advancements, WebRTC P2P + 3D Proximity Voice multiplayer, dual-cache PWA, and signed offline Android APK. Project paused at 1.1.0.1 (final playable build v1.1.0)."
 keywords:
   - minecraft
   - voxel-engine
   - threejs
+  - webgpu
   - webgl2
   - web-workers
   - greedy-meshing

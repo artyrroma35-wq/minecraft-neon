@@ -1,7 +1,13 @@
 # Changelog
 
 All notable changes to **Minecraft Neon Edition** are documented in this file.
-Versioning tracks the real development stages: **Alpha (`0.0.1`–`0.0.5`)** -> **Beta (`0.1.0`–`0.2.5`)** -> **Pre-Release (`0.3`–`0.5.2 pre-release`)** -> **Flagship Release (`1.0.0`–`1.0.2`)**.
+Versioning tracks the real development stages: **Alpha (`0.0.1`–`0.0.5`)** -> **Beta (`0.1.0`–`0.2.5`)** -> **Pre-Release (`0.3`–`0.5.2 pre-release`)** -> **Flagship Release (`1.0.0`–`1.0.3`)** -> **WebGPU Era (`1.1.0`)** -> **Project Hiatus (`1.1.0.1`)**.
+
+## [1.1.0.1] — 2026-12-29 — Project On Hiatus (Farewell Documentation)
+
+- **Project Status:** Active development of **Minecraft Neon Edition** is paused on top of the verified **`v1.1.0`** WebGPU release (`924875d`). Runtime code, live Firebase Hosting, GitHub Pages mirror, and the signed offline Android APK (`v1.1.0`) remain untouched and operational.
+- **Farewell Chronicle ([`FAREWELL.md`](FAREWELL.md)):** Added a bilingual RU/EN farewell letter documenting the full milestone history from `Alpha 0.0.1` (`5e7ecf4`) to `v1.1.0` (`924875d`), final verified engineering metrics (`48` modules, `34,302` LOC, `0` npm deps, `95/95` tests, `16/16` audit checks), and open MIT reuse links.
+- **Documentation & Project Hub Sync:** Added `1.1.0.1` hiatus banners across `README.md`, `README.ru.md`, `ROADMAP.md`, and `docs/index.html`; updated `docs/ARCHITECTURE.md`, `docs/DEVELOPMENT.md`, `CITATION.cff`, and `tools/stats.mjs` -> `docs/project-stats.json` to accurately reflect `three@0.178.0` WebGPU/TSL + WebGL2 fallback and final verified counts.
 
 ## [1.1.0] — 2026-12-29 — Full WebGPU Engine (WebGL2 Fallback) & Startup Crash Hotfix
 
