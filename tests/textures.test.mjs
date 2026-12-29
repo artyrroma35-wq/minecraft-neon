@@ -199,12 +199,24 @@ run('8. js/textures.js has zero undefined bare px() calls', () => {
   const lines = src.split('\n');
   const bad = [];
   for (let i = 0; i < lines.length; i++) {
-    const ln = lines[i];
-    if (/(^|[^.\w])px\s*\(/.test(ln) && !/^\s*px\s*\(/.test(ln)) {
-      bad.push(`L${i + 1}: ${ln.trim()}`);
+    const ln = lines[i].trim();
+    if (ln.startsWith('//') || ln.startsWith('*')) continue;
+    // Allow class method definition `px(...) {` while catching any bare `px(...)` call even at line start
+    if (/(^|[^.\w])px\s*\(/.test(ln) && !/^px\s*\([^)]*\)\s*\{/.test(ln)) {
+      bad.push(`L${i + 1}: ${ln}`);
     }
   }
   assert.equal(bad.length, 0, `Found undefined bare px() calls:\n${bad.join('\n')}`);
 });
 
-console.log('ALL 8/8 texture atlas tests PASSED!');
+run('9. TSL WebGPU shaders avoid double-gamma decode/encode', () => {
+  const mesher = fs.readFileSync(path.join(ROOT, 'js', 'mesher.js'), 'utf8');
+  const sky = fs.readFileSync(path.join(ROOT, 'js', 'sky.js'), 'utf8');
+  const dh = fs.readFileSync(path.join(ROOT, 'js', 'distant-horizons.js'), 'utf8');
+  assert.ok(!/pow\s*\(\s*max\s*\(\s*texRgb/.test(mesher), 'mesher.js must not double-decode sRGB texRgb');
+  for (const [name, src] of [['mesher.js', mesher], ['sky.js', sky], ['distant-horizons.js', dh]]) {
+    assert.ok(!/1\.0\s*\/\s*2\.2/.test(src), `${name} must not manually encode linear->sRGB (WebGPURenderer/PostProcessing handle sRGB output)`);
+  }
+});
+
+console.log('ALL 9/9 texture & shader tests PASSED!');

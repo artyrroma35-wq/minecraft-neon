@@ -80,12 +80,6 @@ export function createChunkMaterials(atlasTexture, normalTexture = null, pbrText
   const uGrassOverlayRect = uniform(ovRect);
   const uPomEnabled = uniform(1.0);
   const uShadowEnabled = uniform(0.0);
-  const uShadowMapNear = uniform(atlasTexture);
-  const uShadowMapFar = uniform(atlasTexture);
-  const uShadowMatNear = uniform(new THREE.Matrix4());
-  const uShadowMatFar = uniform(new THREE.Matrix4());
-  const uShadowTexelNear = uniform(1.0 / 1536.0);
-  const uShadowTexelFar = uniform(1.0 / 1024.0);
 
   const sharedUniforms = {
     uAtlas: { value: atlasTexture },
@@ -113,12 +107,6 @@ export function createChunkMaterials(atlasTexture, normalTexture = null, pbrText
     uGrassOverlayRect,
     uPomEnabled,
     uShadowEnabled,
-    uShadowMapNear,
-    uShadowMapFar,
-    uShadowMatNear,
-    uShadowMatFar,
-    uShadowTexelNear,
-    uShadowTexelFar,
   };
 
   const hash21 = (p) => {
@@ -208,7 +196,10 @@ export function createChunkMaterials(atlasTexture, normalTexture = null, pbrText
       mat.alphaTest = 0.02;
     }
 
+    // Subtle tip lift on plants for crisp meadow contrast (exact 1.05^2.2 linear boost)
+    const plantTipBoost = mix(float(1.0), float(1.1103), isPlant.mul(topWeight));
     const vColLin = pow(max(vColAttr, vec3(0.0)), vec3(2.2))
+      .mul(plantTipBoost)
       .mul(mix(vec3(1.0), pow(max(aOvTint, vec3(0.0)), vec3(2.2)), useOv));
 
     const pbrTex = pbrTexture ? texture(pbrTexture, matUv) : vec4(0.82, 0.0, 0.0, 1.0);
@@ -216,7 +207,7 @@ export function createChunkMaterials(atlasTexture, normalTexture = null, pbrText
 
     const viewVec = cameraPosition.sub(positionWorld);
     const dist = length(viewVec);
-    const viewDir = normalize(viewVec);
+    const viewDir = viewVec.div(max(dist, float(0.0001)));
     const N = normalize(normalLocal);
     const sunDir = normalize(uSunDir);
 
@@ -225,7 +216,8 @@ export function createChunkMaterials(atlasTexture, normalTexture = null, pbrText
     const m2 = macroNoise(positionWorld.xz.mul(0.05).sub(positionWorld.y.mul(0.04)));
     const macroMask = float(1.0).sub(clamp(isWater.add(isLava).add(isTorch), 0.0, 1.0)).mul(float(1.0).sub(smoothstep(48.0, 72.0, dist)));
     const macroMul = mix(float(1.0), m1.mul(0.6).add(m2.mul(0.4)).mul(0.05).add(0.975), macroMask);
-    const albedoBase = pow(max(texRgb, vec3(0.0)), vec3(2.2)).mul(macroMul);
+    // atlasTexture uses THREE.SRGBColorSpace (rgba8unorm-srgb), so texRgb is already linear.
+    const albedoBase = max(texRgb, vec3(0.0)).mul(macroMul);
 
     // Height-derived micro-shadow relief on close solid surfaces
     let microShadow = float(1.0);
@@ -276,7 +268,9 @@ export function createChunkMaterials(atlasTexture, normalTexture = null, pbrText
     const sssAmt = pow(max(dot(viewDir.negate(), sunDir), 0.0), 3.4).mul(isSSS).mul(daySun).mul(aLight.x.mul(0.65).add(0.18));
     const sssCol = vec3(0.55, 0.86, 0.24).mul(sssAmt).mul(0.16);
 
-    const H = normalize(sunDir.add(viewDir));
+    const hSum = sunDir.add(viewDir);
+    const hLen = length(hSum);
+    const H = mix(vec3(0.0, 1.0, 0.0), hSum.div(max(hLen, float(0.0001))), step(float(0.01), hLen));
     const shininess = mix(float(14.0), float(96.0), float(1.0).sub(rough));
     const specPow = pow(max(dot(N, H), 0.0), shininess);
     const specCol = mix(uSunColor, albedo.mul(uSunColor), isMetal).mul(specPow).mul(float(1.0).sub(rough)).mul(isMetal.mul(0.58).add(0.24)).mul(daySun).mul(aLight.x.mul(0.75).add(0.25));
@@ -284,7 +278,6 @@ export function createChunkMaterials(atlasTexture, normalTexture = null, pbrText
     const finalLight = max(max(sunTerm.add(hemiTerm), blkTerm), ambientFloor);
     const emitCol = albedo.mul(emissive.mul(1.75));
     let col = albedo.mul(vColLin).mul(finalLight).mul(microAO).add(sssCol).add(specCol).add(emitCol);
-    let alpha = isTransparentPass ? texAlpha : float(1.0);
 
     // Water Vibrant 2.0 (Fresnel + sky/cloud reflection + Beer-Lambert depth + coastal foam)
     const wp = positionWorld.xz;
@@ -309,17 +302,15 @@ export function createChunkMaterials(atlasTexture, normalTexture = null, pbrText
     const waterCol = mix(waterBody, skyRefl.mul(uSkyIntensity.mul(0.76).add(0.24)), reflMix).add(uSunColor.mul(glint)).add(vec3(0.86, 0.95, 1.0).mul(coastalFoam));
     const waterAlpha = clamp(mix(float(0.46), float(0.88), clamp(aWaterDepth.mul(1.12), 0.0, 1.0)).add(fresnel.mul(0.16)).add(coastalFoam.mul(0.25)), 0.44, 0.93);
     col = mix(col, waterCol, isWater);
-    alpha = mix(alpha, waterAlpha, isWater);
 
     // Animated glowing Lava
     const lp = positionWorld.xz.add(vec2(positionWorld.y.mul(0.37), positionWorld.y.mul(-0.23)));
     const pulse = sin(uTime.mul(1.15).add(lp.x.mul(0.72)).add(lp.y.mul(0.58))).mul(0.5).add(0.5);
     const lavaCol = mix(albedoBase.mul(1.15), vec3(1.0, 0.55, 0.08).mul(1.25), 0.25).mul(pulse.mul(0.16).add(0.94));
     col = mix(col, lavaCol, isLava);
-    alpha = mix(alpha, float(1.0), isLava);
 
-    // Flickering Torch flame tip
-    const flameMask = isTorch.mul(step(0.85, texRgb.r)).mul(step(0.55, texRgb.g));
+    // Flickering Torch flame tip (thresholds in linear space matching ~0.84 / ~0.56 sRGB)
+    const flameMask = isTorch.mul(step(0.68, texRgb.r)).mul(step(0.28, texRgb.g));
     const flicker = sin(uTime.mul(14.0).add(positionWorld.x.mul(7.0))).mul(0.08).add(0.92);
     col = mix(col, albedoBase.mul(1.75).mul(flicker), flameMask);
 
@@ -330,10 +321,10 @@ export function createChunkMaterials(atlasTexture, normalTexture = null, pbrText
     const fogTint = mix(uFogColor, uSunColor, sunHaze);
     col = mix(mix(col, fogTint, airFog), mix(col, vec3(0.03, 0.19, 0.34), uwFog), uUnderwater);
 
-    // ACES filmic tone map + linear->sRGB output
-    const acesIn = col.mul(1.08);
+    // ACES filmic tone map in linear space (WebGPURenderer/PostProcessing apply sRGB output transform automatically)
+    const acesIn = col.mul(1.12);
     const aces = clamp(acesIn.mul(acesIn.mul(2.51).add(0.03)).div(acesIn.mul(acesIn.mul(2.43).add(0.59)).add(0.14)), 0.0, 1.0);
-    mat.colorNode = pow(max(aces, vec3(0.0)), vec3(1.0 / 2.2));
+    mat.colorNode = aces;
     if (!isTransparentPass) {
       mat.opacityNode = texAlpha;
     } else {

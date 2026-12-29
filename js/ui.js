@@ -477,10 +477,20 @@ export class UIManager {
     const renSel = document.getElementById('set-renderer');
     if (renSel) {
       renSel.value = this.app.settings.rendererPref || 'auto';
+      let note = document.getElementById('set-renderer-note');
       renSel.addEventListener('change', () => {
         this.app.settings.rendererPref = renSel.value;
         this.app.saveSettings();
-        this.addChat(`Renderer set to ${renSel.value} — reload app to apply`, 'sys');
+        const msg = `Renderer set to ${renSel.value} — reload app to apply`;
+        this.addChat(msg, 'sys');
+        if (!note) {
+          note = document.createElement('div');
+          note.id = 'set-renderer-note';
+          note.className = 'setting-note';
+          note.style.cssText = 'font-size:11px;color:#5ef2eb;padding:2px 0 4px;text-align:right;';
+          renSel.closest('.setting-row')?.after(note);
+        }
+        note.textContent = msg;
       });
     }
     const langSel = document.getElementById('set-lang');
@@ -821,9 +831,21 @@ export class UIManager {
   }
 
   async openWorldsModal() {
-    const worlds = await listWorlds();
+    const reqId = (this._worldsReqId = (this._worldsReqId || 0) + 1);
+    this.els.worldList.innerHTML = '<div class="empty-msg">Loading worlds...</div>';
+    this.openModal('worlds');
+    let worlds = [];
+    let loadErr = null;
+    try {
+      worlds = await listWorlds();
+    } catch (err) {
+      loadErr = err;
+    }
+    if (this._worldsReqId !== reqId || this.activeModal !== 'worlds') return;
     this.els.worldList.innerHTML = '';
-    if (worlds.length === 0) {
+    if (loadErr) {
+      this.els.worldList.innerHTML = `<div class="empty-msg">Storage unavailable: ${this._escape(loadErr?.message || String(loadErr))}. Create a new world below.</div>`;
+    } else if (worlds.length === 0) {
       this.els.worldList.innerHTML = '<div class="empty-msg">No saved worlds yet. Create one below.</div>';
     } else {
       for (const w of worlds) {
@@ -870,7 +892,6 @@ export class UIManager {
         this.els.worldList.append(row);
       }
     }
-    this.openModal('worlds');
   }
 
   openModal(name, payload = null) {

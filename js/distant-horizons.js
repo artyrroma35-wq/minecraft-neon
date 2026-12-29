@@ -68,7 +68,8 @@ export class DistantHorizons {
     const fogged = mix(lit, uHorizonColor, f);
     const c1 = fogged.mul(1.12);
     const mapped = clamp(c1.mul(c1.mul(2.51).add(0.03)).div(c1.mul(c1.mul(2.43).add(0.59)).add(0.14)), 0.0, 1.0);
-    mat.colorNode = pow(max(mapped, vec3(0.0)), vec3(1.0 / 2.2));
+    // Output linear ACES; WebGPURenderer/PostProcessing apply sRGB transfer automatically
+    mat.colorNode = mapped;
     this.material = mat;
   }
 

@@ -6,7 +6,7 @@
 
 # Minecraft Neon Edition 1.1.0 — Полный переход на WebGPU (WebGL2 fallback)
 
-**Браузерный 3D воксельный движок и песочница выживания на WebGL2 без сборки (`0` npm-зависимостей): H=256 и субчанки 16³, Vibrant Visuals 2.0 (CSM, SSAO, Bloom, God Rays, POM), 48 PBR-моделей Blender, 52 достижения, 3D Voice P2P мультиплеер и dual-cache PWA.**
+**Браузерный 3D воксельный движок и песочница выживания на WebGPU (с WebGL2 fallback) без сборки (`0` npm-зависимостей): Three.js 0.178 TSL, H=256 и субчанки 16³, PBR-атлас + Bloom, 48 PBR-моделей Blender, 52 достижения, 3D Voice P2P мультиплеер и dual-cache PWA.**
 
 [![CI](https://github.com/artyrroma35-wq/minecraft-neon/actions/workflows/ci.yml/badge.svg)](https://github.com/artyrroma35-wq/minecraft-neon/actions/workflows/ci.yml)
 [![GitHub Pages](https://github.com/artyrroma35-wq/minecraft-neon/actions/workflows/pages.yml/badge.svg)](https://artyrroma35-wq.github.io/minecraft-neon/)
@@ -70,7 +70,7 @@
   - `js/mesher.js` (PBR, overlay травы, `Discard()`, ветер, волны, RGB-свет, факел в руке, каустика, Fresnel/Beer-Lambert/пена воды, лава, туман, ACES);
   - `js/sky.js` (градиент неба, ореол солнца, Северное сияние, молнии, окно Снеллиуса под водой, ACES);
   - `js/distant-horizons.js` (TSL LOD-горизонт);
-  - `js/postfx.js` (`THREE.PostProcessing` + `BloomNode` с порогом `0.94`, виньетка, подводный тинт, тьма, низкое HP, подзорная труба).
+  - `js/postfx.js` (`THREE.PostProcessing` + `BloomNode` с порогом `0.86` в линейном пространстве, виньетка, подводный тинт, тьма, низкое HP, подзорная труба).
 - **Исправлен критический краш запуска `1.0.3` (`js/textures.js:2417`):** заменены ошибочные вызовы `px(...)` в `FLINT_AND_STEEL` на `set(...)`, из-за которых падал `createTextureAtlas()` и не привязывались клики кнопок. Добавлен регрессионный тест #8 в `tests/textures.test.mjs`.
 - **Честно о компромиссе:** старые GLSL-проходы с `scene.overrideMaterial` (каскадные тени и 12-tap God Rays/SSAO) заменены на height-map микротени + гладкий AO + нативный TSL `BloomNode`, чтобы единый шейдерный граф стабильно работал и на WGSL WebGPU, и на WebGL2 fallback.
 

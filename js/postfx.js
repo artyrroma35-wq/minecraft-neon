@@ -37,10 +37,10 @@ export const GRAPHICS_PRESETS = Object.freeze({
   },
   balanced: {
     id: 'balanced',
-    label: 'Balanced',
-    shadows: true,
-    nearSize: 1024,
-    farSize: 768,
+    label: 'Balanced (Fast)',
+    shadows: false,
+    nearSize: 0,
+    farSize: 0,
     pom: false,
     postfx: false,
     bloom: false,
@@ -52,14 +52,14 @@ export const GRAPHICS_PRESETS = Object.freeze({
   },
   vibrant: {
     id: 'vibrant',
-    label: 'Vibrant Visuals',
-    shadows: true,
-    nearSize: 1536,
-    farSize: 1024,
-    pom: true,
+    label: 'Vibrant Visuals (PBR + Bloom)',
+    shadows: false,
+    nearSize: 0,
+    farSize: 0,
+    pom: false,
     postfx: true,
     bloom: true,
-    godRays: true,
+    godRays: false,
     ssao: false,
     minDpr: 0.85,
     maxDpr: 1.6,
@@ -67,15 +67,15 @@ export const GRAPHICS_PRESETS = Object.freeze({
   },
   ultra: {
     id: 'ultra',
-    label: 'Ultra',
-    shadows: true,
-    nearSize: 2048,
-    farSize: 1536,
-    pom: true,
+    label: 'Ultra (Max DPR + High Bloom)',
+    shadows: false,
+    nearSize: 0,
+    farSize: 0,
+    pom: false,
     postfx: true,
     bloom: true,
-    godRays: true,
-    ssao: true,
+    godRays: false,
+    ssao: false,
     minDpr: 1.0,
     maxDpr: 2.0,
     renderDistance: 6,
@@ -244,8 +244,8 @@ export class VibrantPostFX {
       const scenePass = pass(scene, camera);
       const sceneColor = scenePass.getTextureNode('output');
 
-      // High-threshold selective emissive bloom (never blows out sunlit desert sand)
-      const bNode = bloom(sceneColor, this._uBloomStrength.value, 0.35, 0.94);
+      // High-threshold selective emissive bloom in linear space (never blows out sunlit desert sand)
+      const bNode = bloom(sceneColor, this._uBloomStrength.value, 0.35, 0.86);
       this._bloomNode = bNode;
       let col = sceneColor.rgb.add(bNode.rgb);
 

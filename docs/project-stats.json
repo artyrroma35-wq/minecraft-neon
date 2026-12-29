@@ -21,9 +21,9 @@
     "pureCoreModules": 24,
     "pureShellModules": 12,
     "threeModules": 12,
-    "totalLoc": 34244,
+    "totalLoc": 34290,
     "deployableFiles": 180,
-    "deployableKB": 4561,
+    "deployableKB": 4563.3,
     "chunkSize": 16,
     "chunkHeight": 256,
     "seaLevel": 96,
@@ -1134,7 +1134,7 @@
     },
     {
       "file": "controls.js",
-      "loc": 393,
+      "loc": 402,
       "layer": "pure-shell",
       "usesThree": false,
       "imports": [],
@@ -1174,7 +1174,7 @@
     },
     {
       "file": "distant-horizons.js",
-      "loc": 217,
+      "loc": 218,
       "layer": "three-renderer",
       "usesThree": true,
       "imports": [
@@ -1340,7 +1340,7 @@
     },
     {
       "file": "main.js",
-      "loc": 3969,
+      "loc": 3992,
       "layer": "three-renderer",
       "usesThree": true,
       "imports": [
@@ -1411,7 +1411,7 @@
     },
     {
       "file": "mesher.js",
-      "loc": 426,
+      "loc": 417,
       "layer": "three-renderer",
       "usesThree": true,
       "imports": [
@@ -1566,7 +1566,7 @@
     },
     {
       "file": "sky.js",
-      "loc": 619,
+      "loc": 620,
       "layer": "three-renderer",
       "usesThree": true,
       "imports": [
@@ -1639,7 +1639,7 @@
     },
     {
       "file": "ui.js",
-      "loc": 2926,
+      "loc": 2947,
       "layer": "pure-shell",
       "usesThree": false,
       "imports": [

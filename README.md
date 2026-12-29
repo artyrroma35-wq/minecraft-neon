@@ -6,7 +6,7 @@
 
 # Minecraft Neon Edition 1.1.0 — WebGPU Engine (with WebGL2 Fallback)
 
-**Zero-build 3D WebGL2 voxel engine & survival sandbox powered by Three.js, H=256 16×16×16 subchunks, Vibrant Visuals 2.0 (CSM, SSAO, Bloom, God Rays, POM), 48 Blender PBR GLB models, 52 Advancements, 3D Voice P2P multiplayer, and dual-cache PWA.**
+**Zero-build 3D WebGPU (WebGL2 fallback) voxel engine & survival sandbox powered by Three.js 0.178 TSL, H=256 16×16×16 subchunks, PBR atlas + Bloom, 48 Blender PBR GLB models, 52 Advancements, 3D Voice P2P multiplayer, and dual-cache PWA.**
 
 [![CI](https://github.com/artyrroma35-wq/minecraft-neon/actions/workflows/ci.yml/badge.svg)](https://github.com/artyrroma35-wq/minecraft-neon/actions/workflows/ci.yml)
 [![GitHub Pages](https://github.com/artyrroma35-wq/minecraft-neon/actions/workflows/pages.yml/badge.svg)](https://artyrroma35-wq.github.io/minecraft-neon/)
@@ -86,7 +86,7 @@ Full 12-subsystem matrix, `0.3.0 / 0.4.0 / 0.5.0 / 1.0.0` milestones, and open g
   - `js/mesher.js`: PBR atlas, grass-side tint overlay, alpha `Discard()`, wind sway & water waves, macro noise, height micro-shadow relief, RGB colored light + held-torch dynamic light, underwater caustics, SSS/specular/emissive, Water Fresnel/Beer-Lambert/foam, animated lava, flickering torches, horizon fog + sun haze, ACES tone map.
   - `js/sky.js`: Sky gradient, Mie sun glow, Aurora Borealis curtains, lightning flash, Snell's window underwater, ACES tone map.
   - `js/distant-horizons.js`: TSL LOD horizon shell with sun/ambient/fog/ACES.
-  - `js/postfx.js`: `THREE.PostProcessing` + `BloomNode` (high threshold `0.94` so desert sand never blows out), vignette, underwater tint, darkness, low-HP pulse, and spyglass mask.
+  - `js/postfx.js`: `THREE.PostProcessing` + `BloomNode` (linear threshold `0.86` so desert sand never blows out), vignette, underwater tint, darkness, low-HP pulse, and spyglass mask.
 - **Fixed `1.0.3` Startup Crash (`js/textures.js:2417`):** Replaced undefined `px(...)` calls in `FLINT_AND_STEEL` with `set(...)` (regression check added as test #8 in `tests/textures.test.mjs`).
 - **Honest Tradeoff / Scope Note:** On the unified TSL `WebGPURenderer` pipeline, raw WebGL2 `scene.overrideMaterial` shadow cascades and custom GLSL 12-tap god-rays/SSAO passes are replaced by height-map micro-shadows + smooth vertex AO + cool shadow hemisphere + native TSL `BloomNode`, ensuring identical zero-crash rendering on both WGSL WebGPU and WebGL2 fallback.
 

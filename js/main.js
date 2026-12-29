@@ -480,67 +480,9 @@ class MinecraftNeonApp {
     });
 
     // WebGL context loss / restore recovery (mobile tab switches & GPU resets)
-    const lostModal = document.getElementById('webgl-lost-modal');
     const reloadBtn = document.getElementById('btn-webgl-reload');
     reloadBtn?.addEventListener('click', () => location.reload());
-    this.canvas.addEventListener('webglcontextlost', (event) => {
-      event.preventDefault();
-      this.contextLost = true;
-      if (document.pointerLockElement) document.exitPointerLock?.();
-      if (this.running && !this.mp.isClient()) this.saveCurrentWorld();
-      lostModal?.classList.remove('hidden');
-    }, false);
-    this.canvas.addEventListener('webglcontextrestored', () => {
-      this.contextLost = false;
-      this._lastTime = performance.now();
-      this.renderer?.resetState?.();
-      const TEX_KEYS = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap', 'alphaMap'];
-      const markMat = (m) => {
-        if (!m) return;
-        for (const k of TEX_KEYS) {
-          if (m[k]) m[k].needsUpdate = true;
-        }
-        m.needsUpdate = true;
-      };
-      if (this.atlas) {
-        if (this.atlas.texture) this.atlas.texture.needsUpdate = true;
-        if (this.atlas.normalTexture) this.atlas.normalTexture.needsUpdate = true;
-        if (this.atlas.pbrTexture) this.atlas.pbrTexture.needsUpdate = true;
-        if (this.atlas.heightTexture) this.atlas.heightTexture.needsUpdate = true;
-        if (Array.isArray(this.atlas.crackTextures)) {
-          for (const tex of this.atlas.crackTextures) {
-            if (tex) tex.needsUpdate = true;
-          }
-        }
-      }
-      refreshGlbCacheTextures();
-      this.scene?.traverse?.((obj) => {
-        if (Array.isArray(obj.material)) {
-          for (const m of obj.material) markMat(m);
-        } else if (obj.material) {
-          markMat(obj.material);
-        }
-      });
-      if (this.heldItem?.group) {
-        this.heldItem.group.traverse?.((obj) => {
-          if (Array.isArray(obj.material)) {
-            for (const m of obj.material) markMat(m);
-          } else if (obj.material) {
-            markMat(obj.material);
-          }
-        });
-      }
-      if (this.atlas?.markCubeMaterialsDirty) {
-        this.atlas.markCubeMaterialsDirty();
-      }
-      if (this.world?.chunks) {
-        for (const ch of this.world.chunks.values()) ch.dirty = true;
-      }
-      this.shadows?.recreate?.();
-      this.postfx?.recreate?.();
-      this._onResize();
-      lostModal?.classList.add('hidden');
-    }, false);
+    this._bindCanvasRecoveryListeners();
 
     // Expose read-only state & test hooks
     window.__MC_GAME__ = {
@@ -706,36 +648,113 @@ class MinecraftNeonApp {
     this._bootRenderer();
   }
 
+  _bindCanvasRecoveryListeners() {
+    const lostModal = document.getElementById('webgl-lost-modal');
+    this.canvas.addEventListener('webglcontextlost', (event) => {
+      event.preventDefault();
+      this._handleDeviceLost({ api: 'WebGL', message: event.statusMessage || 'Context lost' });
+    }, false);
+    this.canvas.addEventListener('webglcontextrestored', () => {
+      this.contextLost = false;
+      this._lastTime = performance.now();
+      this.renderer?.resetState?.();
+      const TEX_KEYS = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap', 'alphaMap'];
+      const markMat = (m) => {
+        if (!m) return;
+        for (const k of TEX_KEYS) {
+          if (m[k]) m[k].needsUpdate = true;
+        }
+        m.needsUpdate = true;
+      };
+      if (this.atlas) {
+        if (this.atlas.texture) this.atlas.texture.needsUpdate = true;
+        if (this.atlas.normalTexture) this.atlas.normalTexture.needsUpdate = true;
+        if (this.atlas.pbrTexture) this.atlas.pbrTexture.needsUpdate = true;
+        if (this.atlas.heightTexture) this.atlas.heightTexture.needsUpdate = true;
+        if (Array.isArray(this.atlas.crackTextures)) {
+          for (const tex of this.atlas.crackTextures) {
+            if (tex) tex.needsUpdate = true;
+          }
+        }
+      }
+      refreshGlbCacheTextures();
+      this.scene?.traverse?.((obj) => {
+        if (Array.isArray(obj.material)) {
+          for (const m of obj.material) markMat(m);
+        } else if (obj.material) {
+          markMat(obj.material);
+        }
+      });
+      if (this.heldItem?.group) {
+        this.heldItem.group.traverse?.((obj) => {
+          if (Array.isArray(obj.material)) {
+            for (const m of obj.material) markMat(m);
+          } else if (obj.material) {
+            markMat(obj.material);
+          }
+        });
+      }
+      if (this.atlas?.markCubeMaterialsDirty) {
+        this.atlas.markCubeMaterialsDirty();
+      }
+      if (this.world?.chunks) {
+        for (const ch of this.world.chunks.values()) ch.dirty = true;
+      }
+      this.shadows?.recreate?.();
+      this.postfx?.recreate?.();
+      this._onResize();
+      lostModal?.classList.add('hidden');
+    }, false);
+  }
+
+  _handleDeviceLost(info) {
+    if (info?.reason === 'destroyed' || this.contextLost) return;
+    console.warn(`[${info?.api || 'Renderer'}] Device lost:`, info?.message || info);
+    this.contextLost = true;
+    if (document.pointerLockElement) document.exitPointerLock?.();
+    if (this.running && !this.mp.isClient()) this.saveCurrentWorld();
+    document.getElementById('webgl-lost-modal')?.classList.remove('hidden');
+  }
+
+  _replaceCanvas() {
+    const fresh = this.canvas.cloneNode(false);
+    this.canvas.replaceWith(fresh);
+    this.canvas = fresh;
+    this.controls?.rebindCanvas?.(fresh);
+    this._bindCanvasRecoveryListeners();
+    return fresh;
+  }
+
   async _bootRenderer() {
     try {
       await this.renderer.init();
       this.rendererBackend = this.renderer.backend?.isWebGPUBackend ? 'webgpu' : 'webgl2';
     } catch (err) {
       console.warn('[Renderer] WebGPU init failed, falling back to WebGL2:', err?.message || err);
-      this.renderer = new THREE.WebGPURenderer({
-        canvas: this.canvas,
-        antialias: false,
-        powerPreference: 'high-performance',
-        forceWebGL: true,
-      });
-      await this.renderer.init();
-      this.rendererBackend = 'webgl2';
-      if (this.postfx) this.postfx.renderer = this.renderer;
+      // Replace canvas because a failed WebGPU init may already have locked the element context type
+      const freshCanvas = this._replaceCanvas();
+      try {
+        this.renderer = new THREE.WebGPURenderer({
+          canvas: freshCanvas,
+          antialias: false,
+          powerPreference: 'high-performance',
+          forceWebGL: true,
+        });
+        await this.renderer.init();
+        this.rendererBackend = 'webgl2';
+        if (this.postfx) this.postfx.renderer = this.renderer;
+      } catch (fallbackErr) {
+        console.error('[Renderer] Both WebGPU and WebGL2 failed:', fallbackErr?.message || fallbackErr);
+        this.rendererBackend = 'failed';
+        this._handleDeviceLost({ api: 'Renderer', message: fallbackErr?.message || 'WebGPU and WebGL2 unavailable' });
+        return;
+      }
     }
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.autoClear = false;
+    this.renderer.onDeviceLost = (info) => this._handleDeviceLost(info);
     this.rendererReady = true;
     console.info(`[Renderer] Active backend: ${this.rendererBackend.toUpperCase()}`);
-
-    // Handle WebGPU device loss gracefully
-    this.renderer.backend?.device?.lost?.then?.((info) => {
-      if (info?.reason === 'destroyed') return;
-      console.warn('[WebGPU] Device lost:', info?.message || info);
-      this.contextLost = true;
-      if (document.pointerLockElement) document.exitPointerLock?.();
-      if (this.running && !this.mp.isClient()) this.saveCurrentWorld();
-      document.getElementById('webgl-lost-modal')?.classList.remove('hidden');
-    });
 
     this.applyGraphicsPreset(this.settings.graphicsPreset || 'vibrant', false);
     this._onResize();
@@ -3279,6 +3298,7 @@ class MinecraftNeonApp {
     this.camera.updateProjectionMatrix();
     this.handCam.aspect = w / h;
     this.handCam.updateProjectionMatrix();
+    if (!this.rendererReady) return;
     const dpr = this.renderer.getPixelRatio();
     this.renderer.setSize(w, h, false);
     this.postfx?.resize(w * dpr, h * dpr);
@@ -3316,8 +3336,11 @@ class MinecraftNeonApp {
       );
       this.camera.lookAt(this.spawnPoint.x, this.spawnPoint.y + 2.5, this.spawnPoint.z);
       this.sky.update(dt * 0.25, this.camera.position, this.chunkMats.uniforms, 5.5, false);
+      const prevAuto = this.renderer.autoClear;
+      this.renderer.autoClear = true;
       this.renderer.clear();
       this.renderer.render(this.scene, this.camera);
+      this.renderer.autoClear = prevAuto;
       return;
     }
 

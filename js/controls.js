@@ -20,6 +20,79 @@ export class GameControls {
 
     this._bindDesktop();
     this._bindTouchButtons();
+    this._bindCanvasEvents();
+  }
+
+  rebindCanvas(newCanvas) {
+    if (!newCanvas || newCanvas === this.canvas) return;
+    this.canvas = newCanvas;
+    this._bindCanvasEvents();
+  }
+
+  _bindCanvasEvents() {
+    this.canvas.addEventListener('mousedown', (e) => {
+      if (!this.enabled) return;
+      this.cb.onUserGesture?.();
+      if (!this.pointerLocked) {
+        try { this.canvas.requestPointerLock?.(); } catch {}
+        this.dragLooking = true;
+        this.lastMouseX = e.clientX;
+        this.lastMouseY = e.clientY;
+      }
+      if (e.button === 0) {
+        this.mouseDownLeft = true;
+        this.cb.onAttackOrMineStart?.();
+      } else if (e.button === 1) {
+        e.preventDefault();
+        this.cb.onKeyAction?.('pickblock');
+      } else if (e.button === 2) {
+        this.mouseDownRight = true;
+        this.cb.onUse?.();
+      }
+    });
+
+    this.canvas.addEventListener('wheel', (e) => {
+      if (!this.enabled) return;
+      this.cb.onHotbarScroll?.(e.deltaY > 0 ? 1 : -1);
+    }, { passive: true });
+
+    this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    // Look drag on game canvas
+    this.canvas.addEventListener('touchstart', (e) => {
+      if (!this.enabled) return;
+      this.cb.onUserGesture?.();
+      for (const t of e.changedTouches) {
+        if (!this.touchLook.active) {
+          this.touchLook.active = true;
+          this.touchLook.id = t.identifier;
+          this.touchLook.lastX = t.clientX;
+          this.touchLook.lastY = t.clientY;
+        }
+      }
+    }, { passive: true });
+
+    this.canvas.addEventListener('touchmove', (e) => {
+      if (!this.enabled || !this.touchLook.active) return;
+      for (const t of e.changedTouches) {
+        if (t.identifier === this.touchLook.id) {
+          const dx = t.clientX - this.touchLook.lastX;
+          const dy = t.clientY - this.touchLook.lastY;
+          this.touchLook.lastX = t.clientX;
+          this.touchLook.lastY = t.clientY;
+          this.cb.onLook?.(dx * this.sensitivity * 2.1, dy * this.sensitivity * 2.1);
+          break;
+        }
+      }
+    }, { passive: true });
+
+    const endLook = (e) => {
+      for (const t of e.changedTouches) {
+        if (t.identifier === this.touchLook.id) this.touchLook.active = false;
+      }
+    };
+    this.canvas.addEventListener('touchend', endLook);
+    this.canvas.addEventListener('touchcancel', endLook);
   }
 
   _bindDesktop() {
@@ -145,27 +218,6 @@ export class GameControls {
       }
     });
 
-    this.canvas.addEventListener('mousedown', (e) => {
-      if (!this.enabled) return;
-      this.cb.onUserGesture?.();
-      if (!this.pointerLocked) {
-        try { this.canvas.requestPointerLock?.(); } catch {}
-        this.dragLooking = true;
-        this.lastMouseX = e.clientX;
-        this.lastMouseY = e.clientY;
-      }
-      if (e.button === 0) {
-        this.mouseDownLeft = true;
-        this.cb.onAttackOrMineStart?.();
-      } else if (e.button === 1) {
-        e.preventDefault();
-        this.cb.onKeyAction?.('pickblock');
-      } else if (e.button === 2) {
-        this.mouseDownRight = true;
-        this.cb.onUse?.();
-      }
-    });
-
     window.addEventListener('mouseup', (e) => {
       if (e.button === 0) this.mouseDownLeft = false;
       if (e.button === 2) this.mouseDownRight = false;
@@ -184,13 +236,6 @@ export class GameControls {
         this.cb.onLook?.(dx * this.sensitivity * 1.4, dy * this.sensitivity * 1.4);
       }
     });
-
-    this.canvas.addEventListener('wheel', (e) => {
-      if (!this.enabled) return;
-      this.cb.onHotbarScroll?.(e.deltaY > 0 ? 1 : -1);
-    }, { passive: true });
-
-    this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
   _bindTouchButtons() {
@@ -235,42 +280,6 @@ export class GameControls {
       joyBase.addEventListener('touchend', endJoy);
       joyBase.addEventListener('touchcancel', endJoy);
     }
-
-    // Look drag on game canvas
-    this.canvas.addEventListener('touchstart', (e) => {
-      if (!this.enabled) return;
-      this.cb.onUserGesture?.();
-      for (const t of e.changedTouches) {
-        if (!this.touchLook.active) {
-          this.touchLook.active = true;
-          this.touchLook.id = t.identifier;
-          this.touchLook.lastX = t.clientX;
-          this.touchLook.lastY = t.clientY;
-        }
-      }
-    }, { passive: true });
-
-    this.canvas.addEventListener('touchmove', (e) => {
-      if (!this.enabled || !this.touchLook.active) return;
-      for (const t of e.changedTouches) {
-        if (t.identifier === this.touchLook.id) {
-          const dx = t.clientX - this.touchLook.lastX;
-          const dy = t.clientY - this.touchLook.lastY;
-          this.touchLook.lastX = t.clientX;
-          this.touchLook.lastY = t.clientY;
-          this.cb.onLook?.(dx * this.sensitivity * 2.1, dy * this.sensitivity * 2.1);
-          break;
-        }
-      }
-    }, { passive: true });
-
-    const endLook = (e) => {
-      for (const t of e.changedTouches) {
-        if (t.identifier === this.touchLook.id) this.touchLook.active = false;
-      }
-    };
-    this.canvas.addEventListener('touchend', endLook);
-    this.canvas.addEventListener('touchcancel', endLook);
 
     // Holdable action buttons
     const bindHold = (id, key, onDown = null) => {

@@ -172,7 +172,8 @@ export class SkySystem {
       fog: false,
       toneMapped: false,
     });
-    domeMat.colorNode = pow(max(mappedSky, vec3(0.0)), vec3(1.0 / 2.2));
+    // Output linear ACES; WebGPURenderer/PostProcessing apply sRGB transfer automatically
+    domeMat.colorNode = mappedSky;
     this.skyDome = new THREE.Mesh(new THREE.SphereGeometry(180, 24, 16), domeMat);
     this.skyDome.renderOrder = -10;
     this.group.add(this.skyDome);
