@@ -2,9 +2,9 @@
 
 **English** · [Русский](README.ru.md)
 
-<img src="assets/logo.webp" alt="Minecraft Neon Edition 1.0.2" width="460" />
+<img src="assets/logo.webp" alt="Minecraft Neon Edition 1.0.3" width="460" />
 
-# Minecraft Neon Edition 1.0.2 — Audit Cleanup & Migration Fix
+# Minecraft Neon Edition 1.0.3 — Gameplay Recording Bugfix Release
 
 **Zero-build 3D WebGL2 voxel engine & survival sandbox powered by Three.js, H=256 16×16×16 subchunks, Vibrant Visuals 2.0 (CSM, SSAO, Bloom, God Rays, POM), 48 Blender PBR GLB models, 52 Advancements, 3D Voice P2P multiplayer, and dual-cache PWA.**
 
@@ -15,10 +15,10 @@
 [![Zero Dependencies](https://img.shields.io/badge/npm_deps-0-2ea043?style=flat-square)](#quick-start)
 [![License: MIT](https://img.shields.io/github/license/artyrroma35-wq/minecraft-neon?style=flat-square)](LICENSE)
 [![Live Demo](https://img.shields.io/badge/Live_Demo-Firebase_Hosting-ffca28?style=flat-square&logo=firebase&logoColor=000)](https://minecraft-neon-2026.web.app)
-[![Android APK](https://img.shields.io/badge/Android_APK-1.0.2_(4.0_MB)-3ddc84?style=flat-square&logo=android&logoColor=000)](https://github.com/artyrroma35-wq/minecraft-neon/releases/download/v1.0.2/Minecraft-Neon-1.0.2.apk)
+[![Android APK](https://img.shields.io/badge/Android_APK-1.0.3_(4.0_MB)-3ddc84?style=flat-square&logo=android&logoColor=000)](https://github.com/artyrroma35-wq/minecraft-neon/releases/download/v1.0.3/Minecraft-Neon-1.0.3.apk)
 [![Engine](https://img.shields.io/badge/Three.js-0.170.0_WebGL2-049ef4?style=flat-square&logo=three.js&logoColor=fff)](#architecture)
 
-[Play Live](https://minecraft-neon-2026.web.app) · [Download Android APK](https://github.com/artyrroma35-wq/minecraft-neon/releases/download/v1.0.2/Minecraft-Neon-1.0.2.apk) · [Interactive Project Hub](https://artyrroma35-wq.github.io/minecraft-neon/docs/) · [GitHub Pages Mirror](https://artyrroma35-wq.github.io/minecraft-neon/) · [Roadmap](ROADMAP.md) · [Showcase](#10-flagship-showcase) · [Architecture](#architecture) · [Benchmarks](docs/BENCHMARKS.md) · [Dev Guide](docs/DEVELOPMENT.md)
+[Play Live](https://minecraft-neon-2026.web.app) · [Download Android APK](https://github.com/artyrroma35-wq/minecraft-neon/releases/download/v1.0.3/Minecraft-Neon-1.0.3.apk) · [Interactive Project Hub](https://artyrroma35-wq.github.io/minecraft-neon/docs/) · [GitHub Pages Mirror](https://artyrroma35-wq.github.io/minecraft-neon/) · [Roadmap](ROADMAP.md) · [Showcase](#10-flagship-showcase) · [Architecture](#architecture) · [Benchmarks](docs/BENCHMARKS.md) · [Dev Guide](docs/DEVELOPMENT.md)
 
 <br />
 
@@ -79,6 +79,15 @@ Pure voxel simulation runs completely free of `three` imports so test suites, be
 ![Parity Matrix Progress](docs/assets/parity-matrix.svg)
 
 Full 12-subsystem matrix, `0.3.0 / 0.4.0 / 0.5.0 / 1.0.0` milestones, and open gaps: [`ROADMAP.md`](ROADMAP.md) · [Interactive Roadmap Tab](https://artyrroma35-wq.github.io/minecraft-neon/docs/?tab=roadmap).
+
+## What's New in 1.0.3 — Real-Device Recording Bugfix Pass (10 Fixes)
+
+- **Fixed Advancements wipe on portal travel (`js/main.js`):** Removed erroneous `this.advancements?.importState([])` from `switchDimension()`, keeping all 52 advancements intact when entering/leaving the Nether & End; added toast queue + per-ID dedup set (`js/ui.js`).
+- **Fixed Nether worldgen & Fortress (`js/world.js`, `js/structures.js`):** Removed stray `1×1` floor-to-ceiling black `BASALT` pillars outside `BASALT_DELTAS` (and magma stripes on pillars); replaced `OAK_FENCE` in Nether Fortresses with crenellated `NETHER_BRICKS` parapets and added a 2nd Blaze spawn near the Blaze Spawner.
+- **Fixed Sand blowout & Black crack blobs (`js/textures.js`, `js/postfx.js`, `js/main.js`):** Raised Bloom `uThreshold` (`0.78 -> 0.94`) & tuned `uBloomStrength` (`0.34 -> 0.22`) plus warmer Sand/Sandstone albedo so deserts never clip to blinding white; replaced blobby black dots in `crackTextures` with crisp radial Minecraft fractures; fixed dashed selection outline (`1.0085`, `renderOrder: 2`).
+- **Redesigned Flint & Steel & brightened 1st-person hand (`js/textures.js`, `js/main.js`):** Replaced two flat rectangles with a crisp 16×16 faceted flint + C-curved silver striker + spark glint; raised `handGroup` (`y: -0.29`) and brightened `handAmbient` (`1.32`).
+- **Fixed Landscape phone modals, Toast overlap & RU/EN UI (`css/style.css`, `js/i18n.js`, `index.html`, `js/postfx.js`):** Moved `#adv-toast` to top-center safe zone below top buttons; added `@media (max-height: 520px)` compact modal/slot layout so `Game Menu`, `Settings`, `Chest`, `Inventory`, and `Map` never clip; renamed `Ultra Iris` -> `Ultra`; localized 20+ remaining modal/settings/map labels.
+- **Updated Standalone Offline Android APK (`Minecraft-Neon-1.0.3.apk`).** [Download APK](https://github.com/artyrroma35-wq/minecraft-neon/releases/download/v1.0.3/Minecraft-Neon-1.0.3.apk) · [SHA-256](https://github.com/artyrroma35-wq/minecraft-neon/releases/download/v1.0.3/Minecraft-Neon-1.0.3.apk.sha256).
 
 ## What's New in 1.0.2 — Cleanup, Context Restore & Migration Password Hygiene
 

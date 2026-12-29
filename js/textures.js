@@ -567,8 +567,8 @@ function drawTile(s, ox, oy, name) {
       break;
     }
     case 'sand': {
-      // Soft natural golden-cream sand (seamless tileable grain, ZERO corrugated sine waves!)
-      const pal = [[218, 203, 152], [223, 210, 160], [228, 216, 168], [233, 222, 176], [237, 228, 184]];
+      // Natural warm golden-beige sand (calibrated so sunlit desert never clips/blooms to white)
+      const pal = [[198, 182, 132], [205, 190, 140], [211, 197, 148], [217, 204, 156], [223, 211, 165]];
       for (let y = 0; y < 16; y++) {
         for (let x = 0; x < 16; x++) {
           const macro = valueNoiseTile(x, y, 17, 2) * 0.42;
@@ -577,7 +577,7 @@ function drawTile(s, ox, oy, name) {
           const n = clamp(macro + mid + grain, 0, 1);
           const idx = Math.min(4, Math.floor(n * 5));
           const c = pal[idx];
-          s.px(x, y, c[0], c[1], c[2], 255, 0.47 + n * 0.06, 232, 0, 0, 248 + Math.round(idx * 1.5));
+          s.px(x, y, c[0], c[1], c[2], 255, 0.47 + n * 0.06, 236, 0, 0, 248 + Math.round(idx * 1.5));
         }
       }
       break;
@@ -588,22 +588,22 @@ function drawTile(s, ox, oy, name) {
         for (let x = 0; x < 16; x++) {
           const edge = Math.min(x, y, 15 - x, 15 - y);
           const n = fbmTile(x, y, 18, 5);
-          const base = 210 + (n - 0.5) * 24 + (edge === 0 ? -16 : edge === 1 ? 8 : 0);
-          s.px(x, y, base + 14, base - 2, base - 58, 255, edge === 0 ? 0.38 : 0.62 + (n - 0.5) * 0.2, 222, 0, 0, edge === 0 ? 210 : 255);
+          const base = 198 + (n - 0.5) * 22 + (edge === 0 ? -16 : edge === 1 ? 8 : 0);
+          s.px(x, y, base + 14, base - 2, base - 56, 255, edge === 0 ? 0.38 : 0.62 + (n - 0.5) * 0.2, 228, 0, 0, edge === 0 ? 210 : 255);
         }
       }
       break;
     }
     case 'sandstone_side': {
-      // Soft creamy desert sandstone matching 1.21.5_desert-village-chicken.png (integer-period seamless!)
+      // Warm desert sandstone (integer-period seamless, calibrated against sunlight blowout)
       for (let y = 0; y < 16; y++) {
         for (let x = 0; x < 16; x++) {
           const n = valueNoiseTile(x, y, 19, 4) * 0.55 + hash2(x, y, 191, 16) * 0.45;
           const band = y === 3 ? -8 : y === 2 ? 4 : y === 12 ? -6 : (y < 2 ? 4 : y > 13 ? -4 : 0);
-          const base = 216 + band + (n - 0.5) * 12;
+          const base = 202 + band + (n - 0.5) * 12;
           const h = y === 3 || y === 12 ? 0.46 : y === 2 ? 0.54 : 0.50 + (n - 0.5) * 0.04;
           const ao = y === 3 ? 236 : 254;
-          s.px(x, y, base + 8, base - 1, base - 42, 255, h, 226, 0, 0, ao);
+          s.px(x, y, base + 8, base - 1, base - 44, 255, h, 232, 0, 0, ao);
         }
       }
       break;
@@ -2402,10 +2402,22 @@ function renderItemPixels16(id) {
       rect(5, 4, 6, 8, '#38383e'); rect(4, 7, 8, 4, '#56565e');
       addOutline('#141418');
       break;
-    case ITEM.FLINT_AND_STEEL:
-      rect(4, 5, 4, 6, '#505056'); rect(9, 4, 4, 7, '#cfd4da'); rect(10, 5, 2, 5, '#f4f8fc');
-      addOutline('#24262a');
+    case ITEM.FLINT_AND_STEEL: {
+      // Crisp Minecraft Flint & Steel: dark faceted flint (bottom-left) + curved silver striker (top-right)
+      const f = '#303138', f2 = '#494b54', f3 = '#626570';
+      const s1 = '#9aa3ad', s2 = '#cbd3dc', s3 = '#eef3f8';
+      // Flint piece (bottom-left diagonal)
+      rect(3, 10, 4, 3, f); rect(4, 9, 4, 3, f2); rect(5, 8, 2, 2, f3);
+      rect(4, 11, 2, 1, f);
+      // Curved steel striker C-loop (top-right)
+      rect(7, 3, 5, 2, s2); rect(6, 4, 2, 3, s2); rect(11, 4, 2, 4, s1);
+      rect(10, 7, 2, 2, s2); rect(8, 8, 3, 2, s1);
+      rect(8, 3, 3, 1, s3); rect(11, 4, 1, 2, s3);
+      // Tiny spark glint in center gap
+      px(8, 6, '#ffcf5c'); px(9, 5, '#ff8f2c');
+      addOutline('#1b1c20');
       break;
+    }
     case ITEM.BRICK:
       rect(2, 5, 12, 6, '#a44a38'); rect(3, 6, 10, 2, '#c6644e');
       addOutline('#481c14');
@@ -2945,24 +2957,38 @@ export function createTextureAtlas(onAssetsUpdated = null) {
     return tileUVCache.get(name) || fallbackUV;
   }
 
-  // Generate 10 progressive block-breaking crack overlays
+  // Generate 10 progressive authentic Minecraft radial block-breaking crack overlays
   const crackTextures = [];
+  const crackBranches = [
+    [[7, 7], [8, 6], [9, 5], [10, 4], [11, 3], [12, 2], [13, 1]],
+    [[7, 8], [6, 9], [5, 10], [4, 11], [3, 12], [2, 13], [1, 14]],
+    [[8, 8], [9, 9], [10, 10], [11, 11], [12, 12], [13, 13], [14, 14]],
+    [[7, 7], [6, 6], [5, 5], [4, 4], [3, 3], [2, 2], [1, 1]],
+    [[8, 7], [10, 7], [12, 6], [14, 6], [15, 5]],
+    [[7, 8], [5, 8], [3, 9], [1, 9], [0, 10]],
+    [[8, 9], [8, 11], [9, 13], [9, 15]],
+    [[7, 6], [7, 4], [6, 2], [6, 0]],
+    [[9, 5], [11, 5], [13, 4]],
+    [[5, 10], [3, 10], [2, 11]],
+    [[10, 10], [10, 12], [11, 14]],
+    [[5, 5], [5, 3], [4, 1]],
+  ];
   for (let stage = 0; stage < 10; stage++) {
     const c = document.createElement('canvas');
     c.width = 16;
     c.height = 16;
     const cctx = c.getContext('2d');
-    const rng = seededRand(900 + stage * 13);
-    cctx.fillStyle = 'rgba(0,0,0,0.78)';
-    const lines = 2 + stage * 3;
-    for (let i = 0; i < lines; i++) {
-      let px = 7 + Math.floor((rng() - 0.5) * 4);
-      let py = 7 + Math.floor((rng() - 0.5) * 4);
-      const len = 2 + Math.floor(rng() * (stage + 2));
-      for (let step = 0; step < len; step++) {
-        cctx.fillRect(Math.max(0, Math.min(15, px)), Math.max(0, Math.min(15, py)), 1, 1);
-        px += Math.floor(rng() * 3) - 1;
-        py += Math.floor(rng() * 3) - 1;
+    const branchCount = 2 + Math.floor((stage / 9) * (crackBranches.length - 2));
+    const maxPts = 2 + Math.floor((stage / 9) * 5);
+    for (let b = 0; b < branchCount; b++) {
+      const pts = crackBranches[b];
+      const take = Math.min(pts.length, maxPts);
+      for (let i = 0; i < take; i++) {
+        const [x, y] = pts[i];
+        cctx.fillStyle = 'rgba(255,255,255,0.16)';
+        cctx.fillRect(Math.min(15, x + 1), y, 1, 1);
+        cctx.fillStyle = 'rgba(12,12,14,0.58)';
+        cctx.fillRect(x, y, 1, 1);
       }
     }
     const tex = new THREE.CanvasTexture(c);

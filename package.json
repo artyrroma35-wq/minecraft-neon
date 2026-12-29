@@ -1,6 +1,6 @@
 {
   "name": "minecraft-neon-edition",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Zero-build 3D WebGL2 Minecraft v1.21.5+ voxel engine & survival sandbox (H=256, Vibrant Visuals 2.0 CSM/SSAO/Bloom/POM, 48 Blender PBR GLB models, 52 Advancements, 3D Voice & P2P multiplayer, PWA).",
   "type": "module",
   "license": "MIT",

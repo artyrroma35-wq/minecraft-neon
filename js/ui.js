@@ -610,9 +610,33 @@ export class UIManager {
     tc.classList.toggle('left-handed', Boolean(this.app.settings.leftHanded));
   }
 
+  resetAdvancementToast() {
+    this._advToastQueue = [];
+    this._advToastActive = false;
+    this._advToastShown = new Set();
+    clearTimeout(this._advToastTimer);
+    document.getElementById('adv-toast')?.classList.add('hidden');
+  }
+
   showAdvancementToast(adv) {
     const toast = document.getElementById('adv-toast');
     if (!toast || !adv) return;
+    if (!this._advToastShown) this._advToastShown = new Set();
+    if (!this._advToastQueue) this._advToastQueue = [];
+    if (adv.id && this._advToastShown.has(adv.id)) return;
+    if (adv.id) this._advToastShown.add(adv.id);
+    this._advToastQueue.push(adv);
+    if (!this._advToastActive) this._flushAdvancementToast();
+  }
+
+  _flushAdvancementToast() {
+    const toast = document.getElementById('adv-toast');
+    if (!toast || !this._advToastQueue || this._advToastQueue.length === 0) {
+      this._advToastActive = false;
+      return;
+    }
+    this._advToastActive = true;
+    const adv = this._advToastQueue.shift();
     const isRu = getLanguage() === 'ru';
     const titleEl = document.getElementById('adv-toast-title');
     const descEl = document.getElementById('adv-toast-desc');
@@ -620,7 +644,10 @@ export class UIManager {
     if (descEl) descEl.textContent = isRu ? (adv.descRu || adv.desc) : adv.desc;
     toast.classList.remove('hidden');
     clearTimeout(this._advToastTimer);
-    this._advToastTimer = setTimeout(() => toast.classList.add('hidden'), 4200);
+    this._advToastTimer = setTimeout(() => {
+      toast.classList.add('hidden');
+      this._advToastTimer = setTimeout(() => this._flushAdvancementToast(), 380);
+    }, 3400);
   }
 
   openAdvancements() {

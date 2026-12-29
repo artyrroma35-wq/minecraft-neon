@@ -3,8 +3,8 @@
   "project": {
     "name": "Minecraft Neon Edition",
     "packageName": "minecraft-neon-edition",
-    "version": "1.0.2",
-    "displayVersion": "1.0.2",
+    "version": "1.0.3",
+    "displayVersion": "1.0.3",
     "releaseTitle": "1.0.2 — Audit Cleanup, Migration Fix & Cube Material Restore",
     "license": "MIT",
     "repository": "https://github.com/artyrroma35-wq/minecraft-neon",
@@ -21,9 +21,9 @@
     "pureCoreModules": 24,
     "pureShellModules": 12,
     "threeModules": 12,
-    "totalLoc": 34526,
+    "totalLoc": 34629,
     "deployableFiles": 180,
-    "deployableKB": 4570.1,
+    "deployableKB": 4575.8,
     "chunkSize": 16,
     "chunkHeight": 256,
     "seaLevel": 96,
@@ -1271,7 +1271,7 @@
     },
     {
       "file": "i18n.js",
-      "loc": 115,
+      "loc": 159,
       "layer": "pure-core",
       "usesThree": false,
       "imports": [],
@@ -1340,7 +1340,7 @@
     },
     {
       "file": "main.js",
-      "loc": 3915,
+      "loc": 3919,
       "layer": "three-renderer",
       "usesThree": true,
       "imports": [
@@ -1593,7 +1593,7 @@
     },
     {
       "file": "structures.js",
-      "loc": 1003,
+      "loc": 1007,
       "layer": "pure-core",
       "usesThree": false,
       "imports": [
@@ -1606,7 +1606,7 @@
     },
     {
       "file": "textures.js",
-      "loc": 3356,
+      "loc": 3382,
       "layer": "three-renderer",
       "usesThree": true,
       "imports": [
@@ -1639,7 +1639,7 @@
     },
     {
       "file": "ui.js",
-      "loc": 2889,
+      "loc": 2916,
       "layer": "pure-shell",
       "usesThree": false,
       "imports": [
@@ -1718,7 +1718,7 @@
     },
     {
       "file": "world.js",
-      "loc": 1992,
+      "loc": 1990,
       "layer": "pure-core",
       "usesThree": false,
       "imports": [

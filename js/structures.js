@@ -250,7 +250,10 @@ export function placeNetherFortress(world, chunk, wx0, wz0, rng) {
     for (let dx = 5; dx <= 10; dx++) {
       setSafe(chunk, dx, y0, dz, BLOCK.NETHER_BRICKS);
       for (let dy = 1; dy <= 4; dy++) setSafe(chunk, dx, y0 + dy, dz, BLOCK.AIR);
-      if (dx === 5 || dx === 10) setSafe(chunk, dx, y0 + 1, dz, BLOCK.OAK_FENCE);
+      if (dx === 5 || dx === 10) {
+        // Authentic Nether Brick crenellated parapet instead of wooden oak fence
+        if ((dz & 1) === 0 || dz === 1 || dz === 14) setSafe(chunk, dx, y0 + 1, dz, BLOCK.NETHER_BRICKS);
+      }
     }
   }
   for (const [px, pz] of [[5, 2], [10, 2], [5, 13], [10, 13]]) {
@@ -272,6 +275,7 @@ export function placeNetherFortress(world, chunk, wx0, wz0, rng) {
   chest[5] = { id: ITEM.NETHERITE_UPGRADE, count: 1 };
   if (rng() < 0.45) chest[6] = { id: BLOCK.WITHER_SKULL, count: 1 };
   chunk.structureSpawns.push({ type: 'blaze', x: wx0 + 7.5, y: y0 + 2, z: wz0 + 11.5 });
+  chunk.structureSpawns.push({ type: 'blaze', x: wx0 + 8.5, y: y0 + 2, z: wz0 + 10.5 });
   chunk.structureSpawns.push({ type: 'piglin', x: wx0 + 7.5, y: y0 + 1, z: wz0 + 5.5 });
   chunk.structureSpawns.push({ type: 'wither_skeleton', x: wx0 + 6.5, y: y0 + 1, z: wz0 + 9.5 });
   chunk.structureSpawns.push({ type: 'wither_skeleton', x: wx0 + 8.5, y: y0 + 1, z: wz0 + 6.5 });

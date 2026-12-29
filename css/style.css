@@ -482,7 +482,27 @@ html, body {
   padding: 14px;
   max-width: 96vw;
   max-height: 92vh;
+  max-height: 92dvh;
   overflow-y: auto;
+}
+
+/* Compact modals for landscape phones (~360-480px CSS height) so buttons & hotbar never clip */
+@media (max-height: 520px) {
+  .modal-backdrop { padding: 6px 10px; }
+  .mc-panel { padding: 8px 12px; max-height: 96dvh; }
+  .panel-head { margin-bottom: 6px; padding-bottom: 4px; }
+  .panel-head h2 { font-size: 15px; }
+  #pause-modal .mc-panel { gap: 4px !important; width: min(360px, 92vw) !important; }
+  #pause-modal .mc-btn { padding: 6px 10px; font-size: 12px; min-height: 0; }
+  .settings-list { gap: 5px; }
+  .setting-row { padding: 3px 0; font-size: 12px; gap: 6px; }
+  .slot { width: 32px; height: 32px; }
+  .slot-grid { gap: 2px; }
+  .hotbar-gap { margin-top: 4px; }
+  .adv-grid { max-height: 60dvh; gap: 6px; }
+  .adv-card { padding: 6px 8px; }
+  #map-canvas { max-height: 54dvh; width: auto; margin: 0 auto; display: block; }
+  #adv-toast { top: max(46px, calc(env(safe-area-inset-top) + 40px)); padding: 6px 12px; }
 }
 
 .panel-head {
@@ -770,23 +790,24 @@ html, body {
 .t-btn.sm { width: 40px; height: 32px; font-size: 10px; }
 .t-btn.pressed { background: rgba(75, 230, 223, 0.55); border-color: #5ef2eb; }
 
-/* v1.0 Advancement Toast, Tree Modal & Skin Studio */
+/* v1.0 Advancement Toast (top-center safe zone so it NEVER covers top-right touch buttons) */
 #adv-toast {
   position: fixed;
-  top: max(16px, env(safe-area-inset-top));
-  right: 16px;
+  top: max(54px, calc(env(safe-area-inset-top) + 46px));
+  left: 50%;
+  transform: translateX(-50%);
   z-index: 60;
-  background: rgba(24, 24, 32, 0.94);
+  background: rgba(20, 22, 30, 0.94);
   border: 3px solid #f5c242;
-  padding: 10px 14px;
-  min-width: 240px;
+  padding: 8px 14px;
+  min-width: 220px;
   max-width: min(320px, 88vw);
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.6);
   color: #fff;
   pointer-events: none;
   transition: transform 0.35s ease, opacity 0.35s ease;
 }
-#adv-toast.hidden { opacity: 0; transform: translateY(-20px); }
+#adv-toast.hidden { opacity: 0; transform: translate(-50%, -18px); }
 #adv-toast .adv-kicker { color: #f5c242; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; }
 #adv-toast .adv-title { font-size: 14px; font-weight: 800; margin-top: 2px; }
 #adv-toast .adv-desc { font-size: 11px; color: #cbd5e1; margin-top: 2px; }

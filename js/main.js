@@ -113,9 +113,9 @@ class MinecraftNeonApp {
     // Held item / hand overlay scene (never clips through world walls)
     this.handScene = new THREE.Scene();
     this.handCam = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.05, 10);
-    this.handAmbient = new THREE.AmbientLight(0xeef4ff, 0.95);
+    this.handAmbient = new THREE.AmbientLight(0xf4f7ff, 1.32);
     this.handScene.add(this.handAmbient);
-    this.handDir = new THREE.DirectionalLight(0xfff6e8, 0.95);
+    this.handDir = new THREE.DirectionalLight(0xfff6e8, 0.92);
     this.handDir.position.set(1.2, 2.2, 1.8);
     this.handScene.add(this.handDir);
     this.handGroup = new THREE.Group();
@@ -163,19 +163,23 @@ class MinecraftNeonApp {
     this._lastSceneTris = 0;
 
     // Block highlight wireframe & progressive crack overlay
-    const boxEdges = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.006, 1.006, 1.006));
-    this.highlightBox = new THREE.LineSegments(boxEdges, new THREE.LineBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.75 }));
+    const boxEdges = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.0085, 1.0085, 1.0085));
+    this.highlightBox = new THREE.LineSegments(boxEdges, new THREE.LineBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.72 }));
+    this.highlightBox.renderOrder = 2;
     this.highlightBox.visible = false;
     this.scene.add(this.highlightBox);
 
     this.crackMat = new THREE.MeshBasicMaterial({
       map: this.atlas.crackTextures[0],
       transparent: true,
+      opacity: 0.85,
       depthWrite: false,
       polygonOffset: true,
-      polygonOffsetFactor: -1,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
     });
     this.crackBox = new THREE.Mesh(new THREE.BoxGeometry(1.012, 1.012, 1.012), this.crackMat);
+    this.crackBox.renderOrder = 3;
     this.crackBox.visible = false;
     this.scene.add(this.crackBox);
 
@@ -1484,7 +1488,6 @@ class MinecraftNeonApp {
     this.trialSpawners?.clear();
     this.creakingHearts?.clear();
     this.raid?.stop();
-    this.advancements?.importState([]);
     this._advCheckAccum = 0;
     while (this.drops.drops.length > 0) {
       const d = this.drops.drops.pop();
@@ -1875,6 +1878,7 @@ class MinecraftNeonApp {
     this.creakingHearts?.clear();
     this.raid?.stop();
     this.advancements?.importState([]);
+    this.ui?.resetAdvancementToast?.();
     this._advCheckAccum = 0;
     while (this.drops.drops.length > 0) {
       const d = this.drops.drops.pop();
@@ -3831,8 +3835,8 @@ class MinecraftNeonApp {
     const offX = isPortrait ? -0.24 : -0.52;
     this.handGroup.position.set(
       handX + bobX + cp.swayX,
-      -0.38 - bobY + swingRot * 0.12 - cp.equipDip + cp.swayY,
-      -0.96 - swingRot * 0.14
+      -0.29 - bobY + swingRot * 0.12 - cp.equipDip + cp.swayY,
+      -0.94 - swingRot * 0.14
     );
     this.handGroup.rotation.set(-swingRot * 0.7, swingRot * 0.3, swingRot * 0.25);
 

@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
-  <meta name="description" content="Minecraft Neon Edition 1.0.2 — Flagship zero-build WebGL2 Minecraft 1.21.5+ voxel engine: H=256 subchunk world, 291-tile 32x32 PBR atlas, Vibrant Visuals 2.0 (CSM shadows, SSAO, Bloom, God Rays, POM), 48 Blender PBR GLB models, 52 Advancements, Skin Studio, and P2P + 3D Voice multiplayer." />
+  <meta name="description" content="Minecraft Neon Edition 1.0.3 — Flagship zero-build WebGL2 Minecraft 1.21.5+ voxel engine: H=256 subchunk world, 291-tile 32x32 PBR atlas, Vibrant Visuals 2.0 (CSM shadows, SSAO, Bloom, God Rays, POM), 48 Blender PBR GLB models, 52 Advancements, Skin Studio, and P2P + 3D Voice multiplayer." />
   <meta name="theme-color" content="#0d1b2a" />
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="Minecraft Neon Edition 1.0.2 — Vibrant Visuals 2.0 &amp; Living World" />
+  <meta property="og:title" content="Minecraft Neon Edition 1.0.3 — Vibrant Visuals 2.0 &amp; Living World" />
   <meta property="og:description" content="Flagship zero-build 3D WebGL2 voxel engine: H=256 world with 16x16x16 subchunks, 291-tile 32x32 PBR atlas, 2-Cascade Shadow Maps, SSAO, Emissive Bloom, Volumetric God Rays, 48 Blender 5.2.5 PBR GLB models, 52 Advancements, 21 biomes, and P2P multiplayer with 3D Proximity Voice &amp; Host Migration." />
   <meta property="og:image" content="https://minecraft-neon-2026.web.app/assets/og-cover.jpg" />
   <meta property="og:url" content="https://minecraft-neon-2026.web.app/" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Minecraft Neon Edition 1.0.2 — Vibrant Visuals 2.0 &amp; Living World" />
+  <meta name="twitter:title" content="Minecraft Neon Edition 1.0.3 — Vibrant Visuals 2.0 &amp; Living World" />
   <meta name="twitter:image" content="https://minecraft-neon-2026.web.app/assets/og-cover.jpg" />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" />
@@ -19,7 +19,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png" />
   <link rel="manifest" href="manifest.webmanifest" />
-  <title>Minecraft Neon Edition 1.0.2</title>
+  <title>Minecraft Neon Edition 1.0.3</title>
   <link rel="stylesheet" href="css/style.css" />
   <script type="importmap">
     {
@@ -37,9 +37,9 @@
   <!-- Title Screen -->
   <div id="title-screen">
     <div class="logo-wrap">
-      <h1 class="sr-only">Minecraft Neon Edition 1.0.2</h1>
-      <img class="mc-logo-img" src="assets/logo.webp" alt="Minecraft Neon Edition 1.0.2" width="920" height="305" decoding="async" />
-      <div class="splash-text">1.0.2 • H=256 • 16 Chunks (No LOD) • Vibrant Visuals 2.0 • 48 PBR Models • 52 Advancements!</div>
+      <h1 class="sr-only">Minecraft Neon Edition 1.0.3</h1>
+      <img class="mc-logo-img" src="assets/logo.webp" alt="Minecraft Neon Edition 1.0.3" width="920" height="305" decoding="async" />
+      <div class="splash-text">1.0.3 • H=256 • 16 Chunks (No LOD) • Vibrant Visuals 2.0 • 48 PBR Models • 52 Advancements!</div>
     </div>
     <div class="title-menu">
       <button id="btn-play-survival" class="mc-btn green" data-i18n="play_survival">Quick Play Survival</button>
@@ -264,7 +264,7 @@
   <div id="inventory-modal" class="modal-backdrop hidden">
     <div class="mc-panel">
       <div class="panel-head">
-        <h2>Inventory</h2>
+        <h2 data-i18n="inventory">Inventory</h2>
         <button class="mc-btn sm" data-close-modal>Done</button>
       </div>
       <div id="creative-panel" class="hidden">
@@ -348,7 +348,7 @@
   <div id="chest-modal" class="modal-backdrop hidden">
     <div class="mc-panel">
       <div class="panel-head">
-        <h2>Chest</h2>
+        <h2 data-i18n="chest">Chest</h2>
         <button class="mc-btn sm" data-close-modal>Done</button>
       </div>
       <div id="chest-grid" class="slot-grid cols-9" style="margin-bottom:12px;"></div>
@@ -359,20 +359,20 @@
   <!-- Pause Menu -->
   <div id="pause-modal" class="modal-backdrop hidden">
     <div class="mc-panel" style="width:min(340px,92vw);display:flex;flex-direction:column;gap:8px;">
-      <div class="panel-head"><h2>Game Menu</h2></div>
+      <div class="panel-head"><h2 data-i18n="game_menu">Game Menu</h2></div>
       <div id="pause-mp-info" class="pause-mp-info hidden"></div>
-      <button id="btn-resume" class="mc-btn green">Back to Game</button>
-      <button id="btn-open-online" class="mc-btn neon-btn">Open World to Online</button>
+      <button id="btn-resume" class="mc-btn green" data-i18n="back_to_game">Back to Game</button>
+      <button id="btn-open-online" class="mc-btn neon-btn" data-i18n="open_online">Open World to Online</button>
       <button id="btn-copy-invite" class="mc-btn cyan hidden">Copy Invite Link</button>
       <button id="btn-share-qr" class="mc-btn cyan hidden">Share QR Code</button>
       <button id="btn-toggle-voice" class="mc-btn hidden">3D Voice Chat: OFF</button>
       <button id="btn-toggle-pvp" class="mc-btn hidden">PvP: ON</button>
       <button id="btn-pause-adv" class="mc-btn" data-i18n="advancements">Advancements</button>
       <button id="btn-pause-skin" class="mc-btn" data-i18n="skin_studio">Skin Studio</button>
-      <button id="btn-save-world" class="mc-btn">Save World</button>
-      <button id="btn-toggle-mode" class="mc-btn cyan">Toggle Survival / Creative</button>
-      <button id="btn-pause-settings" class="mc-btn">Settings</button>
-      <button id="btn-quit-title" class="mc-btn red">Save &amp; Quit to Title</button>
+      <button id="btn-save-world" class="mc-btn" data-i18n="save_world">Save World</button>
+      <button id="btn-toggle-mode" class="mc-btn cyan" data-i18n="toggle_mode">Toggle Survival / Creative</button>
+      <button id="btn-pause-settings" class="mc-btn" data-i18n="settings">Settings</button>
+      <button id="btn-quit-title" class="mc-btn red" data-i18n="save_quit">Save &amp; Quit to Title</button>
     </div>
   </div>
 
@@ -380,8 +380,8 @@
   <div id="settings-modal" class="modal-backdrop hidden">
     <div class="mc-panel">
       <div class="panel-head">
-        <h2>Settings</h2>
-        <button class="mc-btn sm" data-close-modal>Done</button>
+        <h2 data-i18n="settings">Settings</h2>
+        <button class="mc-btn sm" data-close-modal data-i18n="done">Done</button>
       </div>
       <div class="settings-list">
         <div class="setting-row">
@@ -390,7 +390,7 @@
             <option value="potato">Potato (Fastest)</option>
             <option value="balanced">Balanced (Shadows)</option>
             <option value="vibrant">Vibrant Visuals (CSM + Bloom + God Rays)</option>
-            <option value="ultra">Ultra Iris (CSM + SSAO + POM + Bloom)</option>
+            <option value="ultra">Ultra (CSM + SSAO + POM + Bloom)</option>
           </select>
         </div>
         <div class="setting-row">
@@ -416,27 +416,27 @@
           <input id="set-left-handed" type="checkbox" />
         </div>
         <div class="setting-row">
-          <label for="set-render-dist">Render Distance</label>
+          <label for="set-render-dist" data-i18n="render_distance">Render Distance</label>
           <input id="set-render-dist" type="range" min="4" max="20" step="1" value="16" />
           <span id="val-render-dist">16 chunks</span>
         </div>
         <div class="setting-row">
-          <label for="set-fov">FOV</label>
+          <label for="set-fov" data-i18n="fov">FOV</label>
           <input id="set-fov" type="range" min="60" max="110" step="2" />
           <span id="val-fov">74°</span>
         </div>
         <div class="setting-row">
-          <label for="set-sens">Sensitivity</label>
+          <label for="set-sens" data-i18n="sensitivity">Sensitivity</label>
           <input id="set-sens" type="range" min="0.4" max="2.5" step="0.1" />
           <span id="val-sens">1.0x</span>
         </div>
         <div class="setting-row">
-          <label for="set-vol">Sound Volume</label>
+          <label for="set-vol" data-i18n="sound_volume">Sound Volume</label>
           <input id="set-vol" type="range" min="0" max="1" step="0.05" />
           <span id="val-vol">60%</span>
         </div>
         <div class="setting-row">
-          <label for="set-touch">Touch Controls</label>
+          <label for="set-touch" data-i18n="touch_controls">Touch Controls</label>
           <select id="set-touch">
             <option value="auto">Auto</option>
             <option value="on">Always On</option>
@@ -444,19 +444,19 @@
           </select>
         </div>
         <div class="setting-row">
-          <label for="set-ao">Smooth Ambient Occlusion</label>
+          <label for="set-ao" data-i18n="smooth_ao">Smooth Ambient Occlusion</label>
           <input id="set-ao" type="checkbox" checked />
         </div>
         <div class="setting-row">
-          <label for="set-dh">Distant Horizons (Optional LOD)</label>
+          <label for="set-dh" data-i18n="distant_horizons">Distant Horizons (Optional LOD)</label>
           <input id="set-dh" type="checkbox" />
         </div>
         <div class="setting-row">
-          <label for="set-rgb">RGB Colored Lighting</label>
+          <label for="set-rgb" data-i18n="rgb_lighting">RGB Colored Lighting</label>
           <input id="set-rgb" type="checkbox" checked />
         </div>
         <div class="setting-row">
-          <label for="set-music">Ambient Music</label>
+          <label for="set-music" data-i18n="ambient_music">Ambient Music</label>
           <input id="set-music" type="checkbox" checked />
         </div>
       </div>
@@ -521,17 +521,17 @@
   <div id="map-modal" class="modal-backdrop hidden">
     <div class="mc-panel" style="width:min(440px,94vw);">
       <div class="panel-head">
-        <h2>World Map &amp; Waypoints</h2>
+        <h2 data-i18n="world_map">World Map &amp; Waypoints</h2>
         <button class="mc-btn sm" data-close-modal>Done</button>
       </div>
       <div class="map-wrap">
         <canvas id="world-map-canvas" width="240" height="240" title="Click anywhere to pin a Waypoint"></canvas>
       </div>
       <div class="map-toolbar">
-        <button id="btn-map-zoom-in" class="mc-btn sm">Zoom +</button>
-        <button id="btn-map-zoom-out" class="mc-btn sm">Zoom -</button>
-        <button id="btn-map-pin" class="mc-btn sm cyan">Pin Here</button>
-        <button id="btn-map-clear" class="mc-btn sm red">Clear Pins</button>
+        <button id="btn-map-zoom-in" class="mc-btn sm" data-i18n="zoom_in">Zoom +</button>
+        <button id="btn-map-zoom-out" class="mc-btn sm" data-i18n="zoom_out">Zoom -</button>
+        <button id="btn-map-pin" class="mc-btn sm cyan" data-i18n="pin_here">Pin Here</button>
+        <button id="btn-map-clear" class="mc-btn sm red" data-i18n="clear_pins">Clear Pins</button>
       </div>
       <div id="map-waypoint-list" class="wp-list"></div>
     </div>
@@ -706,7 +706,7 @@
         <button class="mc-btn sm" data-close-modal>Back</button>
       </div>
       <div class="gallery-grid">
-        <figure class="gallery-card wide"><img src="assets/og-cover.jpg" alt="Minecraft Neon Edition 1.0.2 Vibrant Visuals 2.0 &amp; Living World Key Art" loading="lazy" /><figcaption>1.0.2 — Vibrant Visuals 2.0 &amp; Living World Key Art</figcaption></figure>
+        <figure class="gallery-card wide"><img src="assets/og-cover.jpg" alt="Minecraft Neon Edition 1.0.3 Vibrant Visuals 2.0 &amp; Living World Key Art" loading="lazy" /><figcaption>1.0.3 — Vibrant Visuals 2.0 &amp; Living World Key Art</figcaption></figure>
         <figure class="gallery-card wide"><img src="assets/gallery/amethyst_geode.webp" alt="Amethyst Geode Cavern" loading="lazy" /><figcaption>Amethyst Geode &amp; RGB Light</figcaption></figure>
         <figure class="gallery-card wide"><img src="assets/gallery/underwater_optics.webp" alt="Underwater Optics" loading="lazy" /><figcaption>Snell's Window &amp; Sea Lanterns</figcaption></figure>
         <figure class="gallery-card wide"><img src="assets/gallery/pale_garden.webp" alt="Pale Garden Biome" loading="lazy" /><figcaption>Pale Garden Twilight</figcaption></figure>

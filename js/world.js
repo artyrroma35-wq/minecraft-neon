@@ -660,14 +660,12 @@ export class World {
           for (let y = floorH + 1; y <= 24; y++) {
             if (chunk.getBlock(lx, y, lz) === BLOCK.AIR) chunk.setBlock(lx, y, lz, BLOCK.LAVA);
           }
-          // Biome-specific basalt pillars
-          if (nb === BIOME.BASALT_DELTAS && rng() < 0.045 && floorH >= 24 && ceilH - floorH > 14) {
-            const pH = Math.min(ceilH - floorH - 2, 4 + Math.floor(rng() * 14));
+          // Biome-specific basalt pillars (Basalt Deltas only — no stray 1x1 pillars in other Nether biomes)
+          if (nb === BIOME.BASALT_DELTAS && rng() < 0.032 && floorH >= 24 && ceilH - floorH > 14) {
+            const pH = Math.min(ceilH - floorH - 2, 5 + Math.floor(rng() * 16));
             for (let y = floorH + 1; y <= floorH + pH; y++) {
-              chunk.setBlock(lx, y, lz, rng() < 0.22 ? BLOCK.MAGMA_BLOCK : BLOCK.BASALT);
+              chunk.setBlock(lx, y, lz, y === floorH + 1 && rng() < 0.35 ? BLOCK.BLACKSTONE : BLOCK.BASALT);
             }
-          } else if (rng() < 0.006 && floorH >= 24 && ceilH - floorH > 20) {
-            for (let y = floorH + 1; y < ceilH; y++) chunk.setBlock(lx, y, lz, BLOCK.BASALT);
           }
         }
       }

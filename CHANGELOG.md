@@ -3,6 +3,19 @@
 All notable changes to **Minecraft Neon Edition** are documented in this file.
 Versioning tracks the real development stages: **Alpha (`0.0.1`–`0.0.5`)** -> **Beta (`0.1.0`–`0.2.5`)** -> **Pre-Release (`0.3`–`0.5.2 pre-release`)** -> **Flagship Release (`1.0.0`–`1.0.2`)**.
 
+## [1.0.3] — 2026-12-29 — Real-Device Recording Bugfix Pass (10 Fixes)
+
+- **Fixed Advancements wipe on dimension travel (`js/main.js`):** Removed `this.advancements?.importState([])` from `switchDimension()` so advancements persist across Overworld / Nether / End portals (keeping reset strictly in `_resetSceneForWorld()`).
+- **Fixed Advancement toast overlap & duplicate/overwriting display (`css/style.css`, `js/ui.js`):** Moved `#adv-toast` to top-center safe zone below top touch buttons and added sequential queue + per-ID dedup set (`resetAdvancementToast()`).
+- **Fixed stray Nether basalt pillars (`js/world.js`):** Removed random `1×1` floor-to-ceiling `BASALT` pillars outside `BASALT_DELTAS` and removed random `MAGMA_BLOCK` stripes inside basalt columns.
+- **Fixed Nether Fortress oak fence & Blaze spawn (`js/structures.js`):** Replaced `BLOCK.OAK_FENCE` with crenellated `BLOCK.NETHER_BRICKS` parapets and added a 2nd `blaze` spawn near the spawner.
+- **Fixed Sand blowout & Bloom threshold (`js/postfx.js`, `js/textures.js`):** Raised Bloom bright-pass `uThreshold` (`0.78 -> 0.94`), lowered `uBloomStrength` (`0.34 -> 0.22`), and calibrated Sand/Sandstone albedo so desert terrain never blooms into white.
+- **Fixed black crack overlay & dashed selection wireframe (`js/textures.js`, `js/main.js`):** Replaced random black dots in `crackTextures` with crisp radial fracture lines (`rgba(12,12,14,0.58)` + subtle bevel highlight) and raised `highlightBox` scale (`1.006 -> 1.0085`, `renderOrder: 2`).
+- **Redesigned Flint & Steel + brightened held item (`js/textures.js`, `js/main.js`):** Redrew `ITEM.FLINT_AND_STEEL` as shaded flint + curved steel striker + spark; raised `handGroup` (`y: -0.29`) and brightened `handAmbient` (`0.95 -> 1.32`).
+- **Fixed landscape phone modal clipping (`css/style.css`):** Added `@media (max-height: 520px)` compact spacing/slot sizes so `Game Menu`, `Settings`, `Chest`, `Inventory`, `Advancements`, and `Map` fit without cutting off buttons/hotbar.
+- **Expanded RU/EN localization & renamed preset (`js/i18n.js`, `index.html`, `js/postfx.js`):** Translated 20+ menu, settings, chest, inventory, and map strings; renamed `Ultra Iris` -> `Ultra`.
+- **Bumped `sw.js` cache to `mc-neon-shell-v28` and updated offline Android APK to `1.0.3`.**
+
 ## [1.0.2] — 2026-12-29 — Dead Cache Cleanup, Migration `passHash` Removal & Gallery Caption Sync
 
 - **Fixed dead `this.drops?.cubeMatCache` (`js/main.js`, `js/textures.js`):** Added `markCubeMaterialsDirty()` to `createTextureAtlas()` and called it on `webglcontextrestored`, removing the dead reference on `DropManager`.

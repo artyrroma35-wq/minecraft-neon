@@ -57,7 +57,7 @@ export const GRAPHICS_PRESETS = Object.freeze({
   },
   ultra: {
     id: 'ultra',
-    label: 'Ultra Iris',
+    label: 'Ultra',
     shadows: true,
     nearSize: 2048,
     farSize: 1536,
@@ -317,7 +317,7 @@ export class VibrantPostFX {
       uniforms: {
         tScene: { value: null },
         uTexel: { value: new THREE.Vector2(1 / 512, 1 / 512) },
-        uThreshold: { value: 0.78 },
+        uThreshold: { value: 0.94 },
       },
       vertexShader: baseVert,
       fragmentShader: `
@@ -371,7 +371,7 @@ export class VibrantPostFX {
         tDepth: { value: null },
         tBloom: { value: null },
         uTexel: { value: new THREE.Vector2(1 / 1280, 1 / 720) },
-        uBloomStrength: { value: 0.34 },
+        uBloomStrength: { value: 0.22 },
         uGodRayStrength: { value: 0.26 },
         uSsaoStrength: { value: 0.0 },
         uSunScreen: { value: new THREE.Vector2(0.5, 0.7) },

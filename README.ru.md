@@ -2,9 +2,9 @@
 
 [English](README.md) · **Русский**
 
-<img src="assets/logo.webp" alt="Minecraft Neon Edition 1.0.2" width="460" />
+<img src="assets/logo.webp" alt="Minecraft Neon Edition 1.0.3" width="460" />
 
-# Minecraft Neon Edition 1.0.2 — Чистка хвостов, контекст и гигиена сети
+# Minecraft Neon Edition 1.0.3 — Исправление всех багов с записи геймплея
 
 **Браузерный 3D воксельный движок и песочница выживания на WebGL2 без сборки (`0` npm-зависимостей): H=256 и субчанки 16³, Vibrant Visuals 2.0 (CSM, SSAO, Bloom, God Rays, POM), 48 PBR-моделей Blender, 52 достижения, 3D Voice P2P мультиплеер и dual-cache PWA.**
 
@@ -15,10 +15,10 @@
 [![Zero Dependencies](https://img.shields.io/badge/npm_deps-0-2ea043?style=flat-square)](#быстрый-старт)
 [![License: MIT](https://img.shields.io/github/license/artyrroma35-wq/minecraft-neon?style=flat-square)](LICENSE)
 [![Live Demo](https://img.shields.io/badge/Live_Demo-Firebase_Hosting-ffca28?style=flat-square&logo=firebase&logoColor=000)](https://minecraft-neon-2026.web.app)
-[![Android APK](https://img.shields.io/badge/Android_APK-1.0.2_(4.0_MB)-3ddc84?style=flat-square&logo=android&logoColor=000)](https://github.com/artyrroma35-wq/minecraft-neon/releases/download/v1.0.2/Minecraft-Neon-1.0.2.apk)
+[![Android APK](https://img.shields.io/badge/Android_APK-1.0.3_(4.0_MB)-3ddc84?style=flat-square&logo=android&logoColor=000)](https://github.com/artyrroma35-wq/minecraft-neon/releases/download/v1.0.3/Minecraft-Neon-1.0.3.apk)
 [![Engine](https://img.shields.io/badge/Three.js-0.170.0_WebGL2-049ef4?style=flat-square&logo=three.js&logoColor=fff)](#архитектура)
 
-[Играть онлайн](https://minecraft-neon-2026.web.app) · [Скачать Android APK](https://github.com/artyrroma35-wq/minecraft-neon/releases/download/v1.0.2/Minecraft-Neon-1.0.2.apk) · [Интерактивный Project Hub](https://artyrroma35-wq.github.io/minecraft-neon/docs/) · [Зеркало GitHub Pages](https://artyrroma35-wq.github.io/minecraft-neon/) · [Дорожная карта](ROADMAP.md) · [Скриншоты](#витрина-10) · [Архитектура](#архитектура) · [Бенчмарки](docs/BENCHMARKS.md)
+[Играть онлайн](https://minecraft-neon-2026.web.app) · [Скачать Android APK](https://github.com/artyrroma35-wq/minecraft-neon/releases/download/v1.0.3/Minecraft-Neon-1.0.3.apk) · [Интерактивный Project Hub](https://artyrroma35-wq.github.io/minecraft-neon/docs/) · [Зеркало GitHub Pages](https://artyrroma35-wq.github.io/minecraft-neon/) · [Дорожная карта](ROADMAP.md) · [Скриншоты](#витрина-10) · [Архитектура](#архитектура) · [Бенчмарки](docs/BENCHMARKS.md)
 
 <br />
 
@@ -63,6 +63,15 @@
 ![Матрица паритета](docs/assets/parity-matrix.svg)
 
 Подробная матрица из 12 подсистем и планы на `0.3.0 / 0.4.0 / 0.5.0 / 1.0.0`: [`ROADMAP.md`](ROADMAP.md).
+
+## Главное в 1.0.3 — 10 исправлений по живой записи геймплея
+
+- **Сброс достижений при входе в портал (`js/main.js`):** убран ошибочный вызов `this.advancements?.importState([])` внутри `switchDimension()` (из-за него `Ледяное испытание` повторно вылетало в Незере); добавлена очередь и дедупликация уведомлений (`js/ui.js`).
+- **Незер и Крепость (`js/world.js`, `js/structures.js`):** убраны случайные чёрные столбы `1×1` из базальта от пола до потолка вне `Basalt Deltas` (и магмовые полосы на столбах); деревянный `OAK_FENCE` в Крепости Незера заменён на зубчатые парапеты `NETHER_BRICKS`, добавлен второй спавн ифрита (`blaze`) у спавнера.
+- **Пересвеченный песок и чёрные трещины (`js/textures.js`, `js/postfx.js`, `js/main.js`):** порог Bloom поднят (`0.78 -> 0.94`), сила уменьшена (`0.34 -> 0.22`), палитра песка и песчаника откалибрована против засвета; трещины ломания перерисованы в тонкие радиальные линии; контур выделения блока сдвинут до `1.0085` без разрывов.
+- **Огниво и рука от 1-го лица (`js/textures.js`, `js/main.js`):** иконка `FLINT_AND_STEEL` перерисована (кремень + изогнутая сталь + искра); рука приподнята (`y: -0.29`) и осветлена (`handAmbient: 1.32`).
+- **Ландшафтные модалки, тост и RU/EN (`css/style.css`, `js/i18n.js`, `index.html`, `js/postfx.js`):** `#adv-toast` перенесён по центру под верхние кнопки (больше не перекрывает `ADV/CAM/MAP/INV/CMD/II`); добавлен `@media (max-height: 520px)` для `Game Menu`, `Settings`, `Chest`, `Inventory`, `Map`; `Ultra Iris` переименован в `Ultra`; переведены 20+ оставшихся подписей на русский.
+- **Обновлён автономный Android APK (`Minecraft-Neon-1.0.3.apk`).** [Скачать APK](https://github.com/artyrroma35-wq/minecraft-neon/releases/download/v1.0.3/Minecraft-Neon-1.0.3.apk) · [SHA-256](https://github.com/artyrroma35-wq/minecraft-neon/releases/download/v1.0.3/Minecraft-Neon-1.0.3.apk.sha256).
 
 ## Главное в 1.0.2 — Чистка хвостов после аудита
 
