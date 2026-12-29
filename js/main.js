@@ -748,6 +748,11 @@ class MinecraftNeonApp {
           mob.ridden = false;
           this.player.riding = null;
         }
+        if (mob.hp <= 0) {
+          if (mob.spec?.hostile) this.advancements?.trigger('adv_kill_mob');
+          if (mob.type === 'blaze') this.advancements?.trigger('nether_obtain_blaze_rod');
+          if (mob.type === 'ghast') this.advancements?.trigger('nether_return_to_sender');
+        }
         if (mob.trialSpawnerKey && mob.hp <= 0 && this.trialSpawners) {
           const res = this.trialSpawners.onMobKilled(mob.trialSpawnerKey);
           if (res.status === 'completed') {
@@ -756,6 +761,7 @@ class MinecraftNeonApp {
             }
             this.particles.emit('sparkle', res.x + 0.5, res.y + 1.1, res.z + 0.5, 24);
             this.sound.playLevelUp();
+            this.advancements?.trigger('adv_trial_chamber');
             this.ui?.addChat(`Trial Spawner cleared! Rewards ejected (cooldown ${res.cooldownSec}s).`, 'sys');
           } else if (res.status === 'ongoing') {
             this.ui?.addChat(`Trial Spawner: ${res.remaining} mob(s) remaining.`, 'sys');
@@ -779,6 +785,7 @@ class MinecraftNeonApp {
           this.applyEffect('hero_of_the_village', 300, 1);
           for (const rw of res.rewards) this.inventory.addItem(rw.id, rw.count);
           this.sound.playLevelUp();
+          this.advancements?.trigger('adv_hero_village');
           this.ui?.addChat('RAID VICTORY! Granted Hero of the Village + 12 Emeralds + Totem + Silence Trim!', 'sys');
         }
       },
@@ -796,6 +803,7 @@ class MinecraftNeonApp {
       isPlayerWearingGold: () => this.inventory.isWearingGoldArmor(),
       onBarterComplete: (_m, loot) => {
         this.sound.playBarter();
+        this.advancements?.trigger('nether_distract_piglin');
         this.ui?.addChat(`Piglin bartered: ${getDef(loot.id)?.name || 'Item'} x${loot.count}`, 'sys');
       },
     };
@@ -1473,6 +1481,11 @@ class MinecraftNeonApp {
     this.wither.clear();
     this.warden?.clear();
     this.beaconBeams.clear();
+    this.trialSpawners?.clear();
+    this.creakingHearts?.clear();
+    this.raid?.stop();
+    this.advancements?.importState([]);
+    this._advCheckAccum = 0;
     while (this.drops.drops.length > 0) {
       const d = this.drops.drops.pop();
       this.scene.remove(d.mesh);
@@ -1514,9 +1527,13 @@ class MinecraftNeonApp {
       const ey = Math.max(49, this.world.getSurfaceY(0, 10));
       this.player.pos = { x: 0.5, y: ey, z: 10.5 };
       this.boss.startFight(this.world);
+      this.advancements?.trigger('story_enter_end');
+      this.advancements?.trigger('end_root');
       this.ui?.addChat('Entered The End! Destroy the End Crystals and defeat the Ender Dragon!', 'sys');
     } else if (dim === DIMENSION.NETHER) {
       this.player.pos = { x: spawn.x, y: spawn.y, z: spawn.z };
+      this.advancements?.trigger('story_enter_nether');
+      this.advancements?.trigger('nether_root');
       this.ui?.addChat('Entered The Nether! Beware Ghasts & Blazes.', 'sys');
     } else {
       this.player.pos = { x: spawn.x, y: Math.max(spawn.y, this.world.getSurfaceY(Math.floor(spawn.x), Math.floor(spawn.z))), z: spawn.z };
@@ -1809,10 +1826,17 @@ class MinecraftNeonApp {
     this._bindWorldNetHooks();
     this.sky.setDimension(this.world.dimension);
     if (data.player) {
+      const nextPos = data.player.pos ? { ...data.player.pos } : { ...this.player.pos };
       Object.assign(this.player, data.player);
+      this.player.pos = nextPos;
       this.player.vel = { x: 0, y: 0, z: 0 };
     }
+    if (data.spawnPoint && typeof data.spawnPoint.y === 'number') {
+      this.spawnPoint = { ...data.spawnPoint };
+    }
     if (data.inventory) this.inventory.deserialize(data.inventory);
+    if (Array.isArray(data.advancements)) this.advancements.importState(data.advancements);
+    if (Array.isArray(data.trialSpawners)) this.trialSpawners.importState(data.trialSpawners);
     if (typeof data.dayTime === 'number') this.sky.dayTime = data.dayTime;
     if (data.weather) this.sky.weather = data.weather;
 
@@ -1847,6 +1871,11 @@ class MinecraftNeonApp {
     this.wither.clear();
     this.warden?.clear();
     this.beaconBeams.clear();
+    this.trialSpawners?.clear();
+    this.creakingHearts?.clear();
+    this.raid?.stop();
+    this.advancements?.importState([]);
+    this._advCheckAccum = 0;
     while (this.drops.drops.length > 0) {
       const d = this.drops.drops.pop();
       this.scene.remove(d.mesh);
@@ -1924,8 +1953,62 @@ class MinecraftNeonApp {
       inventory: this.inventory.serialize(),
       dayTime: this.sky.dayTime,
       weather: this.sky.weather,
+      spawnPoint: { ...this.spawnPoint },
+      advancements: this.advancements ? this.advancements.exportState() : [],
+      trialSpawners: this.trialSpawners ? this.trialSpawners.exportState() : [],
       worldData: this.dimensions.exportAll(),
     });
+  }
+
+  _checkPassiveAdvancements() {
+    if (!this.advancements || !this.running) return;
+    const inv = this.inventory;
+    const has = (id) => inv.countItem(id) > 0;
+    // Story progression
+    if (has(BLOCK.OAK_LOG) || has(BLOCK.CRAFTING_TABLE) || has(BLOCK.OAK_PLANKS)) this.advancements.trigger('story_root');
+    if (has(BLOCK.COBBLESTONE) || has(BLOCK.STONE)) this.advancements.trigger('story_mine_stone');
+    if (has(ITEM.STONE_PICKAXE) || has(ITEM.IRON_PICKAXE) || has(ITEM.DIAMOND_PICKAXE)) this.advancements.trigger('story_upgrade_tools');
+    if (has(ITEM.IRON_INGOT)) this.advancements.trigger('story_smelt_iron');
+    if (
+      has(ITEM.IRON_HELMET) || has(ITEM.IRON_CHESTPLATE) || has(ITEM.IRON_LEGGINGS) || has(ITEM.IRON_BOOTS) ||
+      inv.armor?.helmet?.id === ITEM.IRON_HELMET || inv.armor?.chestplate?.id === ITEM.IRON_CHESTPLATE
+    ) this.advancements.trigger('story_obtain_armor');
+    if (has(ITEM.LAVA_BUCKET)) this.advancements.trigger('story_lava_bucket');
+    if (has(ITEM.IRON_PICKAXE)) this.advancements.trigger('story_iron_tools');
+    if (has(BLOCK.OBSIDIAN)) this.advancements.trigger('story_form_obsidian');
+    if (has(ITEM.DIAMOND)) this.advancements.trigger('story_mine_diamond');
+    // Nether & End progression
+    if (has(ITEM.BLAZE_ROD)) this.advancements.trigger('nether_obtain_blaze_rod');
+    if (
+      has(ITEM.NETHERITE_HELMET) || has(ITEM.NETHERITE_CHESTPLATE) || has(ITEM.NETHERITE_LEGGINGS) || has(ITEM.NETHERITE_BOOTS) ||
+      inv.armor?.chestplate?.id === ITEM.NETHERITE_CHESTPLATE
+    ) this.advancements.trigger('nether_netherite_armor');
+    if (has(BLOCK.DRAGON_EGG)) this.advancements.trigger('end_dragon_egg');
+    if (has(ITEM.ELYTRA) || this.player.gliding) this.advancements.trigger('end_elytra');
+    if (has(BLOCK.SHULKER_BOX)) this.advancements.trigger('end_shulker_box');
+    // Dimension & Biome exploration
+    const dim = this.world.dimension;
+    const px = Math.floor(this.player.pos.x);
+    const py = Math.floor(this.player.pos.y);
+    const pz = Math.floor(this.player.pos.z);
+    if (dim === DIMENSION.NETHER) {
+      this.advancements.trigger('story_enter_nether');
+      this.advancements.trigger('nether_root');
+      if (this.world.getBlock(px, py - 1, pz) === BLOCK.NETHER_BRICKS) this.advancements.trigger('nether_find_fortress');
+      if (this.world.getBlock(px, py - 1, pz) === BLOCK.GILDED_BLACKSTONE || this.world.getBlock(px, py - 1, pz) === BLOCK.POLISHED_BLACKSTONE_BRICKS) {
+        this.advancements.trigger('nether_find_bastion');
+      }
+    } else if (dim === DIMENSION.END) {
+      this.advancements.trigger('story_enter_end');
+      this.advancements.trigger('end_root');
+      if (Math.hypot(px, pz) > 120) this.advancements.trigger('end_find_city');
+    } else {
+      const below = this.world.getBlock(px, py - 1, pz);
+      if (below === BLOCK.SCULK || below === BLOCK.SCULK_SENSOR || below === BLOCK.REINFORCED_DEEPSLATE) {
+        this.advancements.trigger('adv_deep_dark');
+      }
+    }
+    if (this.world.dragonDefeated) this.advancements.trigger('end_kill_dragon');
   }
 
   returnToTitle() {
@@ -2280,6 +2363,7 @@ class MinecraftNeonApp {
       if (sel?.enchants?.fire_aspect > 0) mob.fireTimer = 3.5 * sel.enchants.fire_aspect;
       const kb = 1 + (sel?.enchants?.knockback || 0) * 0.7;
       if (maceSmash) {
+        this.advancements?.trigger('adv_mace');
         this.sound.playAnvil();
         this.particles.burst(mob.pos.x, mob.pos.y + 0.5, mob.pos.z, 0x56f2ee, 18, 5.5);
         this.ui.addChat(`Mace Smash! ${dmg} dmg`, 'sys');
@@ -2373,6 +2457,7 @@ class MinecraftNeonApp {
           hitMob.ridden = true;
           this.sound.playLevelUp();
           this.particles.emit('sparkle', hitMob.pos.x, hitMob.pos.y + 1.4, hitMob.pos.z, 12);
+          this.advancements?.trigger('husb_tame');
           this.ui?.addChat('Horse tamed, saddled & mounted! Move with WASD, Jump with Space, Sneak to dismount.', 'sys');
           this.useCooldown = 0.4;
           return;
@@ -2448,12 +2533,20 @@ class MinecraftNeonApp {
         this.ui.openModal('trade', hitMob);
         return;
       }
+      if (hitMob.type === 'allay' && sel) {
+        this.particles.emit('sparkle', hitMob.pos.x, hitMob.pos.y + 0.6, hitMob.pos.z, 10);
+        this.sound.playPickup();
+        this.advancements?.trigger('husb_allay');
+        this.ui?.addChat(`Allay is now collecting ${getDef(sel.id)?.name || 'items'} for you!`, 'sys');
+        return;
+      }
       if (hitMob.spec.tameable) {
         if (!hitMob.tamed && sel?.id === ITEM.BONE) {
           if (this.player.mode === 'survival') this.inventory.consumeSelected(1);
           hitMob.tamed = true;
           this.particles.emit('heart', hitMob.pos.x, hitMob.pos.y + 0.9, hitMob.pos.z, 8);
           this.sound.playLevelUp();
+          this.advancements?.trigger('husb_tame');
           this.ui.addChat('Wolf tamed! Right-click to toggle Sit/Follow.', 'sys');
           return;
         }
@@ -2483,6 +2576,7 @@ class MinecraftNeonApp {
     if (sel?.id === ITEM.WIND_CHARGE) {
       this.projectiles.spawnWindCharge(origin.clone().addScaledVector(lookVec, 0.7), lookVec, 'player');
       this.sound.playBow();
+      this.advancements?.trigger('adv_wind_charge');
       if (this.player.mode === 'survival') this.inventory.consumeSelected(1);
       this.useCooldown = 0.35;
       return;
@@ -2532,6 +2626,7 @@ class MinecraftNeonApp {
       }
       this.projectiles.spawnEyeOfEnder(origin.clone().addScaledVector(lookVec, 0.8), this.world.strongholdPos);
       this.sound.playPortal();
+      this.advancements?.trigger('story_follow_ender_eye');
       if (this.player.mode === 'survival') this.inventory.consumeSelected(1);
       this.useCooldown = 0.5;
       return;
@@ -2691,6 +2786,7 @@ class MinecraftNeonApp {
         if (this.sky.isNight() || this.sky.weather === 'rain') {
           this.sleepTimer = 1.4;
           this.player.sleepFade = 1.0;
+          this.advancements?.trigger('adv_sleep');
           this.sky.dayTime = 1000;
           this.sky.weather = 'clear';
           this.ui.addChat('You slept through the night. Respawn point set.', 'sys');
@@ -2717,6 +2813,7 @@ class MinecraftNeonApp {
             if (this.player.mode === 'survival') this.inventory.consumeSelected(1);
             this.particles.emit('sparkle', x + 0.5, y + 0.6, z + 0.5, 10);
             this.sound.playEnchant();
+            this.advancements?.trigger('husb_wax');
             this.ui?.addChat('Waxed Copper block (oxidation locked).', 'sys');
             return;
           }
@@ -2725,6 +2822,7 @@ class MinecraftNeonApp {
             if (act) {
               this.particles.emit('sparkle', x + 0.5, y + 0.6, z + 0.5, 8);
               this.sound.playBreak('stone');
+              this.advancements?.trigger('husb_wax');
               this.ui?.addChat(act === 'unwaxed' ? 'Scraped wax off Copper.' : 'Scraped oxidation layer off Copper.', 'sys');
               return;
             }
@@ -2744,6 +2842,7 @@ class MinecraftNeonApp {
             for (const item of res.loot) this.drops.spawn(item.id, item.count, x + 0.5, y + 1.2, z + 0.5);
             this.particles.emit('sparkle', x + 0.5, y + 1.0, z + 0.5, 22);
             this.sound.playLevelUp();
+            this.advancements?.trigger('adv_vault');
             this.ui?.addChat(`Trial Vault unlocked! Ejected ${res.loot.length} treasure stacks!`, 'sys');
           }
           return;
@@ -2912,6 +3011,7 @@ class MinecraftNeonApp {
                 if (pat.matched) {
                   for (const cb of pat.clearBlocks) this.world.setBlock(cb.x, cb.y, cb.z, BLOCK.AIR, true);
                   this.wither.summon(this.world, pat.center.x, pat.center.y, pat.center.z);
+                  this.advancements?.trigger('nether_summon_wither');
                   this.ui.addChat('The Wither awakens!', 'sys');
                 }
               }
@@ -3785,6 +3885,14 @@ class MinecraftNeonApp {
 
     // HUD refresh
     this.ui.updateHUD(dt);
+
+    // Passive advancement check (inventory, biome, dimension — throttled 1.5s)
+    this._advCheckAccum = (this._advCheckAccum || 0) + dt;
+    if (this._advCheckAccum >= 1.5) {
+      this._advCheckAccum = 0;
+      this._checkPassiveAdvancements();
+    }
+    if (zooming) this.advancements?.trigger('adv_spyglass');
 
     // Auto-save every 30s (singleplayer / host only)
     if (!this.mp.isClient()) {

@@ -1203,4 +1203,130 @@ test('1.0 Phase 3 Living World: Villagers/Raids, World Physics, Interactive Bloc
   assert.equal(placeSwampHut(w, ch, 0, 0, 110, rngDet), true);
 });
 
+await (async () => {
+  const { DimensionManager } = await import('../js/dimensions.js');
+  const { TrialSpawnerManager } = await import('../js/trails-trials.js');
+
+  // 1) Real v0.5.2 save format migration (player.pos.y + worldData.dimensions.overworld + chests + deltas + trialSpawners)
+  const oldDims = new DimensionManager({ seed: 421988, worldType: 'default' });
+  const ow = oldDims.activeWorld;
+  ow.ensureChunk(0, 0);
+  ow.setBlock(4, 60, 4, BLOCK.CHEST, true, false);
+  const chestSlots = ow.getOrCreateChest(4, 60, 4);
+  chestSlots[0] = { id: ITEM.DIAMOND, count: 7 };
+  ow.setBlock(5, 60, 4, BLOCK.OAK_PLANKS, true, false);
+
+  const realV052Save = {
+    id: 'w_real_052',
+    name: 'Real 0.5.2 World',
+    seed: 421988,
+    mode: 'survival',
+    worldType: 'default',
+    schemaVersion: 1,
+    player: { pos: { x: 4.5, y: 64, z: 4.5 }, yaw: 0, pitch: 0, mode: 'survival', health: 20, hunger: 20, air: 10, xp: 0, level: 0 },
+    spawnPoint: { x: 4.5, y: 64, z: 4.5 },
+    worldData: oldDims.exportAll(),
+    trialSpawners: [['2,50,2', { x: 2, y: 50, z: 2, state: 'cooldown', ominous: false, cooldownUntil: Date.now() + 180000 }]],
+  };
+
+  const migrated = migrateWorldSave(realV052Save);
+  assert.equal(migrated.schemaVersion, 2);
+  assert.equal(migrated.migrationApplied, true);
+  assert.equal(migrated.migratedOffsetY, 38);
+  assert.equal(migrated.player.pos.y, 102, 'player.pos.y must shift from 64 to 102');
+  assert.equal(migrated.spawnPoint.y, 102, 'spawnPoint.y must shift from 64 to 102');
+  assert.equal(migrated.worldData.dimensions.overworld.chests[0][0], '4,98,4', 'Chest coord key must shift from Y=60 to Y=98');
+  assert.equal(migrated.worldData.dimensions.overworld.chests[0][1][0].count, 7, 'Chest contents must survive migration');
+  assert.equal(migrated.trialSpawners[0][0], '2,88,2', 'Trial Spawner cooldown key must shift from Y=50 to Y=88');
+  assert.equal(migrated.trialSpawners[0][1].y, 88);
+
+  // Import migrated worldData into a fresh DimensionManager & verify block positions
+  const loadedDims = new DimensionManager({ seed: 421988, worldType: 'default' });
+  loadedDims.importAll(migrated.worldData);
+  const loadedOw = loadedDims.activeWorld;
+  loadedOw.ensureChunk(0, 0);
+  assert.equal(loadedOw.getBlock(4, 98, 4), BLOCK.CHEST, 'Migrated chest block must exist at Y=98');
+  assert.equal(loadedOw.getBlock(5, 98, 4), BLOCK.OAK_PLANKS, 'Migrated planks block must exist at Y=98');
+  assert.equal(loadedOw.getOrCreateChest(4, 98, 4)[0].id, ITEM.DIAMOND);
+
+  // Idempotency guard: running migrateWorldSave a second time must NOT double-shift
+  const twice = migrateWorldSave(migrated);
+  assert.equal(twice.player.pos.y, 102, 'Double migration must not shift Y again');
+
+  // Nether active dimension: player.pos.y MUST NOT be shifted by Overworld +38
+  const netherSave = { ...realV052Save, player: { pos: { x: 0, y: 40, z: 0 } }, worldData: { ...realV052Save.worldData, current: 'nether' } };
+  const netherMig = migrateWorldSave(netherSave);
+  assert.equal(netherMig.player.pos.y, 40, 'Nether player.pos.y must remain unchanged');
+
+  // Flat legacy v3 worldData (no `dimensions` wrapper)
+  const oldIdx = (60 << 8) | (3 << 4) | 2;
+  const flatV3 = {
+    id: 'w_flat_v3',
+    seed: 123,
+    worldType: 'default',
+    player: { pos: { x: 2, y: 64, z: 3 } },
+    worldData: { deltas: { '0,0': [[oldIdx, BLOCK.DIAMOND_BLOCK]] }, chests: [['2,60,3', [null]]] },
+  };
+  const flatMig = migrateWorldSave(flatV3);
+  assert.equal(flatMig.player.pos.y, 102);
+  assert.equal(flatMig.worldData.deltas['0,0'][0][0] >> 8, 98);
+  assert.equal(flatMig.worldData.chests[0][0], '2,98,3');
+
+  // 2) .mcneon import with seed=0 and seed=777 succeeds; invalid seeds reject
+  const bytes0 = await exportWorldToMcNeon({ id: 'w_zero', name: 'Zero Seed', seed: 0, worldType: 'default', schemaVersion: 2 });
+  const parsed0 = await importWorldFromMcNeon(bytes0);
+  assert.equal(parsed0.seed, 0, '.mcneon import must accept numeric seed=0');
+
+  const bytes777 = await exportWorldToMcNeon({ id: 'w_777', name: '777', seed: 777, worldType: 'default', schemaVersion: 2 });
+  assert.equal((await importWorldFromMcNeon(bytes777)).seed, 777);
+
+  for (const badSeed of [null, undefined, '', Number.NaN]) {
+    const badBytes = await exportWorldToMcNeon({ id: 'w_bad', name: 'Bad', seed: badSeed, worldType: 'default', schemaVersion: 2 });
+    await assert.rejects(() => importWorldFromMcNeon(badBytes), /Invalid \.mcneon archive/);
+  }
+
+  // 3) TrialSpawnerManager cooldown export/import round-trip (filters expired)
+  const tsm = new TrialSpawnerManager(120_000);
+  const t0 = 1_000_000;
+  const act = tsm.activate(10, 88, 10, false, t0);
+  assert.equal(act.status, 'started');
+  for (let i = 0; i < act.mobs.length; i++) tsm.onMobKilled(act.spawnerKey, t0 + 100);
+  const exportedCd = tsm.exportState(t0 + 200);
+  assert.equal(exportedCd.length, 1);
+  const tsm2 = new TrialSpawnerManager(120_000);
+  tsm2.importState(exportedCd, t0 + 5000);
+  assert.equal(tsm2.getState(10, 88, 10, t0 + 5000).state, 'cooldown');
+  assert.equal(tsm2.activate(10, 88, 10, false, t0 + 5000).status, 'cooldown');
+  const tsmExpired = new TrialSpawnerManager(120_000);
+  tsmExpired.importState(exportedCd, t0 + 500_000);
+  assert.equal(tsmExpired.getState(10, 88, 10, t0 + 500_000).state, 'idle');
+
+  // 4) AdvancementTracker persistence + real trigger coverage check in main.js + ui.js
+  const advA = new AdvancementTracker();
+  advA.trigger('story_mine_diamond');
+  advA.trigger('adv_vault');
+  const savedAdv = advA.exportState();
+  const advB = new AdvancementTracker();
+  advB.importState(savedAdv);
+  assert.equal(advB.has('story_mine_diamond'), true);
+  assert.equal(advB.has('story_root'), true, 'Story tab root must auto-unlock when child triggers');
+  assert.equal(advB.has('adv_vault'), true);
+  assert.equal(advB.has('adv_root'), true, 'Adventure tab root must auto-unlock when grandchild triggers');
+
+  const fsMod = await import('node:fs');
+  const mainSrc = fsMod.readFileSync(new URL('../js/main.js', import.meta.url), 'utf8');
+  const uiSrc = fsMod.readFileSync(new URL('../js/ui.js', import.meta.url), 'utf8');
+  const allTriggers = new Set(
+    [...(mainSrc + '\n' + uiSrc).matchAll(/advancements\??\.trigger\(['"]([a-z0-9_]+)['"]\)/g)].map((m) => m[1])
+  );
+  assert.ok(allTriggers.size >= 48, `Expected >=48 direct advancement triggers, got ${allTriggers.size}`);
+  assert.ok(mainSrc.includes('this.advancements.exportState()'), 'main.js must save advancements');
+  assert.ok(mainSrc.includes('this.advancements.importState(data.advancements)'), 'main.js must load advancements');
+  assert.ok(mainSrc.includes('this.trialSpawners.exportState()'), 'main.js must save trialSpawner cooldowns');
+  assert.ok(mainSrc.includes('this.trialSpawners.importState(data.trialSpawners)'), 'main.js must load trialSpawner cooldowns');
+
+  console.log(`  PASS: 1.0.1 Audit Fixes: real v0.5.2 migration, seed=0 .mcneon, TrialSpawner cooldown & ${allTriggers.size}/52 advancements`);
+  passed++;
+})();
+
 console.log(`ALL_TESTS_PASSED: ${passed}/${passed}`);

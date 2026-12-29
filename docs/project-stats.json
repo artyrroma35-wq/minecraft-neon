@@ -3,9 +3,9 @@
   "project": {
     "name": "Minecraft Neon Edition",
     "packageName": "minecraft-neon-edition",
-    "version": "1.0.0",
-    "displayVersion": "1.0",
-    "releaseTitle": "1.0 — Flagship Release: H=256, Vibrant Visuals 2.0 & 48 PBR Models",
+    "version": "1.0.1",
+    "displayVersion": "1.0.1",
+    "releaseTitle": "1.0.1 — Audit Hotfix: Save Migration, 49+ Advancements & Trial Spawner Persistence",
     "license": "MIT",
     "repository": "https://github.com/artyrroma35-wq/minecraft-neon",
     "liveDemo": "https://minecraft-neon-2026.web.app",
@@ -21,9 +21,9 @@
     "pureCoreModules": 24,
     "pureShellModules": 12,
     "threeModules": 12,
-    "totalLoc": 34256,
+    "totalLoc": 34519,
     "deployableFiles": 180,
-    "deployableKB": 4558.9,
+    "deployableKB": 4569.9,
     "chunkSize": 16,
     "chunkHeight": 256,
     "seaLevel": 96,
@@ -1340,7 +1340,7 @@
     },
     {
       "file": "main.js",
-      "loc": 3807,
+      "loc": 3915,
       "layer": "three-renderer",
       "usesThree": true,
       "imports": [
@@ -1455,7 +1455,7 @@
     },
     {
       "file": "net.js",
-      "loc": 1701,
+      "loc": 1702,
       "layer": "pure-shell",
       "usesThree": false,
       "imports": [
@@ -1579,7 +1579,7 @@
     },
     {
       "file": "storage.js",
-      "loc": 323,
+      "loc": 429,
       "layer": "pure-shell",
       "usesThree": false,
       "imports": [
@@ -1620,7 +1620,7 @@
     },
     {
       "file": "trails-trials.js",
-      "loc": 829,
+      "loc": 871,
       "layer": "pure-core",
       "usesThree": false,
       "imports": [
@@ -1639,7 +1639,7 @@
     },
     {
       "file": "ui.js",
-      "loc": 2883,
+      "loc": 2889,
       "layer": "pure-shell",
       "usesThree": false,
       "imports": [

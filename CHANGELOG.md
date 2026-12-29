@@ -1,7 +1,22 @@
 # Changelog
 
 All notable changes to **Minecraft Neon Edition** are documented in this file.
-Versioning tracks the real development stages: **Alpha (`0.0.1`–`0.0.5`)** -> **Beta (`0.1.0`–`0.2.5`)** -> **Pre-Release (`0.3`–`0.5.2 pre-release`)** -> **Flagship Release (`1.0.0`)**.
+Versioning tracks the real development stages: **Alpha (`0.0.1`–`0.0.5`)** -> **Beta (`0.1.0`–`0.2.5`)** -> **Pre-Release (`0.3`–`0.5.2 pre-release`)** -> **Flagship Release (`1.0.0`–`1.0.1`)**.
+
+## [1.0.1] — 2026-12-29 — Critical Migration Fix, Advancement Triggers, Trial Spawner Cooldown & `.mcneon` `seed=0`
+
+- **Critical Save Migration Fix (`js/storage.js`, `js/main.js`):**
+  - Updated `migrateWorldSave()` to migrate real `0.5.2` saves (`player.pos.y`, `spawnPoint.y`, `worldData.dimensions.overworld`, flat legacy v3 `worldData`, `worldData.current`, and `trialSpawners`), preserving `backup_<id>_v05` with its original `schemaVersion < 2` **before** writing migrated data.
+  - Added `migrationApplied: true` guard and automatic self-heal in `loadWorld()` for worlds prematurely stamped `schemaVersion=2` in `1.0.0` when `backup_<id>_v05` is present; prevented shallow `Object.assign` aliasing on `player.pos` in `loadAndStartWorld()`.
+- **Advancements Persistence & Coverage (`js/main.js`, `js/ui.js`):**
+  - Connected `advancements.exportState()` / `importState()` to `saveCurrentWorld()` / `loadAndStartWorld()` and reset state on `_resetSceneForWorld()`.
+  - Wired **`49` direct gameplay triggers** across Story, Nether, The End, Adventure, and Husbandry (`51/52` reachable with tab-root auto-unlock; `husb_crafter` remains untriggered until Crafter slot UI is wired).
+- **Trial Spawner Cooldown Persistence (`js/trails-trials.js`, `js/main.js`, `js/storage.js`):**
+  - Added `TrialSpawnerManager.exportState()` / `importState()` filtering expired cooldowns, wired into save/load/reset, and offset `+38` during Overworld migration.
+- **`.mcneon` `seed=0` & Strict-Auth Teardown (`js/storage.js`, `js/net.js`):**
+  - Fixed falsy `!world.seed` validation in `importWorldFromMcNeon()` so numeric `seed=0` imports cleanly (while `null`, `undefined`, `NaN`, and `''` still reject).
+  - Updated host `leave()` in `js/net.js` to delete child nodes (`mp/public`, `members`, `sig`, `relay`, `state`) before removing `meta` so `database.rules.strict-auth.json` allows clean room teardown.
+- **Tests (`tests/core.test.mjs`):** Added comprehensive `1.0.1` integration suite covering real `0.5.2 -> 1.0.1` migration via `DimensionManager`, idempotency, Nether active-dim preservation, flat v3 layout, `seed=0` `.mcneon` round-trip, `TrialSpawnerManager` cooldown round-trip, and `AdvancementTracker` persistence + trigger coverage check (`93/93` total tests).
 
 ## [1.0.0] — 2026-12-29 — Flagship Release: Engine 2.0 (H=256), Vibrant Visuals 2.0, 48 PBR Models & Multiplayer 2.0
 

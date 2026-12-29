@@ -89,11 +89,11 @@ export class AdvancementTracker {
   trigger(id) {
     const def = ADV_MAP.get(id);
     if (!def || this.unlocked.has(id)) return null;
-    // Automatically unlock tab root when first child is reached
-    if (def.parent && !this.unlocked.has(def.parent)) {
-      const pDef = ADV_MAP.get(def.parent);
-      if (pDef && pDef.parent === null) {
-        this.unlocked.set(pDef.id, Date.now());
+    // Automatically unlock tab root when any child advancement on that tab is reached
+    if (def.parent !== null) {
+      const rootDef = ADVANCEMENTS.find((a) => a.tab === def.tab && a.parent === null);
+      if (rootDef && !this.unlocked.has(rootDef.id)) {
+        this.unlocked.set(rootDef.id, Date.now());
       }
     }
     const ts = Date.now();

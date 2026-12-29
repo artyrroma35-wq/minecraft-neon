@@ -1713,6 +1713,7 @@ export class UIManager {
       item.addEventListener('click', () => {
         if (craftFromInventory(r, this.app.inventory, gridSize)) {
           this.app.sound.playClick();
+          this.app._checkPassiveAdvancements?.();
           this.lastHotbarHash = '';
           rerender();
         }
@@ -1746,6 +1747,7 @@ export class UIManager {
           }
         }
         this.app.sound.playClick();
+        this.app._checkPassiveAdvancements?.();
         rerender();
       }));
     } else {
@@ -1983,6 +1985,7 @@ export class UIManager {
         const rDef = getDef(tr.get[0]);
         this.app.inventory.addItem(tr.get[0], tr.get[1], rDef?.maxDurability ?? null);
         this.app.sound.playXp();
+        this.app.advancements?.trigger('adv_trade');
         this.lastHotbarHash = '';
         this.renderTradeModal();
       };
@@ -2092,6 +2095,7 @@ export class UIManager {
           }
           applyEnchantOffer(this.enchantItem, o);
           this.app.sound.playEnchant();
+          this.app.advancements?.trigger('story_enchant_item');
           this.lastHotbarHash = '';
           rerender();
         };
@@ -2202,6 +2206,7 @@ export class UIManager {
             if (this.smithAddition.count <= 0) this.smithAddition = null;
           }
           this.app.sound.playAnvil();
+          this.app.advancements?.trigger('nether_netherite_armor');
           this.lastHotbarHash = '';
           rerender();
         }));
@@ -2283,6 +2288,7 @@ export class UIManager {
           b.secondary = false;
         }
         this.app.sound.playEnchant();
+        this.app.advancements?.trigger('end_beacon');
         this.addChat(`Beacon activated: ${EFFECT_LABELS[b.primary]?.label || b.primary} (${evalRes.radius}m radius)!`, 'sys');
         rerender();
       };

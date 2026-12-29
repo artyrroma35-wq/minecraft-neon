@@ -1669,14 +1669,15 @@ export class MultiplayerManager {
       const code = this.roomCode;
       try {
         if (this.isHost()) {
+          // Delete child nodes first while meta/hostId === auth.uid (required by strict-auth rules)
           await Promise.allSettled([
             this.api.remove(this.api.ref(this.db, `mp/public/${code}`)),
-            this.api.remove(this.api.ref(this.db, `mp/rooms/${code}/meta`)),
             this.api.remove(this.api.ref(this.db, `mp/rooms/${code}/members`)),
             this.api.remove(this.api.ref(this.db, `mp/rooms/${code}/sig`)),
             this.api.remove(this.api.ref(this.db, `mp/rooms/${code}/relay`)),
             this.api.remove(this.api.ref(this.db, `mp/rooms/${code}/state`)),
           ]);
+          await this.api.remove(this.api.ref(this.db, `mp/rooms/${code}/meta`)).catch(() => {});
         } else {
           await Promise.allSettled([
             this.api.remove(this.api.ref(this.db, `mp/rooms/${code}/members/${this.peerId}`)),

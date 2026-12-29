@@ -1,5 +1,5 @@
 {
-  "name": "Minecraft Neon Edition 1.0",
+  "name": "Minecraft Neon Edition 1.0.1",
   "short_name": "MC Neon",
   "description": "Flagship 3D WebGL2 Minecraft 1.21.5+ voxel engine: H=256 subchunk world, Vibrant Visuals 2.0 (CSM, SSAO, Bloom, God Rays, POM), 48 Blender PBR GLB models, 52 Advancements, 21 biomes, and P2P + 3D Voice multiplayer.",
   "start_url": "./",

@@ -2,9 +2,9 @@
 
 **English** · [Русский](README.ru.md)
 
-<img src="assets/logo.webp" alt="Minecraft Neon Edition 1.0" width="460" />
+<img src="assets/logo.webp" alt="Minecraft Neon Edition 1.0.1" width="460" />
 
-# Minecraft Neon Edition 1.0 — Flagship Release
+# Minecraft Neon Edition 1.0.1 — Hotfix & Audit Hardening
 
 **Zero-build 3D WebGL2 voxel engine & survival sandbox powered by Three.js, H=256 16×16×16 subchunks, Vibrant Visuals 2.0 (CSM, SSAO, Bloom, God Rays, POM), 48 Blender PBR GLB models, 52 Advancements, 3D Voice P2P multiplayer, and dual-cache PWA.**
 
@@ -79,7 +79,15 @@ Pure voxel simulation runs completely free of `three` imports so test suites, be
 
 Full 12-subsystem matrix, `0.3.0 / 0.4.0 / 0.5.0 / 1.0.0` milestones, and open gaps: [`ROADMAP.md`](ROADMAP.md) · [Interactive Roadmap Tab](https://artyrroma35-wq.github.io/minecraft-neon/docs/?tab=roadmap).
 
-## What's New in 1.0 — Flagship Full Release
+## What's New in 1.0.1 — Audit Hotfix & Persistence Hardening
+
+- **Critical Save Migration Fix (`js/storage.js`):** Fixed `migrateWorldSave()` to migrate real `0.5.2` runtime layout (`player.pos.y`, `spawnPoint.y`, `worldData.dimensions.overworld`, flat v3 `worldData`, `worldData.current`, and `trialSpawners`), await backup creation **before** overwriting the world, and auto-repair worlds prematurely stamped `schemaVersion=2` in `1.0.0` when `backup_<id>_v05` exists (guarded by `migrationApplied: true`).
+- **Advancements Persistence & Real Triggers (`js/main.js`, `js/ui.js`, `js/advancements.js`):** Wired `advancements.exportState()`/`importState()` into world saves (and cleared on world switch), and connected **`49` direct gameplay triggers** (`51/52` reachable incl. auto-unlocked `adv_root`/`husb_root`; `husb_crafter` awaits Crafter UI wiring).
+- **Trial Spawner Cooldown Persistence (`js/trails-trials.js`, `js/main.js`, `js/storage.js`):** Added `TrialSpawnerManager.exportState()`/`importState()` (saved/loaded with worlds & offset `+38` during migration) so cooldowns survive reloads.
+- **`.mcneon` `seed=0` Fix & Strict-Auth Teardown Order (`js/storage.js`, `js/net.js`):** Fixed falsy `!world.seed` check rejecting numeric `seed=0`, and ordered host `leave()` cleanup to delete child nodes before `meta` so `database.rules.strict-auth.json` never denies host cleanup.
+
+<details>
+<summary><strong>1.0.0 — Flagship Full Release</strong></summary>
 
 - **Engine 2.0 (`CHUNK_HEIGHT = 256`, `16`-Chunk Real Horizon Without LOD, `Uint16`, `16³` Subchunks, `32×32` PBR Atlas):** Doubled vertical world height (`SEA_LEVEL = 96`), migrated chunks to `Uint16Array` (`236` blocks, `175` items, `216` recipes, `21` biomes incl. **Mangrove Swamp** & **Ice Spikes**), default **`16`-chunk real circular render distance (slider `4–20`, Distant Horizons LOD OFF by default)** powered by up to `4` zero-copy `world-worker.js` + `4` `mesh-worker.js` threads (`simplex-noise@4.0.3` parity), single-pass neighbor meshing gate, deduped frame-paced GPU upload queue, `O(1)` distance-culled shadow passes, `matrixAutoUpdate = false`, `16×16×16` subchunk remeshing (`3.54 ms`), `32×32` (`512×512`, `291/1024`) PBR atlas, auto-migration of `v0.5.x` saves (`Y + 38` + backup), and gzip `.mcneon` export/import.
 - **Vibrant Visuals 2.0 (`js/postfx.js`, `js/mesher.js`, `js/sky.js`):** 2-Cascade Shadow Maps (CSM), WebGL2 Depth SSAO, half-res Kawase Selective Emissive Bloom, Volumetric God Rays, 4-step Parallax Occlusion Mapping (POM), Water Vibrant 2.0 reflections & coastal foam, **Aurora Borealis** + 3D Lightning, **F5 3rd-person camera** (`player.glb` + raycast collision), `F2` Photo Mode, 4 presets (`potato / balanced / vibrant / ultra`), and Adaptive DPR.

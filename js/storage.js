@@ -28,6 +28,17 @@ function shiftDeltaEntries(entries, dy) {
   return out;
 }
 
+function shiftTrialSpawners(entries, dy) {
+  if (!Array.isArray(entries)) return entries;
+  return entries.map(([k, v]) => {
+    const nk = shiftCoordKey(k, dy);
+    if (v && typeof v === 'object' && typeof v.y === 'number') {
+      return [nk, { ...v, y: Math.max(1, Math.min(CHUNK_HEIGHT - 2, v.y + dy)) }];
+    }
+    return [nk, v];
+  });
+}
+
 function migrateDimPayload(dimData, dy) {
   if (!dimData || typeof dimData !== 'object') return dimData;
   const migrated = { ...dimData };
@@ -56,12 +67,31 @@ function migrateDimPayload(dimData, dy) {
       });
     }
   }
+  if (Array.isArray(dimData.trialSpawners)) {
+    migrated.trialSpawners = shiftTrialSpawners(dimData.trialSpawners, dy);
+  }
   return migrated;
+}
+
+function looksLikeDimPayload(obj) {
+  if (!obj || typeof obj !== 'object') return false;
+  return Boolean(
+    obj.deltas ||
+    obj.metaDeltas ||
+    Array.isArray(obj.chests) ||
+    Array.isArray(obj.furnaces) ||
+    Array.isArray(obj.hoppers) ||
+    Array.isArray(obj.brewingStands) ||
+    Array.isArray(obj.beacons)
+  );
 }
 
 /**
  * Seamlessly migrates v0.5.x saves (schemaVersion < 2, H=128, SEA_LEVEL=58)
- * to v1.0.0 (schemaVersion = 2, H=256, SEA_LEVEL=96) by offsetting Overworld Y by +38.
+ * to v1.0.x (schemaVersion = 2, H=256, SEA_LEVEL=96) by offsetting Overworld Y by +38.
+ * Supports real runtime layout (`player.pos.y`, `worldData.dimensions.overworld`,
+ * `worldData.current`, flat v3 `worldData`, `spawnPoint.y`, `trialSpawners`) as well as
+ * legacy shorthand (`player.y`, `world`, `dimensions.overworld`, `dimension`, `spawn.y`).
  * Preserves all existing block IDs (0..195) & item IDs (200..372) verbatim.
  */
 export function migrateWorldSave(saveData) {
@@ -70,24 +100,65 @@ export function migrateWorldSave(saveData) {
 
   const isFlatOrSky = saveData.worldType === 'superflat' || saveData.worldType === 'skyblock';
   const dy = isFlatOrSky ? 0 : LEGACY_Y_OFFSET;
+  const activeDim = saveData.worldData?.current || saveData.dimension || 'overworld';
   const next = {
     ...saveData,
     schemaVersion: WORLD_SCHEMA_VERSION,
     chunkHeight: CHUNK_HEIGHT,
+    migrationApplied: true,
+    migratedOffsetY: dy,
     migratedFromVersion: saveData.version || '0.5.x',
     migratedAt: Date.now(),
   };
 
   if (dy !== 0) {
+    // 1. Real production layout: saveData.worldData.dimensions.overworld (or flat legacy worldData)
+    if (next.worldData && typeof next.worldData === 'object') {
+      if (next.worldData.dimensions?.overworld) {
+        next.worldData = {
+          ...next.worldData,
+          dimensions: {
+            ...next.worldData.dimensions,
+            overworld: migrateDimPayload(next.worldData.dimensions.overworld, dy),
+          },
+        };
+      } else if (looksLikeDimPayload(next.worldData)) {
+        next.worldData = migrateDimPayload(next.worldData, dy);
+      }
+    }
+
+    // 2. Alternate/legacy layouts
     if (next.world) next.world = migrateDimPayload(next.world, dy);
     if (next.dimensions?.overworld) {
       next.dimensions = { ...next.dimensions, overworld: migrateDimPayload(next.dimensions.overworld, dy) };
     }
-    if (next.player && typeof next.player.y === 'number' && (next.dimension || 'overworld') === 'overworld') {
-      next.player = { ...next.player, y: Math.min(CHUNK_HEIGHT - 3, next.player.y + dy) };
+
+    // 3. Player Y (only offset when currently inside Overworld)
+    if (next.player && typeof next.player === 'object' && activeDim === 'overworld') {
+      let nextPlayer = { ...next.player };
+      if (nextPlayer.pos && typeof nextPlayer.pos.y === 'number') {
+        nextPlayer = {
+          ...nextPlayer,
+          pos: { ...nextPlayer.pos, y: Math.min(CHUNK_HEIGHT - 3, nextPlayer.pos.y + dy) },
+        };
+      }
+      if (typeof nextPlayer.y === 'number') {
+        nextPlayer.y = Math.min(CHUNK_HEIGHT - 3, nextPlayer.y + dy);
+      }
+      next.player = nextPlayer;
+    }
+
+    // 4. Spawn point (both `spawnPoint` and shorthand `spawn`)
+    if (next.spawnPoint && typeof next.spawnPoint.y === 'number') {
+      next.spawnPoint = { ...next.spawnPoint, y: Math.min(CHUNK_HEIGHT - 3, next.spawnPoint.y + dy) };
     }
     if (next.spawn && typeof next.spawn.y === 'number') {
       next.spawn = { ...next.spawn, y: Math.min(CHUNK_HEIGHT - 3, next.spawn.y + dy) };
+    }
+
+    // 5. Top-level Trial Spawner cooldown coordinates
+    if (Array.isArray(next.trialSpawners)) {
+      next.trialSpawners = shiftTrialSpawners(next.trialSpawners, dy);
     }
   }
   return next;
@@ -139,7 +210,12 @@ export async function importWorldFromMcNeon(input) {
   }
   const parsed = JSON.parse(text);
   const world = parsed?.format === 'mcneon' && parsed.world ? parsed.world : parsed;
-  if (!world || typeof world !== 'object' || !world.seed) {
+  const hasValidSeed =
+    Boolean(world) &&
+    typeof world === 'object' &&
+    ((typeof world.seed === 'number' && Number.isFinite(world.seed)) ||
+      (typeof world.seed === 'string' && world.seed.length > 0));
+  if (!hasValidSeed) {
     throw new Error('Invalid .mcneon archive');
   }
   return migrateWorldSave(world);
@@ -282,25 +358,55 @@ export async function saveWorld(data) {
   }
 }
 
-export async function loadWorld(id) {
-  let raw = null;
+async function readRawWorld(id) {
   try {
-    raw = await runTx('readonly', (_tx, store, resolve, reject) => {
+    return await runTx('readonly', (_tx, store, resolve, reject) => {
       const req = store.get(id);
       req.onsuccess = () => resolve(req.result || null);
       req.onerror = () => reject(req.error);
     });
   } catch {
     const all = readFallback();
-    raw = all[id] || null;
+    return all[id] || null;
   }
+}
+
+export async function loadWorld(id) {
+  const raw = await readRawWorld(id);
   if (!raw) return null;
-  if ((raw.schemaVersion || 1) < WORLD_SCHEMA_VERSION && !String(id).startsWith('backup_')) {
+  if (String(id).startsWith('backup_')) return raw;
+
+  if ((raw.schemaVersion || 1) < WORLD_SCHEMA_VERSION) {
     const backupId = `backup_${id}_v05`;
-    saveWorld({ ...raw, id: backupId, name: `${raw.name || id} (v0.5 backup)`, isBackup: true }).catch(() => {});
+    const existingBackup = await readRawWorld(backupId);
+    if (!existingBackup) {
+      await saveWorld({
+        ...raw,
+        schemaVersion: raw.schemaVersion || 1,
+        chunkHeight: raw.chunkHeight || 128,
+        id: backupId,
+        name: `${raw.name || id} (v0.5 backup)`,
+        isBackup: true,
+      }).catch(() => {});
+    }
     const migrated = migrateWorldSave(raw);
-    saveWorld(migrated).catch(() => {});
+    await saveWorld(migrated).catch(() => {});
     return migrated;
+  }
+
+  // Self-heal worlds that were prematurely stamped schemaVersion=2 by v1.0.0's broken migrator
+  if (raw.schemaVersion === WORLD_SCHEMA_VERSION && !raw.migrationApplied) {
+    const backupId = `backup_${id}_v05`;
+    const backup = await readRawWorld(backupId);
+    if (backup && (backup.schemaVersion || 1) < WORLD_SCHEMA_VERSION) {
+      const repaired = migrateWorldSave({
+        ...backup,
+        id,
+        advancements: raw.advancements || backup.advancements,
+      });
+      await saveWorld(repaired).catch(() => {});
+      return repaired;
+    }
   }
   return raw;
 }

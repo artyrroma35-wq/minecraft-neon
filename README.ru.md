@@ -2,9 +2,9 @@
 
 [English](README.md) · **Русский**
 
-<img src="assets/logo.webp" alt="Minecraft Neon Edition 1.0" width="460" />
+<img src="assets/logo.webp" alt="Minecraft Neon Edition 1.0.1" width="460" />
 
-# Minecraft Neon Edition 1.0 — Флагманский релиз
+# Minecraft Neon Edition 1.0.1 — Исправление миграции и аудита
 
 **Браузерный 3D воксельный движок и песочница выживания на WebGL2 без сборки (`0` npm-зависимостей): H=256 и субчанки 16³, Vibrant Visuals 2.0 (CSM, SSAO, Bloom, God Rays, POM), 48 PBR-моделей Blender, 52 достижения, 3D Voice P2P мультиплеер и dual-cache PWA.**
 
@@ -62,6 +62,13 @@
 ![Матрица паритета](docs/assets/parity-matrix.svg)
 
 Подробная матрица из 12 подсистем и планы на `0.3.0 / 0.4.0 / 0.5.0 / 1.0.0`: [`ROADMAP.md`](ROADMAP.md).
+
+## Главное в 1.0.1 — Критический фикс миграции, ачивок и Trial Spawner
+
+- **Критический баг миграции сохранений (`js/storage.js`):** `migrateWorldSave()` теперь мигрирует реальный формат `0.5.2` (`player.pos.y`, `spawnPoint.y`, `worldData.dimensions.overworld`, плоский legacy v3 `worldData`, `worldData.current` и `trialSpawners`), сохраняет `backup_<id>_v05` **до** перезаписи мира (`await`) и автоматически восстанавливает миры, ошибочно получившие `schemaVersion=2` в `1.0.0` (по флагу `migrationApplied: true` + наличию бэкапа).
+- **Персистентность достижений и реальные триггеры (`js/main.js`, `js/ui.js`):** подключены `exportState()` / `importState()` в сохранение/загрузку мира (и сброс при смене мира), добавлены **`49` прямых игровых триггеров** (`51/52` с авто-открытием `adv_root`/`husb_root`; `husb_crafter` честно ждёт UI слотов Крафтера).
+- **Сохранение перезарядки Trial Spawner (`js/trails-trials.js`, `js/main.js`, `js/storage.js`):** добавлены `exportState()` / `importState()`, сохранение кулдауна между перезагрузками мира и сдвиг координат `+38` при миграции.
+- **Фикс импорта `.mcneon` с `seed=0` и порядок очистки strict-auth (`js/storage.js`, `js/net.js`):** разрешён числовой `seed=0` (отклоняются `null`/`undefined`/`NaN`/`''`); в `leave()` хост удаляет дочерние узлы комнаты до удаления `meta` (совместимо с `database.rules.strict-auth.json`).
 
 ## Главное в 1.0 — Флагманский релиз
 

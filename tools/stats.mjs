@@ -251,7 +251,7 @@ const stats = {
     packageName: pkg.name,
     version: pkg.version,
     displayVersion,
-    releaseTitle: '1.0 — Flagship Release: H=256, Vibrant Visuals 2.0 & 48 PBR Models',
+    releaseTitle: '1.0.1 — Audit Hotfix: Save Migration, 49+ Advancements & Trial Spawner Persistence',
     license: pkg.license,
     repository: 'https://github.com/artyrroma35-wq/minecraft-neon',
     liveDemo: 'https://minecraft-neon-2026.web.app',

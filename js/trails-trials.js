@@ -613,6 +613,48 @@ export class TrialSpawnerManager {
     };
   }
 
+  exportState(nowMs = Date.now()) {
+    const out = [];
+    for (const [k, s] of this.spawners.entries()) {
+      if (s.state === 'cooldown' && s.cooldownUntil > nowMs) {
+        out.push([
+          k,
+          {
+            x: s.x,
+            y: s.y,
+            z: s.z,
+            state: 'cooldown',
+            ominous: Boolean(s.ominous),
+            cooldownUntil: s.cooldownUntil,
+          },
+        ]);
+      }
+    }
+    return out;
+  }
+
+  importState(entries, nowMs = Date.now()) {
+    this.spawners.clear();
+    if (!Array.isArray(entries)) return;
+    for (const item of entries) {
+      if (!Array.isArray(item) || item.length !== 2) continue;
+      const [k, s] = item;
+      if (!s || typeof s !== 'object') continue;
+      if (s.state === 'cooldown' && Number.isFinite(s.cooldownUntil) && s.cooldownUntil > nowMs) {
+        this.spawners.set(String(k), {
+          x: Number(s.x) || 0,
+          y: Number(s.y) || 0,
+          z: Number(s.z) || 0,
+          state: 'cooldown',
+          ominous: Boolean(s.ominous),
+          remaining: 0,
+          pendingRewards: [],
+          cooldownUntil: Number(s.cooldownUntil),
+        });
+      }
+    }
+  }
+
   clear() {
     this.spawners.clear();
   }
