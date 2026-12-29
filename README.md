@@ -15,9 +15,10 @@
 [![Zero Dependencies](https://img.shields.io/badge/npm_deps-0-2ea043?style=flat-square)](#quick-start)
 [![License: MIT](https://img.shields.io/github/license/artyrroma35-wq/minecraft-neon?style=flat-square)](LICENSE)
 [![Live Demo](https://img.shields.io/badge/Live_Demo-Firebase_Hosting-ffca28?style=flat-square&logo=firebase&logoColor=000)](https://minecraft-neon-2026.web.app)
+[![Android APK](https://img.shields.io/badge/Android_APK-1.0.2_(4.0_MB)-3ddc84?style=flat-square&logo=android&logoColor=000)](https://github.com/artyrroma35-wq/minecraft-neon/releases/download/v1.0.2/Minecraft-Neon-1.0.2.apk)
 [![Engine](https://img.shields.io/badge/Three.js-0.170.0_WebGL2-049ef4?style=flat-square&logo=three.js&logoColor=fff)](#architecture)
 
-[Play Live](https://minecraft-neon-2026.web.app) · [Interactive Project Hub](https://artyrroma35-wq.github.io/minecraft-neon/docs/) · [GitHub Pages Mirror](https://artyrroma35-wq.github.io/minecraft-neon/) · [Roadmap](ROADMAP.md) · [Showcase](#10-flagship-showcase) · [Architecture](#architecture) · [Benchmarks](docs/BENCHMARKS.md) · [Dev Guide](docs/DEVELOPMENT.md)
+[Play Live](https://minecraft-neon-2026.web.app) · [Download Android APK](https://github.com/artyrroma35-wq/minecraft-neon/releases/download/v1.0.2/Minecraft-Neon-1.0.2.apk) · [Interactive Project Hub](https://artyrroma35-wq.github.io/minecraft-neon/docs/) · [GitHub Pages Mirror](https://artyrroma35-wq.github.io/minecraft-neon/) · [Roadmap](ROADMAP.md) · [Showcase](#10-flagship-showcase) · [Architecture](#architecture) · [Benchmarks](docs/BENCHMARKS.md) · [Dev Guide](docs/DEVELOPMENT.md)
 
 <br />
 
@@ -85,6 +86,7 @@ Full 12-subsystem matrix, `0.3.0 / 0.4.0 / 0.5.0 / 1.0.0` milestones, and open g
 - **Removed duplicate `passHash` send on Host Migration (`js/net.js`):** Deleted `_lastJoinPassHash` storage and stopped re-transmitting `passHash` in `migrated: true` `hello` packets (peers already present in the room roster bypass password re-check during migration).
 - **Updated gallery caption (`index.html`):** Fixed leftover `0.5.2 pre-release` caption to `1.0.2 — Vibrant Visuals 2.0 & Living World Key Art`.
 - **Strict Firebase RTDB Auth LIVE (`firebase.json` -> `database.rules.strict-auth.json`):** Anonymous Auth is enabled on `minecraft-neon-2026` and strict `auth.uid`-bound rules are deployed and verified **14/14 PASS** against live RTDB (`HTTP 401` on unauth read, spoofed `from`, foreign `relay` read, foreign `meta` write/delete, and foreign `state` write; `HTTP 200` on valid ops and child-before-meta teardown).
+- **Standalone Offline Android APK (`Minecraft-Neon-1.0.2.apk`, `4.0 MB`, v2+v3 signed):** Native `com.minecraftneon.app` (`minSdk 26` / `targetSdk 35`) bundling `three@0.170.0`, `GLTFLoader`, and `simplex-noise@4.0.3` for zero-network launch via `shouldInterceptRequest` (`https://localhost/`), adaptive launcher icon, branded splash screen (`359 ms` cold start on vivo I2508 / Android 17), edge-to-edge immersive fullscreen, persistent `IndexedDB`, `MediaStore` `.mcneon`/PNG export, native file picker, haptics, share sheet, predictive back, runtime mic permission for 3D Voice Chat, and working Survival/Creative app shortcuts. [Download APK](https://github.com/artyrroma35-wq/minecraft-neon/releases/download/v1.0.2/Minecraft-Neon-1.0.2.apk) · [SHA-256](https://github.com/artyrroma35-wq/minecraft-neon/releases/download/v1.0.2/Minecraft-Neon-1.0.2.apk.sha256).
 
 ## What's New in 1.0.1 — Audit Hotfix & Persistence Hardening
 

@@ -10,6 +10,7 @@ Versioning tracks the real development stages: **Alpha (`0.0.1`–`0.0.5`)** -> 
 - **Updated stale gallery caption (`index.html`):** Changed `0.5.2 pre-release — Vibrant PBR & Living World Key Art` to `1.0.2 — Vibrant Visuals 2.0 & Living World Key Art`.
 - **Strict Firebase RTDB Auth LIVE (`firebase.json` -> `database.rules.strict-auth.json`):** Anonymous Auth enabled on `minecraft-neon-2026`; deployed strict `auth.uid`-bound rules and verified **14/14 PASS** live with two real Anonymous Auth clients (`HTTP 401` on unauth read, spoofed `from`, foreign `relay` read, foreign `meta` write/delete, foreign `state` write; `HTTP 200` on legitimate ops and child-before-meta host teardown; temp test accounts & room cleaned up).
 - **Bumped `sw.js` cache to `mc-neon-shell-v27`.**
+- **Published Standalone Offline Android APK (`Minecraft-Neon-1.0.2.apk`, `4.0 MB`, `v2+v3` signed):** Added `com.minecraftneon.app` release asset + `.sha256` to GitHub Release `v1.0.2` (offline `three@0.170.0` + `GLTFLoader` + `simplex-noise@4.0.3` via `shouldInterceptRequest`, adaptive icons, branded splash, immersive fullscreen, persistent `IndexedDB`, `MediaStore` `.mcneon`/PNG export, native file picker, haptics, share sheet, predictive back, runtime mic permission, Survival/Creative shortcuts; cold start `359 ms` and `0` JS errors verified on vivo I2508 / Android 17).
 
 ## [1.0.1] — 2026-12-29 — Critical Migration Fix, Advancement Triggers, Trial Spawner Cooldown & `.mcneon` `seed=0`
 

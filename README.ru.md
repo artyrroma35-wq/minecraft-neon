@@ -15,9 +15,10 @@
 [![Zero Dependencies](https://img.shields.io/badge/npm_deps-0-2ea043?style=flat-square)](#быстрый-старт)
 [![License: MIT](https://img.shields.io/github/license/artyrroma35-wq/minecraft-neon?style=flat-square)](LICENSE)
 [![Live Demo](https://img.shields.io/badge/Live_Demo-Firebase_Hosting-ffca28?style=flat-square&logo=firebase&logoColor=000)](https://minecraft-neon-2026.web.app)
+[![Android APK](https://img.shields.io/badge/Android_APK-1.0.2_(4.0_MB)-3ddc84?style=flat-square&logo=android&logoColor=000)](https://github.com/artyrroma35-wq/minecraft-neon/releases/download/v1.0.2/Minecraft-Neon-1.0.2.apk)
 [![Engine](https://img.shields.io/badge/Three.js-0.170.0_WebGL2-049ef4?style=flat-square&logo=three.js&logoColor=fff)](#архитектура)
 
-[Играть онлайн](https://minecraft-neon-2026.web.app) · [Интерактивный Project Hub](https://artyrroma35-wq.github.io/minecraft-neon/docs/) · [Зеркало GitHub Pages](https://artyrroma35-wq.github.io/minecraft-neon/) · [Дорожная карта](ROADMAP.md) · [Скриншоты](#витрина-10) · [Архитектура](#архитектура) · [Бенчмарки](docs/BENCHMARKS.md)
+[Играть онлайн](https://minecraft-neon-2026.web.app) · [Скачать Android APK](https://github.com/artyrroma35-wq/minecraft-neon/releases/download/v1.0.2/Minecraft-Neon-1.0.2.apk) · [Интерактивный Project Hub](https://artyrroma35-wq.github.io/minecraft-neon/docs/) · [Зеркало GitHub Pages](https://artyrroma35-wq.github.io/minecraft-neon/) · [Дорожная карта](ROADMAP.md) · [Скриншоты](#витрина-10) · [Архитектура](#архитектура) · [Бенчмарки](docs/BENCHMARKS.md)
 
 <br />
 
@@ -69,6 +70,7 @@
 - **Убрана повторная отправка `passHash` при миграции хоста (`js/net.js`):** удалено хранение `_lastJoinPassHash`; `migrated: true` больше не шлёт `passHash` в открытый relay (хост принимает уже известных участников из `roster`).
 - **Обновлена подпись в галерее (`index.html`):** убран хвост `0.5.2 pre-release` -> `1.0.2 — Vibrant Visuals 2.0 & Living World Key Art`.
 - **Строгие правила Firebase RTDB ВКЛЮЧЕНЫ В ПРОДЕ (`firebase.json` -> `database.rules.strict-auth.json`):** Anonymous Auth включён на `minecraft-neon-2026`, строгие правила с привязкой к `auth.uid` задеплоены и подтверждены **14/14 PASS** на живой RTDB (`HTTP 401` на неавторизованное чтение, спуфинг `from`, чтение чужого `relay`, перезапись/удаление чужого `meta` и чужой `state`; `HTTP 200` на легитимные операции и teardown хоста).
+- **Автономный Android APK (`Minecraft-Neon-1.0.2.apk`, `4.0 MB`, подпись v2+v3):** нативная оболочка `com.minecraftneon.app` (`minSdk 26` / `targetSdk 35`) с офлайн-вендорингом `three@0.170.0`, `GLTFLoader` и `simplex-noise@4.0.3` через `shouldInterceptRequest` (`https://localhost/`), адаптивными иконками, сплэш-экраном (`359 мс` холодный старт на vivo I2508 / Android 17), полноэкранным режимом, сохранением `IndexedDB` между обновлениями, экспортом `.mcneon`/PNG в `Download/MinecraftNeon/`, выбором файлов, виброоткликом, share sheet, предиктивным Back, запросом микрофона для 3D-голоса и рабочими ярлыками Survival/Creative. [Скачать APK](https://github.com/artyrroma35-wq/minecraft-neon/releases/download/v1.0.2/Minecraft-Neon-1.0.2.apk) · [SHA-256](https://github.com/artyrroma35-wq/minecraft-neon/releases/download/v1.0.2/Minecraft-Neon-1.0.2.apk.sha256).
 
 ## Главное в 1.0.1 — Критический фикс миграции, ачивок и Trial Spawner
 
