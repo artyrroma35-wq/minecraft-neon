@@ -80,7 +80,7 @@ html, body {
 
 .title-row {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   gap: 8px;
 }
 
@@ -238,22 +238,34 @@ html, body {
   flex-direction: column;
   gap: 3px;
 }
-/* Keep chat log completely clear of left touch joystick & right action pad on mobile */
+/* v1.0 Mobile UX 2.0: move chat to top-left safe zone so it NEVER overlaps touch joystick or buttons */
 #hud:has(~ #touch-controls.touch-enabled) #chat-log {
-  bottom: 226px;
-  max-height: 112px;
-  overflow: hidden;
-  max-width: min(360px, calc(100vw - 24px));
+  top: max(54px, calc(env(safe-area-inset-top) + 46px));
+  bottom: auto;
+  left: max(10px, env(safe-area-inset-left));
+  max-height: 118px;
+  overflow-y: auto;
+  scrollbar-width: none;
+  max-width: min(340px, calc(100vw - 24px));
+}
+#hud:has(~ #touch-controls.touch-enabled) #chat-log::-webkit-scrollbar {
+  display: none;
+}
+#hud:has(~ #touch-controls.touch-enabled) .chat-line {
+  background: rgba(8, 14, 24, 0.78);
 }
 @media (pointer: coarse), (max-width: 768px) {
   #chat-log {
-    bottom: 226px;
-    max-height: 112px;
+    top: max(54px, calc(env(safe-area-inset-top) + 46px));
+    bottom: auto;
+    left: max(10px, env(safe-area-inset-left));
+    max-height: 118px;
     overflow: hidden;
-    max-width: min(360px, calc(100vw - 24px));
+    max-width: min(340px, calc(100vw - 24px));
   }
   #chat-input-wrap {
-    bottom: 226px;
+    top: max(176px, calc(env(safe-area-inset-top) + 168px));
+    bottom: auto;
   }
   .stat-icon { width: 12px; height: 12px; }
 }
@@ -683,22 +695,23 @@ html, body {
 }
 #cursor-item img { width: 32px; height: 32px; image-rendering: pixelated; }
 
-/* Touch Controls */
+/* Touch Controls (v1.0 Safe-Zone Layout + Custom Scale/Opacity/Left-Handed) */
 #touch-controls {
   display: none;
   position: fixed;
   inset: 0;
   pointer-events: none;
   z-index: 15;
+  opacity: var(--hud-opacity, 0.88);
 }
 #touch-controls.touch-enabled { display: block; }
 
 #joy-base {
   position: absolute;
   left: max(16px, env(safe-area-inset-left));
-  bottom: 92px;
-  width: 112px;
-  height: 112px;
+  bottom: 118px;
+  width: calc(112px * var(--hud-scale, 1));
+  height: calc(112px * var(--hud-scale, 1));
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.14);
   border: 2px solid rgba(255, 255, 255, 0.36);
@@ -708,8 +721,8 @@ html, body {
   justify-content: center;
 }
 #joy-knob {
-  width: 44px;
-  height: 44px;
+  width: calc(44px * var(--hud-scale, 1));
+  height: calc(44px * var(--hud-scale, 1));
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.48);
   border: 2px solid rgba(255, 255, 255, 0.75);
@@ -718,23 +731,33 @@ html, body {
 .touch-right {
   position: absolute;
   right: max(14px, env(safe-area-inset-right));
-  bottom: 92px;
+  bottom: 118px;
   display: grid;
-  grid-template-columns: 56px 56px;
+  grid-template-columns: repeat(2, calc(56px * var(--hud-scale, 1)));
   gap: 8px;
   pointer-events: auto;
+}
+#touch-controls.left-handed #joy-base {
+  left: auto;
+  right: max(16px, env(safe-area-inset-right));
+}
+#touch-controls.left-handed .touch-right {
+  right: auto;
+  left: max(14px, env(safe-area-inset-left));
 }
 .touch-top {
   position: absolute;
   top: max(10px, env(safe-area-inset-top));
-  right: max(12px, env(safe-area-inset-right));
+  right: max(10px, env(safe-area-inset-right));
   display: flex;
-  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 5px;
   pointer-events: auto;
 }
 .t-btn {
-  width: 56px;
-  height: 56px;
+  width: calc(56px * var(--hud-scale, 1));
+  height: calc(56px * var(--hud-scale, 1));
   border-radius: 10px;
   border: 2px solid rgba(255, 255, 255, 0.45);
   background: rgba(16, 20, 28, 0.56);
@@ -744,8 +767,42 @@ html, body {
   font-weight: 800;
   pointer-events: auto;
 }
-.t-btn.sm { width: 42px; height: 34px; font-size: 11px; }
+.t-btn.sm { width: 40px; height: 32px; font-size: 10px; }
 .t-btn.pressed { background: rgba(75, 230, 223, 0.55); border-color: #5ef2eb; }
+
+/* v1.0 Advancement Toast, Tree Modal & Skin Studio */
+#adv-toast {
+  position: fixed;
+  top: max(16px, env(safe-area-inset-top));
+  right: 16px;
+  z-index: 60;
+  background: rgba(24, 24, 32, 0.94);
+  border: 3px solid #f5c242;
+  padding: 10px 14px;
+  min-width: 240px;
+  max-width: min(320px, 88vw);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.6);
+  color: #fff;
+  pointer-events: none;
+  transition: transform 0.35s ease, opacity 0.35s ease;
+}
+#adv-toast.hidden { opacity: 0; transform: translateY(-20px); }
+#adv-toast .adv-kicker { color: #f5c242; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; }
+#adv-toast .adv-title { font-size: 14px; font-weight: 800; margin-top: 2px; }
+#adv-toast .adv-desc { font-size: 11px; color: #cbd5e1; margin-top: 2px; }
+
+.adv-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.adv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(195px, 1fr)); gap: 8px; max-height: 52vh; overflow-y: auto; }
+.adv-card { background: #303440; border: 2px solid #4b5263; padding: 8px 10px; color: #d8dee9; font-size: 12px; }
+.adv-card.done { border-color: #4ade80; background: #1e3a2f; color: #f0fdf4; }
+.adv-card .adv-c-title { font-weight: 800; font-size: 13px; }
+.adv-card .adv-c-desc { font-size: 11px; color: #a7b4c8; margin-top: 3px; }
+.skin-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; margin-bottom: 10px; }
+.skin-card { background: #323644; border: 2px solid #52586c; padding: 8px; color: #fff; cursor: pointer; text-align: center; font-size: 12px; }
+.skin-card.active { border-color: #22d3ee; background: #1d3646; }
+.skin-swatch-row { display: flex; justify-content: center; gap: 4px; margin-top: 6px; }
+.skin-swatch { width: 14px; height: 14px; border: 1px solid rgba(255,255,255,0.4); }
+.skin-custom-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; background: #2a2e38; padding: 8px 10px; border: 2px solid #474d5c; color: #fff; font-size: 12px; }
 
 /* Multiplayer Lobby & In-Game Overlays */
 .mp-panel {

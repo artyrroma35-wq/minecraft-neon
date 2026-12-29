@@ -1,0 +1,71 @@
+name: Deploy GitHub Pages (Isolated Release Bundle)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Build isolated _site directory from release manifest
+        run: |
+          node -e '
+            import fs from "node:fs";
+            import path from "node:path";
+            import { collectReleaseFiles } from "./tools/release-manifest.mjs";
+            const root = process.cwd();
+            const outDir = path.join(root, "_site");
+            fs.rmSync(outDir, { recursive: true, force: true });
+            fs.mkdirSync(outDir, { recursive: true });
+            const files = collectReleaseFiles(root);
+            for (const rel of files) {
+              const dst = path.join(outDir, rel);
+              fs.mkdirSync(path.dirname(dst), { recursive: true });
+              fs.copyFileSync(path.join(root, rel), dst);
+            }
+            fs.writeFileSync(path.join(outDir, ".nojekyll"), "");
+            console.log(`Built isolated _site with ${files.length} release files (configs/rules excluded).`);
+          '
+
+      - name: Verify sensitive files are excluded from _site
+        run: |
+          for forbidden in database.rules.json database.rules.strict-auth.json firebase.json package.json; do
+            if [ -e "_site/$forbidden" ]; then
+              echo "ERROR: $forbidden must not be published in _site"
+              exit 1
+            fi
+          done
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

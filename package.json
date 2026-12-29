@@ -1,7 +1,7 @@
 {
   "name": "minecraft-neon-edition",
-  "version": "0.5.2-pre",
-  "description": "Zero-build 3D WebGL2 Minecraft v1.18-1.21 voxel engine & survival sandbox built with Three.js, greedy Web Worker meshing, 3 dimensions, P2P multiplayer, and PWA.",
+  "version": "1.0.0",
+  "description": "Zero-build 3D WebGL2 Minecraft v1.21.5+ voxel engine & survival sandbox (H=256, Vibrant Visuals 2.0 CSM/SSAO/Bloom/POM, 48 Blender PBR GLB models, 52 Advancements, 3D Voice & P2P multiplayer, PWA).",
   "type": "module",
   "license": "MIT",
   "homepage": "https://minecraft-neon-2026.web.app",
@@ -46,6 +46,7 @@
     "bench:md": "node tools/bench.mjs --markdown",
     "doctor": "node tools/doctor.mjs",
     "manifest": "node tools/release-manifest.mjs",
+    "deploy:strict-rules": "node -e \"import fs from 'node:fs'; const fb=JSON.parse(fs.readFileSync('firebase.json','utf8')); fb.database.rules='database.rules.strict-auth.json'; fs.writeFileSync('.firebase-strict.tmp.json',JSON.stringify(fb,null,2));\" && firebase deploy --only database --config .firebase-strict.tmp.json; rm -f .firebase-strict.tmp.json",
     "preflight": "node tools/doctor.mjs && node tools/audit.mjs",
     "verify": "node tools/doctor.mjs && node tools/deps.mjs && node tools/stats.mjs --check && node tools/audit.mjs"
   }

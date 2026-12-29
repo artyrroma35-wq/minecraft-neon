@@ -154,6 +154,55 @@ const EXPECTED = {
     pivots: ['Torso', 'HeadPivot', 'ArmLPivot', 'ArmRPivot', 'LegLPivot', 'LegRPivot'],
     minH: 2.55, maxH: 3.10, images: 2, requireEmissive: true,
   },
+  // 1.0 Flagship 12 New PBR GLB Models (48 Total)
+  witch: {
+    pivots: ['Body', 'HeadPivot', 'ArmLPivot', 'ArmRPivot', 'LegLPivot', 'LegRPivot'],
+    minH: 2.15, maxH: 2.95, images: 2, requireEmissive: true,
+  },
+  ravager: {
+    pivots: ['Body', 'HeadPivot', 'Leg0Pivot', 'Leg1Pivot', 'Leg2Pivot', 'Leg3Pivot'],
+    minH: 1.75, maxH: 2.45, images: 2, requireEmissive: true,
+  },
+  strider: {
+    pivots: ['Body', 'LegLPivot', 'LegRPivot'],
+    minH: 1.40, maxH: 2.05, images: 1,
+  },
+  hoglin: {
+    pivots: ['Body', 'HeadPivot', 'Leg0Pivot', 'Leg1Pivot', 'Leg2Pivot', 'Leg3Pivot'],
+    minH: 1.15, maxH: 1.85, images: 1,
+  },
+  cat: {
+    pivots: ['Body', 'HeadPivot', 'TailPivot', 'Leg0Pivot', 'Leg1Pivot', 'Leg2Pivot', 'Leg3Pivot'],
+    minH: 0.55, maxH: 1.15, images: 1,
+  },
+  cave_spider: {
+    pivots: ['Body', 'LegL0', 'LegR0', 'LegL3', 'LegR3'],
+    minH: 0.40, maxH: 0.90, images: 2, requireEmissive: true, allowFloating: true,
+  },
+  turtle: {
+    pivots: ['Body', 'HeadPivot', 'FlipperFL', 'FlipperFR'],
+    minH: 0.35, maxH: 0.85, images: 1, allowFloating: true,
+  },
+  pufferfish: {
+    pivots: ['Body'],
+    minH: 0.50, maxH: 0.95, images: 1, allowFloating: true,
+  },
+  wandering_trader: {
+    pivots: ['Body', 'HeadPivot', 'ArmLPivot', 'ArmRPivot', 'LegLPivot', 'LegRPivot'],
+    minH: 1.90, maxH: 2.35, images: 1,
+  },
+  llama: {
+    pivots: ['Body', 'HeadPivot', 'Leg0Pivot', 'Leg1Pivot', 'Leg2Pivot', 'Leg3Pivot'],
+    minH: 1.95, maxH: 2.65, images: 1,
+  },
+  phantom: {
+    pivots: ['Body', 'WingLPivot', 'WingRPivot'],
+    minH: 0.15, maxH: 0.70, images: 2, requireEmissive: true, allowFloating: true,
+  },
+  allay: {
+    pivots: ['Body', 'WingLPivot', 'WingRPivot'],
+    minH: 0.55, maxH: 1.05, images: 2, requireEmissive: true, allowFloating: true,
+  },
 };
 
 function quatToRotMat(q) {

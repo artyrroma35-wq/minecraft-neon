@@ -22,6 +22,13 @@ const PURE_CORE_MODULES = new Set([
   'mesher-core.js',
   'living-world.js',
   'trails-trials.js',
+  'villagers-raids.js',
+  'world-physics.js',
+  'interactive-blocks.js',
+  'advancements.js',
+  'worldedit.js',
+  'i18n.js',
+  'skin-studio.js',
   'endgame.js',
   'fluids.js',
   'redstone.js',
@@ -33,9 +40,9 @@ const PURE_CORE_MODULES = new Set([
   'net-protocol.js',
 ]);
 
-const EXPECTED_PURE_COUNT = 28;
-const EXPECTED_THREE_COUNT = 11;
-const ENTRY_ROOTS = new Set(['main.js', 'mesh-worker.js']);
+const EXPECTED_PURE_COUNT = 36;
+const EXPECTED_THREE_COUNT = 12;
+const ENTRY_ROOTS = new Set(['main.js', 'mesh-worker.js', 'world-worker.js']);
 
 const args = new Set(process.argv.slice(2));
 const AS_JSON = args.has('--json');
@@ -161,7 +168,7 @@ if (brokenImports.length) brokenImports.forEach((b) => console.log(`  - ${b}`));
 console.log(`[${cycles.length === 0 ? 'PASS' : 'FAIL'}] Circular dependency cycles: ${cycles.length}`);
 if (cycles.length) cycles.forEach((c) => console.log(`  - ${c}`));
 
-console.log(`[${orphans.length === 0 ? 'PASS' : 'FAIL'}] Orphan modules (excl. main.js, mesh-worker.js): ${orphans.length}`);
+console.log(`[${orphans.length === 0 ? 'PASS' : 'FAIL'}] Orphan modules (excl. main.js, mesh-worker.js, world-worker.js): ${orphans.length}`);
 if (orphans.length) console.log(`  - ${orphans.join(', ')}`);
 
 console.log(

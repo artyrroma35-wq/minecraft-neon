@@ -635,10 +635,10 @@ const {
 const { SEA_LEVEL } = await import('../js/constants.js');
 const { WATERLOGGED_LUT } = await import('../js/blocks.js');
 
-test('0.3 pre-release Living World: Height 128, Deepslate, Biomes, Structures, Waterlogged Kelp, Stealth & Barter', () => {
-  // 1. World height & sea level expansion
-  assert.equal(CHUNK_HEIGHT, 128, 'CHUNK_HEIGHT must be 128');
-  assert.equal(SEA_LEVEL, 58, 'SEA_LEVEL must be 58');
+test('0.3 pre-release Living World: Height 256, Deepslate, Biomes, Structures, Waterlogged Kelp, Stealth & Barter', () => {
+  // 1. World height & sea level expansion (upgraded to H=256 / SEA_LEVEL=96 in v1.0)
+  assert.equal(CHUNK_HEIGHT, 256, 'CHUNK_HEIGHT must be 256');
+  assert.equal(SEA_LEVEL, 96, 'SEA_LEVEL must be 96');
 
   // 2. Deepslate layer & Deepslate ores in Overworld
   const ow = new World({ seed: 1337, worldType: 'default' });
@@ -666,7 +666,7 @@ test('0.3 pre-release Living World: Height 128, Deepslate, Biomes, Structures, W
       nBiomes.add(ow.noise.getNetherBiome(x, z));
     }
   }
-  for (const req of ['jungle', 'savanna', 'badlands', 'cherry_grove', 'ocean']) {
+  for (const req of ['jungle', 'savanna', 'badlands', 'cherry_grove', 'ocean', 'mangrove_swamp', 'ice_spikes']) {
     assert.ok(owBiomes.has(req), `Missing Overworld biome ${req}; saw ${[...owBiomes].join(',')}`);
   }
   for (const req of ['crimson_forest', 'warped_forest', 'soul_sand_valley', 'basalt_deltas', 'nether_wastes']) {
@@ -960,6 +960,247 @@ test('0.5 Audit Integration: Hopper transfer, Copper random ticks, Horse mount, 
   const killed = hearts.onHeartBroken(12, 6, 12);
   assert.deepEqual(killed, [77], 'Breaking Creaking Heart must return linked Creaking IDs to destroy');
   assert.equal(hearts.isCreakingProtected(w, 77).protected, false, 'Creaking must no longer be protected after Heart breaks');
+});
+
+const { buildSubchunkMeshData } = await import('../js/mesher-core.js');
+const { migrateWorldSave, exportWorldToMcNeon, importWorldFromMcNeon } = await import('../js/storage.js');
+
+test('1.0 Phase 1 Engine Core: Uint16 blocks (>=400), 16^3 Subchunks, Save Migration, .mcneon, Amethyst & Bubbles', () => {
+  const w = new World({ seed: 1000, worldType: 'superflat' });
+  const ch = w.ensureChunk(0, 0);
+  assert.ok(ch.blocks instanceof Uint16Array, 'Chunk.blocks must be Uint16Array');
+
+  // Place Uint16 block ID >= 400 and verify LUT + subchunk dirty mask + incremental meshing
+  ch.dirty = false;
+  w.setBlock(4, 22, 4, BLOCK.MUD_BRICKS, true, false);
+  assert.equal(w.getBlock(4, 22, 4), BLOCK.MUD_BRICKS);
+  assert.equal(isSolid(BLOCK.MUD_BRICKS), true);
+  assert.equal(Boolean(ch.dirtySubchunks & (1 << 1)), true, 'Subchunk 1 (Y=16..31) must be marked dirty');
+  assert.equal(Boolean(ch.dirtySubchunks & (1 << 5)), false, 'Unrelated subchunk 5 must remain clean');
+
+  const uv = (name) => ({ u0: 0, v0: 0, u1: 0.03125, v1: 0.03125, idx: name === 'mud_bricks' ? 245 : 1 });
+  const sub1 = buildSubchunkMeshData(w, 0, 0, 1, uv);
+  assert.ok(sub1.opaque.idx.length > 0, 'Subchunk 1 must emit geometry for placed MUD_BRICKS');
+  const sub10 = buildSubchunkMeshData(w, 0, 0, 10, uv);
+  assert.equal(sub10.opaque.idx.length, 0, 'Empty subchunk 10 must emit 0 triangles');
+
+  // Amethyst bud growth cycle on BUDDING_AMETHYST
+  w.setBlock(8, 10, 8, BLOCK.BUDDING_AMETHYST, true, false);
+  w.setBlock(9, 10, 8, BLOCK.AIR, true, false);
+  const fixedRng = () => 0.0; // always pick dir [1,0,0] and < 0.20
+  assert.equal(w.randomTickBlock(8, 10, 8, fixedRng), true);
+  assert.equal(w.getBlock(9, 10, 8), BLOCK.SMALL_AMETHYST_BUD);
+  w.randomTickBlock(8, 10, 8, fixedRng);
+  assert.equal(w.getBlock(9, 10, 8), BLOCK.MEDIUM_AMETHYST_BUD);
+  w.randomTickBlock(8, 10, 8, fixedRng);
+  assert.equal(w.getBlock(9, 10, 8), BLOCK.LARGE_AMETHYST_BUD);
+  w.randomTickBlock(8, 10, 8, fixedRng);
+  assert.equal(w.getBlock(9, 10, 8), BLOCK.AMETHYST_CLUSTER);
+
+  // Bubble columns above SOUL_SAND and MAGMA_BLOCK
+  w.setBlock(2, 5, 2, BLOCK.SOUL_SAND, true, false);
+  w.setBlock(2, 6, 2, BLOCK.WATER, true, false);
+  w.setBlock(2, 7, 2, BLOCK.WATER, true, false);
+  w.randomTickBlock(2, 5, 2, () => 0.5);
+  assert.equal(w.getBlock(2, 6, 2), BLOCK.BUBBLE_COLUMN_UP);
+  assert.equal(w.getBlock(2, 7, 2), BLOCK.BUBBLE_COLUMN_UP);
+
+  // v0.5.x -> v1.0 Save Migration (Y + 38 for default Overworld)
+  const oldIdx = (60 << 8) | (3 << 4) | 2;
+  const legacySave = {
+    id: 'w_legacy',
+    name: 'Old World',
+    seed: 421988,
+    worldType: 'default',
+    dimension: 'overworld',
+    player: { x: 1, y: 64, z: 1 },
+    world: { deltas: { '0,0': [[oldIdx, BLOCK.DIAMOND_BLOCK]] }, chests: [['2,60,3', [null]]] },
+  };
+  const migrated = migrateWorldSave(legacySave);
+  assert.equal(migrated.schemaVersion, 2);
+  assert.equal(migrated.player.y, 102, 'Player Y must shift by +38');
+  assert.equal(migrated.world.deltas['0,0'][0][0] >> 8, 98, 'Block delta Y must shift by +38');
+  assert.equal(migrated.world.chests[0][0], '2,98,3', 'Chest key Y must shift by +38');
+});
+
+const mcBytes = await exportWorldToMcNeon({ id: 'w_exp', name: 'Export Test', seed: 777, worldType: 'default', schemaVersion: 2 });
+const mcParsed = await importWorldFromMcNeon(mcBytes);
+assert.equal(mcParsed.seed, 777, '.mcneon export/import round-trip must preserve seed');
+console.log('  PASS: 1.0 Phase 1 .mcneon gzip export/import round-trip');
+passed++;
+
+const {
+  initVillagerProfile,
+  executeVillagerTrade,
+  VillageRaidSystem,
+  detectNearbyWorkstation,
+} = await import('../js/villagers-raids.js');
+const { resolveFallingBlockColumn, tickDripstoneCauldron, tickFireBlock } = await import('../js/world-physics.js');
+const {
+  InteractiveBlockManager,
+  FishingSystem,
+  evaluateConduitFrame,
+  interactRespawnAnchor,
+  tuneNoteBlock,
+} = await import('../js/interactive-blocks.js');
+const { AdvancementTracker, ADVANCEMENTS } = await import('../js/advancements.js');
+const { WorldEditEngine, resolveBlockName } = await import('../js/worldedit.js');
+const { placeMineshaft, placeIgloo, placeSwampHut } = await import('../js/structures.js');
+
+test('1.0 Phase 3 Living World: Villagers/Raids, World Physics, Interactive Blocks, Fishing, Advancements, WorldEdit & Structures', () => {
+  const w = new World({ seed: 2026, worldType: 'superflat' });
+  const ch = w.ensureChunk(0, 0);
+
+  // 1) Villager workstation detection, trade leveling & Hero of the Village discount
+  w.setBlock(6, 5, 6, BLOCK.LECTERN, true, false);
+  const ws = detectNearbyWorkstation(w, 6.5, 5, 7.5, 4);
+  assert.equal(ws?.profession, 'librarian', 'Lectern must bind Librarian profession');
+  const vil = initVillagerProfile({ id: 1, type: 'villager', pos: { x: 6.5, y: 5, z: 7.5 } }, w);
+  assert.equal(vil.profession, 'librarian');
+  const inv = new Inventory();
+  inv.addItem(ITEM.PAPER, 240);
+  let leveled = false;
+  for (let i = 0; i < 6; i++) {
+    const tr = executeVillagerTrade(vil, 0, inv, true);
+    assert.equal(tr.ok, true);
+    if (tr.leveledUp) leveled = true;
+  }
+  assert.equal(leveled, true, 'Trading with Villager must level up profession to Apprentice');
+  assert.ok(inv.countItem(ITEM.EMERALD) >= 6);
+
+  // 2) Pillager Raid multi-wave -> Hero of the Village
+  const raid = new VillageRaidSystem();
+  const w1 = raid.startRaid(8, 5, 8, 3);
+  assert.ok(w1.includes('pillager'));
+  raid.registerWaveMobs([101, 102]);
+  assert.equal(raid.onMobKilled(101).event, 'progress');
+  assert.equal(raid.onMobKilled(102).event, 'wave_cleared');
+  const w2ev = raid.tick(5.0);
+  assert.equal(w2ev.event, 'spawn_wave');
+  raid.registerWaveMobs([201]);
+  raid.onMobKilled(201);
+  const w3ev = raid.tick(5.0);
+  assert.ok(w3ev.specs.includes('ravager'), 'Wave 3 must summon Ravager');
+  raid.registerWaveMobs([301]);
+  const win = raid.onMobKilled(301);
+  assert.equal(win.event, 'victory');
+  assert.equal(win.rewardEffect, 'hero_of_the_village');
+
+  // 3) Falling Anvil damage, Concrete Powder -> Concrete in water, Dripstone Cauldron & Fire spread/rain extinguish
+  w.setBlock(2, 14, 2, BLOCK.ANVIL, true, false);
+  const fall = resolveFallingBlockColumn(w, 2, 14, 2);
+  assert.equal(fall.fell, true);
+  assert.ok(fall.impactDamage >= 12, `Expected falling Anvil impact damage >= 12, got ${fall.impactDamage}`);
+  w.setBlock(3, 5, 3, BLOCK.WATER, true, false);
+  w.setBlock(3, 9, 3, BLOCK.CONCRETE_POWDER_CYAN, true, false);
+  const conc = resolveFallingBlockColumn(w, 3, 9, 3);
+  assert.equal(conc.hardened, true);
+  assert.equal(w.getBlock(3, conc.y, 3), BLOCK.CONCRETE_CYAN);
+
+  w.setBlock(4, 12, 4, BLOCK.WATER, true, false);
+  w.setBlock(4, 11, 4, BLOCK.DRIPSTONE_BLOCK, true, false);
+  w.setBlockWithMeta(4, 10, 4, BLOCK.POINTED_DRIPSTONE, 1, true, false);
+  w.setBlockWithMeta(4, 5, 4, BLOCK.CAULDRON, 0, true, false);
+  assert.equal(tickDripstoneCauldron(w, 4, 10, 4), true);
+  assert.equal(w.getMeta(4, 5, 4), 1, 'Dripstone must fill Cauldron with water');
+
+  w.setBlock(10, 5, 10, BLOCK.OAK_PLANKS, true, false);
+  w.setBlock(11, 5, 10, BLOCK.FIRE, true, false);
+  const fSpread = tickFireBlock(w, 11, 5, 10, { isRaining: false, rng: () => 0.1 });
+  assert.equal(fSpread.action, 'spread');
+  assert.equal(w.getBlock(10, 5, 10), BLOCK.FIRE);
+  const fRain = tickFireBlock(w, 10, 5, 10, { isRaining: true, rng: () => 0.1 });
+  assert.equal(fRain.action, 'extinguished');
+
+  // 4) Interactive blocks: Signs, Item Frame signal, Armor Stand, Jukebox, Note Block, Campfire, Crafter, Conduit, Respawn Anchor & Fishing
+  const ibm = new InteractiveBlockManager();
+  ibm.setSignText(1, 5, 1, ['Neon 1.0', 'Flagship']);
+  assert.equal(ibm.glowSign(1, 5, 1).glowing, true);
+  const fr1 = ibm.interactItemFrame(1, 6, 1, { id: ITEM.DIAMOND, count: 1 });
+  assert.equal(fr1.signal, 1);
+  assert.equal(ibm.interactItemFrame(1, 6, 1, null).signal, 2);
+  assert.equal(ibm.getItemFrameComparatorSignal(1, 6, 1), 2);
+  ibm.equipArmorStand(1, 7, 1, 'helmet', { id: ITEM.DIAMOND_HELMET, count: 1 });
+  assert.equal(ibm.armorStands.get('1,7,1').helmet.id, ITEM.DIAMOND_HELMET);
+  assert.equal(ibm.interactJukebox(1, 8, 1, ITEM.DISC_NEON_DAWN).action, 'playing');
+  assert.equal(ibm.interactJukebox(1, 8, 1, 0).action, 'ejected');
+
+  w.setBlock(1, 5, 2, BLOCK.GOLD_BLOCK, true, false);
+  w.setBlock(1, 6, 2, BLOCK.NOTE_BLOCK, true, false);
+  const nb = tuneNoteBlock(w, 1, 6, 2);
+  assert.equal(nb.instrument, 'bell');
+  assert.equal(nb.note, 1);
+
+  assert.equal(ibm.addCampfireItem(2, 5, 2, ITEM.RAW_COD), true);
+  const cooked = ibm.tickCampfires(16.0);
+  assert.equal(cooked.length, 1);
+  assert.equal(cooked[0].id, ITEM.COOKED_COD);
+
+  // Redstone Crafter auto-crafting Oak Planks into Chest on rising edge
+  w.setBlock(8, 5, 8, BLOCK.CRAFTER, true, false);
+  w.setBlock(8, 4, 8, BLOCK.CHEST, true, false);
+  const cr = ibm.getOrCreateCrafter(8, 5, 8);
+  cr.grid[0] = { id: BLOCK.OAK_LOG, count: 2 };
+  const crRes = ibm.pulseCrafter(w, 8, 5, 8, true);
+  assert.equal(crRes.crafted, true);
+  assert.equal(crRes.output.id, BLOCK.OAK_PLANKS);
+  assert.equal(crRes.output.count, 4);
+  assert.equal(crRes.storedIn, 'chest');
+
+  // Respawn Anchor explodes in Overworld when charged
+  w.setBlock(12, 5, 12, BLOCK.RESPAWN_ANCHOR, true, false);
+  assert.equal(interactRespawnAnchor(w, 12, 5, 12, BLOCK.GLOWSTONE).charges, 1);
+  assert.equal(interactRespawnAnchor(w, 12, 5, 12, 0).action, 'exploded');
+
+  // Conduit Prismarine frame activation (16+ prismarine blocks + water)
+  for (let dy = -2; dy <= 2; dy++) {
+    for (let dx = -2; dx <= 2; dx++) {
+      if (Math.abs(dx) === 2 || Math.abs(dy) === 2) w.setBlock(8 + dx, 18 + dy, 8, BLOCK.PRISMARINE, true, false);
+    }
+  }
+  w.setBlock(8, 18, 8, BLOCK.CONDUIT, true, false);
+  w.setBlock(8, 19, 8, BLOCK.WATER, true, false);
+  w.setBlock(8, 17, 8, BLOCK.WATER, true, false);
+  const cond = evaluateConduitFrame(w, 8, 18, 8);
+  assert.equal(cond.active, true, `Conduit should activate with 16 prismarine blocks (got ${cond.frameCount})`);
+
+  // Fishing rod bite & reel
+  const fish = new FishingSystem();
+  w.setBlock(5, 5, 9, BLOCK.WATER, true, false);
+  w.setBlock(5, 5, 10, BLOCK.WATER, true, false);
+  fish.cast({ x: 5.5, y: 6.5, z: 5.5 }, { x: 0, y: -0.2, z: 1 }, w);
+  fish.biteTimer = 0.05;
+  assert.equal(fish.tick(0.1).event, 'bite');
+  const catchRes = fish.reel(1, () => 0.02);
+  assert.equal(catchRes.caught, true);
+  assert.equal(catchRes.tier, 'treasure');
+
+  // 5) 52 Advancements Tree
+  assert.equal(ADVANCEMENTS.length, 52, 'Expected 52 Advancements in v1.0');
+  const adv = new AdvancementTracker();
+  assert.ok(adv.trigger('story_mine_diamond'));
+  assert.equal(adv.has('story_mine_diamond'), true);
+  assert.equal(adv.getProgress().total, 52);
+
+  // 6) Creative WorldEdit (//pos1, //pos2, //set, //copy, //paste, //undo)
+  const we = new WorldEditEngine();
+  we.setPos1(1, 25, 1);
+  we.setPos2(3, 27, 3);
+  assert.equal(resolveBlockName('mud_bricks'), BLOCK.MUD_BRICKS);
+  const weSet = we.set(w, BLOCK.MUD_BRICKS);
+  assert.equal(weSet.changed, 27);
+  assert.equal(w.getBlock(2, 26, 2), BLOCK.MUD_BRICKS);
+  assert.equal(we.copy(w, 1, 25, 1).copied, 27);
+  assert.equal(we.paste(w, 6, 25, 1).pasted, 27);
+  assert.equal(w.getBlock(7, 26, 2), BLOCK.MUD_BRICKS);
+  assert.equal(we.undo(w).ok, true);
+  assert.equal(w.getBlock(7, 26, 2), BLOCK.AIR);
+
+  // 7) New 1.0 Structures (Mineshaft, Igloo, Swamp Hut)
+  const rngDet = () => 0.1;
+  assert.equal(placeMineshaft(w, ch, 0, 0, 56, rngDet), true);
+  assert.equal(placeIgloo(w, ch, 0, 0, 100, rngDet), true);
+  assert.equal(placeSwampHut(w, ch, 0, 0, 110, rngDet), true);
 });
 
 console.log(`ALL_TESTS_PASSED: ${passed}/${passed}`);

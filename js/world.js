@@ -1,5 +1,6 @@
 import {
   BIOME,
+  BIOME_LIST,
   BIOME_TO_IDX,
   BLOCK,
   CHUNK_HEIGHT,
@@ -7,6 +8,7 @@ import {
   DIMENSION,
   MAX_LIGHT,
   SEA_LEVEL,
+  SUBCHUNK_COUNT,
 } from './constants.js';
 import {
   BLOCK_DEFS,
@@ -28,13 +30,16 @@ import {
   placeBastionRemnant,
   placeDesertTemple,
   placeDungeon,
+  placeIgloo,
   placeJungleTemple,
+  placeMineshaft,
   placeNetherFortress,
   placeOceanMonument,
   placePillagerOutpost,
   placeRuinedPortal,
   placeShipwreck,
   placeStrongholdPortalRoom,
+  placeSwampHut,
   placeTrialChamber,
   placeVillage,
   placeWoodlandMansion,
@@ -67,17 +72,18 @@ function blockIndex(lx, y, lz) {
 const CHUNK_CAVE_MASK = new Uint8Array(CHUNK_SIZE * CHUNK_HEIGHT * CHUNK_SIZE);
 
 export class Chunk {
-  constructor(cx, cz) {
+  constructor(cx, cz, skipAlloc = false) {
     this.cx = cx;
     this.cz = cz;
-    this.blocks = new Uint8Array(CHUNK_SIZE * CHUNK_HEIGHT * CHUNK_SIZE);
-    this.meta = new Uint8Array(CHUNK_SIZE * CHUNK_HEIGHT * CHUNK_SIZE);
-    this.power = new Uint8Array(CHUNK_SIZE * CHUNK_HEIGHT * CHUNK_SIZE);
-    this.light = new Uint8Array(CHUNK_SIZE * CHUNK_HEIGHT * CHUNK_SIZE);
-    this.lightRGB = new Uint8Array(CHUNK_SIZE * CHUNK_HEIGHT * CHUNK_SIZE * 3);
+    this.blocks = skipAlloc ? null : new Uint16Array(CHUNK_SIZE * CHUNK_HEIGHT * CHUNK_SIZE);
+    this.meta = skipAlloc ? null : new Uint8Array(CHUNK_SIZE * CHUNK_HEIGHT * CHUNK_SIZE);
+    this.power = skipAlloc ? null : new Uint8Array(CHUNK_SIZE * CHUNK_HEIGHT * CHUNK_SIZE);
+    this.light = skipAlloc ? null : new Uint8Array(CHUNK_SIZE * CHUNK_HEIGHT * CHUNK_SIZE);
+    this.lightRGB = skipAlloc ? null : new Uint8Array(CHUNK_SIZE * CHUNK_HEIGHT * CHUNK_SIZE * 3);
     this.biomes = new Array(CHUNK_SIZE * CHUNK_SIZE).fill(BIOME.PLAINS);
-    this.biomeIdx = new Uint8Array(CHUNK_SIZE * CHUNK_SIZE);
+    this.biomeIdx = skipAlloc ? null : new Uint8Array(CHUNK_SIZE * CHUNK_SIZE);
     this._dirty = true;
+    this.dirtySubchunks = (1 << SUBCHUNK_COUNT) - 1; // 16-bit mask for incremental 16^3 remesh
     this.meshVersion = 0;
     this.maxNonAirY = 0;
     this.generated = false;
@@ -93,7 +99,21 @@ export class Chunk {
 
   set dirty(v) {
     this._dirty = v;
-    if (v) this.meshVersion++;
+    if (v) {
+      this.dirtySubchunks = (1 << SUBCHUNK_COUNT) - 1;
+      this.meshVersion++;
+    } else {
+      this.dirtySubchunks = 0;
+    }
+  }
+
+  markSubchunkDirty(y) {
+    const sy = Math.max(0, Math.min(SUBCHUNK_COUNT - 1, y >> 4));
+    this.dirtySubchunks |= (1 << sy);
+    if ((y & 15) === 0 && sy > 0) this.dirtySubchunks |= (1 << (sy - 1));
+    if ((y & 15) === 15 && sy < SUBCHUNK_COUNT - 1) this.dirtySubchunks |= (1 << (sy + 1));
+    this._dirty = true;
+    this.meshVersion++;
   }
 
   recalcMaxNonAirY() {
@@ -125,7 +145,7 @@ export class Chunk {
     if (recordDelta) {
       this.modifiedBlocks.set(idx, id);
     }
-    this.dirty = true;
+    this.markSubchunkDirty(y);
   }
 
   getMeta(lx, y, lz) {
@@ -140,7 +160,7 @@ export class Chunk {
     if (recordDelta) {
       this.modifiedMeta.set(idx, val & 0xff);
     }
-    this.dirty = true;
+    this.markSubchunkDirty(y);
   }
 
   getPower(lx, y, lz) {
@@ -771,11 +791,15 @@ export class World {
                 blocks[idx] = BLOCK.SAND;
               } else if (biome === BIOME.BADLANDS) {
                 blocks[idx] = h <= SEA_LEVEL + 6 ? BLOCK.RED_SAND : TERRA_BANDS[y % TERRA_BANDS.length];
+              } else if (biome === BIOME.MANGROVE_SWAMP) {
+                blocks[idx] = rng() < 0.72 ? BLOCK.MUD : BLOCK.GRASS;
+              } else if (biome === BIOME.ICE_SPIKES) {
+                blocks[idx] = BLOCK.SNOW_BLOCK;
               } else if (biome === BIOME.OCEAN && h < SEA_LEVEL - 2) {
                 blocks[idx] = rng() < 0.25 ? BLOCK.GRAVEL : (rng() < 0.15 ? BLOCK.CLAY : BLOCK.SAND);
-              } else if (biome === BIOME.MOUNTAINS && h >= SEA_LEVEL + 26) {
+              } else if (biome === BIOME.MOUNTAINS && h >= SEA_LEVEL + 48) {
                 blocks[idx] = BLOCK.SNOW_BLOCK;
-              } else if (biome === BIOME.MOUNTAINS && h >= SEA_LEVEL + 18) {
+              } else if (biome === BIOME.MOUNTAINS && h >= SEA_LEVEL + 32) {
                 blocks[idx] = BLOCK.STONE;
               } else if (h < SEA_LEVEL - 1) {
                 blocks[idx] = rng() < 0.35 ? BLOCK.SAND : BLOCK.DIRT;
@@ -787,9 +811,13 @@ export class World {
                 blocks[idx] = y >= h - 2 ? BLOCK.SAND : BLOCK.SANDSTONE;
               } else if (biome === BIOME.BADLANDS) {
                 blocks[idx] = TERRA_BANDS[y % TERRA_BANDS.length];
+              } else if (biome === BIOME.MANGROVE_SWAMP) {
+                blocks[idx] = BLOCK.MUD;
+              } else if (biome === BIOME.ICE_SPIKES) {
+                blocks[idx] = y >= h - 1 ? BLOCK.SNOW_BLOCK : BLOCK.PACKED_ICE;
               } else if (biome === BIOME.BEACH) {
                 blocks[idx] = BLOCK.SAND;
-              } else if (biome === BIOME.MOUNTAINS && h >= SEA_LEVEL + 20) {
+              } else if (biome === BIOME.MOUNTAINS && h >= SEA_LEVEL + 34) {
                 blocks[idx] = BLOCK.STONE;
               } else {
                 blocks[idx] = BLOCK.DIRT;
@@ -797,14 +825,14 @@ export class World {
             } else if (biome === BIOME.BADLANDS && y >= SEA_LEVEL - 2 && CHUNK_CAVE_MASK[idx] === 0) {
               blocks[idx] = rng() < 0.018 ? BLOCK.GOLD_ORE : TERRA_BANDS[y % TERRA_BANDS.length];
             } else {
-              // Stone above y=24, Deepslate below y=24 (smooth blend at y=23..26)
+              // H=256 Stratigraphy: Stone above y=56, Deepslate below y=56 (smooth blend at y=55..60)
               if (CHUNK_CAVE_MASK[idx] === 0) {
-                const isDeep = y <= 23 || (y <= 26 && rng() < (27 - y) * 0.25);
+                const isDeep = y <= 55 || (y <= 60 && rng() < (61 - y) * 0.2);
                 const oreRoll = rng();
                 let block = isDeep ? BLOCK.DEEPSLATE : BLOCK.STONE;
                 if (isDeep) {
-                  if (y <= 20 && oreRoll < 0.0085) block = BLOCK.DEEPSLATE_DIAMOND_ORE;
-                  else if (y <= 24 && oreRoll < 0.013) block = BLOCK.DEEPSLATE_REDSTONE_ORE;
+                  if (y <= 46 && oreRoll < 0.0085) block = BLOCK.DEEPSLATE_DIAMOND_ORE;
+                  else if (y <= 54 && oreRoll < 0.013) block = BLOCK.DEEPSLATE_REDSTONE_ORE;
                   else if (oreRoll < 0.020) block = BLOCK.DEEPSLATE_LAPIS_ORE;
                   else if (oreRoll < 0.030) block = BLOCK.DEEPSLATE_GOLD_ORE;
                   else if (oreRoll < 0.044) block = BLOCK.DEEPSLATE_IRON_ORE;
@@ -812,30 +840,30 @@ export class World {
                   else if (oreRoll < 0.066) block = BLOCK.DEEPSLATE_COAL_ORE;
                   else if (oreRoll > 0.92) block = BLOCK.TUFF;
                 } else {
-                  if (y <= 32 && oreRoll < 0.003) block = BLOCK.DIAMOND_ORE;
-                  else if (y <= 36 && oreRoll < 0.010) block = BLOCK.REDSTONE_ORE;
-                  else if (y <= 46 && oreRoll < 0.016) block = BLOCK.LAPIS_ORE;
-                  else if (y <= 48 && biome === BIOME.MOUNTAINS && oreRoll < 0.020) block = BLOCK.EMERALD_ORE;
-                  else if (y <= 44 && oreRoll < 0.026) block = BLOCK.GOLD_ORE;
-                  else if (y <= 78 && oreRoll < 0.044) block = BLOCK.IRON_ORE;
-                  else if (y <= 82 && oreRoll < 0.058) block = BLOCK.COPPER_ORE;
-                  else if (y <= 96 && oreRoll < 0.072) block = BLOCK.COAL_ORE;
+                  if (y <= 66 && oreRoll < 0.003) block = BLOCK.DIAMOND_ORE;
+                  else if (y <= 74 && oreRoll < 0.010) block = BLOCK.REDSTONE_ORE;
+                  else if (y <= 88 && oreRoll < 0.016) block = BLOCK.LAPIS_ORE;
+                  else if (y <= 160 && biome === BIOME.MOUNTAINS && oreRoll < 0.020) block = BLOCK.EMERALD_ORE;
+                  else if (y <= 86 && oreRoll < 0.026) block = BLOCK.GOLD_ORE;
+                  else if (y <= 150 && oreRoll < 0.044) block = BLOCK.IRON_ORE;
+                  else if (y <= 140 && oreRoll < 0.058) block = BLOCK.COPPER_ORE;
+                  else if (y <= 176 && oreRoll < 0.072) block = BLOCK.COAL_ORE;
                   else if (oreRoll > 0.985) block = BLOCK.GRAVEL;
                   else if (oreRoll > 0.972) block = BLOCK.DIRT;
-                  else if (y <= 36 && oreRoll > 0.945) block = BLOCK.TUFF;
+                  else if (y <= 72 && oreRoll > 0.945) block = BLOCK.TUFF;
                 }
                 blocks[idx] = block;
-              } else if (y <= 7) {
+              } else if (y <= 14) {
                 blocks[idx] = BLOCK.LAVA;
               }
             }
           }
 
-          // Water up to sea level (ice on frozen taiga surface)
+          // Water up to sea level (ice on frozen taiga / ice spikes surface)
           if (h < SEA_LEVEL) {
             for (let y = h + 1; y <= SEA_LEVEL; y++) {
               const idx = (y << 8) | ci;
-              if (y === SEA_LEVEL && biome === BIOME.TAIGA && rng() < 0.45) {
+              if (y === SEA_LEVEL && (biome === BIOME.ICE_SPIKES || (biome === BIOME.TAIGA && rng() < 0.45))) {
                 blocks[idx] = BLOCK.ICE;
               } else {
                 blocks[idx] = BLOCK.WATER;
@@ -853,8 +881,8 @@ export class World {
           const cb = caveBiomes[ci];
           const isDD = deepFlags[ci] === 1;
           if (cb === 'standard' && !isDD) continue;
-          const maxCaveY = Math.min(h - 6, 52);
-          for (let y = 8; y <= maxCaveY; y++) {
+          const maxCaveY = Math.min(h - 6, 86);
+          for (let y = 15; y <= maxCaveY; y++) {
             const idx = (y << 8) | ci;
             if (blocks[idx] !== BLOCK.AIR) continue;
             const below = blocks[((y - 1) << 8) | ci];
@@ -862,7 +890,7 @@ export class World {
             const floorSolid = below !== BLOCK.AIR && below !== BLOCK.WATER && below !== BLOCK.LAVA && below !== BLOCK.BEDROCK;
             const ceilSolid = above !== BLOCK.AIR && above !== BLOCK.WATER && above !== BLOCK.LAVA;
 
-            if (isDD && y <= 22) {
+            if (isDD && y <= 44) {
               if (floorSolid && (below === BLOCK.DEEPSLATE || below === BLOCK.STONE)) {
                 blocks[((y - 1) << 8) | ci] = BLOCK.SCULK;
                 const r = rng();
@@ -870,7 +898,7 @@ export class World {
                 else if (r < 0.025) blocks[idx] = BLOCK.SCULK_SENSOR;
                 else if (r < 0.14) blocks[idx] = BLOCK.SCULK_VEIN;
               }
-            } else if (cb === 'lush_caves' && y >= 20) {
+            } else if (cb === 'lush_caves' && y >= 42) {
               if (floorSolid && (below === BLOCK.STONE || below === BLOCK.DEEPSLATE || below === BLOCK.DIRT)) {
                 blocks[((y - 1) << 8) | ci] = BLOCK.MOSS_BLOCK;
                 if (rng() < 0.025) chunk.structureSpawns.push({ type: 'axolotl', x: wx0 + lx + 0.5, y, z: wz0 + lz + 0.5 });
@@ -879,14 +907,14 @@ export class World {
                 blocks[((y + 1) << 8) | ci] = BLOCK.MOSS_BLOCK;
                 if (rng() < 0.032) {
                   const vLen = 1 + Math.floor(rng() * 3);
-                  for (let k = 0; k < vLen && y - k > 9; k++) {
+                  for (let k = 0; k < vLen && y - k > 15; k++) {
                     const vi = ((y - k) << 8) | ci;
                     if (blocks[vi] === BLOCK.AIR) blocks[vi] = BLOCK.GLOW_BERRIES_VINE;
                     else break;
                   }
                 }
               }
-            } else if (cb === 'dripstone_caves' && y >= 14) {
+            } else if (cb === 'dripstone_caves' && y >= 32) {
               if (ceilSolid && (above === BLOCK.STONE || above === BLOCK.DEEPSLATE)) {
                 blocks[((y + 1) << 8) | ci] = BLOCK.DRIPSTONE_BLOCK;
                 if (rng() < 0.12) {
@@ -997,6 +1025,14 @@ export class World {
             } else if (roll < treeChance + 0.156) {
               chunk.setBlock(lx, h + 1, lz, rng() < 0.5 ? BLOCK.POPPY : BLOCK.DANDELION);
             }
+          } else if (surface === BLOCK.MUD && biome === BIOME.MANGROVE_SWAMP) {
+            if (roll < 0.046) {
+              this._placeMangroveTree(chunk, lx, h + 1, lz, rng);
+            }
+          } else if (surface === BLOCK.SNOW_BLOCK && biome === BIOME.ICE_SPIKES) {
+            if (roll < 0.024) {
+              this._placeIceSpike(chunk, lx, h + 1, lz, rng);
+            }
           } else if ((surface === BLOCK.SAND && biome === BIOME.DESERT) || (surface === BLOCK.RED_SAND && biome === BIOME.BADLANDS)) {
             if (roll < 0.012) {
               const cactusH = 2 + Math.floor(rng() * 2);
@@ -1045,9 +1081,13 @@ export class World {
         }
       }
 
-      // Underground glowing Amethyst Geode
+      // Underground glowing Amethyst Geode (scaled for H=256)
+      if (rng() < 0.05) {
+        this._placeAmethystGeode(chunk, 8, 38 + Math.floor(rng() * 32), 8, rng);
+      }
+      // 1.0 Flagship Underground Abandoned Mineshaft
       if (rng() < 0.045) {
-        this._placeAmethystGeode(chunk, 8, 22 + Math.floor(rng() * 14), 8, rng);
+        placeMineshaft(this, chunk, wx0, wz0, 52 + Math.floor(rng() * 26), rng);
       }
 
       // v4.0 + 0.3 + 0.5 pre-release Procedural Overworld Structures
@@ -1074,6 +1114,10 @@ export class World {
           }
         } else if (centerBiome === BIOME.JUNGLE && sRoll < 0.065) {
           placeJungleTemple(this, chunk, wx0, wz0, centerH, rng);
+        } else if ((centerBiome === BIOME.TAIGA || centerBiome === BIOME.ICE_SPIKES) && sRoll < 0.065) {
+          placeIgloo(this, chunk, wx0, wz0, centerH, rng);
+        } else if ((centerBiome === BIOME.SWAMP || centerBiome === BIOME.MANGROVE_SWAMP) && sRoll < 0.075) {
+          placeSwampHut(this, chunk, wx0, wz0, centerH, rng);
         } else if (sRoll < 0.025) {
           placeVillage(this, chunk, wx0, wz0, heights, rng);
         } else if (centerBiome === BIOME.DESERT && sRoll < 0.05) {
@@ -1362,8 +1406,52 @@ export class World {
     chest[4] = { id: BLOCK.SEA_LANTERN, count: 2 };
   }
 
+  _placeMangroveTree(chunk, lx, y0, lz, rng) {
+    const rootH = 2 + Math.floor(rng() * 2);
+    const trunkH = 4 + Math.floor(rng() * 3);
+    if (y0 + rootH + trunkH + 3 >= CHUNK_HEIGHT) return;
+    // Prop roots
+    for (const [dx, dz] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+      const rx = lx + dx, rz = lz + dz;
+      if (rx >= 0 && rx < CHUNK_SIZE && rz >= 0 && rz < CHUNK_SIZE) {
+        for (let dy = 0; dy < rootH; dy++) chunk.setBlock(rx, y0 + dy, rz, BLOCK.MANGROVE_ROOTS);
+      }
+    }
+    for (let dy = rootH - 1; dy < rootH + trunkH; dy++) chunk.setBlock(lx, y0 + dy, lz, BLOCK.MANGROVE_LOG);
+    const topY = y0 + rootH + trunkH;
+    for (let dy = -2; dy <= 1; dy++) {
+      const r = dy === 1 ? 1 : 2;
+      for (let dz = -r; dz <= r; dz++) {
+        for (let dx = -r; dx <= r; dx++) {
+          const nx = lx + dx, nz = lz + dz, ny = topY + dy;
+          if (nx < 0 || nx >= CHUNK_SIZE || nz < 0 || nz >= CHUNK_SIZE || ny >= CHUNK_HEIGHT) continue;
+          if (Math.abs(dx) === r && Math.abs(dz) === r && rng() < 0.4) continue;
+          if (chunk.getBlock(nx, ny, nz) === BLOCK.AIR) chunk.setBlock(nx, ny, nz, BLOCK.MANGROVE_LEAVES);
+        }
+      }
+    }
+  }
+
+  _placeIceSpike(chunk, lx, y0, lz, rng) {
+    const spikeH = 9 + Math.floor(rng() * 14);
+    if (y0 + spikeH + 2 >= CHUNK_HEIGHT) return;
+    for (let dy = 0; dy < spikeH; dy++) {
+      const r = dy < 3 ? 2 : (dy < spikeH - 4 ? 1 : 0);
+      const blk = dy >= spikeH - 3 ? BLOCK.BLUE_ICE : BLOCK.PACKED_ICE;
+      for (let dz = -r; dz <= r; dz++) {
+        for (let dx = -r; dx <= r; dx++) {
+          if (Math.abs(dx) + Math.abs(dz) > r + (r > 1 ? 0 : 0)) continue;
+          const nx = lx + dx, nz = lz + dz;
+          if (nx >= 0 && nx < CHUNK_SIZE && nz >= 0 && nz < CHUNK_SIZE) {
+            chunk.setBlock(nx, y0 + dy, nz, blk);
+          }
+        }
+      }
+    }
+  }
+
   _placeAmethystGeode(chunk, cx0, cy0, cz0, rng) {
-    const r = 3;
+    const r = 4;
     for (let dy = -r; dy <= r; dy++) {
       for (let dz = -r; dz <= r; dz++) {
         for (let dx = -r; dx <= r; dx++) {
@@ -1371,13 +1459,88 @@ export class World {
           const lx = cx0 + dx;
           const ly = cy0 + dy;
           const lz = cz0 + dz;
-          if (lx < 1 || lx >= CHUNK_SIZE - 1 || lz < 1 || lz >= CHUNK_SIZE - 1 || ly < 2 || ly >= CHUNK_HEIGHT - 4) continue;
-          if (d <= 1.75) chunk.setBlock(lx, ly, lz, BLOCK.AIR);
-          else if (d <= 2.55) chunk.setBlock(lx, ly, lz, rng() < 0.78 ? BLOCK.AMETHYST_BLOCK : BLOCK.OBSIDIAN);
-          else if (d <= 3.15) chunk.setBlock(lx, ly, lz, BLOCK.OBSIDIAN);
+          if (lx < 1 || lx >= CHUNK_SIZE - 1 || lz < 1 || lz >= CHUNK_SIZE - 1 || ly < 4 || ly >= CHUNK_HEIGHT - 4) continue;
+          if (d <= 2.1) {
+            chunk.setBlock(lx, ly, lz, BLOCK.AIR);
+          } else if (d <= 2.85) {
+            chunk.setBlock(lx, ly, lz, rng() < 0.24 ? BLOCK.BUDDING_AMETHYST : BLOCK.AMETHYST_BLOCK);
+          } else if (d <= 3.55) {
+            chunk.setBlock(lx, ly, lz, BLOCK.CALCITE);
+          } else if (d <= 4.15) {
+            chunk.setBlock(lx, ly, lz, BLOCK.SMOOTH_BASALT);
+          }
         }
       }
     }
+    // Seed initial glowing amethyst buds/clusters on inner walls
+    for (let dy = -2; dy <= 2; dy++) {
+      for (let dz = -2; dz <= 2; dz++) {
+        for (let dx = -2; dx <= 2; dx++) {
+          const lx = cx0 + dx, ly = cy0 + dy, lz = cz0 + dz;
+          if (lx < 1 || lx >= CHUNK_SIZE - 1 || lz < 1 || lz >= CHUNK_SIZE - 1 || ly < 4 || ly >= CHUNK_HEIGHT - 4) continue;
+          if (chunk.getBlock(lx, ly, lz) === BLOCK.AIR && rng() < 0.22) {
+            const adjBud =
+              chunk.getBlock(lx + 1, ly, lz) === BLOCK.BUDDING_AMETHYST ||
+              chunk.getBlock(lx - 1, ly, lz) === BLOCK.BUDDING_AMETHYST ||
+              chunk.getBlock(lx, ly - 1, lz) === BLOCK.BUDDING_AMETHYST ||
+              chunk.getBlock(lx, ly + 1, lz) === BLOCK.BUDDING_AMETHYST ||
+              chunk.getBlock(lx, ly, lz + 1) === BLOCK.BUDDING_AMETHYST ||
+              chunk.getBlock(lx, ly, lz - 1) === BLOCK.BUDDING_AMETHYST;
+            if (adjBud) {
+              chunk.setBlock(lx, ly, lz, rng() < 0.45 ? BLOCK.AMETHYST_CLUSTER : BLOCK.LARGE_AMETHYST_BUD);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  /**
+   * Ingest an off-thread generated chunk from world-worker.js (zero-copy buffer swap).
+   */
+  ingestWorkerChunk(payload) {
+    const { cx, cz, blocks, meta, power, light, lightRGB, biomeIdx, maxNonAirY, structureSpawns, chests } = payload;
+    const key = chunkKey(cx, cz);
+    if (this.chunks.has(key)) return this.chunks.get(key);
+    const chunk = new Chunk(cx, cz, true);
+    chunk.blocks = blocks;
+    chunk.meta = meta;
+    chunk.power = power;
+    chunk.light = light;
+    chunk.lightRGB = lightRGB;
+    chunk.biomeIdx = biomeIdx;
+    for (let i = 0; i < 256; i++) chunk.biomes[i] = BIOME_LIST[biomeIdx[i]] || BIOME.PLAINS;
+    chunk.maxNonAirY = maxNonAirY;
+    chunk.structureSpawns = structureSpawns || [];
+    chunk.generated = true;
+    chunk.lightReady = true;
+    chunk.dirty = true;
+    if (Array.isArray(chests)) {
+      for (const [k, slots] of chests) {
+        if (!this.chests.has(k)) this.chests.set(k, slots);
+      }
+    }
+    const saved = this.savedDeltas.get(key);
+    if (saved) {
+      for (const [idx, bid] of saved.entries()) {
+        chunk.blocks[idx] = bid;
+        chunk.modifiedBlocks.set(idx, bid);
+      }
+      chunk.recalcMaxNonAirY();
+    }
+    const savedMeta = this.savedMetaDeltas.get(key);
+    if (savedMeta) {
+      for (const [idx, mv] of savedMeta.entries()) {
+        chunk.meta[idx] = mv;
+        chunk.modifiedMeta.set(idx, mv);
+      }
+    }
+    this.chunks.set(key, chunk);
+    this.chunkGrid.set(packChunkKey(cx, cz), chunk);
+    this._chunkList.push(chunk);
+    if (saved) this.computeChunkLighting(chunk);
+    relightBordersAfterGen(this, chunk);
+    return chunk;
   }
 
   computeChunkLighting(chunk) {
@@ -1385,7 +1548,7 @@ export class World {
   }
 
   recomputeLocalLight(wx, wy, wz) {
-    // Re-light affected chunk + adjacent border chunks cleanly for 100% accurate torch/skylight updates
+    // Re-light affected chunk + adjacent border chunks and mark only affected vertical subchunks dirty
     const cx = chunkCoord(wx);
     const cz = chunkCoord(wz);
     const lx = localCoord(wx);
@@ -1395,11 +1558,14 @@ export class World {
     if (lx >= CHUNK_SIZE - 3) toRelight.push([cx + 1, cz]);
     if (lz <= 2) toRelight.push([cx, cz - 1]);
     if (lz >= CHUNK_SIZE - 3) toRelight.push([cx, cz + 1]);
+    const maxSy = Math.min(SUBCHUNK_COUNT - 1, (wy >> 4) + 1);
     for (const [rcx, rcz] of toRelight) {
       const c = this.chunks.get(chunkKey(rcx, rcz));
       if (c) {
         this.computeChunkLighting(c);
-        c.dirty = true;
+        for (let sy = 0; sy <= maxSy; sy++) c.dirtySubchunks |= (1 << sy);
+        c._dirty = true;
+        c.meshVersion++;
       }
     }
   }
@@ -1493,6 +1659,26 @@ export class World {
     } else if (b === BLOCK.COPPER_BLOCK || b === BLOCK.EXPOSED_COPPER || b === BLOCK.WEATHERED_COPPER) {
       if (!(ch.getMeta(lx, y, lz) & 1) && rng() < 0.06) {
         return oxidizeCopperBlock(this, wx, y, wz);
+      }
+    } else if (b === BLOCK.BUDDING_AMETHYST && rng() < 0.20) {
+      const dirs = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+      const [dx, dy, dz] = dirs[Math.floor(rng() * dirs.length)];
+      const nx = wx + dx, ny = y + dy, nz = wz + dz;
+      const nb = this.getBlock(nx, ny, nz);
+      if (nb === BLOCK.AIR) return this.setBlock(nx, ny, nz, BLOCK.SMALL_AMETHYST_BUD, true);
+      if (nb === BLOCK.SMALL_AMETHYST_BUD) return this.setBlock(nx, ny, nz, BLOCK.MEDIUM_AMETHYST_BUD, true);
+      if (nb === BLOCK.MEDIUM_AMETHYST_BUD) return this.setBlock(nx, ny, nz, BLOCK.LARGE_AMETHYST_BUD, true);
+      if (nb === BLOCK.LARGE_AMETHYST_BUD) return this.setBlock(nx, ny, nz, BLOCK.AMETHYST_CLUSTER, true);
+    } else if (b === BLOCK.SOUL_SAND || b === BLOCK.MAGMA_BLOCK) {
+      const colBlock = b === BLOCK.SOUL_SAND ? BLOCK.BUBBLE_COLUMN_UP : BLOCK.BUBBLE_COLUMN_DOWN;
+      const above = this.getBlock(wx, y + 1, wz);
+      if (above === BLOCK.WATER) {
+        for (let by = y + 1; by < Math.min(CHUNK_HEIGHT - 1, y + 24); by++) {
+          const wb = this.getBlock(wx, by, wz);
+          if (wb === BLOCK.WATER) this.setBlock(wx, by, wz, colBlock, true);
+          else if (wb !== colBlock) break;
+        }
+        return true;
       }
     } else if (b === BLOCK.SPAWNER && this.onSpawnerTick) {
       this.onSpawnerTick(wx, y, wz);
@@ -1674,8 +1860,11 @@ export class World {
 
   unloadDistantChunks(centerCx, centerCz, keepRadius) {
     const unloaded = [];
+    const r2 = keepRadius * keepRadius + 1;
     for (const [key, chunk] of this.chunks.entries()) {
-      if (Math.abs(chunk.cx - centerCx) > keepRadius || Math.abs(chunk.cz - centerCz) > keepRadius) {
+      const dx = chunk.cx - centerCx;
+      const dz = chunk.cz - centerCz;
+      if (dx * dx + dz * dz > r2) {
         if (chunk.modifiedBlocks.size > 0) {
           this.savedDeltas.set(key, new Map(chunk.modifiedBlocks));
         }

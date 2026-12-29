@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
-  <meta name="description" content="Minecraft Neon Edition 0.5.2 pre-release — 234-tile 1.21.5+ PBR texture atlas, per-texel bevel relief shader, Tricky Trials, Copper Age, Raids, 36 Blender PBR GLB models, and P2P multiplayer." />
+  <meta name="description" content="Minecraft Neon Edition 1.0 — Flagship zero-build WebGL2 Minecraft 1.21.5+ voxel engine: H=256 subchunk world, 291-tile 32x32 PBR atlas, Vibrant Visuals 2.0 (CSM shadows, SSAO, Bloom, God Rays, POM), 48 Blender PBR GLB models, 52 Advancements, Skin Studio, and P2P + 3D Voice multiplayer." />
   <meta name="theme-color" content="#0d1b2a" />
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="Minecraft Neon Edition 0.5.2 pre-release — Vibrant PBR &amp; Living World" />
-  <meta property="og:description" content="Zero-build 3D WebGL2 voxel engine with 234-tile Minecraft 1.21.5+ PBR atlas, Tricky Trials, Copper Age, 3-Wave Raids, 36 Blender PBR GLB models, Deep Dark, Warden, Oceans, 5 Nether biomes, and P2P multiplayer." />
+  <meta property="og:title" content="Minecraft Neon Edition 1.0 — Vibrant Visuals 2.0 &amp; Living World" />
+  <meta property="og:description" content="Flagship zero-build 3D WebGL2 voxel engine: H=256 world with 16x16x16 subchunks, 291-tile 32x32 PBR atlas, 2-Cascade Shadow Maps, SSAO, Emissive Bloom, Volumetric God Rays, 48 Blender 5.2.5 PBR GLB models, 52 Advancements, 21 biomes, and P2P multiplayer with 3D Proximity Voice &amp; Host Migration." />
   <meta property="og:image" content="https://minecraft-neon-2026.web.app/assets/og-cover.jpg" />
   <meta property="og:url" content="https://minecraft-neon-2026.web.app/" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Minecraft Neon Edition 0.5.2 pre-release — Vibrant PBR &amp; Living World" />
+  <meta name="twitter:title" content="Minecraft Neon Edition 1.0 — Vibrant Visuals 2.0 &amp; Living World" />
   <meta name="twitter:image" content="https://minecraft-neon-2026.web.app/assets/og-cover.jpg" />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" />
@@ -19,7 +19,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png" />
   <link rel="manifest" href="manifest.webmanifest" />
-  <title>Minecraft Neon Edition 0.5.2 pre-release</title>
+  <title>Minecraft Neon Edition 1.0</title>
   <link rel="stylesheet" href="css/style.css" />
   <script type="importmap">
     {
@@ -37,18 +37,19 @@
   <!-- Title Screen -->
   <div id="title-screen">
     <div class="logo-wrap">
-      <h1 class="sr-only">Minecraft Neon Edition 0.5.2 pre-release</h1>
-      <img class="mc-logo-img" src="assets/logo.webp" alt="Minecraft Neon Edition 0.5.2 pre-release" width="920" height="305" decoding="async" />
-      <div class="splash-text">0.5.2 pre-release • 234-Tile 1.21.5+ PBR Atlas • Tricky Trials • 36 Blender PBR Models!</div>
+      <h1 class="sr-only">Minecraft Neon Edition 1.0</h1>
+      <img class="mc-logo-img" src="assets/logo.webp" alt="Minecraft Neon Edition 1.0" width="920" height="305" decoding="async" />
+      <div class="splash-text">1.0 Flagship • H=256 Subchunks • Vibrant Visuals 2.0 • 48 Blender PBR Models • 52 Advancements!</div>
     </div>
     <div class="title-menu">
-      <button id="btn-play-survival" class="mc-btn green">Quick Play Survival</button>
-      <button id="btn-play-creative" class="mc-btn cyan">Quick Play Creative</button>
-      <button id="btn-mp-open" class="mc-btn neon-btn">Multiplayer Online</button>
-      <button id="btn-worlds-open" class="mc-btn">Singleplayer Worlds</button>
+      <button id="btn-play-survival" class="mc-btn green" data-i18n="play_survival">Quick Play Survival</button>
+      <button id="btn-play-creative" class="mc-btn cyan" data-i18n="play_creative">Quick Play Creative</button>
+      <button id="btn-mp-open" class="mc-btn neon-btn" data-i18n="multiplayer_online">Multiplayer Online</button>
+      <button id="btn-worlds-open" class="mc-btn" data-i18n="singleplayer_worlds">Singleplayer Worlds</button>
       <div class="title-row">
-        <button id="btn-gallery-open" class="mc-btn sm">Art Gallery</button>
-        <button id="btn-title-settings" class="mc-btn sm">Settings</button>
+        <button id="btn-title-skin" class="mc-btn sm" data-i18n="skin_studio">Skin Studio</button>
+        <button id="btn-gallery-open" class="mc-btn sm" data-i18n="art_gallery">Art Gallery</button>
+        <button id="btn-title-settings" class="mc-btn sm" data-i18n="settings">Settings</button>
       </div>
     </div>
     <div class="controls-hint">
@@ -105,9 +106,12 @@
     </div>
   </div>
 
-  <!-- Touch Controls -->
+  <!-- Touch Controls (v1.0 Safe-Zone Layout) -->
   <div id="touch-controls">
     <div class="touch-top">
+      <button id="btn-f5" class="t-btn sm" title="Camera F5">F5</button>
+      <button id="btn-adv" class="t-btn sm" title="Advancements">ADV</button>
+      <button id="btn-photo" class="t-btn sm" title="Photo Mode">CAM</button>
       <button id="btn-map" class="t-btn sm">MAP</button>
       <button id="btn-inv" class="t-btn sm">INV</button>
       <button id="btn-chat" class="t-btn sm">CMD</button>
@@ -225,8 +229,12 @@
     <div class="mc-panel" style="width:min(480px,94vw)">
       <div class="panel-head">
         <h2>Singleplayer Worlds</h2>
-        <button id="btn-worlds-back" class="mc-btn sm">Back</button>
+        <div style="display:flex;gap:6px;">
+          <button id="btn-import-mcneon" class="mc-btn sm cyan">Import .mcneon</button>
+          <button id="btn-worlds-back" class="mc-btn sm">Back</button>
+        </div>
       </div>
+      <input id="mcneon-file-input" type="file" accept=".mcneon,.json,.gz" class="hidden" />
       <div id="world-list" class="world-list"></div>
       <h3 style="margin:6px 0;font-size:13px;">Create New World</h3>
       <div class="create-form">
@@ -356,7 +364,11 @@
       <button id="btn-resume" class="mc-btn green">Back to Game</button>
       <button id="btn-open-online" class="mc-btn neon-btn">Open World to Online</button>
       <button id="btn-copy-invite" class="mc-btn cyan hidden">Copy Invite Link</button>
+      <button id="btn-share-qr" class="mc-btn cyan hidden">Share QR Code</button>
+      <button id="btn-toggle-voice" class="mc-btn hidden">3D Voice Chat: OFF</button>
       <button id="btn-toggle-pvp" class="mc-btn hidden">PvP: ON</button>
+      <button id="btn-pause-adv" class="mc-btn" data-i18n="advancements">Advancements</button>
+      <button id="btn-pause-skin" class="mc-btn" data-i18n="skin_studio">Skin Studio</button>
       <button id="btn-save-world" class="mc-btn">Save World</button>
       <button id="btn-toggle-mode" class="mc-btn cyan">Toggle Survival / Creative</button>
       <button id="btn-pause-settings" class="mc-btn">Settings</button>
@@ -373,9 +385,40 @@
       </div>
       <div class="settings-list">
         <div class="setting-row">
+          <label for="set-gfx" data-i18n="graphics_preset">Graphics Preset</label>
+          <select id="set-gfx">
+            <option value="potato">Potato (Fastest)</option>
+            <option value="balanced">Balanced (Shadows)</option>
+            <option value="vibrant">Vibrant Visuals (CSM + Bloom + God Rays)</option>
+            <option value="ultra">Ultra Iris (CSM + SSAO + POM + Bloom)</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <label for="set-lang" data-i18n="language">Language</label>
+          <select id="set-lang">
+            <option value="auto">Auto</option>
+            <option value="ru">Русский</option>
+            <option value="en">English</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <label for="set-hud-scale" data-i18n="hud_scale">Touch HUD Scale</label>
+          <input id="set-hud-scale" type="range" min="0.75" max="1.35" step="0.05" value="1" />
+          <span id="val-hud-scale">100%</span>
+        </div>
+        <div class="setting-row">
+          <label for="set-hud-opacity" data-i18n="hud_opacity">Touch HUD Opacity</label>
+          <input id="set-hud-opacity" type="range" min="0.35" max="1.0" step="0.05" value="0.88" />
+          <span id="val-hud-opacity">88%</span>
+        </div>
+        <div class="setting-row">
+          <label for="set-left-handed" data-i18n="left_handed">Left-Handed Layout</label>
+          <input id="set-left-handed" type="checkbox" />
+        </div>
+        <div class="setting-row">
           <label for="set-render-dist">Render Distance</label>
-          <input id="set-render-dist" type="range" min="3" max="8" step="1" />
-          <span id="val-render-dist">4 chunks</span>
+          <input id="set-render-dist" type="range" min="4" max="20" step="1" value="16" />
+          <span id="val-render-dist">16 chunks</span>
         </div>
         <div class="setting-row">
           <label for="set-fov">FOV</label>
@@ -405,8 +448,8 @@
           <input id="set-ao" type="checkbox" checked />
         </div>
         <div class="setting-row">
-          <label for="set-dh">Distant Horizons (LOD)</label>
-          <input id="set-dh" type="checkbox" checked />
+          <label for="set-dh">Distant Horizons (Optional LOD)</label>
+          <input id="set-dh" type="checkbox" />
         </div>
         <div class="setting-row">
           <label for="set-rgb">RGB Colored Lighting</label>
@@ -417,6 +460,60 @@
           <input id="set-music" type="checkbox" checked />
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- 1.0 Advancement Toast -->
+  <div id="adv-toast" class="hidden">
+    <div class="adv-kicker" data-i18n="adv_unlocked">Advancement Made!</div>
+    <div id="adv-toast-title" class="adv-title"></div>
+    <div id="adv-toast-desc" class="adv-desc"></div>
+  </div>
+
+  <!-- 1.0 Advancements Tree Modal (52 Advancements / 5 Tabs) -->
+  <div id="adv-modal" class="modal-backdrop hidden">
+    <div class="mc-panel" style="width:min(640px,95vw);">
+      <div class="panel-head">
+        <h2 id="adv-modal-head" data-i18n="advancements">Advancements</h2>
+        <button class="mc-btn sm" data-close-modal data-i18n="done">Done</button>
+      </div>
+      <div id="adv-tabs" class="adv-tabs"></div>
+      <div id="adv-grid" class="adv-grid"></div>
+    </div>
+  </div>
+
+  <!-- 1.0 Skin Studio Modal -->
+  <div id="skin-modal" class="modal-backdrop hidden">
+    <div class="mc-panel" style="width:min(540px,95vw);">
+      <div class="panel-head">
+        <h2 data-i18n="skin_studio">Skin Studio</h2>
+        <button class="mc-btn sm" data-close-modal>Done</button>
+      </div>
+      <div id="skin-presets-grid" class="skin-grid"></div>
+      <div class="skin-custom-row">
+        <label>Skin <input id="skin-col-skin" type="color" value="#cfa07a" /></label>
+        <label>Hair <input id="skin-col-hair" type="color" value="#4a301e" /></label>
+        <label>Shirt <input id="skin-col-shirt" type="color" value="#2ea8c4" /></label>
+        <label>Pants <input id="skin-col-pants" type="color" value="#3b4a8c" /></label>
+        <label>Neon <input id="skin-col-accent" type="color" value="#22d3ee" /></label>
+        <button id="btn-skin-save" class="mc-btn sm green">Save Skin</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 1.0 Share Room QR Code Modal -->
+  <div id="qr-modal" class="modal-backdrop hidden">
+    <div class="mc-panel" style="width:min(340px,92vw);text-align:center;">
+      <div class="panel-head">
+        <h2>Join Room QR</h2>
+        <button class="mc-btn sm" data-close-modal>Done</button>
+      </div>
+      <div style="background:#ffffff;padding:12px;border-radius:10px;display:inline-block;margin:8px auto;">
+        <canvas id="qr-canvas" width="220" height="220" style="display:block;image-rendering:pixelated;"></canvas>
+      </div>
+      <div id="qr-code-label" style="font-size:15px;font-weight:900;letter-spacing:2px;margin:4px 0;"></div>
+      <div id="qr-url-label" style="font-size:11px;word-break:break-all;opacity:0.85;margin-bottom:10px;"></div>
+      <button id="btn-qr-copy" class="mc-btn cyan full">Copy Invite Link</button>
     </div>
   </div>
 

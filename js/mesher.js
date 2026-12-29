@@ -1,12 +1,26 @@
 import * as THREE from 'three';
-import { buildChunkMeshData, buildChunkMeshDataFromVolume, packChunkVolume } from './mesher-core.js';
+import { ATLAS_GRID } from './constants.js';
+import {
+  buildChunkMeshData,
+  buildChunkMeshDataFromVolume,
+  buildSubchunkMeshData,
+  buildSubchunkMeshDataFromVolume,
+  packChunkVolume,
+} from './mesher-core.js';
 
-export { buildChunkMeshData, buildChunkMeshDataFromVolume, packChunkVolume };
+export {
+  buildChunkMeshData,
+  buildChunkMeshDataFromVolume,
+  buildSubchunkMeshData,
+  buildSubchunkMeshDataFromVolume,
+  packChunkVolume,
+};
 
 export function createChunkMaterials(atlasTexture, normalTexture = null, pbrTexture = null, grassOverlayUV = null, heightTexture = null) {
+  const defaultSpan = (1.0 / ATLAS_GRID) - 0.0008;
   const ovRect = grassOverlayUV
     ? new THREE.Vector4(grassOverlayUV.u0, grassOverlayUV.v0, grassOverlayUV.u1 - grassOverlayUV.u0, grassOverlayUV.v1 - grassOverlayUV.v0)
-    : new THREE.Vector4(0, 0, 0.0609, 0.0609);
+    : new THREE.Vector4(0, 0, defaultSpan, defaultSpan);
 
   const vertexShader = `
     attribute vec2 aLight;
@@ -72,6 +86,7 @@ export function createChunkMaterials(atlasTexture, normalTexture = null, pbrText
     uniform sampler2D uNormalAtlas;
     uniform sampler2D uPbrAtlas;
     uniform sampler2D uHeightAtlas;
+    uniform float uAtlasGrid;
     uniform float uHasPbr;
     uniform float uHasHeight;
     uniform float uTime;
@@ -90,6 +105,14 @@ export function createChunkMaterials(atlasTexture, normalTexture = null, pbrText
     uniform float uUnderwater;
     uniform float uUseRGB;
     uniform vec4 uGrassOverlayRect;
+    uniform float uPomEnabled;
+    uniform float uShadowEnabled;
+    uniform sampler2D uShadowMapNear;
+    uniform sampler2D uShadowMapFar;
+    uniform mat4 uShadowMatNear;
+    uniform mat4 uShadowMatFar;
+    uniform float uShadowTexelNear;
+    uniform float uShadowTexelFar;
 
     varying vec2 vUv;
     varying vec3 vOvTint;
@@ -124,6 +147,47 @@ export function createChunkMaterials(atlasTexture, normalTexture = null, pbrText
       return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
     }
 
+    float unpackRGBA(vec4 v) {
+      return dot(v, vec4(1.0 / 16777216.0, 1.0 / 65536.0, 1.0 / 256.0, 1.0));
+    }
+
+    float sampleShadowPCF(sampler2D map, vec3 sc, float bias, float texel) {
+      if (sc.x < 0.01 || sc.x > 0.99 || sc.y < 0.01 || sc.y > 0.99 || sc.z > 0.999) return 1.0;
+      float cur = sc.z - bias;
+      float lit = 0.0;
+      lit += step(cur, unpackRGBA(texture2D(map, sc.xy + vec2(-0.70, -0.35) * texel)));
+      lit += step(cur, unpackRGBA(texture2D(map, sc.xy + vec2( 0.70, -0.35) * texel)));
+      lit += step(cur, unpackRGBA(texture2D(map, sc.xy + vec2(-0.35,  0.70) * texel)));
+      lit += step(cur, unpackRGBA(texture2D(map, sc.xy + vec2( 0.35,  0.70) * texel)));
+      return lit * 0.25;
+    }
+
+    float computeCSMShadow(vec3 worldPos, vec3 N, vec3 sunDir, float dist) {
+      if (uShadowEnabled < 0.01) return 1.0;
+      float ndl = max(dot(N, sunDir), 0.0);
+      if (ndl <= 0.001) return 0.28;
+      vec3 sp = worldPos + N * (0.045 + 0.035 * (1.0 - ndl));
+      float bias = max(0.0016, 0.0042 * (1.0 - ndl));
+      if (dist < 22.0) {
+        vec4 pNear = uShadowMatNear * vec4(sp, 1.0);
+        vec3 scN = pNear.xyz / max(pNear.w, 1e-5);
+        float sN = sampleShadowPCF(uShadowMapNear, scN, bias, uShadowTexelNear * 1.45);
+        if (dist > 17.5) {
+          vec4 pFar = uShadowMatFar * vec4(sp, 1.0);
+          vec3 scF = pFar.xyz / max(pFar.w, 1e-5);
+          float sF = sampleShadowPCF(uShadowMapFar, scF, bias * 1.5, uShadowTexelFar * 1.5);
+          return mix(sN, sF, smoothstep(17.5, 22.0, dist));
+        }
+        return sN;
+      } else if (dist < 84.0) {
+        vec4 pFar = uShadowMatFar * vec4(sp, 1.0);
+        vec3 scF = pFar.xyz / max(pFar.w, 1e-5);
+        float sF = sampleShadowPCF(uShadowMapFar, scF, bias * 1.6, uShadowTexelFar * 1.5);
+        return mix(sF, 1.0, smoothstep(70.0, 84.0, dist));
+      }
+      return 1.0;
+    }
+
     void main() {
       bool isWater = vFlag > 0.5 && vFlag < 1.5;
       bool isLava = vFlag > 1.5 && vFlag < 2.5;
@@ -133,17 +197,55 @@ export function createChunkMaterials(atlasTexture, normalTexture = null, pbrText
 
       vec2 sampleUv = vUv;
       vec2 baseLocal;
+      float cellSize = 1.0 / uAtlasGrid;
+      float cellPad = 0.0004;
+      float cellSpan = cellSize - cellPad * 2.0;
       if (vTileIdx >= -0.5) {
         baseLocal = fract(vUv);
         float ti = floor(vTileIdx + 0.5);
-        float col = mod(ti, 16.0);
-        float row = floor(ti / 16.0);
-        vec2 tMin = vec2(col * 0.0625 + 0.0008, 1.0 - (row + 1.0) * 0.0625 + 0.0008);
-        sampleUv = tMin + baseLocal * 0.0609;
+        float col = mod(ti, uAtlasGrid);
+        float row = floor(ti / uAtlasGrid);
+        vec2 tMin = vec2(col * cellSize + cellPad, 1.0 - (row + 1.0) * cellSize + cellPad);
+        sampleUv = tMin + baseLocal * cellSpan;
       } else {
-        vec2 sCell = floor(sampleUv * 16.0);
-        vec2 sMin = sCell * 0.0625 + vec2(0.0008);
-        baseLocal = clamp((sampleUv - sMin) / 0.0609, 0.0, 1.0);
+        vec2 sCell = floor(sampleUv * uAtlasGrid);
+        vec2 sMin = sCell * cellSize + vec2(cellPad);
+        baseLocal = clamp((sampleUv - sMin) / cellSpan, 0.0, 1.0);
+      }
+
+      // Parallax Occlusion Mapping (POM) on close solid surfaces (Vibrant / Ultra)
+      vec3 viewDir = normalize(cameraPosition - vWorldPos);
+      vec3 N = normalize(vNormal);
+      vec3 T = vec3(1.0, 0.0, 0.0);
+      vec3 B = vec3(0.0, 1.0, 0.0);
+      if (abs(N.y) > 0.5) {
+        T = vec3(1.0, 0.0, 0.0);
+        B = vec3(0.0, 0.0, N.y > 0.0 ? -1.0 : 1.0);
+      } else if (abs(N.x) > 0.5) {
+        T = vec3(0.0, 0.0, N.x > 0.0 ? -1.0 : 1.0);
+        B = vec3(0.0, 1.0, 0.0);
+      } else {
+        T = vec3(N.z > 0.0 ? 1.0 : -1.0, 0.0, 0.0);
+        B = vec3(0.0, 1.0, 0.0);
+      }
+
+      if (uPomEnabled > 0.5 && uHasHeight > 0.5 && !isWater && !isLava && !isPlant && !isTorch && vFogDist < 18.0) {
+        vec2 pomCell = floor(sampleUv * uAtlasGrid);
+        vec2 pomMin = pomCell * cellSize + vec2(cellPad);
+        vec2 pomMax = pomMin + vec2(cellSpan);
+        vec3 viewTS = vec3(dot(viewDir, T), dot(viewDir, B), max(abs(dot(viewDir, N)), 0.25));
+        float pomFade = (1.0 - smoothstep(10.0, 18.0, vFogDist)) * 0.022 * cellSpan;
+        vec2 pStep = (viewTS.xy / viewTS.z) * pomFade;
+        vec2 curUv = sampleUv;
+        float layerDepth = 0.0;
+        for (int pi = 0; pi < 4; pi++) {
+          float hSample = 1.0 - texture2D(uHeightAtlas, curUv).r;
+          if (layerDepth >= hSample) break;
+          curUv = clamp(curUv - pStep * 0.25, pomMin, pomMax);
+          layerDepth += 0.25;
+        }
+        sampleUv = curUv;
+        baseLocal = clamp((sampleUv - pomMin) / cellSpan, 0.0, 1.0);
       }
 
       // Resolve grass side overlay BEFORE fetching PBR/normal/height maps so they are sampled ONCE!
@@ -162,31 +264,18 @@ export function createChunkMaterials(atlasTexture, normalTexture = null, pbrText
 
       ${isTransparentPass ? 'if (!isWater && tex.a < 0.18) discard;' : 'if (tex.a < 0.5) discard;'}
 
-      vec4 pbr = uHasPbr > 0.5 ? texture2D(uPbrAtlas, matUv) : vec4(0.82, 0.0, 0.0, 1.0);
+      vec4 pbr = (uHasPbr > 0.5 && vFogDist < 96.0) ? texture2D(uPbrAtlas, matUv) : vec4(0.82, 0.0, 0.0, 1.0);
       vec3 albedo = tex.rgb;
 
-      if (!isWater && !isLava && !isTorch) {
+      if (!isWater && !isLava && !isTorch && vFogDist < 72.0) {
         float m1 = macroNoise(vWorldPos.xz * 0.14 + vWorldPos.y * 0.12);
         float m2 = macroNoise(vWorldPos.xz * 0.05 - vWorldPos.y * 0.04);
         albedo *= 0.975 + (m1 * 0.6 + m2 * 0.4) * 0.05;
       }
 
-      vec3 N = normalize(vNormal);
       vec3 worldN = N;
       vec3 sunDir = uSunDir; // normalized on CPU
       float microShadow = 1.0;
-      vec3 T = vec3(1.0, 0.0, 0.0);
-      vec3 B = vec3(0.0, 1.0, 0.0);
-      if (abs(N.y) > 0.5) {
-        T = vec3(1.0, 0.0, 0.0);
-        B = vec3(0.0, 0.0, N.y > 0.0 ? -1.0 : 1.0);
-      } else if (abs(N.x) > 0.5) {
-        T = vec3(0.0, 0.0, N.x > 0.0 ? -1.0 : 1.0);
-        B = vec3(0.0, 1.0, 0.0);
-      } else {
-        T = vec3(N.z > 0.0 ? 1.0 : -1.0, 0.0, 0.0);
-        B = vec3(0.0, 1.0, 0.0);
-      }
 
       if (uHasPbr > 0.5 && vFogDist < 56.0 && !isWater && !isLava) {
         float bumpFade = 1.0 - smoothstep(10.0, 56.0, vFogDist);
@@ -195,11 +284,11 @@ export function createChunkMaterials(atlasTexture, normalTexture = null, pbrText
 
         // Per-texel pixel-aligned 3D micro-bevel & directional tangent-space sun self-shadowing
         if (uHasHeight > 0.5 && !isPlant && vFogDist < 48.0) {
-          vec2 tileCell = floor(matUv * 16.0);
-          vec2 tileMin = tileCell * 0.0625 + vec2(0.0008);
-          vec2 tileMax = tileMin + vec2(0.0609);
-          vec2 tileLocal = clamp((matUv - tileMin) / 0.0609, 0.0, 1.0);
-          float texelStep = 0.0609 / 16.0;
+          vec2 tileCell = floor(matUv * uAtlasGrid);
+          vec2 tileMin = tileCell * cellSize + vec2(cellPad);
+          vec2 tileMax = tileMin + vec2(cellSpan);
+          vec2 tileLocal = clamp((matUv - tileMin) / cellSpan, 0.0, 1.0);
+          float texelStep = cellSpan / 16.0;
           float h0 = texture2D(uHeightAtlas, matUv).r;
           float hR = texture2D(uHeightAtlas, clamp(matUv + vec2(texelStep, 0.0), tileMin, tileMax)).r;
           float hL = texture2D(uHeightAtlas, clamp(matUv - vec2(texelStep, 0.0), tileMin, tileMax)).r;
@@ -227,7 +316,6 @@ export function createChunkMaterials(atlasTexture, normalTexture = null, pbrText
         worldN = normalize(T * (nXY.x * bumpStrength) + B * (nXY.y * bumpStrength) + N);
       }
 
-      vec3 viewDir = normalize(cameraPosition - vWorldPos);
       float sky = vLight.x * uSkyIntensity;
       float blk = vLight.y;
 
@@ -238,12 +326,16 @@ export function createChunkMaterials(atlasTexture, normalTexture = null, pbrText
       float isSSS = smoothstep(0.68, 0.90, special);
       float isMetal = smoothstep(0.32, 0.72, special) * (1.0 - isSSS);
 
+      float csmVis = (!isLava && !isTorch && vLight.x > 0.08)
+        ? mix(1.0, computeCSMShadow(vWorldPos, N, sunDir, vFogDist), uShadowEnabled * smoothstep(0.08, 0.55, vLight.x))
+        : 1.0;
+
       float ndotl = max(dot(worldN, sunDir), 0.0);
       float wrapNdotL = clamp((dot(worldN, sunDir) + 0.44) / 1.44, 0.0, 1.0);
       float daySun = smoothstep(-0.08, 0.25, sunDir.y) * uSkyIntensity;
-      vec3 coolShadow = mix(vec3(0.39, 0.44, 0.54), uHorizonColor * 0.58 + vec3(0.16), 0.28);
-      vec3 sunTerm = uSunColor * mix(wrapNdotL * 0.48, ndotl * 1.12, 0.64) * daySun * microShadow;
-      vec3 hemiTerm = mix(coolShadow, vec3(0.68, 0.75, 0.86), 0.5 + 0.5 * worldN.y) * (0.56 * sky + 0.13);
+      vec3 coolShadow = mix(vec3(0.36, 0.42, 0.54), uHorizonColor * 0.54 + vec3(0.14), 0.28);
+      vec3 sunTerm = uSunColor * mix(wrapNdotL * 0.46, ndotl * 1.18, 0.68) * daySun * microShadow * mix(0.24, 1.0, csmVis);
+      vec3 hemiTerm = mix(coolShadow, vec3(0.68, 0.75, 0.86), 0.5 + 0.5 * worldN.y) * (0.52 * sky + 0.12);
 
       float rgbPeak = max(max(vLightRGB.r, vLightRGB.g), vLightRGB.b);
       vec3 blkWarm = vec3(1.0, 0.74, 0.38) * pow(max(blk, 0.0), 1.32) * 1.42;
@@ -296,16 +388,22 @@ export function createChunkMaterials(atlasTexture, normalTexture = null, pbrText
         vec3 reflDir = reflect(-viewDir, waterN);
         float skyGrad = clamp(reflDir.y * 1.2 + 0.1, 0.0, 1.0);
         vec3 skyRefl = mix(uHorizonColor, uZenithColor, skyGrad) * vec3(0.68, 0.84, 1.0);
-        float glint = pow(max(dot(waterN, H), 0.0), 110.0) * daySun * 0.85;
+        float glint = pow(max(dot(waterN, H), 0.0), 120.0) * daySun * 0.95 * mix(0.2, 1.0, csmVis);
+        // Analytical cloud + terrain horizon reflection band on water
+        float cloudRefl = smoothstep(0.52, 0.82, macroNoise(reflDir.xz * 3.8 + vec2(uTime * 0.05, 0.0))) * smoothstep(0.05, 0.45, reflDir.y);
+        skyRefl = mix(skyRefl, uSunColor * 0.9 + vec3(0.15), cloudRefl * 0.26 * daySun);
         vec3 biomeWater = vColLin;
         float depthBlocks = max(0.7, vWaterDepth * 8.0);
         vec3 beer = exp(-depthBlocks * vec3(0.48, 0.19, 0.09));
         vec3 shallow = mix(vec3(0.05, 0.38, 0.52), biomeWater, 0.46);
         vec3 deep = vec3(0.010, 0.095, 0.34);
         vec3 waterBody = mix(deep, shallow, beer) * (0.10 + 0.90 * sky);
-        float reflMix = clamp(0.05 + fresnel * 0.40, 0.0, 0.44) * (0.25 + 0.75 * uSkyIntensity);
-        col = mix(waterBody, skyRefl * (0.22 + 0.78 * uSkyIntensity), reflMix) + uSunColor * glint;
-        alpha = clamp(mix(0.46, 0.86, clamp(vWaterDepth * 1.12, 0.0, 1.0)) + fresnel * 0.16, 0.44, 0.90);
+        // Shoreline foam on very shallow water
+        float foamNoise = macroNoise(wp * 1.8 + vec2(uTime * 0.45, -uTime * 0.3));
+        float coastalFoam = (1.0 - smoothstep(0.08, 0.22, vWaterDepth)) * smoothstep(0.42, 0.72, foamNoise) * 0.45 * (0.35 + 0.65 * uSkyIntensity);
+        float reflMix = clamp(0.07 + fresnel * 0.48, 0.0, 0.54) * (0.25 + 0.75 * uSkyIntensity);
+        col = mix(waterBody, skyRefl * (0.24 + 0.76 * uSkyIntensity), reflMix) + uSunColor * glint + vec3(0.86, 0.95, 1.0) * coastalFoam;
+        alpha = clamp(mix(0.46, 0.88, clamp(vWaterDepth * 1.12, 0.0, 1.0)) + fresnel * 0.16 + coastalFoam * 0.25, 0.44, 0.93);
       }
 
       if (isLava) {
@@ -342,6 +440,7 @@ export function createChunkMaterials(atlasTexture, normalTexture = null, pbrText
     uNormalAtlas: { value: normalTexture || atlasTexture },
     uPbrAtlas: { value: pbrTexture || atlasTexture },
     uHeightAtlas: { value: heightTexture || atlasTexture },
+    uAtlasGrid: { value: ATLAS_GRID },
     uHasPbr: { value: normalTexture && pbrTexture ? 1.0 : 0.0 },
     uHasHeight: { value: heightTexture ? 1.0 : 0.0 },
     uTime: { value: 0.0 },
@@ -360,6 +459,14 @@ export function createChunkMaterials(atlasTexture, normalTexture = null, pbrText
     uUnderwater: { value: 0.0 },
     uUseRGB: { value: 1.0 },
     uGrassOverlayRect: { value: ovRect },
+    uPomEnabled: { value: 1.0 },
+    uShadowEnabled: { value: 0.0 },
+    uShadowMapNear: { value: atlasTexture },
+    uShadowMapFar: { value: atlasTexture },
+    uShadowMatNear: { value: new THREE.Matrix4() },
+    uShadowMatFar: { value: new THREE.Matrix4() },
+    uShadowTexelNear: { value: 1.0 / 1536.0 },
+    uShadowTexelFar: { value: 1.0 / 1024.0 },
   };
 
   const opaqueMat = new THREE.ShaderMaterial({
@@ -401,16 +508,28 @@ function accToGeometry(acc) {
   return geom;
 }
 
-export function buffersToMeshes(data, materials) {
+export function buffersToMeshes(data, materials, cx = 0, cz = 0) {
   const opaqueGeom = accToGeometry(data.opaque);
   const transGeom = accToGeometry(data.trans);
   const opaqueMesh = opaqueGeom ? new THREE.Mesh(opaqueGeom, materials.opaqueMat) : null;
   const transparentMesh = transGeom ? new THREE.Mesh(transGeom, materials.transMat) : null;
-  if (transparentMesh) transparentMesh.renderOrder = 2;
-  return { opaqueMesh, transparentMesh };
+  if (opaqueMesh) {
+    opaqueMesh.matrixAutoUpdate = false;
+    opaqueMesh.updateMatrix();
+    opaqueMesh.userData.cx = cx;
+    opaqueMesh.userData.cz = cz;
+  }
+  if (transparentMesh) {
+    transparentMesh.renderOrder = 2;
+    transparentMesh.matrixAutoUpdate = false;
+    transparentMesh.updateMatrix();
+    transparentMesh.userData.cx = cx;
+    transparentMesh.userData.cz = cz;
+  }
+  return { opaqueMesh, transparentMesh, cx, cz };
 }
 
 export function buildChunkMeshes(world, cx, cz, tileUV, materials, options = {}) {
   const data = buildChunkMeshData(world, cx, cz, tileUV, options);
-  return buffersToMeshes(data, materials);
+  return buffersToMeshes(data, materials, cx, cz);
 }

@@ -856,3 +856,147 @@ export function placeWoodlandMansion(world, chunk, wx0, wz0, groundY, rng) {
   chest[5] = { id: ITEM.SADDLE, count: 1 };
   return true;
 }
+
+/**
+ * 1.0 Flagship Underground Abandoned Mineshaft (wooden supports, rails, cobwebs, chest, cave spider spawner).
+ */
+export function placeMineshaft(world, chunk, wx0, wz0, baseY, rng) {
+  const y0 = Math.max(46, Math.min(82, baseY));
+  // Main 14-block tunnel along Z with oak plank floor, oak fence supports & rails
+  for (let dz = 1; dz <= 14; dz++) {
+    for (let dx = 6; dx <= 9; dx++) {
+      setSafe(chunk, dx, y0, dz, BLOCK.OAK_PLANKS);
+      for (let dy = 1; dy <= 3; dy++) setSafe(chunk, dx, y0 + dy, dz, BLOCK.AIR);
+    }
+    if (dz % 4 === 1) {
+      setSafe(chunk, 6, y0 + 1, dz, BLOCK.OAK_FENCE);
+      setSafe(chunk, 6, y0 + 2, dz, BLOCK.OAK_FENCE);
+      setSafe(chunk, 9, y0 + 1, dz, BLOCK.OAK_FENCE);
+      setSafe(chunk, 9, y0 + 2, dz, BLOCK.OAK_FENCE);
+      for (let dx = 6; dx <= 9; dx++) setSafe(chunk, dx, y0 + 3, dz, BLOCK.OAK_PLANKS);
+      setSafe(chunk, 7, y0 + 2, dz, BLOCK.TORCH);
+    }
+    setSafe(chunk, 7, y0 + 1, dz, BLOCK.RAIL);
+    if (rng() < 0.25) setSafe(chunk, 8, y0 + 2, dz, BLOCK.COBWEB);
+  }
+  // Cross gallery along X
+  for (let dx = 2; dx <= 13; dx++) {
+    for (let dz = 6; dz <= 8; dz++) {
+      setSafe(chunk, dx, y0, dz, BLOCK.OAK_PLANKS);
+      for (let dy = 1; dy <= 3; dy++) setSafe(chunk, dx, y0 + dy, dz, BLOCK.AIR);
+    }
+    setSafe(chunk, dx, y0 + 1, 7, BLOCK.RAIL);
+  }
+  setSafe(chunk, 12, y0 + 1, 7, BLOCK.SPAWNER);
+  setSafe(chunk, 11, y0 + 1, 7, BLOCK.COBWEB);
+  setSafe(chunk, 3, y0 + 1, 7, BLOCK.CHEST);
+  const chest = world.getOrCreateChest(wx0 + 3, y0 + 1, wz0 + 7);
+  chest[0] = { id: ITEM.IRON_INGOT, count: 4 + Math.floor(rng() * 5) };
+  chest[1] = { id: ITEM.GOLD_INGOT, count: 2 + Math.floor(rng() * 4) };
+  chest[2] = { id: BLOCK.RAIL, count: 12 };
+  chest[3] = { id: ITEM.NAME_TAG, count: 1 };
+  chest[4] = { id: ITEM.DISC_DEEP_ECHO, count: 1 };
+  chest[5] = { id: ITEM.GOLDEN_APPLE, count: 1 };
+  chunk.structureSpawns.push({ type: 'cave_spider', x: wx0 + 11.5, y: y0 + 1, z: wz0 + 7.5 });
+  return true;
+}
+
+/**
+ * 1.0 Flagship Snowy Igloo (snow dome + bed/furnace/table + 50% secret ladder basement with villager cure kit).
+ */
+export function placeIgloo(world, chunk, wx0, wz0, groundY, rng) {
+  if (groundY < SEA_LEVEL + 1 || groundY > CHUNK_HEIGHT - 24) return false;
+  const cx = 8, cz = 8;
+  for (let dy = 0; dy <= 4; dy++) {
+    const r = dy <= 2 ? 3 : (dy === 3 ? 2 : 1);
+    for (let dz = -r; dz <= r; dz++) {
+      for (let dx = -r; dx <= r; dx++) {
+        const edge = Math.abs(dx) === r || Math.abs(dz) === r || dy === 4;
+        if (dy === 0) {
+          setSafe(chunk, cx + dx, groundY, cz + dz, BLOCK.SNOW_BLOCK);
+        } else if (edge) {
+          const isWin = dy === 2 && ((dx === 0 && dz === -r) || (dz === 0 && Math.abs(dx) === r));
+          setSafe(chunk, cx + dx, groundY + dy, cz + dz, isWin ? BLOCK.ICE : BLOCK.SNOW_BLOCK);
+        } else {
+          setSafe(chunk, cx + dx, groundY + dy, cz + dz, BLOCK.AIR);
+        }
+      }
+    }
+  }
+  setSafe(chunk, cx, groundY + 1, cz + 3, BLOCK.AIR);
+  setSafe(chunk, cx, groundY + 2, cz + 3, BLOCK.AIR);
+  setSafe(chunk, cx - 2, groundY + 1, cz - 1, BLOCK.BED);
+  setSafe(chunk, cx + 2, groundY + 1, cz - 1, BLOCK.FURNACE);
+  setSafe(chunk, cx + 2, groundY + 1, cz, BLOCK.CRAFTING_TABLE);
+  setSafe(chunk, cx, groundY + 1, cz - 2, BLOCK.REDSTONE_TORCH);
+
+  // 50% secret lab basement with ladder, brewing stand & villager cure chest
+  if (rng() < 0.5 && groundY > 24) {
+    const bY = groundY - 12;
+    for (let y = bY + 1; y <= groundY; y++) {
+      setSafe(chunk, cx, y, cz, BLOCK.LADDER);
+    }
+    for (let dy = 0; dy <= 4; dy++) {
+      for (let dz = -3; dz <= 3; dz++) {
+        for (let dx = -3; dx <= 3; dx++) {
+          const shell = dy === 0 || dy === 4 || Math.abs(dx) === 3 || Math.abs(dz) === 3;
+          setSafe(chunk, cx + dx, bY + dy, cz + dz, shell ? BLOCK.DEEPSLATE_BRICKS : BLOCK.AIR);
+        }
+      }
+    }
+    setSafe(chunk, cx - 2, bY + 1, cz - 2, BLOCK.BREWING_STAND);
+    setSafe(chunk, cx + 2, bY + 1, cz - 2, BLOCK.CAULDRON);
+    setSafe(chunk, cx + 2, bY + 1, cz + 1, BLOCK.CHEST);
+    setSafe(chunk, cx, bY + 3, cz - 2, BLOCK.LANTERN);
+    const chest = world.getOrCreateChest(wx0 + cx + 2, bY + 1, wz0 + cz + 1);
+    chest[0] = { id: ITEM.GOLDEN_APPLE, count: 2 };
+    chest[1] = { id: ITEM.GOLD_INGOT, count: 6 };
+    chest[2] = { id: ITEM.POTION_HEALING, count: 2 };
+    chest[3] = { id: ITEM.EMERALD, count: 4 };
+    chunk.structureSpawns.push({ type: 'villager', x: wx0 + cx - 1.5, y: bY + 1, z: wz0 + cz + 1.5 });
+  }
+  return true;
+}
+
+/**
+ * 1.0 Flagship Swamp Hut (stilts, spruce cabin, cauldron, crafting table, Witch + black Cat).
+ */
+export function placeSwampHut(world, chunk, wx0, wz0, groundY, rng) {
+  const y0 = Math.max(SEA_LEVEL + 2, groundY + 2);
+  if (y0 + 7 >= CHUNK_HEIGHT) return false;
+  // 4 oak log stilts down to ground
+  for (const [sx, sz] of [[5, 5], [10, 5], [5, 11], [10, 11]]) {
+    for (let y = Math.max(SEA_LEVEL - 4, groundY - 3); y < y0; y++) {
+      setSafe(chunk, sx, y, sz, BLOCK.OAK_LOG);
+    }
+  }
+  for (let dy = 0; dy <= 4; dy++) {
+    for (let dz = 5; dz <= 11; dz++) {
+      for (let dx = 5; dx <= 10; dx++) {
+        const edge = dx === 5 || dx === 10 || dz === 5 || dz === 11;
+        if (dy === 0 || dy === 4) setSafe(chunk, dx, y0 + dy, dz, BLOCK.SPRUCE_PLANKS);
+        else if (edge) {
+          const win = dy === 2 && (dx === 7 || dz === 8);
+          setSafe(chunk, dx, y0 + dy, dz, win ? BLOCK.AIR : BLOCK.SPRUCE_PLANKS);
+        } else {
+          setSafe(chunk, dx, y0 + dy, dz, BLOCK.AIR);
+        }
+      }
+    }
+  }
+  setSafe(chunk, 7, y0 + 1, 11, BLOCK.AIR);
+  setSafe(chunk, 7, y0 + 2, 11, BLOCK.AIR);
+  setSafe(chunk, 6, y0 + 1, 6, BLOCK.CAULDRON);
+  setSafe(chunk, 9, y0 + 1, 6, BLOCK.CRAFTING_TABLE);
+  setSafe(chunk, 8, y0 + 1, 6, BLOCK.CHEST);
+  const chest = world.getOrCreateChest(wx0 + 8, y0 + 1, wz0 + 6);
+  chest[0] = { id: ITEM.POTION_HEALING, count: 1 };
+  chest[1] = { id: ITEM.POTION_SWIFTNESS, count: 1 };
+  chest[2] = { id: ITEM.GLOWSTONE_DUST, count: 6 };
+  chest[3] = { id: ITEM.REDSTONE, count: 8 };
+  chest[4] = { id: ITEM.DISC_PALE_WALTZ, count: 1 };
+  chunk.structureSpawns.push({ type: 'witch', x: wx0 + 7.5, y: y0 + 1, z: wz0 + 8.5 });
+  chunk.structureSpawns.push({ type: 'cat', x: wx0 + 6.5, y: y0 + 1, z: wz0 + 9.5 });
+  void rng;
+  return true;
+}

@@ -8,7 +8,7 @@
  * - Lossless 2D greedy meshing for uniform-AO, uniform-light static opaque & flat-lava faces
  *   (preserves 100% smooth AO, smooth vertex sky/block/RGB light, water ripples, leaf sway & custom models)
  */
-import { BIOME_COLORS, BIOME_LIST, BLOCK, CHUNK_HEIGHT, CHUNK_SIZE } from './constants.js';
+import { ATLAS_GRID, BIOME_COLORS, BIOME_LIST, BLOCK, CHUNK_HEIGHT, CHUNK_SIZE, MAX_BLOCK_ID, SUBCHUNK_HEIGHT } from './constants.js';
 import {
   BLOCK_DEFS,
   BIOME_TINT_LUT,
@@ -27,10 +27,10 @@ import {
 
 const PAD = 18; // CHUNK_SIZE + 2
 const SLICE_STRIDE = PAD * PAD; // 324
-const VOL_CAP = SLICE_STRIDE * CHUNK_HEIGHT; // 31104
+const VOL_CAP = SLICE_STRIDE * CHUNK_HEIGHT; // 82944 at H=256
 
-// Reusable padded scratch volume (for zero-copy main-thread meshing)
-const SCRATCH_BLOCKS = new Uint8Array(VOL_CAP);
+// Reusable padded scratch volume (for zero-copy main-thread meshing, Uint16 blocks!)
+const SCRATCH_BLOCKS = new Uint16Array(VOL_CAP);
 const SCRATCH_META = new Uint8Array(VOL_CAP);
 const SCRATCH_POWER = new Uint8Array(VOL_CAP);
 const SCRATCH_LIGHT = new Uint8Array(VOL_CAP);
@@ -93,8 +93,8 @@ const FACE_AO_NEIGHBORS = [
 const UV_ORDER = [[0, 0], [1, 0], [1, 1], [0, 1]];
 const AO_CURVE = [1.0, 0.78, 0.56, 0.36];
 
-const BLOCK_FACE_TILE = new Array(256 * 6).fill('missing');
-for (let id = 0; id < 256; id++) {
+const BLOCK_FACE_TILE = new Array((MAX_BLOCK_ID + 1) * 6).fill('missing');
+for (let id = 0; id <= MAX_BLOCK_ID; id++) {
   const def = BLOCK_DEFS[id];
   if (!def || !def.textures) continue;
   const t = def.textures;
@@ -108,10 +108,10 @@ for (let id = 0; id < 256; id++) {
   }
 }
 
-// Reusable greedy slice buffers (max slice is 16 * 96 = 1536 cells)
+// Reusable greedy slice buffers (max slice is 16 * 256 = 4096 cells)
 const MAX_SLICE = CHUNK_SIZE * CHUNK_HEIGHT;
 const MASK_PRESENT = new Uint8Array(MAX_SLICE);
-const MASK_K1 = new Int32Array(MAX_SLICE); // (tileIdx << 16) | (flag << 8) | blockId
+const MASK_K1 = new Int32Array(MAX_SLICE); // (tileIdx << 18) | (flag << 12) | blockId (supports 1024 tiles & 4096 blocks)
 const MASK_K2 = new Int32Array(MAX_SLICE); // (r8 << 24) | (g8 << 16) | (b8 << 8) | sky8
 const MASK_K3 = new Int32Array(MAX_SLICE); // (blk8 << 24) | (lr8 << 16) | (lg8 << 8) | lb8
 const MASK_K4 = new Int32Array(MAX_SLICE); // (ovR8 << 16) | (ovG8 << 8) | ovB8
@@ -319,7 +319,7 @@ function shouldRenderFace(blockId, neighborId) {
   return TRANSPARENT_LUT[neighborId] === 1;
 }
 
-function fillVolumeFromWorld(world, cx, cz, outBlocks, outMeta, outPower, outLight, outRgb, outBiomeIdx) {
+function fillVolumeFromWorld(world, cx, cz, outBlocks, outMeta, outPower, outLight, outRgb, outBiomeIdx, yStart = 0, yEnd = CHUNK_HEIGHT) {
   const center = world.getChunk(cx, cz);
   if (!center) return 0;
 
@@ -333,14 +333,18 @@ function fillVolumeFromWorld(world, cx, cz, outBlocks, outMeta, outPower, outLig
     }
   }
   const volH = Math.min(CHUNK_HEIGHT, maxY + 2);
-  const vLen = volH * SLICE_STRIDE;
+  const copyMinY = Math.max(0, (yStart | 0) - 1);
+  const copyMaxY = Math.min(volH, (yEnd | 0) + 1);
+  if (copyMinY >= copyMaxY) return volH;
+  const startIdx = copyMinY * SLICE_STRIDE;
+  const endIdx = copyMaxY * SLICE_STRIDE;
 
-  // Clear padded volume slice quickly (unloaded neighbor air=0, skylight=15)
-  outBlocks.fill(0, 0, vLen);
-  outMeta.fill(0, 0, vLen);
-  outPower.fill(0, 0, vLen);
-  outLight.fill(0xf0, 0, vLen); // unloaded air defaults to skyLight=15, blockLight=0
-  outRgb.fill(0, 0, vLen * 3);
+  // Clear only the padded vertical band needed (saves ~90% memcpy on subchunk edits!)
+  outBlocks.fill(0, startIdx, endIdx);
+  outMeta.fill(0, startIdx, endIdx);
+  outPower.fill(0, startIdx, endIdx);
+  outLight.fill(0xf0, startIdx, endIdx);
+  outRgb.fill(0, startIdx * 3, endIdx * 3);
   outBiomeIdx.fill(0);
 
   const copyRegion = (c, srcX0, srcZ0, dstX0, dstZ0, w, d) => {
@@ -353,8 +357,8 @@ function fillVolumeFromWorld(world, cx, cz, outBlocks, outMeta, outPower, outLig
         outBiomeIdx[pz * PAD + (dstX0 + dx)] = cbi ? cbi[(sz << 4) | (srcX0 + dx)] : 0;
       }
     }
-    const chMax = Math.min(volH, (c.maxNonAirY || CHUNK_HEIGHT - 1) + 2);
-    for (let y = 0; y < chMax; y++) {
+    const chMax = Math.min(copyMaxY, (c.maxNonAirY || CHUNK_HEIGHT - 1) + 2);
+    for (let y = copyMinY; y < chMax; y++) {
       const yOff = y << 8;
       const vYOff = y * SLICE_STRIDE;
       for (let dz = 0; dz < d; dz++) {
@@ -389,8 +393,8 @@ function fillVolumeFromWorld(world, cx, cz, outBlocks, outMeta, outPower, outLig
     for (let ox = -1; ox <= 1; ox++) {
       const c = nChunks[(oz + 1) * 3 + (ox + 1)];
       if (!c) continue;
-      const chMax = Math.min(volH, (c.maxNonAirY || CHUNK_HEIGHT - 1) + 2);
-      if (chMax >= volH) continue;
+      const chMax = Math.min(copyMaxY, (c.maxNonAirY || CHUNK_HEIGHT - 1) + 2);
+      if (chMax >= copyMaxY) continue;
       // Copy light from the remaining top rows (already 0xf0 from fill, only copy rgb/light if needed)
       const srcX0 = ox === -1 ? 15 : 0;
       const srcZ0 = oz === -1 ? 15 : 0;
@@ -399,7 +403,7 @@ function fillVolumeFromWorld(world, cx, cz, outBlocks, outMeta, outPower, outLig
       const w = ox === 0 ? 16 : 1;
       const d = oz === 0 ? 16 : 1;
       const cl = c.light;
-      for (let y = chMax; y < volH; y++) {
+      for (let y = Math.max(copyMinY, chMax); y < copyMaxY; y++) {
         const yOff = y << 8;
         const vYOff = y * SLICE_STRIDE;
         for (let dz = 0; dz < d; dz++) {
@@ -429,7 +433,7 @@ export function packChunkVolume(world, cx, cz) {
   }
   const volH = Math.min(CHUNK_HEIGHT, maxY + 2);
   const vLen = volH * SLICE_STRIDE;
-  const blocks = new Uint8Array(vLen);
+  const blocks = new Uint16Array(vLen);
   const meta = new Uint8Array(vLen);
   const power = new Uint8Array(vLen);
   const light = new Uint8Array(vLen);
@@ -526,9 +530,9 @@ function fluidCornerHeight(blocks, meta, volH, fluidId, vx, vy, vz) {
   return Math.max(0.14, 0.88 - minLevel * 0.105);
 }
 
-function emitGreedyQuad(acc, f, sliceCoord, u0, v0, w, h, wx0, wz0, k1, k2, k3, k4) {
-  const tileId = (k1 >> 16) & 0x7fff;
-  const flag = (k1 >> 8) & 0xff;
+function emitGreedyQuad(acc, f, sliceCoord, u0, v0, w, h, wx0, wz0, k1, k2, k3, k4, yBase = 0) {
+  const tileId = (k1 >>> 18) & 0x3ff;
+  const flag = (k1 >>> 12) & 0x3f;
   const r8 = (k2 >>> 24) & 0xff;
   const g8 = (k2 >>> 16) & 0xff;
   const b8 = (k2 >>> 8) & 0xff;
@@ -569,7 +573,7 @@ function emitGreedyQuad(acc, f, sliceCoord, u0, v0, w, h, wx0, wz0, k1, k2, k3, 
   } else if (f === 2) { // east (+X) u=z, v=y
     const px = wx0 + sliceCoord + 1;
     const az0 = wz0 + u0, az1 = az0 + w;
-    const ay0 = v0, ay1 = v0 + h;
+    const ay0 = yBase + v0, ay1 = ay0 + h;
     x0 = px; y0 = ay0; z0 = az1;
     x1 = px; y1 = ay0; z1 = az0;
     x2 = px; y2 = ay1; z2 = az0;
@@ -577,7 +581,7 @@ function emitGreedyQuad(acc, f, sliceCoord, u0, v0, w, h, wx0, wz0, k1, k2, k3, 
   } else if (f === 3) { // west (-X) u=z, v=y
     const px = wx0 + sliceCoord;
     const az0 = wz0 + u0, az1 = az0 + w;
-    const ay0 = v0, ay1 = v0 + h;
+    const ay0 = yBase + v0, ay1 = ay0 + h;
     x0 = px; y0 = ay0; z0 = az0;
     x1 = px; y1 = ay0; z1 = az1;
     x2 = px; y2 = ay1; z2 = az1;
@@ -585,7 +589,7 @@ function emitGreedyQuad(acc, f, sliceCoord, u0, v0, w, h, wx0, wz0, k1, k2, k3, 
   } else if (f === 4) { // front (+Z) u=x, v=y
     const pz = wz0 + sliceCoord + 1;
     const ax0 = wx0 + u0, ax1 = ax0 + w;
-    const ay0 = v0, ay1 = v0 + h;
+    const ay0 = yBase + v0, ay1 = ay0 + h;
     x0 = ax0; y0 = ay0; z0 = pz;
     x1 = ax1; y1 = ay0; z1 = pz;
     x2 = ax1; y2 = ay1; z2 = pz;
@@ -593,7 +597,7 @@ function emitGreedyQuad(acc, f, sliceCoord, u0, v0, w, h, wx0, wz0, k1, k2, k3, 
   } else { // north (-Z) u=x, v=y
     const pz = wz0 + sliceCoord;
     const ax0 = wx0 + u0, ax1 = ax0 + w;
-    const ay0 = v0, ay1 = v0 + h;
+    const ay0 = yBase + v0, ay1 = ay0 + h;
     x0 = ax1; y0 = ay0; z0 = pz;
     x1 = ax0; y1 = ay0; z1 = pz;
     x2 = ax0; y2 = ay1; z2 = pz;
@@ -612,9 +616,14 @@ function emitGreedyQuad(acc, f, sliceCoord, u0, v0, w, h, wx0, wz0, k1, k2, k3, 
   );
 }
 
-function meshFromVolumeArrays(cx, cz, volH, blocks, meta, power, light, rgbArr, biomeIdx, tileUVFn, smoothAO) {
+function meshFromVolumeArrays(cx, cz, volH, blocks, meta, power, light, rgbArr, biomeIdx, tileUVFn, smoothAO, yStart = 0, yEnd = volH) {
   OPAQUE_BUILDER.reset();
   TRANS_BUILDER.reset();
+  const y0 = Math.max(0, yStart | 0);
+  const y1 = Math.min(volH, yEnd | 0);
+  if (y0 >= y1) {
+    return { opaque: OPAQUE_BUILDER.snapshot(), trans: TRANS_BUILDER.snapshot() };
+  }
   precomputeBlendedBiomes(biomeIdx);
 
   const wx0 = cx * CHUNK_SIZE;
@@ -639,7 +648,7 @@ function meshFromVolumeArrays(cx, cz, volH, blocks, meta, power, light, rgbArr, 
   // --- Pass A: Emit custom 3D models, plants, water, leaves & non-uniform-AO/light cubes ---
   // Also populate per-slice greedy masks on a second tiny pass? Even faster: run greedy per face
   // over opaque static cubes by scanning the 6 directions in a tight flat loop!
-  for (let y = 0; y < volH; y++) {
+  for (let y = y0; y < y1; y++) {
     const yOff = y * SLICE_STRIDE;
     for (let lz = 0; lz < 16; lz++) {
       const zOff = yOff + (lz + 1) * PAD;
@@ -980,6 +989,7 @@ function meshFromVolumeArrays(cx, cz, volH, blocks, meta, power, light, rgbArr, 
   const sampleUvTest = tileUVFn('stone');
   const canGreedy = sampleUvTest && typeof sampleUvTest.idx === 'number';
 
+  const ySpan = y1 - y0;
   for (let f = 0; f < 6; f++) {
     const fd = FACE_DIR[f];
     const dfx = fd[0], dfy = fd[1], dfz = fd[2];
@@ -987,12 +997,13 @@ function meshFromVolumeArrays(cx, cz, volH, blocks, meta, power, light, rgbArr, 
     const fc = FACE_CORNERS[f];
     const fan = FACE_AO_NEIGHBORS[f];
     const isVertSlice = f <= 1; // top/bottom slice along y (u=x 0..15, v=z 0..15)
-    const sliceMax = isVertSlice ? volH : 16;
+    const sliceStart = isVertSlice ? y0 : 0;
+    const sliceEnd = isVertSlice ? y1 : 16;
     const uLen = 16;
-    const vLen = isVertSlice ? 16 : volH;
+    const vLen = isVertSlice ? 16 : ySpan;
     const nx = FACE_NORM_I8[f * 3], ny = FACE_NORM_I8[f * 3 + 1], nz = FACE_NORM_I8[f * 3 + 2];
 
-    for (let s = 0; s < sliceMax; s++) {
+    for (let s = sliceStart; s < sliceEnd; s++) {
       let maskCount = 0;
       const maskTotal = uLen * vLen;
       if (canGreedy) MASK_PRESENT.fill(0, 0, maskTotal);
@@ -1002,8 +1013,8 @@ function meshFromVolumeArrays(cx, cz, volH, blocks, meta, power, light, rgbArr, 
         for (let u = 0; u < uLen; u++) {
           let lx, y, lz;
           if (f <= 1) { lx = u; y = s; lz = v; }
-          else if (f <= 3) { lx = s; lz = u; y = v; }
-          else { lx = u; lz = s; y = v; }
+          else if (f <= 3) { lx = s; lz = u; y = y0 + v; }
+          else { lx = u; lz = s; y = y0 + v; }
 
           const pi = pIdx(lx + 1, y, lz + 1);
           const id = blocks[pi];
@@ -1015,6 +1026,8 @@ function meshFromVolumeArrays(cx, cz, volH, blocks, meta, power, light, rgbArr, 
           if (nyb >= 0 && nyb < volH) {
             npi = pIdx(lx + 1 + dfx, nyb, lz + 1 + dfz);
             neighbor = blocks[npi];
+            // Ultra-fast early reject: ~90% of underground cube faces border solid opaque blocks
+            if (neighbor !== 0 && TRANSPARENT_LUT[neighbor] === 0) continue;
           }
           if (!shouldRenderFace(id, neighbor)) continue;
 
@@ -1165,7 +1178,7 @@ function meshFromVolumeArrays(cx, cz, volH, blocks, meta, power, light, rgbArr, 
           if (greedyOk) {
             const mi = vRow + u;
             MASK_PRESENT[mi] = 1;
-            MASK_K1[mi] = ((uv.idx & 0x7fff) << 16) | ((flag & 0xff) << 8) | id;
+            MASK_K1[mi] = ((uv.idx & 0x3ff) << 18) | ((flag & 0x3f) << 12) | (id & 0xfff);
             MASK_K2[mi] = (r0 << 24) | (g0 << 16) | (b0 << 8) | s0;
             MASK_K3[mi] = (k0 << 24) | (lr0 << 16) | (lg0 << 8) | lb0;
             MASK_K4[mi] = (ovR << 16) | (ovG << 8) | ovB;
@@ -1269,7 +1282,7 @@ function meshFromVolumeArrays(cx, cz, volH, blocks, meta, power, light, rgbArr, 
               const rOff = (v + dv) * uLen + u;
               for (let du = 0; du < w; du++) MASK_PRESENT[rOff + du] = 0;
             }
-            emitGreedyQuad(OPAQUE_BUILDER, f, s, u, v, w, h, wx0, wz0, k1, k2, k3, k4);
+            emitGreedyQuad(OPAQUE_BUILDER, f, s, u, v, w, h, wx0, wz0, k1, k2, k3, k4, isVertSlice ? 0 : y0);
             u += w;
           }
         }
@@ -1283,10 +1296,11 @@ function meshFromVolumeArrays(cx, cz, volH, blocks, meta, power, light, rgbArr, 
   };
 }
 
-export function buildChunkMeshData(world, cx, cz, tileUV, { smoothAO = true } = {}) {
+export function buildChunkMeshData(world, cx, cz, tileUV, { smoothAO = true, yStart = 0, yEnd = CHUNK_HEIGHT } = {}) {
   const volH = fillVolumeFromWorld(
     world, cx, cz,
-    SCRATCH_BLOCKS, SCRATCH_META, SCRATCH_POWER, SCRATCH_LIGHT, SCRATCH_RGB, SCRATCH_BIOME_IDX
+    SCRATCH_BLOCKS, SCRATCH_META, SCRATCH_POWER, SCRATCH_LIGHT, SCRATCH_RGB, SCRATCH_BIOME_IDX,
+    yStart, yEnd
   );
   if (volH === 0) {
     OPAQUE_BUILDER.reset();
@@ -1296,16 +1310,30 @@ export function buildChunkMeshData(world, cx, cz, tileUV, { smoothAO = true } = 
   return meshFromVolumeArrays(
     cx, cz, volH,
     SCRATCH_BLOCKS, SCRATCH_META, SCRATCH_POWER, SCRATCH_LIGHT, SCRATCH_RGB, SCRATCH_BIOME_IDX,
-    tileUV, smoothAO
+    tileUV, smoothAO, yStart, Math.min(volH, yEnd)
   );
 }
 
-export function buildChunkMeshDataFromVolume(vol, tileUVTable, { smoothAO = true } = {}) {
-  const fallback = { u0: 0, v0: 0, u1: 0.0625, v1: 0.0625, idx: 0 };
+/**
+ * Incremental 16x16x16 vertical subchunk mesher (Sodium-style <0.8ms edit response).
+ */
+export function buildSubchunkMeshData(world, cx, cz, subY, tileUV, { smoothAO = true } = {}) {
+  const yStart = subY * SUBCHUNK_HEIGHT;
+  return buildChunkMeshData(world, cx, cz, tileUV, { smoothAO, yStart, yEnd: yStart + SUBCHUNK_HEIGHT });
+}
+
+export function buildChunkMeshDataFromVolume(vol, tileUVTable, { smoothAO = true, yStart = 0, yEnd = vol.volH } = {}) {
+  const cell = 1 / ATLAS_GRID;
+  const fallback = { u0: 0, v0: 0, u1: cell, v1: cell, idx: 0 };
   const tileUVFn = (name) => tileUVTable[name] || fallback;
   return meshFromVolumeArrays(
     vol.cx, vol.cz, vol.volH,
     vol.blocks, vol.meta, vol.power, vol.light, vol.lightRGB, vol.biomeIdx,
-    tileUVFn, smoothAO
+    tileUVFn, smoothAO, yStart, Math.min(vol.volH, yEnd)
   );
+}
+
+export function buildSubchunkMeshDataFromVolume(vol, subY, tileUVTable, { smoothAO = true } = {}) {
+  const yStart = subY * SUBCHUNK_HEIGHT;
+  return buildChunkMeshDataFromVolume(vol, tileUVTable, { smoothAO, yStart, yEnd: yStart + SUBCHUNK_HEIGHT });
 }

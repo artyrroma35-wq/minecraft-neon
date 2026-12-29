@@ -1,4 +1,4 @@
-import { BLOCK, ITEM, MAX_STACK, TOOL_TIER } from './constants.js';
+import { BLOCK, ITEM, MAX_BLOCK_ID, MAX_STACK, TOOL_TIER } from './constants.js';
 
 export const BLOCK_DEFS = {
   [BLOCK.AIR]: {
@@ -1046,6 +1046,226 @@ export const BLOCK_DEFS = {
     flammable: false, gravity: false, interactive: true,
     textures: { top: 'stonecutter_top', bottom: 'stone', side: 'stonecutter_side' }, sound: 'stone',
   },
+  // 1.0 Flagship Uint16 Block Definitions (IDs 400..440)
+  [BLOCK.MANGROVE_LOG]: {
+    name: 'Mangrove Log', solid: true, transparent: false, liquid: false, cross: false,
+    hardness: 2.0, tool: 'axe', minTier: 0, drop: BLOCK.MANGROVE_LOG, light: 0,
+    flammable: true, gravity: false, interactive: false,
+    textures: { top: 'mangrove_log_top', bottom: 'mangrove_log_top', side: 'mangrove_log_side' }, sound: 'wood',
+  },
+  [BLOCK.MANGROVE_LEAVES]: {
+    name: 'Mangrove Leaves', solid: true, transparent: true, liquid: false, cross: false,
+    hardness: 0.25, tool: 'none', minTier: 0, drop: { id: BLOCK.OAK_SAPLING, chance: 0.08 }, light: 0,
+    flammable: true, gravity: false, interactive: false,
+    textures: { all: 'mangrove_leaves' }, biomeTint: 'foliage', sound: 'grass',
+  },
+  [BLOCK.MANGROVE_PLANKS]: {
+    name: 'Mangrove Planks', solid: true, transparent: false, liquid: false, cross: false,
+    hardness: 1.5, tool: 'axe', minTier: 0, drop: BLOCK.MANGROVE_PLANKS, light: 0,
+    flammable: true, gravity: false, interactive: false, textures: { all: 'mangrove_planks' }, sound: 'wood',
+  },
+  [BLOCK.MANGROVE_ROOTS]: {
+    name: 'Mangrove Roots', solid: true, transparent: true, liquid: false, cross: false,
+    hardness: 0.8, tool: 'axe', minTier: 0, drop: BLOCK.MANGROVE_ROOTS, light: 0,
+    flammable: true, gravity: false, interactive: false, textures: { all: 'mangrove_roots' }, sound: 'wood',
+  },
+  [BLOCK.MUD]: {
+    name: 'Mud', solid: true, transparent: false, liquid: false, cross: false,
+    hardness: 0.6, tool: 'shovel', minTier: 0, drop: BLOCK.MUD, light: 0,
+    flammable: false, gravity: false, interactive: false, textures: { all: 'mud' }, sound: 'dirt',
+  },
+  [BLOCK.PACKED_MUD]: {
+    name: 'Packed Mud', solid: true, transparent: false, liquid: false, cross: false,
+    hardness: 1.2, tool: 'pickaxe', minTier: 0, drop: BLOCK.PACKED_MUD, light: 0,
+    flammable: false, gravity: false, interactive: false, textures: { all: 'packed_mud' }, sound: 'stone',
+  },
+  [BLOCK.MUD_BRICKS]: {
+    name: 'Mud Bricks', solid: true, transparent: false, liquid: false, cross: false,
+    hardness: 1.8, tool: 'pickaxe', minTier: TOOL_TIER.WOOD, drop: BLOCK.MUD_BRICKS, light: 0,
+    flammable: false, gravity: false, interactive: false, textures: { all: 'mud_bricks' }, sound: 'stone',
+  },
+  [BLOCK.PACKED_ICE]: {
+    name: 'Packed Ice', solid: true, transparent: false, liquid: false, cross: false, slippery: 0.98,
+    hardness: 0.65, tool: 'pickaxe', minTier: 0, drop: BLOCK.PACKED_ICE, light: 0,
+    flammable: false, gravity: false, interactive: false, textures: { all: 'packed_ice' }, sound: 'glass',
+  },
+  [BLOCK.BLUE_ICE]: {
+    name: 'Blue Ice', solid: true, transparent: false, liquid: false, cross: false, slippery: 0.992,
+    hardness: 2.2, tool: 'pickaxe', minTier: TOOL_TIER.WOOD, drop: BLOCK.BLUE_ICE, light: 2, lightRGB: [3, 8, 12],
+    flammable: false, gravity: false, interactive: false, textures: { all: 'blue_ice' }, sound: 'glass',
+  },
+  [BLOCK.SMOOTH_BASALT]: {
+    name: 'Smooth Basalt', solid: true, transparent: false, liquid: false, cross: false,
+    hardness: 1.5, tool: 'pickaxe', minTier: TOOL_TIER.WOOD, drop: BLOCK.SMOOTH_BASALT, light: 0,
+    flammable: false, gravity: false, interactive: false, textures: { all: 'smooth_basalt' }, sound: 'stone',
+  },
+  [BLOCK.CALCITE]: {
+    name: 'Calcite', solid: true, transparent: false, liquid: false, cross: false,
+    hardness: 0.9, tool: 'pickaxe', minTier: TOOL_TIER.WOOD, drop: BLOCK.CALCITE, light: 0,
+    flammable: false, gravity: false, interactive: false, textures: { all: 'calcite' }, sound: 'stone',
+  },
+  [BLOCK.BUDDING_AMETHYST]: {
+    name: 'Budding Amethyst', solid: true, transparent: false, liquid: false, cross: false,
+    hardness: 2.2, tool: 'pickaxe', minTier: TOOL_TIER.WOOD, drop: null, light: 2, lightRGB: [8, 3, 12],
+    flammable: false, gravity: false, interactive: false, textures: { all: 'budding_amethyst' }, sound: 'glass',
+  },
+  [BLOCK.SMALL_AMETHYST_BUD]: {
+    name: 'Small Amethyst Bud', solid: false, transparent: true, liquid: false, cross: true,
+    hardness: 1.2, tool: 'pickaxe', minTier: TOOL_TIER.WOOD, drop: { id: ITEM.AMETHYST_SHARD, count: 1 }, light: 2, lightRGB: [8, 3, 12],
+    flammable: false, gravity: false, interactive: false, textures: { all: 'small_amethyst_bud' }, sound: 'glass',
+  },
+  [BLOCK.MEDIUM_AMETHYST_BUD]: {
+    name: 'Medium Amethyst Bud', solid: false, transparent: true, liquid: false, cross: true,
+    hardness: 1.3, tool: 'pickaxe', minTier: TOOL_TIER.WOOD, drop: { id: ITEM.AMETHYST_SHARD, count: 2 }, light: 3, lightRGB: [10, 4, 14],
+    flammable: false, gravity: false, interactive: false, textures: { all: 'medium_amethyst_bud' }, sound: 'glass',
+  },
+  [BLOCK.LARGE_AMETHYST_BUD]: {
+    name: 'Large Amethyst Bud', solid: false, transparent: true, liquid: false, cross: true,
+    hardness: 1.4, tool: 'pickaxe', minTier: TOOL_TIER.WOOD, drop: { id: ITEM.AMETHYST_SHARD, count: 3 }, light: 4, lightRGB: [12, 5, 15],
+    flammable: false, gravity: false, interactive: false, textures: { all: 'large_amethyst_bud' }, sound: 'glass',
+  },
+  [BLOCK.AMETHYST_CLUSTER]: {
+    name: 'Amethyst Cluster', solid: false, transparent: true, liquid: false, cross: true,
+    hardness: 1.5, tool: 'pickaxe', minTier: TOOL_TIER.WOOD, drop: { id: ITEM.AMETHYST_SHARD, min: 4, max: 4 }, light: 6, lightRGB: [14, 6, 15],
+    flammable: false, gravity: false, interactive: false, textures: { all: 'amethyst_cluster' }, sound: 'glass',
+  },
+  [BLOCK.CRAFTER]: {
+    name: 'Crafter', solid: true, transparent: false, liquid: false, cross: false, redstone: true,
+    hardness: 2.0, tool: 'pickaxe', minTier: TOOL_TIER.WOOD, drop: BLOCK.CRAFTER, light: 0,
+    flammable: false, gravity: false, interactive: true,
+    textures: { top: 'crafter_top', bottom: 'furnace_top', front: 'crafter_front', side: 'crafter_side' }, sound: 'stone',
+  },
+  [BLOCK.CONDUIT]: {
+    name: 'Conduit', solid: true, transparent: true, liquid: false, cross: false,
+    hardness: 3.0, tool: 'pickaxe', minTier: 0, drop: BLOCK.CONDUIT, light: 15, lightRGB: [4, 15, 15],
+    flammable: false, gravity: false, interactive: true, textures: { all: 'conduit' }, sound: 'glass',
+  },
+  [BLOCK.RESPAWN_ANCHOR]: {
+    name: 'Respawn Anchor', solid: true, transparent: false, liquid: false, cross: false,
+    hardness: 10.0, tool: 'pickaxe', minTier: TOOL_TIER.DIAMOND, drop: BLOCK.RESPAWN_ANCHOR, light: 7, lightRGB: [11, 5, 15],
+    flammable: false, gravity: false, interactive: true,
+    textures: { top: 'respawn_anchor_top', bottom: 'obsidian', side: 'respawn_anchor_side' }, sound: 'stone',
+  },
+  [BLOCK.SOUL_CAMPFIRE]: {
+    name: 'Soul Campfire', solid: false, transparent: true, liquid: false, cross: false, halfHeight: 0.45,
+    hardness: 1.5, tool: 'axe', minTier: 0, drop: BLOCK.SOUL_SOIL, light: 11, lightRGB: [4, 13, 15],
+    flammable: false, gravity: false, interactive: true,
+    textures: { top: 'soul_campfire_top', bottom: 'oak_log_top', side: 'campfire_side' }, sound: 'wood',
+  },
+  [BLOCK.LOOM]: {
+    name: 'Loom', solid: true, transparent: false, liquid: false, cross: false,
+    hardness: 2.0, tool: 'axe', minTier: 0, drop: BLOCK.LOOM, light: 0,
+    flammable: true, gravity: false, interactive: true,
+    textures: { top: 'loom_top', bottom: 'oak_planks', front: 'loom_front', side: 'loom_side' }, sound: 'wood',
+  },
+  [BLOCK.CARTOGRAPHY_TABLE]: {
+    name: 'Cartography Table', solid: true, transparent: false, liquid: false, cross: false,
+    hardness: 2.0, tool: 'axe', minTier: 0, drop: BLOCK.CARTOGRAPHY_TABLE, light: 0,
+    flammable: true, gravity: false, interactive: true,
+    textures: { top: 'cartography_top', bottom: 'spruce_planks', side: 'cartography_side' }, sound: 'wood',
+  },
+  [BLOCK.BELL]: {
+    name: 'Bell', solid: true, transparent: true, liquid: false, cross: false,
+    hardness: 3.0, tool: 'pickaxe', minTier: TOOL_TIER.WOOD, drop: BLOCK.BELL, light: 0,
+    flammable: false, gravity: false, interactive: true, textures: { all: 'bell' }, sound: 'stone',
+  },
+  [BLOCK.CAULDRON]: {
+    name: 'Cauldron', solid: true, transparent: false, liquid: false, cross: false,
+    hardness: 2.0, tool: 'pickaxe', minTier: TOOL_TIER.WOOD, drop: BLOCK.CAULDRON, light: 0,
+    flammable: false, gravity: false, interactive: true,
+    textures: { top: 'cauldron_top', bottom: 'cauldron_side', side: 'cauldron_side' }, sound: 'stone',
+  },
+  [BLOCK.COMPOSTER]: {
+    name: 'Composter', solid: true, transparent: false, liquid: false, cross: false,
+    hardness: 0.9, tool: 'axe', minTier: 0, drop: BLOCK.COMPOSTER, light: 0,
+    flammable: true, gravity: false, interactive: true,
+    textures: { top: 'composter_top', bottom: 'oak_planks', side: 'composter_side' }, sound: 'wood',
+  },
+  [BLOCK.LECTERN]: {
+    name: 'Lectern', solid: true, transparent: false, liquid: false, cross: false,
+    hardness: 2.0, tool: 'axe', minTier: 0, drop: BLOCK.LECTERN, light: 0,
+    flammable: true, gravity: false, interactive: true,
+    textures: { top: 'lectern_top', bottom: 'oak_planks', side: 'lectern_side' }, sound: 'wood',
+  },
+  [BLOCK.FLETCHING_TABLE]: {
+    name: 'Fletching Table', solid: true, transparent: false, liquid: false, cross: false,
+    hardness: 2.0, tool: 'axe', minTier: 0, drop: BLOCK.FLETCHING_TABLE, light: 0,
+    flammable: true, gravity: false, interactive: true,
+    textures: { top: 'fletching_top', bottom: 'birch_planks', side: 'fletching_side' }, sound: 'wood',
+  },
+  [BLOCK.BLAST_FURNACE]: {
+    name: 'Blast Furnace', solid: true, transparent: false, liquid: false, cross: false,
+    hardness: 3.5, tool: 'pickaxe', minTier: TOOL_TIER.WOOD, drop: BLOCK.BLAST_FURNACE, light: 0,
+    flammable: false, gravity: false, interactive: true,
+    textures: { top: 'blast_furnace_top', bottom: 'furnace_top', front: 'blast_furnace_front', side: 'blast_furnace_side' }, sound: 'stone',
+  },
+  [BLOCK.SMOKER]: {
+    name: 'Smoker', solid: true, transparent: false, liquid: false, cross: false,
+    hardness: 3.5, tool: 'pickaxe', minTier: TOOL_TIER.WOOD, drop: BLOCK.SMOKER, light: 0,
+    flammable: false, gravity: false, interactive: true,
+    textures: { top: 'smoker_top', bottom: 'furnace_top', front: 'smoker_front', side: 'smoker_side' }, sound: 'stone',
+  },
+  [BLOCK.JUKEBOX]: {
+    name: 'Jukebox', solid: true, transparent: false, liquid: false, cross: false,
+    hardness: 2.0, tool: 'axe', minTier: 0, drop: BLOCK.JUKEBOX, light: 0,
+    flammable: true, gravity: false, interactive: true,
+    textures: { top: 'jukebox_top', bottom: 'note_block', side: 'note_block' }, sound: 'wood',
+  },
+  [BLOCK.NOTE_BLOCK]: {
+    name: 'Note Block', solid: true, transparent: false, liquid: false, cross: false, redstone: true,
+    hardness: 0.9, tool: 'axe', minTier: 0, drop: BLOCK.NOTE_BLOCK, light: 0,
+    flammable: true, gravity: false, interactive: true, textures: { all: 'note_block' }, sound: 'wood',
+  },
+  [BLOCK.FIRE]: {
+    name: 'Fire', solid: false, transparent: true, liquid: false, cross: true,
+    hardness: 0.05, tool: 'none', minTier: 0, drop: null, light: 15, lightRGB: [15, 9, 2],
+    flammable: false, gravity: false, interactive: false, textures: { all: 'fire' }, sound: 'wood',
+  },
+  [BLOCK.CONCRETE_POWDER_WHITE]: {
+    name: 'White Concrete Powder', solid: true, transparent: false, liquid: false, cross: false,
+    hardness: 0.6, tool: 'shovel', minTier: 0, drop: BLOCK.CONCRETE_POWDER_WHITE, light: 0,
+    flammable: false, gravity: true, interactive: false, textures: { all: 'concrete_powder_white' }, sound: 'sand',
+  },
+  [BLOCK.CONCRETE_WHITE]: {
+    name: 'White Concrete', solid: true, transparent: false, liquid: false, cross: false,
+    hardness: 1.8, tool: 'pickaxe', minTier: TOOL_TIER.WOOD, drop: BLOCK.CONCRETE_WHITE, light: 0,
+    flammable: false, gravity: false, interactive: false, textures: { all: 'concrete_white' }, sound: 'stone',
+  },
+  [BLOCK.CONCRETE_POWDER_CYAN]: {
+    name: 'Cyan Concrete Powder', solid: true, transparent: false, liquid: false, cross: false,
+    hardness: 0.6, tool: 'shovel', minTier: 0, drop: BLOCK.CONCRETE_POWDER_CYAN, light: 0,
+    flammable: false, gravity: true, interactive: false, textures: { all: 'concrete_powder_cyan' }, sound: 'sand',
+  },
+  [BLOCK.CONCRETE_CYAN]: {
+    name: 'Cyan Concrete', solid: true, transparent: false, liquid: false, cross: false,
+    hardness: 1.8, tool: 'pickaxe', minTier: TOOL_TIER.WOOD, drop: BLOCK.CONCRETE_CYAN, light: 0,
+    flammable: false, gravity: false, interactive: false, textures: { all: 'concrete_cyan' }, sound: 'stone',
+  },
+  [BLOCK.SIGN_OAK]: {
+    name: 'Oak Sign', solid: false, transparent: true, liquid: false, cross: false, halfHeight: 0.6,
+    hardness: 0.8, tool: 'axe', minTier: 0, drop: BLOCK.SIGN_OAK, light: 0,
+    flammable: true, gravity: false, interactive: true, textures: { all: 'sign_oak' }, sound: 'wood',
+  },
+  [BLOCK.ITEM_FRAME]: {
+    name: 'Item Frame', solid: false, transparent: true, liquid: false, cross: false, halfHeight: 0.3,
+    hardness: 0.4, tool: 'none', minTier: 0, drop: BLOCK.ITEM_FRAME, light: 0,
+    flammable: false, gravity: false, interactive: true, textures: { all: 'item_frame' }, sound: 'wood',
+  },
+  [BLOCK.ARMOR_STAND]: {
+    name: 'Armor Stand', solid: false, transparent: true, liquid: false, cross: true,
+    hardness: 0.6, tool: 'none', minTier: 0, drop: BLOCK.ARMOR_STAND, light: 0,
+    flammable: false, gravity: true, interactive: true, textures: { all: 'armor_stand' }, sound: 'wood',
+  },
+  [BLOCK.BUBBLE_COLUMN_UP]: {
+    name: 'Soul Bubble Column', solid: false, transparent: true, liquid: true, cross: false,
+    hardness: Infinity, tool: 'none', minTier: 99, drop: null, light: 2, lightRGB: [4, 10, 14],
+    flammable: false, gravity: false, interactive: false, textures: { all: 'bubble_up' }, biomeTint: 'water', sound: 'water',
+  },
+  [BLOCK.BUBBLE_COLUMN_DOWN]: {
+    name: 'Magma Bubble Column', solid: false, transparent: true, liquid: true, cross: false,
+    hardness: Infinity, tool: 'none', minTier: 99, drop: null, light: 2, lightRGB: [10, 6, 4],
+    flammable: false, gravity: false, interactive: false, textures: { all: 'bubble_down' }, biomeTint: 'water', sound: 'water',
+  },
 };
 
 const TOOL_SPECS = [
@@ -1167,6 +1387,40 @@ export const ITEM_DEFS = {
   [ITEM.TRIM_SILENCE]: { name: 'Silence Armor Trim', stack: MAX_STACK, trimPattern: 'silence' },
   [ITEM.TRIM_BOLT]: { name: 'Bolt Armor Trim', stack: MAX_STACK, trimPattern: 'bolt' },
   [ITEM.TRIM_FLOW]: { name: 'Flow Armor Trim', stack: MAX_STACK, trimPattern: 'flow' },
+  // 1.0 Flagship Items (IDs 1000..1032)
+  [ITEM.AMETHYST_SHARD]: { name: 'Amethyst Shard', stack: MAX_STACK },
+  [ITEM.NAUTILUS_SHELL]: { name: 'Nautilus Shell', stack: MAX_STACK },
+  [ITEM.WOLF_ARMOR]: { name: 'Wolf Armor', stack: 1, maxDurability: 64 },
+  [ITEM.ARMADILLO_SCUTE]: { name: 'Armadillo Scute', stack: MAX_STACK },
+  [ITEM.WARPED_FUNGUS_ON_STICK]: { name: 'Warped Fungus on a Stick', stack: 1, maxDurability: 100 },
+  [ITEM.CARROT_ON_STICK]: { name: 'Carrot on a Stick', stack: 1, maxDurability: 25 },
+  [ITEM.SHEARS]: { name: 'Shears', stack: 1, toolType: 'shears', tier: TOOL_TIER.IRON, maxDurability: 238, speedMult: 5.0 },
+  [ITEM.GLOW_INK_SAC]: { name: 'Glow Ink Sac', stack: MAX_STACK },
+  [ITEM.RAW_MUTTON]: { name: 'Raw Mutton', stack: MAX_STACK, food: 2, saturation: 1.2 },
+  [ITEM.COOKED_MUTTON]: { name: 'Cooked Mutton', stack: MAX_STACK, food: 6, saturation: 9.6 },
+  [ITEM.RAW_COD]: { name: 'Raw Cod', stack: MAX_STACK, food: 2, saturation: 0.4 },
+  [ITEM.COOKED_COD]: { name: 'Cooked Cod', stack: MAX_STACK, food: 5, saturation: 6.0 },
+  [ITEM.RAW_SALMON]: { name: 'Raw Salmon', stack: MAX_STACK, food: 2, saturation: 0.4 },
+  [ITEM.COOKED_SALMON]: { name: 'Cooked Salmon', stack: MAX_STACK, food: 6, saturation: 9.6 },
+  [ITEM.FISHING_ROD]: { name: 'Fishing Rod', stack: 1, toolType: 'fishing_rod', maxDurability: 64 },
+  [ITEM.BOOK_AND_QUILL]: { name: 'Book and Quill', stack: 1 },
+  [ITEM.WRITTEN_BOOK]: { name: 'Written Book', stack: 16 },
+  [ITEM.LEAD]: { name: 'Lead', stack: MAX_STACK },
+  [ITEM.NAME_TAG]: { name: 'Name Tag', stack: MAX_STACK },
+  [ITEM.PHANTOM_MEMBRANE]: { name: 'Phantom Membrane', stack: MAX_STACK },
+  [ITEM.TURTLE_SCUTE]: { name: 'Turtle Scute', stack: MAX_STACK },
+  [ITEM.TURTLE_HELMET]: { name: 'Turtle Shell', stack: 1, armorSlot: 'helmet', defense: 2, maxDurability: 275, waterBreathing: true },
+  [ITEM.PUFFERFISH]: { name: 'Pufferfish', stack: MAX_STACK, food: 1, saturation: 0.2 },
+  [ITEM.CHEST_BOAT]: { name: 'Oak Boat with Chest', stack: 1 },
+  [ITEM.CHEST_MINECART]: { name: 'Minecart with Chest', stack: 1 },
+  [ITEM.TNT_MINECART]: { name: 'Minecart with TNT', stack: 1 },
+  [ITEM.DISC_NEON_DAWN]: { name: 'Music Disc — Neon Dawn', stack: 1, discId: 'neon_dawn' },
+  [ITEM.DISC_DEEP_ECHO]: { name: 'Music Disc — Deep Echo', stack: 1, discId: 'deep_echo' },
+  [ITEM.DISC_NETHER_PULSE]: { name: 'Music Disc — Nether Pulse', stack: 1, discId: 'nether_pulse' },
+  [ITEM.DISC_PALE_WALTZ]: { name: 'Music Disc — Pale Waltz', stack: 1, discId: 'pale_waltz' },
+  [ITEM.DISC_OCEAN_DRIFT]: { name: 'Music Disc — Ocean Drift', stack: 1, discId: 'ocean_drift' },
+  [ITEM.DISC_END_HORIZON]: { name: 'Music Disc — End Horizon', stack: 1, discId: 'end_horizon' },
+  [ITEM.CARROT]: { name: 'Carrot', stack: MAX_STACK, food: 3, saturation: 3.6 },
 };
 
 for (const [mat, tier, durability, speedMult, dmgBonus] of TOOL_SPECS) {
@@ -1234,6 +1488,10 @@ export const SMELT_RECIPES = {
   [ITEM.RAW_COPPER]: { output: ITEM.COPPER_INGOT, count: 1, xp: 0.7 },
   [BLOCK.COPPER_ORE]: { output: ITEM.COPPER_INGOT, count: 1, xp: 0.7 },
   [BLOCK.DEEPSLATE_COPPER_ORE]: { output: ITEM.COPPER_INGOT, count: 1, xp: 0.7 },
+  [BLOCK.MANGROVE_LOG]: { output: ITEM.CHARCOAL, count: 1, xp: 0.15 },
+  [ITEM.RAW_MUTTON]: { output: ITEM.COOKED_MUTTON, count: 1, xp: 0.35 },
+  [ITEM.RAW_COD]: { output: ITEM.COOKED_COD, count: 1, xp: 0.35 },
+  [ITEM.RAW_SALMON]: { output: ITEM.COOKED_SALMON, count: 1, xp: 0.35 },
 };
 
 // Burn time in seconds (smelting 1 item takes 5.0 seconds in this fast-paced clone)
@@ -1252,6 +1510,9 @@ export const FUEL_VALUES = {
   [BLOCK.ACACIA_LOG]: 10,
   [BLOCK.CHERRY_LOG]: 10,
   [BLOCK.CHERRY_PLANKS]: 7.5,
+  [BLOCK.MANGROVE_LOG]: 10,
+  [BLOCK.MANGROVE_PLANKS]: 7.5,
+  [BLOCK.MANGROVE_ROOTS]: 7.5,
   [BLOCK.BAMBOO]: 2.5,
   [ITEM.STICK]: 2.5,
   [BLOCK.CRAFTING_TABLE]: 7.5,
@@ -1260,26 +1521,29 @@ export const FUEL_VALUES = {
   [ITEM.BLAZE_ROD]: 120,
 };
 
-export const SOLID_LUT = new Uint8Array(256);
-export const TRANSPARENT_LUT = new Uint8Array(256);
+const LUT_LEN = MAX_BLOCK_ID + 1; // 1024 slots for full Uint16 block IDs
+export const SOLID_LUT = new Uint8Array(LUT_LEN);
+export const TRANSPARENT_LUT = new Uint8Array(LUT_LEN);
 TRANSPARENT_LUT.fill(1);
-export const LIQUID_LUT = new Uint8Array(256);
-export const WATERLOGGED_LUT = new Uint8Array(256);
-export const OCCLUDES_AO_LUT = new Uint8Array(256);
-export const LIGHT_LUT = new Uint8Array(256);
-export const LIGHT_RGB_R = new Uint8Array(256);
-export const LIGHT_RGB_G = new Uint8Array(256);
-export const LIGHT_RGB_B = new Uint8Array(256);
-export const LEAF_DIM_LUT = new Uint8Array(256);
-export const IS_LEAF_LUT = new Uint8Array(256);
-export const CUSTOM_MODEL_LUT = new Uint8Array(256);
-export const BIOME_TINT_LUT = new Uint8Array(256); // 0=none, 1=grass, 2=foliage, 3=water
-export const HAS_DROP_LUT = new Uint8Array(256);
-const LIGHT_RGB_CACHE = new Array(256).fill(null);
+export const LIQUID_LUT = new Uint8Array(LUT_LEN);
+export const WATERLOGGED_LUT = new Uint8Array(LUT_LEN);
+export const OCCLUDES_AO_LUT = new Uint8Array(LUT_LEN);
+export const LIGHT_LUT = new Uint8Array(LUT_LEN);
+export const LIGHT_RGB_R = new Uint8Array(LUT_LEN);
+export const LIGHT_RGB_G = new Uint8Array(LUT_LEN);
+export const LIGHT_RGB_B = new Uint8Array(LUT_LEN);
+export const LEAF_DIM_LUT = new Uint8Array(LUT_LEN);
+export const IS_LEAF_LUT = new Uint8Array(LUT_LEN);
+export const CUSTOM_MODEL_LUT = new Uint8Array(LUT_LEN);
+export const BIOME_TINT_LUT = new Uint8Array(LUT_LEN); // 0=none, 1=grass, 2=foliage, 3=water
+export const HAS_DROP_LUT = new Uint8Array(LUT_LEN);
+export const GRAVITY_LUT = new Uint8Array(LUT_LEN);
+export const FLAMMABLE_LUT = new Uint8Array(LUT_LEN);
+const LIGHT_RGB_CACHE = new Array(LUT_LEN).fill(null);
 
 for (const key of Object.keys(BLOCK_DEFS)) {
   const id = Number(key);
-  if (id < 0 || id > 255) continue;
+  if (id < 0 || id > MAX_BLOCK_ID) continue;
   const def = BLOCK_DEFS[id];
   if (!def) continue;
   def._id = id;
@@ -1290,6 +1554,8 @@ for (const key of Object.keys(BLOCK_DEFS)) {
   if (id !== BLOCK.AIR && def.solid && !def.transparent) OCCLUDES_AO_LUT[id] = 1;
   if (def.light > 0) LIGHT_LUT[id] = def.light;
   if (def.drop) HAS_DROP_LUT[id] = 1;
+  if (def.gravity || id === BLOCK.ANVIL) GRAVITY_LUT[id] = 1;
+  if (def.flammable) FLAMMABLE_LUT[id] = 1;
   if (def.cross || def.model || id === BLOCK.CACTUS) CUSTOM_MODEL_LUT[id] = 1;
   if (def.biomeTint === 'grass') BIOME_TINT_LUT[id] = 1;
   else if (def.biomeTint === 'foliage') BIOME_TINT_LUT[id] = 2;
@@ -1302,9 +1568,10 @@ for (const key of Object.keys(BLOCK_DEFS)) {
     id === BLOCK.PALE_OAK_LEAVES ||
     id === BLOCK.JUNGLE_LEAVES ||
     id === BLOCK.ACACIA_LEAVES ||
-    id === BLOCK.CHERRY_LEAVES;
+    id === BLOCK.CHERRY_LEAVES ||
+    id === BLOCK.MANGROVE_LEAVES;
   if (isLeaf) IS_LEAF_LUT[id] = 1;
-  if (isLeaf || id === BLOCK.WATER || id === BLOCK.ICE) LEAF_DIM_LUT[id] = 1;
+  if (isLeaf || id === BLOCK.WATER || id === BLOCK.ICE || id === BLOCK.BUBBLE_COLUMN_UP || id === BLOCK.BUBBLE_COLUMN_DOWN) LEAF_DIM_LUT[id] = 1;
 
   if (def.lightRGB) {
     const rgb = Object.freeze([def.lightRGB[0], def.lightRGB[1], def.lightRGB[2]]);
@@ -1322,7 +1589,7 @@ for (const key of Object.keys(BLOCK_DEFS)) {
 }
 
 export function isBlock(id) {
-  return id > 0 && id < 200 && Boolean(BLOCK_DEFS[id]);
+  return id > 0 && id <= MAX_BLOCK_ID && Boolean(BLOCK_DEFS[id]);
 }
 
 export function getDef(id) {
@@ -1331,15 +1598,15 @@ export function getDef(id) {
 }
 
 export function isSolid(id) {
-  return (id & ~255) === 0 && SOLID_LUT[id] === 1;
+  return (id & ~MAX_BLOCK_ID) === 0 && SOLID_LUT[id] === 1;
 }
 
 export function isTransparent(id) {
-  return (id & ~255) !== 0 || TRANSPARENT_LUT[id] === 1;
+  return (id & ~MAX_BLOCK_ID) !== 0 || TRANSPARENT_LUT[id] === 1;
 }
 
 export function isLiquid(id) {
-  return (id & ~255) === 0 && LIQUID_LUT[id] === 1;
+  return (id & ~MAX_BLOCK_ID) === 0 && LIQUID_LUT[id] === 1;
 }
 
 export function isCross(id) {
@@ -1457,7 +1724,7 @@ export function getBlockDrops(blockId, toolOrId, rng = Math.random) {
 }
 
 export function getLightRGB(id) {
-  return (id & ~255) === 0 ? LIGHT_RGB_CACHE[id] : null;
+  return (id & ~MAX_BLOCK_ID) === 0 ? LIGHT_RGB_CACHE[id] : null;
 }
 
 export function isHalfBlock(id) {
@@ -1469,7 +1736,7 @@ const HIDDEN_CATALOG = new Set([
   BLOCK.WHEAT_0, BLOCK.WHEAT_1, BLOCK.WHEAT_2, BLOCK.WHEAT_3, BLOCK.FARMLAND_WET,
   BLOCK.REDSTONE_TORCH_OFF, BLOCK.REDSTONE_LAMP_LIT, BLOCK.COPPER_BULB_LIT, BLOCK.PISTON_HEAD,
   BLOCK.NETHER_PORTAL, BLOCK.END_PORTAL, BLOCK.END_PORTAL_FRAME_EYE,
-  BLOCK.END_GATEWAY,
+  BLOCK.END_GATEWAY, BLOCK.FIRE, BLOCK.BUBBLE_COLUMN_UP, BLOCK.BUBBLE_COLUMN_DOWN,
 ]);
 
 export function getAllPlaceableAndItems() {

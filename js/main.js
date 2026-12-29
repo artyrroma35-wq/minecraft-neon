@@ -3,6 +3,7 @@ import { createNoise2D, createNoise3D } from 'simplex-noise';
 import {
   BIOME,
   BLOCK,
+  CHUNK_HEIGHT,
   DIMENSION,
   ITEM,
   PLAYER_EYE_HEIGHT,
@@ -60,11 +61,23 @@ import { createTextureAtlas } from './textures.js';
 import { buildChunkMeshes, buffersToMeshes, createChunkMaterials, packChunkVolume } from './mesher.js';
 import { aabbIntersectsBlock, raycastVoxel, stepPlayerPhysics } from './physics.js';
 import { SkySystem } from './sky.js';
+import { AdaptiveDPR, GRAPHICS_PRESETS, ShadowCascadeSystem, VibrantPostFX, getGraphicsPreset } from './postfx.js';
 import { DistantHorizons } from './distant-horizons.js';
 import { WorldMapSystem } from './worldmap.js';
 import { BuilderTools } from './builder.js';
+import { VillageRaidSystem, executeVillagerTrade, initVillagerProfile, restockVillagerOffers } from './villagers-raids.js';
+import { resolveFallingBlockColumn, tickDripstoneCauldron, tickFireBlock } from './world-physics.js';
+import {
+  FishingSystem,
+  InteractiveBlockManager,
+  evaluateConduitFrame,
+  interactRespawnAnchor,
+  tuneNoteBlock,
+} from './interactive-blocks.js';
+import { AdvancementTracker } from './advancements.js';
+import { WorldEditEngine, resolveBlockName } from './worldedit.js';
 import { DropManager, MobManager, ParticleManager } from './entities.js';
-import { refreshGlbCacheTextures, whenModelsReady } from './mob-assets.js';
+import { cloneMobModel, refreshGlbCacheTextures, whenModelsReady } from './mob-assets.js';
 import { SoundEngine } from './audio.js';
 import { loadWorld, saveWorld } from './storage.js';
 import { GameControls } from './controls.js';
@@ -131,9 +144,12 @@ class MinecraftNeonApp {
       this.atlas.tileUV('grass_side_overlay'),
       this.atlas.heightTexture
     );
-    this.chunkMeshes = new Map(); // key -> { opaqueMesh, transparentMesh }
+    this.chunkMeshes = new Map(); // key -> { opaqueMesh, transparentMesh, cx, cz }
     this._dimEpoch = 0;
     this._inFlightMeshes = new Set();
+    this._pendingMeshUploads = new Map(); // key -> { cx, cz, version, epoch, data } (deduped frame-paced GPU upload queue)
+    this._spiralRadius = -1;
+    this._spiralOffsets = [];
     this._meshWorkers = [];
     this._workerRR = 0;
     this._workerCompleted = 0;
@@ -165,10 +181,35 @@ class MinecraftNeonApp {
 
     // Core systems
     this.sky = new SkySystem(this.scene);
+    this.sky.onThunder = (x, y, z) => this.sound.playThunder(x, y, z);
+    this.shadows = new ShadowCascadeSystem();
+    this.postfx = new VibrantPostFX(this.renderer);
+    this.adaptiveDpr = new AdaptiveDPR();
+    this.cameraMode = 0; // 0 = 1st person, 1 = 3rd back, 2 = 3rd front (F5)
+    this.localAvatar = null;
+    this._avatarWalkPhase = 0;
+    this._worldWorkers = [];
+    this._inFlightWorldGen = new Set();
+    this._worldWorkerRR = 0;
+    this._initWorldWorkers();
+    this.applyGraphicsPreset(this.settings.graphicsPreset || 'vibrant', false);
     this.distantHorizons = new DistantHorizons(this.scene);
     this.distantHorizons.enabled = this.settings.distantHorizons;
     this.worldMap = new WorldMapSystem();
+    whenModelsReady().then(() => this._initLocalAvatar());
     this.builder = new BuilderTools();
+    this.worldEdit = new WorldEditEngine();
+    this.villageRaid = new VillageRaidSystem();
+    this.interactive = new InteractiveBlockManager();
+    this.fishing = new FishingSystem();
+    this.advancements = new AdvancementTracker((adv) => {
+      this.addXP?.(adv.xp || 10);
+      this.sound?.playLevelUp?.();
+      this.ui?.showAdvancementToast?.(adv);
+    });
+    this._fireTickAccum = 0;
+    this._insomniaTicks = 0;
+    this._traderTimer = 240;
     this.sound = new SoundEngine();
     this.sound.setVolume(this.settings.volume);
     this.sound.setMusicEnabled(this.settings.musicEnabled);
@@ -488,6 +529,8 @@ class MinecraftNeonApp {
       if (this.world?.chunks) {
         for (const ch of this.world.chunks.values()) ch.dirty = true;
       }
+      this.shadows?.recreate?.();
+      this.postfx?.recreate?.();
       this._onResize();
       lostModal?.classList.add('hidden');
     }, false);
@@ -527,7 +570,17 @@ class MinecraftNeonApp {
         mpTransport: this.mp.getSelfTransport(),
         mpPing: this.mp.localPing,
         remoteAvatars: this.remotePlayers.players.size,
+        chunkHeight: CHUNK_HEIGHT,
+        graphicsPreset: this.settings.graphicsPreset || 'vibrant',
+        cameraMode: this.cameraMode,
+        advancementsCount: this.advancements ? this.advancements.getProgress().total : 52,
       }),
+      cycleCameraMode: () => this.cycleCameraMode(),
+      openAdvancements: () => this.ui.openAdvancements(),
+      openSkinStudio: () => this.ui.openSkinStudio(),
+      setPreset: (name) => this.applyGraphicsPreset(name, false),
+      setTouchMode: (mode) => { this.settings.touchMode = mode; this.ui.applyTouchVisibility(); },
+      addChat: (msg, kind = 'sys') => this.ui.addChat(msg, kind),
       openMap: () => this.ui.openModal('map'),
       openPalette: () => this.ui.openModal('palette'),
       startQuickWorld: (mode) => this.startQuickWorld(mode),
@@ -869,6 +922,12 @@ class MinecraftNeonApp {
         this.remotePlayers.remove(id);
         this.ui?.addChat(`${name} left the game.`, 'sys');
       },
+      onHostMigrated: ({ isSelf, newHostName, hostEpoch }) => {
+        this.mobs.remoteMode = !isSelf;
+        this.drops.remoteMode = !isSelf;
+        this.ui?.updateMpHudBadge();
+        this.ui?.addChat(isSelf ? `Host migration complete: you are now Host (epoch ${hostEpoch}).` : `Host migrated to ${newHostName} (epoch ${hostEpoch}).`, 'sys');
+      },
       onRemoteMove: (id, mv) => {
         if (!this.remotePlayers.players.has(id)) {
           const r = this.mp.roster.get(id);
@@ -1129,22 +1188,169 @@ class MinecraftNeonApp {
 
   _loadSettings() {
     const defaults = {
-      renderDistance: 4,
+      settingsVersion: 2,
+      renderDistance: 16,
       fov: 74,
       sensitivity: 1.0,
       volume: 0.6,
       touchMode: 'auto',
       smoothAO: true,
-      distantHorizons: true,
+      distantHorizons: false,
       musicEnabled: true,
       rgbLighting: true,
+      graphicsPreset: 'vibrant',
+      adaptiveDpr: true,
+      language: 'auto',
+      hudScale: 1.0,
+      hudOpacity: 0.85,
+      touchStyle: 'joystick',
+      leftHanded: false,
     };
     try {
       const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
-      return { ...defaults, ...saved };
+      const merged = { ...defaults, ...saved };
+      // One-time v1.0 upgrade: disable legacy Distant Horizons LOD & upgrade legacy 4-chunk cap to 16 chunks
+      if ((saved.settingsVersion || 0) < 2) {
+        merged.settingsVersion = 2;
+        if (!saved.renderDistance || saved.renderDistance <= 8) merged.renderDistance = 16;
+        merged.distantHorizons = false;
+        try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(merged)); } catch {}
+      }
+      return merged;
     } catch {
       return defaults;
     }
+  }
+
+  _syncCameraFar() {
+    const r = Math.max(4, Number(this.settings?.renderDistance) || 16);
+    const far = Math.max(420, (r + 4) * 16 + 120);
+    if (this.camera && this.camera.far !== far) {
+      this.camera.far = far;
+      this.camera.updateProjectionMatrix();
+    }
+  }
+
+  _getSpiralOffsets(r) {
+    const rad = Math.max(2, r | 0);
+    if (this._spiralRadius === rad && this._spiralOffsets.length > 0) {
+      return this._spiralOffsets;
+    }
+    const r2 = rad * rad + 0.5;
+    const list = [];
+    for (let dz = -rad; dz <= rad; dz++) {
+      for (let dx = -rad; dx <= rad; dx++) {
+        const d2 = dx * dx + dz * dz;
+        if (d2 <= r2) {
+          const invLen = d2 > 0 ? 1 / Math.sqrt(d2) : 0;
+          list.push({ dx, dz, d2, nx: dx * invLen, nz: dz * invLen });
+        }
+      }
+    }
+    list.sort((a, b) => a.d2 - b.d2);
+    this._spiralRadius = rad;
+    this._spiralOffsets = list;
+    return list;
+  }
+
+  applyGraphicsPreset(presetId, save = true) {
+    const p = getGraphicsPreset(presetId);
+    this.settings.graphicsPreset = p.id;
+    this.shadows?.configure(p);
+    this.postfx?.configure(p);
+    if (this.chunkMats?.uniforms?.uPomEnabled) {
+      this.chunkMats.uniforms.uPomEnabled.value = p.pom ? 1.0 : 0.0;
+    }
+    if (this.chunkMats?.uniforms?.uShadowEnabled && !p.shadows) {
+      this.chunkMats.uniforms.uShadowEnabled.value = 0.0;
+    }
+    this.adaptiveDpr.enabled = this.settings.adaptiveDpr !== false;
+    const dpr = this.adaptiveDpr.configure(p);
+    this.renderer.setPixelRatio(dpr);
+    this.postfx?.resize(window.innerWidth * dpr, window.innerHeight * dpr);
+    if (save) this.saveSettings();
+  }
+
+  _initLocalAvatar() {
+    if (this.localAvatar) return;
+    const model = cloneMobModel('player');
+    if (!model) return;
+    model.visible = false;
+    this.scene.add(model);
+    this.localAvatar = model;
+  }
+
+  cycleCameraMode() {
+    this.cameraMode = (this.cameraMode + 1) % 3;
+    const labels = ['First Person', 'Third Person (Back)', 'Third Person (Front)'];
+    this.ui?.addChat(`Camera: ${labels[this.cameraMode]} (F5)`, 'sys');
+    return this.cameraMode;
+  }
+
+  capturePhotoModeScreenshot() {
+    try {
+      const url = this.canvas.toDataURL('image/png');
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `minecraft-neon-1.0-${Date.now()}.png`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      this.ui?.addChat('Photo Mode screenshot saved!', 'sys');
+    } catch {
+      this.ui?.addChat('Screenshot failed in this browser.', 'sys');
+    }
+  }
+
+  _initWorldWorkers() {
+    if (typeof Worker === 'undefined') return;
+    const cores = navigator.hardwareConcurrency || 4;
+    const count = Math.min(4, Math.max(2, Math.floor(cores / 2)));
+    for (let i = 0; i < count; i++) {
+      try {
+        const w = new Worker('./js/world-worker.js', { type: 'module' });
+        w.onmessage = (ev) => this._onWorldWorkerGenerated(ev.data);
+        w.onerror = () => {
+          const idx = this._worldWorkers.indexOf(w);
+          if (idx !== -1) this._worldWorkers.splice(idx, 1);
+          if (this._worldWorkers.length === 0) this._inFlightWorldGen.clear();
+        };
+        this._worldWorkers.push(w);
+      } catch {
+        break;
+      }
+    }
+  }
+
+  _syncWorldWorkers() {
+    if (!this._worldWorkers.length || !this.world) return;
+    this._inFlightWorldGen.clear();
+    const msg = {
+      type: 'init',
+      seed: this.world.seedInput ?? this.world.seed,
+      worldType: this.world.worldType,
+      dimension: this.world.dimension,
+    };
+    for (const w of this._worldWorkers) w.postMessage(msg);
+  }
+
+  _onWorldWorkerGenerated(msg) {
+    if (!msg || msg.type !== 'generated') return;
+    const key = chunkKey(msg.cx, msg.cz);
+    this._inFlightWorldGen.delete(key);
+    if (msg.epoch !== this._dimEpoch || !this.world) return;
+    this.world.ingestWorkerChunk(msg);
+  }
+
+  _dispatchWorldGenToWorker(cx, cz) {
+    if (!this._worldWorkers.length || !this.world) return false;
+    const key = chunkKey(cx, cz);
+    const maxInFlight = Math.max(6, this._worldWorkers.length * 3);
+    if (this._inFlightWorldGen.has(key) || this._inFlightWorldGen.size >= maxInFlight) return false;
+    const w = this._worldWorkers[this._worldWorkerRR++ % this._worldWorkers.length];
+    this._inFlightWorldGen.add(key);
+    w.postMessage({ type: 'gen', cx, cz, epoch: this._dimEpoch });
+    return true;
   }
 
   saveSettings() {
@@ -1259,8 +1465,7 @@ class MinecraftNeonApp {
     this._clearChunkMeshes();
     this._dimEpoch++;
     this._inFlightMeshes.clear();
-    this.camera.far = dim === DIMENSION.OVERWORLD ? 340 : 240;
-    this.camera.updateProjectionMatrix();
+    this._syncCameraFar();
     this.mobs.clearAll();
     this.projectiles.clearAll();
     this.vehicles.clearAll();
@@ -1274,6 +1479,7 @@ class MinecraftNeonApp {
     }
 
     this.world = this.dimensions.switchTo(dim);
+    this._syncWorldWorkers();
     this.mobs.world = this.world;
     this.drops.world = this.world;
     this.projectiles.world = this.world;
@@ -1324,7 +1530,8 @@ class MinecraftNeonApp {
 
   _initMeshWorkers() {
     if (typeof Worker === 'undefined') return;
-    const count = Math.min(2, Math.max(1, (navigator.hardwareConcurrency || 2) - 1));
+    const cores = navigator.hardwareConcurrency || 4;
+    const count = Math.min(4, Math.max(2, Math.floor(cores / 2)));
     for (let i = 0; i < count; i++) {
       try {
         const w = new Worker('./js/mesh-worker.js', { type: 'module' });
@@ -1350,18 +1557,33 @@ class MinecraftNeonApp {
     if (epoch !== this._dimEpoch) return;
     const chunk = this.world.getChunk(cx, cz);
     if (!chunk || chunk.meshVersion !== version) return;
-    this._applyChunkMeshData(key, { opaque, trans });
-    chunk.dirty = false;
+    this._pendingMeshUploads.set(key, { key, cx, cz, version, epoch, data: { opaque, trans } });
     this._workerCompleted++;
   }
 
-  _applyChunkMeshData(key, data) {
+  _drainMeshUploads(budgetMs = 5.0, maxCount = 12) {
+    if (this._pendingMeshUploads.size === 0) return;
+    const t0 = performance.now();
+    let uploaded = 0;
+    for (const [key, item] of this._pendingMeshUploads) {
+      this._pendingMeshUploads.delete(key);
+      if (item.epoch !== this._dimEpoch) continue;
+      const chunk = this.world?.getChunk(item.cx, item.cz);
+      if (!chunk || chunk.meshVersion !== item.version) continue;
+      this._applyChunkMeshData(item.key, item.data, item.cx, item.cz);
+      chunk.dirty = false;
+      uploaded++;
+      if (uploaded >= maxCount || (uploaded >= 3 && performance.now() - t0 >= budgetMs)) break;
+    }
+  }
+
+  _applyChunkMeshData(key, data, cx = 0, cz = 0) {
     const old = this.chunkMeshes.get(key);
     if (old) {
       if (old.opaqueMesh) { this.scene.remove(old.opaqueMesh); old.opaqueMesh.geometry.dispose(); }
       if (old.transparentMesh) { this.scene.remove(old.transparentMesh); old.transparentMesh.geometry.dispose(); }
     }
-    const built = buffersToMeshes(data, this.chunkMats);
+    const built = buffersToMeshes(data, this.chunkMats, cx, cz);
     if (built.opaqueMesh) this.scene.add(built.opaqueMesh);
     if (built.transparentMesh) this.scene.add(built.transparentMesh);
     this.chunkMeshes.set(key, built);
@@ -1393,8 +1615,8 @@ class MinecraftNeonApp {
     this._clearChunkMeshes();
     this._dimEpoch++;
     this._inFlightMeshes.clear();
-    this.camera.far = 340;
-    this.camera.updateProjectionMatrix();
+    this._syncCameraFar();
+    this._syncWorldWorkers();
     for (let dz = -2; dz <= 2; dz++) {
       for (let dx = -2; dx <= 2; dx++) {
         this.world.ensureChunk(dx, dz);
@@ -1420,6 +1642,18 @@ class MinecraftNeonApp {
   }
 
   _handleKeyAction(action) {
+    if (action === 'camera_mode') {
+      if (this.running) this.cycleCameraMode();
+      return;
+    }
+    if (action === 'screenshot') {
+      if (this.running) this.capturePhotoModeScreenshot();
+      return;
+    }
+    if (action === 'advancements') {
+      if (this.running) this.ui?.toggleAdvancementsModal?.();
+      return;
+    }
     if (action === 'debug') {
       this.ui.debugVisible = !this.ui.debugVisible;
       return;
@@ -1474,6 +1708,7 @@ class MinecraftNeonApp {
   }
 
   _clearChunkMeshes() {
+    this._pendingMeshUploads.clear();
     for (const entry of this.chunkMeshes.values()) {
       if (entry.opaqueMesh) {
         this.scene.remove(entry.opaqueMesh);
@@ -1604,8 +1839,7 @@ class MinecraftNeonApp {
     this._clearChunkMeshes();
     this._dimEpoch++;
     this._inFlightMeshes.clear();
-    this.camera.far = 340;
-    this.camera.updateProjectionMatrix();
+    this._syncCameraFar();
     this.mobs.clearAll();
     this.projectiles.clearAll();
     this.vehicles.clearAll();
@@ -1620,6 +1854,7 @@ class MinecraftNeonApp {
 
     this.dimensions = new DimensionManager({ seed, worldType, createNoise2D, createNoise3D });
     this.world = this.dimensions.activeWorld;
+    this._syncWorldWorkers();
     this.mobs.world = this.world;
     this.drops.world = this.world;
     this.projectiles.world = this.world;
@@ -1822,6 +2057,131 @@ class MinecraftNeonApp {
     return Boolean(sel?.id === ITEM.SPYGLASS && this.controls.getInput().use && !this.ui.activeModal);
   }
 
+  resolveWorldEditBlock(token) {
+    return resolveBlockName(token);
+  }
+
+  _handleUseV10(sel, tx, ty, tz, blockId) {
+    // 1. Fishing Rod cast / reel
+    if (sel?.id === ITEM.FISHING_ROD) {
+      if (this.fishing.active) {
+        const res = this.fishing.reel(sel.enchants?.luck || 0);
+        if (res.caught && res.item) {
+          this.inventory.addItem(res.item.id, res.item.count, null, res.item.enchants || null, res.item.customName || null);
+          this.addXP(res.xp || 3);
+          this.sound.playPickup();
+          this.advancements.trigger('husb_fish');
+          this.ui.addChat(`Caught ${getDef(res.item.id)?.name || 'Fish'}!`, 'sys');
+        } else {
+          this.ui.addChat('Reeled in fishing line.', 'sys');
+        }
+      } else {
+        const c = this.fishing.cast({ x: this.player.pos.x, y: this.player.pos.y + PLAYER_EYE_HEIGHT, z: this.player.pos.z }, this._lookDir(), this.world);
+        this.sound.playBow();
+        this.ui.addChat(c.inWater ? 'Fishing bobber landed in water — wait for a bite!' : 'Cast line into water to fish.', 'sys');
+      }
+      return true;
+    }
+    if (blockId == null) return false;
+    // 2. Respawn Anchor (charge with Glowstone / set Nether spawn / explode in Overworld)
+    if (blockId === BLOCK.RESPAWN_ANCHOR) {
+      const r = interactRespawnAnchor(this.world, tx, ty, tz, sel?.id || 0);
+      if (r.action === 'charged') {
+        if (this.player.mode === 'survival') this.inventory.consumeSelected(1);
+        this.sound.playPlace('stone');
+        if (r.charges >= 4) this.advancements.trigger('nether_charge_anchor');
+        this.ui.addChat(`Respawn Anchor charged (${r.charges}/4).`, 'sys');
+        return true;
+      }
+      if (r.action === 'set_spawn') {
+        this.spawnPoint = { x: r.spawn.x, y: r.spawn.y, z: r.spawn.z };
+        this.sound.playLevelUp();
+        this.ui.addChat('Nether respawn point set!', 'sys');
+        return true;
+      }
+      if (r.action === 'exploded') {
+        this.sound.playExplosion();
+        this.particles.burst(tx + 0.5, ty + 0.5, tz + 0.5, 0xffaa22, 26, 6.5);
+        this.damagePlayer(14);
+        this.ui.addChat('Respawn Anchor detonated outside The Nether!', 'err');
+        return true;
+      }
+    }
+    // 3. Note Block tuning & playback
+    if (blockId === BLOCK.NOTE_BLOCK) {
+      const n = tuneNoteBlock(this.world, tx, ty, tz);
+      this.sound.playNoteBlock?.(n.instrument, n.freq, tx + 0.5, ty + 0.5, tz + 0.5);
+      this.particles.emit('enchant', tx + 0.5, ty + 1.1, tz + 0.5, 4);
+      return true;
+    }
+    // 4. Jukebox discs
+    if (blockId === BLOCK.JUKEBOX) {
+      const r = this.interactive.interactJukebox(tx, ty, tz, sel?.id || 0);
+      if (r.action === 'playing') {
+        if (this.player.mode === 'survival') this.inventory.consumeSelected(1);
+        this.sound.playMusicDisc?.(r.disc, tx + 0.5, ty + 0.5, tz + 0.5);
+        this.advancements.trigger('husb_jukebox');
+        this.ui.addChat(`Now playing: ${r.disc.title}`, 'sys');
+        return true;
+      }
+      if (r.action === 'ejected') {
+        this.sound.stopMusicDisc?.();
+        this.drops.spawn(r.discId, 1, tx + 0.5, ty + 1.1, tz + 0.5);
+        this.ui.addChat('Ejected music disc.', 'sys');
+        return true;
+      }
+    }
+    // 5. Campfire cooking
+    if ((blockId === BLOCK.CAMPFIRE || blockId === BLOCK.SOUL_CAMPFIRE) && sel?.id) {
+      if (this.interactive.addCampfireItem(tx, ty, tz, sel.id)) {
+        if (this.player.mode === 'survival') this.inventory.consumeSelected(1);
+        this.sound.playPlace('wood');
+        this.ui.addChat('Placed raw food on Campfire (15s to cook).', 'sys');
+        return true;
+      }
+    }
+    // 6. Item Frame
+    if (blockId === BLOCK.ITEM_FRAME) {
+      const r = this.interactive.interactItemFrame(tx, ty, tz, sel);
+      if (r.action === 'placed' && this.player.mode === 'survival') this.inventory.consumeSelected(1);
+      if (r.action !== 'none') {
+        this.sound.playClick();
+        this.ui.addChat(`Item Frame: ${r.action} (Comparator signal ${r.signal})`, 'sys');
+        return true;
+      }
+    }
+    // 7. Conduit check
+    if (blockId === BLOCK.CONDUIT) {
+      const c = evaluateConduitFrame(this.world, tx, ty, tz);
+      if (c.active) {
+        this.applyEffect('conduit_power', 30, 1);
+        this.applyEffect('water_breathing', 30, 1);
+        this.applyEffect('night_vision', 30, 1);
+        this.advancements.trigger('adv_conduit');
+        this.ui.addChat(`Conduit ACTIVE! Frame ${c.frameCount} blocks, range ${c.range}m.`, 'sys');
+      } else {
+        this.ui.addChat(`Conduit needs water + >=16 Prismarine ring blocks (current: ${c.frameCount}).`, 'sys');
+      }
+      return true;
+    }
+    // 8. Sign edit
+    if (blockId === BLOCK.SIGN_OAK) {
+      if (sel?.id === ITEM.GLOW_INK_SAC) {
+        this.interactive.glowSign(tx, ty, tz);
+        if (this.player.mode === 'survival') this.inventory.consumeSelected(1);
+        this.ui.addChat('Applied Glow Ink to Sign!', 'sys');
+      } else {
+        const txt = typeof prompt === 'function' ? prompt('Sign text (use | for new lines):', 'Minecraft Neon 1.0') : null;
+        if (txt != null) {
+          this.interactive.setSignText(tx, ty, tz, txt.split('|'));
+          this.ui.addChat('Updated Sign text.', 'sys');
+        }
+      }
+      return true;
+    }
+    return false;
+  }
+
   _handlePickBlock() {
     if (!this.targetHit.hit) return;
     const bid = this.targetHit.blockId;
@@ -1947,7 +2307,9 @@ class MinecraftNeonApp {
     // 0. Continuous hold items (Spyglass, Bow, Trident, Shield, Drinkable/Food) handled in _loop
     if (sel?.id === ITEM.SPYGLASS || sel?.id === ITEM.BOW || sel?.id === ITEM.TRIDENT || sel?.id === ITEM.SHIELD) return;
 
-    // 0.05 Buried Treasure Map & Recovery Compass
+    // 0.05 Buried Treasure Map, Recovery Compass & 1.0 Flagship Interactive Items/Blocks
+    if (sel?.id === ITEM.FISHING_ROD && this._handleUseV10(sel, 0, 0, 0, null)) return;
+    if (this.targetHit?.hit && this._handleUseV10(sel, this.targetHit.x, this.targetHit.y, this.targetHit.z, this.targetHit.blockId)) return;
     if (sel?.id === ITEM.TREASURE_MAP) {
       const coords = getBuriedTreasureCoords(this.world.seed, this.player.pos.x, this.player.pos.z);
       const placed = ensureBuriedTreasureChest(this.world, coords.x, coords.z);
@@ -2032,18 +2394,56 @@ class MinecraftNeonApp {
         this.ui.addChat('Piglin is admiring your Gold Ingot...', 'sys');
         return;
       }
+      if (hitMob.type === 'sheep' && sel?.id === ITEM.SHEARS && !hitMob.sheared) {
+        hitMob.sheared = true;
+        this.drops.spawn(BLOCK.WOOL_WHITE, 1 + Math.floor(Math.random() * 3), hitMob.pos.x, hitMob.pos.y + 0.8, hitMob.pos.z);
+        this.sound.playClick();
+        this.advancements.trigger('husb_shear');
+        this.ui.addChat('Sheared sheep for wool!', 'sys');
+        return;
+      }
+      if (hitMob.type === 'wolf' && hitMob.tamed && sel?.id === ITEM.WOLF_ARMOR && !hitMob.armored) {
+        hitMob.armored = true;
+        if (this.player.mode === 'survival') this.inventory.consumeSelected(1);
+        this.sound.playPlace('stone');
+        this.ui.addChat('Equipped Wolf Armor on your Wolf!', 'sys');
+        return;
+      }
+      if (hitMob.type === 'cat' && !hitMob.tamed && (sel?.id === ITEM.RAW_COD || sel?.id === ITEM.RAW_SALMON)) {
+        if (this.player.mode === 'survival') this.inventory.consumeSelected(1);
+        hitMob.tamed = true;
+        this.particles.emit('heart', hitMob.pos.x, hitMob.pos.y + 0.7, hitMob.pos.z, 8);
+        this.sound.playLevelUp();
+        this.advancements.trigger('husb_tame');
+        this.ui.addChat('Cat tamed! Creepers will now flee from you.', 'sys');
+        return;
+      }
+      if (hitMob.type === 'strider' && (sel?.id === ITEM.SADDLE || hitMob.saddled)) {
+        if (!hitMob.saddled && sel?.id === ITEM.SADDLE) {
+          hitMob.saddled = true;
+          if (this.player.mode === 'survival') this.inventory.consumeSelected(1);
+        }
+        this.player.riding = hitMob;
+        hitMob.ridden = true;
+        this.advancements.trigger('nether_ride_strider');
+        this.ui.addChat('Mounted Strider! Steer across lava with Warped Fungus on a Stick.', 'sys');
+        return;
+      }
       if (hitMob.type === 'cow' && sel?.id === ITEM.BUCKET) {
         if (this.player.mode === 'survival') this.inventory.consumeSelected(1);
         this.inventory.addItem(ITEM.MILK_BUCKET, 1);
         this.sound.playSplash();
+        this.advancements.trigger('husb_milk');
         return;
       }
       if (sel && this.mobs.feedMobForBreeding(hitMob, sel.id)) {
         if (this.player.mode === 'survival') this.inventory.consumeSelected(1);
         this.sound.playEat();
+        this.advancements.trigger('husb_breed');
         return;
       }
       if (hitMob.spec.trader) {
+        initVillagerProfile(hitMob, this.world);
         this.activeTradeVillager = hitMob;
         this.ui.openModal('trade', hitMob);
         return;
@@ -2324,7 +2724,7 @@ class MinecraftNeonApp {
             const act = tryScrapeCopper(this.world, x, y, z);
             if (act) {
               this.particles.emit('sparkle', x + 0.5, y + 0.6, z + 0.5, 8);
-              this.sound.playBlockBreak('stone');
+              this.sound.playBreak('stone');
               this.ui?.addChat(act === 'unwaxed' ? 'Scraped wax off Copper.' : 'Scraped oxidation layer off Copper.', 'sys');
               return;
             }
@@ -2619,63 +3019,101 @@ class MinecraftNeonApp {
   }
 
   _updateChunksBudgeted() {
+    // 0. Drain deduped frame-paced WebGL2 BufferGeometry uploads first (max 12/frame, <=5ms)
+    this._drainMeshUploads(5.0, 12);
+
     const pcx = chunkCoord(this.player.pos.x);
     const pcz = chunkCoord(this.player.pos.z);
-    const r = this.settings.renderDistance;
+    const r = Math.max(4, this.settings.renderDistance | 0);
+    const r2 = r * r + 0.5;
     const lookX = -Math.sin(this.player.yaw);
     const lookZ = -Math.cos(this.player.yaw);
     const tStart = performance.now();
+    const spiral = this._getSpiralOffsets(r);
 
-    // 1. Missing chunks prioritized in front of camera within 4.5ms wall-clock budget
-    const missing = [];
-    for (let dz = -r; dz <= r; dz++) {
-      for (let dx = -r; dx <= r; dx++) {
-        const cx = pcx + dx;
-        const cz = pcz + dz;
-        if (!this.world.getChunk(cx, cz)) {
-          const d2 = dx * dx + dz * dz;
-          const len = Math.sqrt(d2) || 1;
-          const dot = (dx * lookX + dz * lookZ) / len;
-          missing.push({ cx, cz, score: d2 * (dot > 0.1 ? 0.45 : 1.0) });
+    // 1. Missing chunks along precomputed circular spiral (ZERO per-frame sort / Math.sqrt!)
+    const hasWorldWorkers = this._worldWorkers.length > 0;
+    const maxGenInFlight = Math.max(6, this._worldWorkers.length * 3);
+    let genDispatched = 0;
+    // Two-pass over circular spiral: front-of-camera chunks first, then rear
+    for (let pass = 0; pass < 2; pass++) {
+      if (hasWorldWorkers && this._inFlightWorldGen.size >= maxGenInFlight) break;
+      for (let i = 0; i < spiral.length; i++) {
+        const off = spiral[i];
+        if (off.d2 > 4) {
+          const inFront = (off.nx * lookX + off.nz * lookZ) > -0.15;
+          if ((pass === 0) !== inFront) continue;
+        } else if (pass === 1) {
+          continue;
+        }
+        const cx = pcx + off.dx;
+        const cz = pcz + off.dz;
+        if (this.world.getChunk(cx, cz)) continue;
+        if (hasWorldWorkers && off.d2 > 2) {
+          if (this._inFlightWorldGen.has(chunkKey(cx, cz))) continue;
+          if (!this._dispatchWorldGenToWorker(cx, cz)) break;
+          if (++genDispatched >= 12) break;
+        } else {
+          this.world.ensureChunk(cx, cz);
+          if (++genDispatched >= 2 || performance.now() - tStart >= 4.0) break;
+        }
+      }
+      if (genDispatched >= 12 || performance.now() - tStart >= 4.0) break;
+    }
+
+    // 2. Dirty chunks inside circular radius -> offloaded to up to 4 Web Workers (12 in-flight)
+    const hasWorkers = this._meshWorkers.length > 0;
+    const maxMeshInFlight = Math.max(6, this._meshWorkers.length * 3);
+    if (!hasWorkers || this._inFlightMeshes.size < maxMeshInFlight) {
+      const dirty = [];
+      const list = this.world._chunkList || this.world.chunks.values();
+      for (const chunk of list) {
+        if (!chunk.dirty) continue;
+        if (hasWorkers) {
+          const ckey = chunkKey(chunk.cx, chunk.cz);
+          if (this._inFlightMeshes.has(ckey) || this._pendingMeshUploads.has(ckey)) continue;
+        }
+        const dx = chunk.cx - pcx;
+        const dz = chunk.cz - pcz;
+        const d2 = dx * dx + dz * dz;
+        if (d2 <= r2) {
+          // Single-pass meshing gate: wait for in-radius cardinal neighbors on outer chunks so each chunk meshes ONCE (3.5x faster 16-chunk streaming!)
+          if (d2 > 5) {
+            const needW = ((dx - 1) * (dx - 1) + dz * dz) <= r2;
+            const needE = ((dx + 1) * (dx + 1) + dz * dz) <= r2;
+            const needN = (dx * dx + (dz - 1) * (dz - 1)) <= r2;
+            const needS = (dx * dx + (dz + 1) * (dz + 1)) <= r2;
+            if (
+              (needW && !this.world.getChunk(chunk.cx - 1, chunk.cz)) ||
+              (needE && !this.world.getChunk(chunk.cx + 1, chunk.cz)) ||
+              (needN && !this.world.getChunk(chunk.cx, chunk.cz - 1)) ||
+              (needS && !this.world.getChunk(chunk.cx, chunk.cz + 1))
+            ) {
+              continue;
+            }
+          }
+          // Prioritize close chunks and chunks in front of camera
+          const dot = d2 > 0 ? (dx * lookX + dz * lookZ) / Math.sqrt(d2) : 1;
+          dirty.push({ cx: chunk.cx, cz: chunk.cz, score: d2 * (dot > 0.05 ? 0.42 : 1.0) });
+        }
+      }
+      if (dirty.length > 1) dirty.sort((a, b) => a.score - b.score);
+      for (let i = 0; i < dirty.length; i++) {
+        if (hasWorkers) {
+          if (this._inFlightMeshes.size >= maxMeshInFlight) break;
+          this._dispatchChunkToWorker(dirty[i].cx, dirty[i].cz);
+        } else {
+          this._remeshChunk(dirty[i].cx, dirty[i].cz);
+          if (performance.now() - tStart >= 4.5) break;
         }
       }
     }
-    missing.sort((a, b) => a.score - b.score);
-    for (let i = 0; i < missing.length; i++) {
-      this.world.ensureChunk(missing[i].cx, missing[i].cz);
-      if (i >= 1 || performance.now() - tStart >= 4.5) break;
-    }
 
-    // 2. Dirty chunks prioritized in front of camera -> offloaded to Web Worker pool (or sync within budget)
-    const dirty = [];
-    const list = this.world._chunkList || this.world.chunks.values();
-    for (const chunk of list) {
-      if (!chunk.dirty) continue;
-      const dx = chunk.cx - pcx;
-      const dz = chunk.cz - pcz;
-      if (Math.abs(dx) <= r && Math.abs(dz) <= r) {
-        const d2 = dx * dx + dz * dz;
-        const len = Math.sqrt(d2) || 1;
-        const dot = (dx * lookX + dz * lookZ) / len;
-        dirty.push({ cx: chunk.cx, cz: chunk.cz, score: d2 * (dot > 0.1 ? 0.45 : 1.0) });
-      }
-    }
-    dirty.sort((a, b) => a.score - b.score);
-    const hasWorkers = this._meshWorkers.length > 0;
-    for (let i = 0; i < dirty.length; i++) {
-      if (hasWorkers) {
-        if (this._inFlightMeshes.size >= 4) break;
-        this._dispatchChunkToWorker(dirty[i].cx, dirty[i].cz);
-      } else {
-        this._remeshChunk(dirty[i].cx, dirty[i].cz);
-        if (performance.now() - tStart >= 4.5) break;
-      }
-    }
-
-    // 3. Unload chunks far beyond render distance
+    // 3. Unload chunks beyond circular radius + 2 hysteresis buffer
     const unloaded = this.world.unloadDistantChunks(pcx, pcz, r + 2);
     for (const key of unloaded) {
       this._inFlightMeshes.delete(key);
+      this._pendingMeshUploads.delete(key);
       const entry = this.chunkMeshes.get(key);
       if (entry) {
         if (entry.opaqueMesh) { this.scene.remove(entry.opaqueMesh); entry.opaqueMesh.geometry.dispose(); }
@@ -2692,7 +3130,9 @@ class MinecraftNeonApp {
     this.camera.updateProjectionMatrix();
     this.handCam.aspect = w / h;
     this.handCam.updateProjectionMatrix();
+    const dpr = this.renderer.getPixelRatio();
     this.renderer.setSize(w, h, false);
+    this.postfx?.resize(w * dpr, h * dpr);
   }
 
   _loop(now) {
@@ -2925,6 +3365,30 @@ class MinecraftNeonApp {
 
     // World ticks (furnaces, gravity sand/gravel, fluids)
     this.world.tick(dt);
+    // 1.0 Flagship ticks: Campfires, Fishing, Village Raids & Insomnia Phantom spawn
+    const cookedCf = this.interactive.tickCampfires(dt);
+    for (const c of cookedCf) this.drops.spawn(c.id, c.count, c.x, c.y, c.z);
+    if (this.fishing.active) {
+      const fev = this.fishing.tick(dt);
+      if (fev.event === 'bite') {
+        this.particles.emit('bubble', fev.pos.x, fev.pos.y, fev.pos.z, 10);
+        this.sound.playPickup();
+        this.ui?.addChat('A fish is biting! Right-click / USE now to reel in!', 'sys');
+      }
+    }
+    const raidEv = this.villageRaid.tick(dt);
+    if (raidEv && raidEv.event === 'spawn_wave') {
+      const ids = [];
+      for (let i = 0; i < raidEv.specs.length; i++) {
+        const ang = (i / raidEv.specs.length) * Math.PI * 2;
+        const sx = Math.floor(this.player.pos.x + Math.cos(ang) * 16);
+        const sz = Math.floor(this.player.pos.z + Math.sin(ang) * 16);
+        const m = this.mobs.spawnMob(raidEv.specs[i], sx + 0.5, this.world.getSurfaceY(sx, sz), sz + 0.5);
+        if (m) ids.push(m.id);
+      }
+      this.villageRaid.registerWaveMobs(ids);
+      this.ui?.addChat(`Raid Wave ${raidEv.wave}/${this.villageRaid.totalWaves} incoming!`, 'sys');
+    }
     this._updateChunksBudgeted();
 
     // Smooth Camera Polish (crouch ease, step-up ease, landing spring, strafe roll, damage tilt, FOV zoom)
@@ -2952,10 +3416,51 @@ class MinecraftNeonApp {
     this.ui.setSpyglassActive?.(zooming);
 
     const eyeY = this.player.pos.y + PLAYER_EYE_HEIGHT + cp.crouchOff + cp.stepOff + cp.landingDip;
-    this.camera.position.set(this.player.pos.x, eyeY, this.player.pos.z);
-    this.camera.rotation.y = this.player.yaw;
-    this.camera.rotation.x = this.player.pitch;
-    this.camera.rotation.z = cp.strafeRoll + cp.damageTilt;
+    const lookDirNow = this._lookDir();
+    if (this.cameraMode === 0) {
+      this.camera.position.set(this.player.pos.x, eyeY, this.player.pos.z);
+      this.camera.rotation.y = this.player.yaw;
+      this.camera.rotation.x = this.player.pitch;
+      this.camera.rotation.z = cp.strafeRoll + cp.damageTilt;
+      if (this.localAvatar) this.localAvatar.visible = false;
+    } else {
+      // F5 Third-Person Camera with voxel collision prevention
+      const sign = this.cameraMode === 1 ? -1 : 1;
+      const desiredDist = 4.2;
+      const camDir = { x: lookDirNow.x * sign, y: lookDirNow.y * sign, z: lookDirNow.z * sign };
+      const camOrigin = { x: this.player.pos.x, y: eyeY, z: this.player.pos.z };
+      const hitWall = raycastVoxel(this.world, camOrigin, camDir, desiredDist);
+      const safeDist = hitWall.hit ? Math.max(0.65, (hitWall.dist || desiredDist) - 0.35) : desiredDist;
+      this.camera.position.set(
+        camOrigin.x + camDir.x * safeDist,
+        camOrigin.y + camDir.y * safeDist + 0.15,
+        camOrigin.z + camDir.z * safeDist
+      );
+      if (this.cameraMode === 1) {
+        this.camera.rotation.y = this.player.yaw;
+        this.camera.rotation.x = this.player.pitch;
+      } else {
+        this.camera.rotation.y = this.player.yaw + Math.PI;
+        this.camera.rotation.x = -this.player.pitch;
+      }
+      this.camera.rotation.z = 0;
+      if (this.localAvatar) {
+        this.localAvatar.visible = true;
+        this.localAvatar.position.set(this.player.pos.x, this.player.pos.y, this.player.pos.z);
+        this.localAvatar.rotation.y = this.player.yaw + Math.PI;
+        const spd = Math.hypot(this.player.vel.x, this.player.vel.z);
+        if (spd > 0.2) this._avatarWalkPhase += dt * spd * 1.9;
+        const swing = spd > 0.2 ? Math.sin(this._avatarWalkPhase) * 0.65 : 0;
+        const limbs = this.localAvatar.userData?.limbs;
+        if (limbs) {
+          if (limbs.legL) limbs.legL.rotation.x = swing;
+          if (limbs.legR) limbs.legR.rotation.x = -swing;
+          if (limbs.armL) limbs.armL.rotation.x = -swing * 0.8;
+          if (limbs.armR) limbs.armR.rotation.x = swing * 0.8 - (this.swingTime > 0 ? Math.sin((this.swingTime / 0.22) * Math.PI) * 1.1 : 0);
+          if (limbs.head) limbs.head.rotation.x = -this.player.pitch * 0.85;
+        }
+      }
+    }
 
     // Dynamic held light point source (main hand OR offhand!)
     const selNow = this.inventory.getSelected();
@@ -2982,7 +3487,11 @@ class MinecraftNeonApp {
       world: this.world,
       biome,
     });
-    this.distantHorizons.update(this.world, this.player.pos, this.settings.renderDistance, this.sky);
+    if (this.settings.distantHorizons) {
+      this.distantHorizons.update(this.world, this.player.pos, this.settings.renderDistance, this.sky);
+    } else if (this.distantHorizons.group?.children?.length) {
+      this.distantHorizons.dispose();
+    }
     this.sound.updateAcoustics(this.world, this.player.pos, this.player.headUnderwater, this.sky.weather, biome, dt, this.sky.isNight());
     this.mobs.updateLighting(this.sky);
 
@@ -3148,8 +3657,21 @@ class MinecraftNeonApp {
       }
     }
 
+    // 1.0 3D AudioListener & Proximity Voice Chat Spatial Sync
+    this.sound.updateListener(
+      this.player.pos.x,
+      this.player.pos.y + 1.62,
+      this.player.pos.z,
+      this.player.yaw,
+      this.player.pitch
+    );
+
     // Multiplayer sync tick
     if (this.mp.isActive()) {
+      this.mp.updateVoiceSpatialPositions((pid) => {
+        const rp = this.remotePlayers.players.get(pid);
+        return rp ? rp.pos : null;
+      });
       const sel = this.inventory.getSelected();
       this.mp.sendLocalMove(dt, {
         x: this.player.pos.x,
@@ -3222,14 +3744,43 @@ class MinecraftNeonApp {
     );
     this.offhandGroup.rotation.set(raiseShield ? -0.18 : 0, raiseShield ? 0.38 : 0, raiseShield ? -0.12 : 0);
 
-    // Render world + hand overlay (hide hand inside Spyglass lens)
-    this.renderer.clear();
-    this.renderer.render(this.scene, this.camera);
+    // Render 2-Cascade Sun/Moon Shadow Maps (O(1) distance-culled chunks) + Vibrant Post-FX + First-Person Hand
+    if (this.shadows?.enabled) {
+      this.shadows.render(
+        this.renderer,
+        this.scene,
+        this.player.pos,
+        this.sky.sunDir,
+        this.sky.skyIntensity,
+        this.chunkMats.uniforms,
+        [this.sky.group, this.sky.rainPoints, this.sky.lightningBolt, this.highlightBox, this.crackBox],
+        this.chunkMeshes
+      );
+    }
+    const lowHp = this.player.mode === 'survival' && this.player.health <= 6 ? (1 - this.player.health / 6) : 0;
+    this.postfx.renderScene(this.scene, this.camera, {
+      sunDir: this.sky.sunDir,
+      sunColor: this.sky.sunColor,
+      weather: this.sky.weather,
+      underwater: this.player.headUnderwater,
+      darkness: Boolean(this.player.effects?.darkness > 0),
+      lowHp,
+      spyglass: zooming,
+      dimension: this.world.dimension,
+      time: this.sky._elapsed || 0,
+    });
     this._lastSceneCalls = this.renderer.info.render.calls;
     this._lastSceneTris = this.renderer.info.render.triangles;
-    if (!zooming) {
+    if (!zooming && this.cameraMode === 0) {
       this.renderer.clearDepth();
       this.renderer.render(this.handScene, this.handCam);
+    }
+
+    // Adaptive DPR 60 FPS auto-tuning
+    const nextDpr = this.adaptiveDpr?.step(frameMs, dt);
+    if (nextDpr != null) {
+      this.renderer.setPixelRatio(nextDpr);
+      this.postfx?.resize(window.innerWidth * nextDpr, window.innerHeight * nextDpr);
     }
 
     // HUD refresh

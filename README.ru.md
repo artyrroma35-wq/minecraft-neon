@@ -2,22 +2,22 @@
 
 [English](README.md) · **Русский**
 
-<img src="assets/logo.webp" alt="Minecraft Neon Edition 0.5.2 pre-release" width="460" />
+<img src="assets/logo.webp" alt="Minecraft Neon Edition 1.0" width="460" />
 
-# Minecraft Neon Edition 0.5.2 pre-release — Vibrant PBR и Живой мир
+# Minecraft Neon Edition 1.0 — Флагманский релиз
 
-**Браузерный 3D воксельный движок и песочница выживания на WebGL2 без сборки (`0` npm-зависимостей): Three.js, greedy-мешинг в Web Worker, 3 измерения, P2P мультиплеер и dual-cache PWA.**
+**Браузерный 3D воксельный движок и песочница выживания на WebGL2 без сборки (`0` npm-зависимостей): H=256 и субчанки 16³, Vibrant Visuals 2.0 (CSM, SSAO, Bloom, God Rays, POM), 48 PBR-моделей Blender, 52 достижения, 3D Voice P2P мультиплеер и dual-cache PWA.**
 
 [![CI](https://github.com/artyrroma35-wq/minecraft-neon/actions/workflows/ci.yml/badge.svg)](https://github.com/artyrroma35-wq/minecraft-neon/actions/workflows/ci.yml)
-[![GitHub Pages](https://github.com/artyrroma35-wq/minecraft-neon/actions/workflows/pages/pages-build-deployment/badge.svg)](https://artyrroma35-wq.github.io/minecraft-neon/)
+[![GitHub Pages](https://github.com/artyrroma35-wq/minecraft-neon/actions/workflows/pages.yml/badge.svg)](https://artyrroma35-wq.github.io/minecraft-neon/)
 [![Project Hub](https://img.shields.io/badge/Project_Hub-Интерактивный_хаб-14b8a6?style=flat-square)](https://artyrroma35-wq.github.io/minecraft-neon/docs/)
-[![Pre-Release](https://img.shields.io/github/v/release/artyrroma35-wq/minecraft-neon?include_prereleases&style=flat-square&color=00d4ff)](https://github.com/artyrroma35-wq/minecraft-neon/releases)
+[![Release](https://img.shields.io/github/v/release/artyrroma35-wq/minecraft-neon?style=flat-square&color=00d4ff)](https://github.com/artyrroma35-wq/minecraft-neon/releases)
 [![Zero Dependencies](https://img.shields.io/badge/npm_deps-0-2ea043?style=flat-square)](#быстрый-старт)
 [![License: MIT](https://img.shields.io/github/license/artyrroma35-wq/minecraft-neon?style=flat-square)](LICENSE)
 [![Live Demo](https://img.shields.io/badge/Live_Demo-Firebase_Hosting-ffca28?style=flat-square&logo=firebase&logoColor=000)](https://minecraft-neon-2026.web.app)
 [![Engine](https://img.shields.io/badge/Three.js-0.170.0_WebGL2-049ef4?style=flat-square&logo=three.js&logoColor=fff)](#архитектура)
 
-[Играть онлайн](https://minecraft-neon-2026.web.app) · [Интерактивный Project Hub](https://artyrroma35-wq.github.io/minecraft-neon/docs/) · [Зеркало GitHub Pages](https://artyrroma35-wq.github.io/minecraft-neon/) · [Дорожная карта](ROADMAP.md) · [Скриншоты](#витрина-04-pre-release--beta-025) · [Архитектура](#архитектура) · [Бенчмарки](docs/BENCHMARKS.md)
+[Играть онлайн](https://minecraft-neon-2026.web.app) · [Интерактивный Project Hub](https://artyrroma35-wq.github.io/minecraft-neon/docs/) · [Зеркало GitHub Pages](https://artyrroma35-wq.github.io/minecraft-neon/) · [Дорожная карта](ROADMAP.md) · [Скриншоты](#витрина-10) · [Архитектура](#архитектура) · [Бенчмарки](docs/BENCHMARKS.md)
 
 <br />
 
@@ -31,25 +31,25 @@
 
 | Метрика | Значение |
 | --- | --- |
-| Рантайм и бандл | **Zero-build ESM** · `159` деплой-файлов (`4,060 KB`) · `0` npm-зависимостей |
-| Кодовая база | `39` ES-модулей (`27,700+` LOC) — **`28` pure-JS** / **`11` Three.js** (`0` циклов) |
-| Текстуры и PBR | `234`-тайловый `16×16` атлас Minecraft `1.21.5+` (`albedo`, `normal`, `height`, `pbr`, `264 KB`) |
-| Мир и измерения | `CHUNK_HEIGHT = 128` · `SEA_LEVEL = 58` · `3` измерения (`overworld`, `nether`, `end`) |
-| Контент | `195` блоков (без `AIR`) · `142` предметов · `19` биомов · `179` рецептов · `17` чар |
-| Сущности и боссы | **`36` PBR-моделей `.glb` из Blender 5.2.5 LTS (`727 KB`)** — `32` моба (**Breeze**, **Creaking**, **Horse**, **Илладжеры**) + `player` + **Warden**, **Wither** и **Ender Dragon** |
-| Студийный звук (MIT) | `44` MP3-клипа (`993.0 KB`) + 14-лучевая реверберация помещений |
-| Производительность (ARM64) | `~4.17 мс/чанк` ген · `~0.78 мс/чанк` свет · `~10.26 мс/чанк` greedy-меш · `38 B/vert` |
-| Автопроверки | `doctor` + `deps` + `stats:check` + `audit` (`49/49` JS · `24/24` core · `8/8` MP · `36/36` models · `7/7` textures · `0` утечек) |
+| Рантайм и бандл | **Zero-build ESM** · `180` деплой-файлов (`4,548.8 KB`) · `0` npm-зависимостей |
+| Кодовая база | `48` ES-модулей (`34,000` LOC) — **`36` pure-JS** / **`12` Three.js** (`0` циклов) |
+| Текстуры и PBR | `291/1024` слотов `32×32` (`512×512`) атлас Minecraft `1.21.5+` (`albedo`, `normal`, `height`, `pbr`) + 4-step POM |
+| Мир и измерения | `CHUNK_HEIGHT = 256` · `SEA_LEVEL = 96` · субчанки `16×16×16` · `Uint16Array` · `3` измерения |
+| Контент | `236` блоков (без `AIR`) · `175` предметов · `21` биом · `216` рецептов · `17` чар · `52` достижения |
+| Сущности и боссы | **`48` PBR-моделей `.glb` из Blender 5.2.5 LTS (`917.6 KB`)** — `44` моба (`0` заглушек) + `player` + **Warden**, **Wither** и **Ender Dragon** |
+| Студийный звук (MIT) | `44` MP3-клипа (`993.0 KB`) + 3D HRTF `PannerNode` + Note Block (16 инструментов) + 6 пластинок |
+| Производительность (ARM64) | `~9.1 мс/чанк` H=256 ген в Worker · `~1.19 мс/чанк` свет · `~3.54 мс` ремеш субчанка `16³` · `38 B/vert` |
+| Автопроверки | `doctor` + `deps` + `stats:check` + `audit` (`92/92` тестов: `28` core · `9` MP · `48` models · `7` textures · `0` утечек) |
 
-## Витрина 0.5.2 pre-release
+## Витрина 1.0
 
-| Tricky Trials, Медный век и 6 новых PBR-мобов (`v0.5`) | 36 PBR-моделей Blender 5.2.5 LTS и Warden |
+| 16 реальных чанков без LOD (Vibrant Visuals 2.0, H=256) | 12 новых PBR-мобов v1.0 (Blender 5.2.5 Vulkan Cycles + OIDN) |
 | :---: | :---: |
-| ![v0.5 Tricky Trials & Copper Age Showcase](docs/media/v05-tricky-trials.webp) | ![Nether, Ocean & Warden Blender GLB](docs/media/mobs-nether-bosses-30.webp) |
-| **Оверворлд — Blender PBR GLB мобы** | **234-тайловый PBR-атлас 1.21.5+** |
-| ![Overworld Blender GLB Mobs](docs/media/mobs-overworld-30.webp) | ![PBR Material Showcase](docs/media/pbr-showcase.webp) |
-| **5 биомов Незера (портал, лава, wart)** | **Энд и Эндер-дракон** |
-| ![Nether Biomes and Piglins](docs/media/nether-biomes.webp) | ![Ender Dragon Boss Fight](docs/media/end-dragon.webp) |
+| ![v1.0 16-Chunk Real Voxel Horizon](docs/media/v10-vibrant-16chunks.webp) | ![v1.0 12 New Blender Cycles PBR Mobs](docs/media/v10-12mobs-cycles-ultra.webp) |
+| **Камера F5 от 3-го лица (`player.glb`)** | **Tricky Trials, Медный век и Redstone+** |
+| ![v1.0 F5 Third-Person Camera](docs/media/v10-f5-thirdperson.webp) | ![v0.5 Tricky Trials & Copper Age Showcase](docs/media/v05-tricky-trials.webp) |
+| **Оверворлд — Blender PBR GLB мобы** | **Незер, Океан и Warden GLB** |
+| ![Overworld Blender GLB Mobs](docs/media/mobs-overworld-30.webp) | ![Nether, Ocean & Warden Blender GLB](docs/media/mobs-nether-bosses-30.webp) |
 
 ## Архитектура
 
@@ -63,12 +63,12 @@
 
 Подробная матрица из 12 подсистем и планы на `0.3.0 / 0.4.0 / 0.5.0 / 1.0.0`: [`ROADMAP.md`](ROADMAP.md).
 
-## Главное в 0.5.2 pre-release — Tricky Trials, Медный век, Redstone+ и 36 PBR-моделей Blender
+## Главное в 1.0 — Флагманский релиз
 
-- **Tricky Trials (`1.21`), Медный век и Redstone+ (`js/trails-trials.js`, `js/redstone.js`, `js/structures.js`):** добавлены `20` новых блоков (`195` всего), `14` предметов (`142` всего), `16` рецептов (`179` всего) и `27` PBR-тайлов (`234/256`): **Trial Chamber**, **Trial Spawner**, **Trial Vault** (`TRIAL_KEY` -> `HEAVY_CORE` + Armor Trims), **Pillager Outpost**, **Woodland Mansion**, 4 стадии окисления меди + вощение сотами + зачистка топором, **Медная лампа** (T-триггер), **Observer**, **Comparator**, **Dispenser**, **Hopper**, **Stonecutter**, **Арбалет**, **Спектральные стрелы**, **Заряды ветра** (рокет-джамп!), **3-волновые Рейды деревни** (`/raid start`) и **Отделка брони** (`/trim`).
-- **36 PBR `.glb`-моделей в Blender 5.2.5 LTS (`tools/build_models_blender.py`, `assets/models/`):** добавлены `6` новых моделей (**`breeze`**, **`creaking`** со стоп-кадром при взгляде игрока, приручаемый **`horse`** с седлом, **`pillager`**, **`vindicator`**, **`evoker`**) поверх `30` PBR-моделей (`727 KB`, `36/36 PASS`).
-- **Кинорендеры, тесты и PWA (`75/75 PASS`):** обложка и фоны отрендерены в **Blender Cycles + Intel OIDN 2.5.1 + Real-ESRGAN 4×**, 360° turntable **RIFE 60 FPS** (`docs/media/showcase-turntable-60fps.mp4`), новый логотип `0.5 PRE-RELEASE` и кэш `sw.js` `mc-neon-shell-v20` / `mc-neon-media-v10`.
-- **Полная база из `0.3.5 pre-release` и `0.3 pre-release`:** `CHUNK_HEIGHT = 128`, Deepslate, Deep Dark & **Warden**, Lush/Dripstone Caves, Ocean Monument & **Trident**, 5 биомов Незера и бартер с Пиглинами, Jungle/Savanna/Badlands/Cherry Grove и все исправления EGM-аудита.
+- **Движок 2.0 (`CHUNK_HEIGHT = 256`, `16` реальных чанков без LOD, `Uint16`, субчанки `16³`, PBR-атлас `32×32`):** высота мира увеличена вдвое (`SEA_LEVEL = 96`), блоки переведены на `Uint16Array` (`236` блоков, `175` предметов, `216` рецептов, `21` биом включая **Mangrove Swamp** и **Ice Spikes**), дальность прорисовки по умолчанию **`16` чанков по круговому радиусу без Distant Horizons LOD** (слайдер `4–20`, `4+4` воркера с zero-copy transfer и паритетом `simplex-noise@4.0.3`, однопроходный гейт мешинга, покадровая загрузка буферов в GPU, `O(1)` отсечение теней, `matrixAutoUpdate = false`), инкрементальный ремеш субчанков `16³` (`3.54 мс`), авто-миграция сейвов `v0.5.x -> v1.0` (`Y + 38` с бэкапом) и экспорт/импорт миров в `.mcneon` (gzip).
+- **Vibrant Visuals 2.0 (`js/postfx.js`, `js/mesher.js`, `js/sky.js`):** 2-каскадные тени (CSM), WebGL2 Depth SSAO, селективный Kawase Emissive Bloom, объёмные God Rays, 4-шаговый Parallax Occlusion Mapping (POM), отражения и прибрежная пена воды, **Северное сияние** и 3D-молнии, камера **F5 от 3-го лица** (`player.glb`), фоторежим `F2`, 4 пресета графики (`potato / balanced / vibrant / ultra`) и Adaptive DPR.
+- **48 PBR `.glb`-моделей Blender 5.2.5 LTS и Живой мир 1.21.5+:** добавлены `12` новых моделей, проверенных в живом Vulkan Cycles + OIDN 2.5.1 + 2× CAS и RIFE 60 FPS (`witch`, `ravager`, `strider`, `hoglin`, `cat`, `cave_spider`, `turtle`, `pufferfish`, `wandering_trader`, `llama`, `phantom`, `allay` -> `48/48 PASS`, `0` заглушек), 6 профессий жителей, 5-волновые Рейды, рыбалка, таблички со светящимися чернилами, рамки, стойки для брони, проигрыватель (6 пластинок), музыкальные блоки (16 инструментов), Conduit, Respawn Anchor, Redstone Crafter, шахты, иглу, хижины ведьм, аметистовые жеоды, **52 достижения** и Creative **WorldEdit** (`//pos1..//undo`).
+- **Mobile UX 2.0, RU/EN, Skin Studio и Мультиплеер 2.0:** безопасная зона мобильного HUD без перекрытия чата и джойстика, настройка масштаба/прозрачности/левши, локализация RU/EN (`js/i18n.js`), `Skin Studio`, протокол `v2`, **авто-миграция хоста**, опциональный **WebRTC 3D Proximity Voice Chat** (`PannerNode`), вход по `?join=CODE` + QR-код, Firebase Anonymous Auth с безопасным откатом (`database.rules.strict-auth.json`) и изолированный CI-деплой GitHub Pages (`.github/workflows/pages.yml`).
 
 ## Быстрый старт
 
@@ -78,10 +78,10 @@
 npm run mc -- status  # Сводка по проекту, Git, модулям и весу деплоя
 npm run dev           # Локальный сервер: игра (/) и Project Hub (/docs/)
 npm run verify        # Полная проверка: doctor + deps + stats:check + audit
-npm test              # Тесты core (24), multiplayer (8), models (36) и textures (7)
-npm run deps          # Граф зависимостей ESM, циклы и граница 27/11
+npm test              # Тесты core (28), multiplayer (9), models (48) и textures (7) (92 всего)
+npm run deps          # Граф зависимостей ESM, циклы и граница 36/12
 npm run stats         # Пересчёт docs/project-stats.json из исходников
-npm run bench:md      # Бенчмарк CHUNK_HEIGHT=128 в формате Markdown
+npm run bench:md      # Бенчмарк CHUNK_HEIGHT=256 в формате Markdown
 npm run audit:live    # Проверка Firebase Hosting, GitHub Pages и /docs/
 npm run manifest      # SHA-256 манифест всех деплой-файлов
 ```

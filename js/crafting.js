@@ -988,6 +988,293 @@ export const RECIPES = [
     ],
     output: { id: BLOCK.STONECUTTER, count: 1 },
   },
+  // --- 1.0 Flagship Recipes (225+ total) ---
+  { id: 'mangrove_planks', shapeless: [BLOCK.MANGROVE_LOG], output: { id: BLOCK.MANGROVE_PLANKS, count: 4 } },
+  { id: 'packed_mud', shapeless: [BLOCK.MUD, ITEM.WHEAT], output: { id: BLOCK.PACKED_MUD, count: 1 } },
+  {
+    id: 'mud_bricks',
+    pattern: [
+      [BLOCK.PACKED_MUD, BLOCK.PACKED_MUD],
+      [BLOCK.PACKED_MUD, BLOCK.PACKED_MUD],
+    ],
+    output: { id: BLOCK.MUD_BRICKS, count: 4 },
+  },
+  {
+    id: 'packed_ice',
+    pattern: [
+      [BLOCK.ICE, BLOCK.ICE, BLOCK.ICE],
+      [BLOCK.ICE, BLOCK.ICE, BLOCK.ICE],
+      [BLOCK.ICE, BLOCK.ICE, BLOCK.ICE],
+    ],
+    output: { id: BLOCK.PACKED_ICE, count: 1 },
+  },
+  {
+    id: 'blue_ice',
+    pattern: [
+      [BLOCK.PACKED_ICE, BLOCK.PACKED_ICE, BLOCK.PACKED_ICE],
+      [BLOCK.PACKED_ICE, BLOCK.PACKED_ICE, BLOCK.PACKED_ICE],
+      [BLOCK.PACKED_ICE, BLOCK.PACKED_ICE, BLOCK.PACKED_ICE],
+    ],
+    output: { id: BLOCK.BLUE_ICE, count: 1 },
+  },
+  {
+    id: 'amethyst_block_from_shards',
+    pattern: [
+      [ITEM.AMETHYST_SHARD, ITEM.AMETHYST_SHARD],
+      [ITEM.AMETHYST_SHARD, ITEM.AMETHYST_SHARD],
+    ],
+    output: { id: BLOCK.AMETHYST_BLOCK, count: 1 },
+  },
+  {
+    id: 'crafter',
+    pattern: [
+      [ITEM.IRON_INGOT, ITEM.IRON_INGOT, ITEM.IRON_INGOT],
+      [ITEM.IRON_INGOT, BLOCK.CRAFTING_TABLE, ITEM.IRON_INGOT],
+      [ITEM.REDSTONE, BLOCK.DISPENSER, ITEM.REDSTONE],
+    ],
+    output: { id: BLOCK.CRAFTER, count: 1 },
+  },
+  {
+    id: 'conduit',
+    pattern: [
+      [ITEM.NAUTILUS_SHELL, ITEM.NAUTILUS_SHELL, ITEM.NAUTILUS_SHELL],
+      [ITEM.NAUTILUS_SHELL, ITEM.HEART_OF_THE_SEA, ITEM.NAUTILUS_SHELL],
+      [ITEM.NAUTILUS_SHELL, ITEM.NAUTILUS_SHELL, ITEM.NAUTILUS_SHELL],
+    ],
+    output: { id: BLOCK.CONDUIT, count: 1 },
+  },
+  {
+    id: 'respawn_anchor',
+    pattern: [
+      [BLOCK.OBSIDIAN, BLOCK.OBSIDIAN, BLOCK.OBSIDIAN],
+      [BLOCK.GLOWSTONE, BLOCK.GLOWSTONE, BLOCK.GLOWSTONE],
+      [BLOCK.OBSIDIAN, BLOCK.OBSIDIAN, BLOCK.OBSIDIAN],
+    ],
+    output: { id: BLOCK.RESPAWN_ANCHOR, count: 1 },
+  },
+  {
+    id: 'soul_campfire',
+    pattern: [
+      [null, ITEM.STICK, null],
+      [ITEM.STICK, BLOCK.SOUL_SAND, ITEM.STICK],
+      [BLOCK.OAK_LOG, BLOCK.OAK_LOG, BLOCK.OAK_LOG],
+    ],
+    output: { id: BLOCK.SOUL_CAMPFIRE, count: 1 },
+  },
+  {
+    id: 'shears',
+    pattern: [
+      [null, ITEM.IRON_INGOT],
+      [ITEM.IRON_INGOT, null],
+    ],
+    output: { id: ITEM.SHEARS, count: 1 },
+  },
+  {
+    id: 'fishing_rod',
+    pattern: [
+      [null, null, ITEM.STICK],
+      [null, ITEM.STICK, ITEM.STRING],
+      [ITEM.STICK, null, ITEM.STRING],
+    ],
+    output: { id: ITEM.FISHING_ROD, count: 1 },
+  },
+  {
+    id: 'carrot_on_stick',
+    pattern: [
+      [ITEM.FISHING_ROD, null],
+      [null, ITEM.CARROT],
+    ],
+    output: { id: ITEM.CARROT_ON_STICK, count: 1 },
+  },
+  {
+    id: 'warped_fungus_on_stick',
+    pattern: [
+      [ITEM.FISHING_ROD, null],
+      [null, BLOCK.WARPED_WART_BLOCK],
+    ],
+    output: { id: ITEM.WARPED_FUNGUS_ON_STICK, count: 1 },
+  },
+  {
+    id: 'wolf_armor',
+    pattern: [
+      [ITEM.ARMADILLO_SCUTE, null, null],
+      [ITEM.ARMADILLO_SCUTE, ITEM.ARMADILLO_SCUTE, ITEM.ARMADILLO_SCUTE],
+      [ITEM.ARMADILLO_SCUTE, null, ITEM.ARMADILLO_SCUTE],
+    ],
+    output: { id: ITEM.WOLF_ARMOR, count: 1 },
+  },
+  {
+    id: 'turtle_helmet',
+    pattern: [
+      [ITEM.TURTLE_SCUTE, ITEM.TURTLE_SCUTE, ITEM.TURTLE_SCUTE],
+      [ITEM.TURTLE_SCUTE, null, ITEM.TURTLE_SCUTE],
+    ],
+    output: { id: ITEM.TURTLE_HELMET, count: 1 },
+  },
+  {
+    id: 'jukebox',
+    pattern: [
+      [BLOCK.OAK_PLANKS, BLOCK.OAK_PLANKS, BLOCK.OAK_PLANKS],
+      [BLOCK.OAK_PLANKS, ITEM.DIAMOND, BLOCK.OAK_PLANKS],
+      [BLOCK.OAK_PLANKS, BLOCK.OAK_PLANKS, BLOCK.OAK_PLANKS],
+    ],
+    output: { id: BLOCK.JUKEBOX, count: 1 },
+  },
+  {
+    id: 'note_block',
+    pattern: [
+      [BLOCK.OAK_PLANKS, BLOCK.OAK_PLANKS, BLOCK.OAK_PLANKS],
+      [BLOCK.OAK_PLANKS, ITEM.REDSTONE, BLOCK.OAK_PLANKS],
+      [BLOCK.OAK_PLANKS, BLOCK.OAK_PLANKS, BLOCK.OAK_PLANKS],
+    ],
+    output: { id: BLOCK.NOTE_BLOCK, count: 1 },
+  },
+  {
+    id: 'loom',
+    pattern: [
+      [ITEM.STRING, ITEM.STRING],
+      [BLOCK.OAK_PLANKS, BLOCK.OAK_PLANKS],
+    ],
+    output: { id: BLOCK.LOOM, count: 1 },
+  },
+  {
+    id: 'cartography_table',
+    pattern: [
+      [ITEM.PAPER, ITEM.PAPER],
+      [BLOCK.OAK_PLANKS, BLOCK.OAK_PLANKS],
+      [BLOCK.OAK_PLANKS, BLOCK.OAK_PLANKS],
+    ],
+    output: { id: BLOCK.CARTOGRAPHY_TABLE, count: 1 },
+  },
+  {
+    id: 'lectern',
+    pattern: [
+      [BLOCK.OAK_SLAB, BLOCK.OAK_SLAB, BLOCK.OAK_SLAB],
+      [null, BLOCK.BOOKSHELF, null],
+      [null, BLOCK.OAK_SLAB, null],
+    ],
+    output: { id: BLOCK.LECTERN, count: 1 },
+  },
+  {
+    id: 'composter',
+    pattern: [
+      [BLOCK.OAK_SLAB, null, BLOCK.OAK_SLAB],
+      [BLOCK.OAK_SLAB, null, BLOCK.OAK_SLAB],
+      [BLOCK.OAK_SLAB, BLOCK.OAK_SLAB, BLOCK.OAK_SLAB],
+    ],
+    output: { id: BLOCK.COMPOSTER, count: 1 },
+  },
+  {
+    id: 'fletching_table',
+    pattern: [
+      [ITEM.FLINT, ITEM.FLINT],
+      [BLOCK.BIRCH_PLANKS, BLOCK.BIRCH_PLANKS],
+      [BLOCK.BIRCH_PLANKS, BLOCK.BIRCH_PLANKS],
+    ],
+    output: { id: BLOCK.FLETCHING_TABLE, count: 1 },
+  },
+  {
+    id: 'blast_furnace',
+    pattern: [
+      [ITEM.IRON_INGOT, ITEM.IRON_INGOT, ITEM.IRON_INGOT],
+      [ITEM.IRON_INGOT, BLOCK.FURNACE, ITEM.IRON_INGOT],
+      [BLOCK.STONE, BLOCK.STONE, BLOCK.STONE],
+    ],
+    output: { id: BLOCK.BLAST_FURNACE, count: 1 },
+  },
+  {
+    id: 'smoker',
+    pattern: [
+      [null, BLOCK.OAK_LOG, null],
+      [BLOCK.OAK_LOG, BLOCK.FURNACE, BLOCK.OAK_LOG],
+      [null, BLOCK.OAK_LOG, null],
+    ],
+    output: { id: BLOCK.SMOKER, count: 1 },
+  },
+  {
+    id: 'cauldron',
+    pattern: [
+      [ITEM.IRON_INGOT, null, ITEM.IRON_INGOT],
+      [ITEM.IRON_INGOT, null, ITEM.IRON_INGOT],
+      [ITEM.IRON_INGOT, ITEM.IRON_INGOT, ITEM.IRON_INGOT],
+    ],
+    output: { id: BLOCK.CAULDRON, count: 1 },
+  },
+  {
+    id: 'bell',
+    pattern: [
+      [ITEM.STICK, ITEM.STICK, ITEM.STICK],
+      [BLOCK.STONE, ITEM.GOLD_INGOT, BLOCK.STONE],
+      [BLOCK.STONE, null, BLOCK.STONE],
+    ],
+    output: { id: BLOCK.BELL, count: 1 },
+  },
+  {
+    id: 'sign_oak',
+    pattern: [
+      [BLOCK.OAK_PLANKS, BLOCK.OAK_PLANKS, BLOCK.OAK_PLANKS],
+      [BLOCK.OAK_PLANKS, BLOCK.OAK_PLANKS, BLOCK.OAK_PLANKS],
+      [null, ITEM.STICK, null],
+    ],
+    output: { id: BLOCK.SIGN_OAK, count: 3 },
+  },
+  {
+    id: 'item_frame',
+    pattern: [
+      [ITEM.STICK, ITEM.STICK, ITEM.STICK],
+      [ITEM.STICK, ITEM.PAPER, ITEM.STICK],
+      [ITEM.STICK, ITEM.STICK, ITEM.STICK],
+    ],
+    output: { id: BLOCK.ITEM_FRAME, count: 1 },
+  },
+  {
+    id: 'armor_stand',
+    pattern: [
+      [ITEM.STICK, ITEM.STICK, ITEM.STICK],
+      [null, ITEM.STICK, null],
+      [ITEM.STICK, BLOCK.STONE_SLAB, ITEM.STICK],
+    ],
+    output: { id: BLOCK.ARMOR_STAND, count: 1 },
+  },
+  {
+    id: 'book_and_quill',
+    shapeless: [ITEM.BOOK, ITEM.INK_SAC, ITEM.FEATHER],
+    output: { id: ITEM.BOOK_AND_QUILL, count: 1 },
+  },
+  {
+    id: 'lead',
+    pattern: [
+      [ITEM.STRING, ITEM.STRING, null],
+      [ITEM.STRING, ITEM.SLIME_BALL, null],
+      [null, null, ITEM.STRING],
+    ],
+    output: { id: ITEM.LEAD, count: 2 },
+  },
+  {
+    id: 'concrete_powder_white',
+    shapeless: [BLOCK.SAND, BLOCK.SAND, BLOCK.GRAVEL, BLOCK.GRAVEL],
+    output: { id: BLOCK.CONCRETE_POWDER_WHITE, count: 8 },
+  },
+  {
+    id: 'concrete_powder_cyan',
+    shapeless: [BLOCK.SAND, BLOCK.SAND, BLOCK.GRAVEL, ITEM.DYE_BLUE],
+    output: { id: BLOCK.CONCRETE_POWDER_CYAN, count: 8 },
+  },
+  {
+    id: 'chest_boat',
+    shapeless: [ITEM.OAK_BOAT, BLOCK.CHEST],
+    output: { id: ITEM.CHEST_BOAT, count: 1 },
+  },
+  {
+    id: 'chest_minecart',
+    shapeless: [ITEM.MINECART, BLOCK.CHEST],
+    output: { id: ITEM.CHEST_MINECART, count: 1 },
+  },
+  {
+    id: 'tnt_minecart',
+    shapeless: [ITEM.MINECART, BLOCK.TNT],
+    output: { id: ITEM.TNT_MINECART, count: 1 },
+  },
 ];
 
 function trimGrid(grid, size) {

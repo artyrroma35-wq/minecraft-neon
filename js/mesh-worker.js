@@ -1,10 +1,31 @@
 /**
- * Pure Web Worker for off-thread greedy voxel meshing.
+ * Pure Web Worker for off-thread greedy voxel meshing (full chunk & incremental 16x16x16 subchunks).
  * ZERO `three` import — runs cleanly across desktop & Android Chromium Web Workers.
  */
-import { buildChunkMeshDataFromVolume } from './mesher-core.js';
+import { buildChunkMeshDataFromVolume, buildSubchunkMeshDataFromVolume } from './mesher-core.js';
 
 let tileUVTable = null;
+
+function collectTransfers(res, transfers) {
+  const pushBufs = (b) => {
+    if (!b) return;
+    transfers.push(
+      b.pos.buffer,
+      b.norm.buffer,
+      b.uv.buffer,
+      b.ovTint.buffer,
+      b.col.buffer,
+      b.light.buffer,
+      b.lightRgb.buffer,
+      b.waterDepth.buffer,
+      b.flags.buffer,
+      b.tileIdx.buffer,
+      b.idx.buffer
+    );
+  };
+  pushBufs(res.opaque);
+  pushBufs(res.trans);
+}
 
 self.onmessage = (ev) => {
   const msg = ev.data;
@@ -18,29 +39,24 @@ self.onmessage = (ev) => {
 
   if (msg.type === 'mesh') {
     if (!tileUVTable) return;
-    const { vol, version, epoch, smoothAO } = msg;
-    const res = buildChunkMeshDataFromVolume(vol, tileUVTable, { smoothAO });
+    const { vol, version, epoch, smoothAO, subY } = msg;
+    const isSub = Number.isInteger(subY) && subY >= 0;
+    const res = isSub
+      ? buildSubchunkMeshDataFromVolume(vol, subY, tileUVTable, { smoothAO })
+      : buildChunkMeshDataFromVolume(vol, tileUVTable, { smoothAO });
     const transfers = [];
-    const pushBufs = (b) => {
-      if (!b) return;
-      transfers.push(
-        b.pos.buffer,
-        b.norm.buffer,
-        b.uv.buffer,
-        b.ovTint.buffer,
-        b.col.buffer,
-        b.light.buffer,
-        b.lightRgb.buffer,
-        b.waterDepth.buffer,
-        b.flags.buffer,
-        b.tileIdx.buffer,
-        b.idx.buffer
-      );
-    };
-    pushBufs(res.opaque);
-    pushBufs(res.trans);
+    collectTransfers(res, transfers);
     self.postMessage(
-      { type: 'meshed', cx: vol.cx, cz: vol.cz, version, epoch, opaque: res.opaque, trans: res.trans },
+      {
+        type: 'meshed',
+        cx: vol.cx,
+        cz: vol.cz,
+        subY: isSub ? subY : -1,
+        version,
+        epoch,
+        opaque: res.opaque,
+        trans: res.trans,
+      },
       transfers
     );
   }

@@ -4,12 +4,12 @@ message: "If you reference or build upon Minecraft Neon Edition, please cite it 
 type: software
 authors:
   - alias: "artyrroma35-wq"
-version: "0.5.2-pre"
-date-released: "2026-12-26"
+version: "1.0.0"
+date-released: "2026-12-29"
 license: MIT
 repository-code: "https://github.com/artyrroma35-wq/minecraft-neon"
 url: "https://minecraft-neon-2026.web.app"
-abstract: "Zero-build 3D WebGL2 Minecraft v1.18-1.21 voxel engine and survival sandbox using Three.js, greedy Web Worker meshing, 3 dimensions, WebRTC P2P multiplayer, and dual-cache PWA."
+abstract: "Flagship zero-build 3D WebGL2 Minecraft 1.21.5+ voxel engine and survival sandbox featuring H=256 16x16x16 subchunks, Vibrant Visuals 2.0 (CSM, SSAO, Bloom, God Rays, POM), 48 Blender 5.2.5 PBR GLB models, 52 Advancements, WebRTC P2P + 3D Proximity Voice multiplayer, and dual-cache PWA."
 keywords:
   - minecraft
   - voxel-engine

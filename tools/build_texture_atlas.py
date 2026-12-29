@@ -23,8 +23,8 @@ from PIL import Image, ImageDraw
 ROOT = Path(__file__).resolve().parent.parent
 OUT_DIR = ROOT / "assets" / "textures"
 TILE = 16
-GRID = 16
-PX = TILE * GRID  # 256
+GRID = 32
+PX = TILE * GRID  # 512 (1024 tile slots)
 
 
 # ---------------------------------------------------------------------------
@@ -2078,6 +2078,233 @@ def generate_tile(name):
             t.rect(0, 0, 16, 4, hex_rgb("#9e9ea4"), elev=0.84)
             t.rect(2, 5, 12, 9, hex_rgb("#6c6c72"), elev=0.64)
             t.rect(4, 7, 8, 5, hex_rgb("#4a4a50"), elev=0.45)
+
+    # --- 1.0 Flagship 32x32 PBR Tiles ---
+    elif name == "mangrove_log_side":
+        paint_stone(t, 400, [hex_rgb("#4a382c"), hex_rgb("#584234"), hex_rgb("#664e3e")], rough=228)
+        for x in range(16):
+            if x % 3 == 0:
+                for y in range(16):
+                    t.px(x, y, hex_rgb("#3a2a20"), h=0.32, ao=175)
+    elif name == "mangrove_log_top":
+        paint_stone(t, 401, [hex_rgb("#6d3a36"), hex_rgb("#7c443e"), hex_rgb("#582e2a")], rough=218)
+        for i in range(16):
+            for j in range(16):
+                d = max(abs(i - 7.5), abs(j - 7.5))
+                if d >= 6.5:
+                    t.px(i, j, hex_rgb("#4a382c"), h=0.72)
+                elif int(d) % 2 == 0:
+                    t.px(i, j, hex_rgb("#5a2f2b"), h=0.46)
+    elif name == "mangrove_planks":
+        paint_stone(t, 402, [hex_rgb("#783630"), hex_rgb("#863e36"), hex_rgb("#6a2e28")], rough=205)
+        for y in (0, 4, 8, 12):
+            for x in range(16):
+                t.px(x, y, hex_rgb("#4f221d"), h=0.25, ao=165)
+    elif name == "mangrove_leaves":
+        for y in range(16):
+            for x in range(16):
+                if ((x * 7 + y * 13) & 7) != 0:
+                    v = 198 if ((x + y) & 1) == 0 else 166
+                    t.px(x, y, (v, v, v), a=255, h=0.65, rough=215, spec=210)
+                else:
+                    t.px(x, y, (0, 0, 0), a=0, h=0.1)
+    elif name == "mangrove_roots":
+        for y in range(16):
+            for x in range(16):
+                if (x in (2, 3, 7, 8, 12, 13)) or (y in (3, 9, 14) and ((x + y) & 1) == 0):
+                    t.px(x, y, hex_rgb("#4b392a") if ((x + y) & 1) else hex_rgb("#3b2c20"), a=255, h=0.72, rough=230)
+                else:
+                    t.px(x, y, (0, 0, 0), a=0, h=0.1)
+    elif name == "mud":
+        paint_stone(t, 404, [hex_rgb("#36333a"), hex_rgb("#3e3a42"), hex_rgb("#46424a")], rough=170)
+    elif name == "packed_mud":
+        paint_stone(t, 405, [hex_rgb("#7e6650"), hex_rgb("#8c735c"), hex_rgb("#9a8068")], rough=220)
+        for k in range(18):
+            t.px((k * 5) % 16, (k * 7) % 16, hex_rgb("#b89e78"), h=0.72)
+    elif name == "mud_bricks":
+        paint_stone(t, 406, [hex_rgb("#866d59"), hex_rgb("#947a66"), hex_rgb("#78604d")], rough=212)
+        for y in (0, 4, 8, 12):
+            for x in range(16):
+                t.px(x, y, hex_rgb("#524034"), h=0.22, ao=150)
+        for row in range(4):
+            off = 4 if (row & 1) else 0
+            for vx in (off, (off + 8) % 16):
+                for dy in range(4):
+                    t.px(vx, row * 4 + dy, hex_rgb("#524034"), h=0.24, ao=155)
+    elif name == "packed_ice":
+        paint_stone(t, 407, [hex_rgb("#88b4ea"), hex_rgb("#9cc4f4"), hex_rgb("#7aa6de")], rough=68)
+        for i in range(16):
+            t.px(i, (i + 3) % 16, hex_rgb("#c6e0ff"), h=0.80, rough=42, spec=120)
+    elif name == "blue_ice":
+        paint_stone(t, 408, [hex_rgb("#68a4f4"), hex_rgb("#7cb4ff"), hex_rgb("#5492e8")], rough=48)
+        for i in range(16):
+            t.px(i, (15 - i) % 16, hex_rgb("#b8e4ff"), h=0.86, rough=30, em=48, spec=140)
+    elif name == "smooth_basalt":
+        paint_stone(t, 409, [hex_rgb("#42424a"), hex_rgb("#4c4c56"), hex_rgb("#383840")], rough=168)
+    elif name == "calcite":
+        paint_stone(t, 410, [hex_rgb("#dfe0dc"), hex_rgb("#ebece8"), hex_rgb("#cfd1cc")], rough=196)
+    elif name == "budding_amethyst":
+        paint_stone(t, 411, [hex_rgb("#7c56b8"), hex_rgb("#966cd8"), hex_rgb("#64429a")], rough=90)
+        for i in range(16):
+            t.px(i, i, hex_rgb("#d6b2ff"), h=0.92, em=90, spec=150)
+            t.px(15 - i, i, hex_rgb("#c296ff"), h=0.88, em=80, spec=140)
+    elif name in ("small_amethyst_bud", "medium_amethyst_bud", "large_amethyst_bud", "amethyst_cluster"):
+        for y in range(16):
+            for x in range(16):
+                t.px(x, y, (0, 0, 0), a=0, h=0.0)
+        h_map = {"small_amethyst_bud": 5, "medium_amethyst_bud": 8, "large_amethyst_bud": 11, "amethyst_cluster": 14}
+        ch = h_map[name]
+        for y in range(16 - ch, 16):
+            w = max(2, int((y - (16 - ch) + 2) * 0.65))
+            for x in range(max(1, 8 - w), min(15, 8 + w)):
+                c = hex_rgb("#d8b0ff") if y < 16 - ch + 3 else (hex_rgb("#a86ef4") if ((x + y) & 1) else hex_rgb("#7f48c8"))
+                t.px(x, y, c, a=255, h=0.90, rough=65, em=130 if name == "amethyst_cluster" else 75, spec=160)
+    elif name in ("crafter_top", "crafter_front", "crafter_side"):
+        paint_stone(t, 416, [hex_rgb("#787a82"), hex_rgb("#8a8c94"), hex_rgb("#686a72")], rough=182)
+        if name == "crafter_top":
+            t.rect(2, 2, 12, 12, hex_rgb("#4a4c54"), elev=0.38)
+            for gy in (5, 9):
+                for gx in range(2, 14):
+                    t.px(gx, gy, hex_rgb("#2c2e34"), h=0.22)
+            for gx in (5, 9):
+                for gy in range(2, 14):
+                    t.px(gx, gy, hex_rgb("#2c2e34"), h=0.22)
+            t.rect(0, 0, 16, 2, hex_rgb("#b83a2c"), elev=0.80, em=90)
+        elif name == "crafter_front":
+            t.rect(3, 5, 10, 6, hex_rgb("#22242a"), elev=0.18, ao=115)
+            t.rect(4, 2, 3, 2, hex_rgb("#d83828"), elev=0.85, em=150)
+            t.rect(9, 2, 3, 2, hex_rgb("#d83828"), elev=0.85, em=150)
+        else:
+            t.rect(2, 3, 12, 10, hex_rgb("#5e6068"), elev=0.58)
+            t.rect(5, 6, 6, 4, hex_rgb("#b83a2c"), elev=0.78, em=80)
+    elif name == "conduit":
+        for y in range(16):
+            for x in range(16):
+                if 3 <= x <= 12 and 3 <= y <= 12:
+                    c = hex_rgb("#4cf4f4") if (5 <= x <= 10 and 5 <= y <= 10) else hex_rgb("#967a58")
+                    t.px(x, y, c, a=255, h=0.92, rough=70, em=220 if (5 <= x <= 10 and 5 <= y <= 10) else 40, spec=150)
+                else:
+                    t.px(x, y, (0, 0, 0), a=0, h=0.0)
+    elif name in ("respawn_anchor_top", "respawn_anchor_side"):
+        paint_stone(t, 418, [hex_rgb("#1c1628"), hex_rgb("#2a203c"), hex_rgb("#140f1e")], rough=130)
+        if name == "respawn_anchor_top":
+            t.rect(2, 2, 12, 12, hex_rgb("#7c3aed"), elev=0.45, em=180)
+            t.rect(4, 4, 8, 8, hex_rgb("#f5c242"), elev=0.68, em=220)
+        else:
+            t.rect(3, 2, 10, 4, hex_rgb("#9c58ff"), elev=0.82, em=170)
+            t.rect(2, 10, 12, 4, hex_rgb("#5c28b4"), elev=0.70, em=110)
+    elif name == "soul_campfire_top":
+        paint_stone(t, 419, [hex_rgb("#3e2b1d"), hex_rgb("#4e3726"), hex_rgb("#2c1e14")], rough=220)
+        t.rect(3, 3, 10, 10, hex_rgb("#28d8e8"), elev=0.88, em=240)
+        t.rect(5, 5, 6, 6, hex_rgb("#aef8ff"), elev=0.96, em=255)
+    elif name == "campfire_side":
+        paint_stone(t, 4191, [hex_rgb("#5a3e28"), hex_rgb("#6c4c32"), hex_rgb("#48301e")], rough=222)
+        t.rect(0, 10, 16, 4, hex_rgb("#422a18"), elev=0.76)
+        t.rect(3, 6, 10, 4, hex_rgb("#e86c1c"), elev=0.84, em=190)
+    elif name in ("loom_top", "loom_front", "loom_side"):
+        paint_stone(t, 420, [hex_rgb("#a88656"), hex_rgb("#b89664"), hex_rgb("#967648")], rough=208)
+        if name == "loom_front":
+            t.rect(2, 2, 12, 9, hex_rgb("#544028"), elev=0.32)
+            for x in range(3, 13, 2):
+                for y in range(3, 10):
+                    t.px(x, y, hex_rgb("#ebe6dc"), h=0.72)
+        elif name == "loom_top":
+            t.rect(2, 2, 12, 12, hex_rgb("#7c623d"), elev=0.44)
+    elif name in ("cartography_top", "cartography_side"):
+        paint_stone(t, 421, [hex_rgb("#5c422c"), hex_rgb("#6c4e34"), hex_rgb("#4c3624")], rough=210)
+        if name == "cartography_top":
+            t.rect(2, 2, 12, 12, hex_rgb("#dfd2aa"), elev=0.72, rough=218)
+            t.rect(4, 4, 5, 4, hex_rgb("#64964c"), elev=0.74)
+            t.rect(8, 8, 4, 4, hex_rgb("#4c82c4"), elev=0.74)
+    elif name == "bell":
+        for y in range(16):
+            for x in range(16):
+                if 3 <= x <= 12 and 2 <= y <= 13:
+                    t.px(x, y, hex_rgb("#f0c438") if x < 9 else hex_rgb("#c89820"), a=255, h=0.88, rough=72, spec=165)
+                else:
+                    t.px(x, y, (0, 0, 0), a=0, h=0.0)
+    elif name in ("cauldron_top", "cauldron_side"):
+        paint_stone(t, 423, [hex_rgb("#3e4046"), hex_rgb("#4c4e56"), hex_rgb("#32343a")], rough=132)
+        if name == "cauldron_top":
+            t.rect(2, 2, 12, 12, hex_rgb("#1c1e24"), elev=0.18, ao=110)
+        else:
+            t.rect(0, 12, 16, 2, hex_rgb("#26282e"), elev=0.40)
+            t.rect(4, 14, 8, 2, hex_rgb("#1e2026"), elev=0.22)
+    elif name in ("composter_top", "composter_side"):
+        paint_stone(t, 424, [hex_rgb("#886238"), hex_rgb("#9a7042"), hex_rgb("#76522e")], rough=215)
+        if name == "composter_top":
+            t.rect(2, 2, 12, 12, hex_rgb("#48341c"), elev=0.22, ao=125)
+        else:
+            for y in (3, 11):
+                t.rect(0, y, 16, 2, hex_rgb("#5a3e22"), elev=0.82)
+    elif name in ("lectern_top", "lectern_side"):
+        paint_stone(t, 425, [hex_rgb("#a8824e"), hex_rgb("#b8925a"), hex_rgb("#926e40")], rough=204)
+        if name == "lectern_top":
+            t.rect(2, 2, 12, 12, hex_rgb("#f0ead8"), elev=0.84)
+            t.rect(7, 2, 2, 12, hex_rgb("#8c3828"), elev=0.86)
+    elif name in ("fletching_top", "fletching_side"):
+        paint_stone(t, 426, [hex_rgb("#c8b88c"), hex_rgb("#d6c69c"), hex_rgb("#b6a67c")], rough=204)
+        if name == "fletching_side":
+            t.rect(3, 3, 10, 10, hex_rgb("#ece4d2"), elev=0.72)
+            t.rect(6, 6, 4, 4, hex_rgb("#c8362a"), elev=0.78)
+    elif name in ("blast_furnace_top", "blast_furnace_front", "blast_furnace_side"):
+        paint_stone(t, 427, [hex_rgb("#52545c"), hex_rgb("#62646e"), hex_rgb("#42444c")], rough=148)
+        if name == "blast_furnace_front":
+            t.rect(2, 8, 12, 6, hex_rgb("#1c1c22"), elev=0.18, ao=105)
+            t.rect(3, 3, 10, 3, hex_rgb("#34363e"), elev=0.45)
+    elif name in ("smoker_top", "smoker_front", "smoker_side"):
+        paint_stone(t, 428, [hex_rgb("#5a4430"), hex_rgb("#6c523a"), hex_rgb("#483626")], rough=200)
+        if name == "smoker_front":
+            t.rect(3, 6, 10, 8, hex_rgb("#1e1c1a"), elev=0.20, ao=110)
+    elif name in ("jukebox_top", "note_block"):
+        paint_stone(t, 429, [hex_rgb("#684232"), hex_rgb("#784e3c"), hex_rgb("#563628")], rough=196)
+        if name == "jukebox_top":
+            t.rect(4, 7, 8, 2, hex_rgb("#141216"), elev=0.12, ao=100)
+        else:
+            t.rect(3, 3, 10, 10, hex_rgb("#4e3024"), elev=0.48)
+    elif name == "fire":
+        for y in range(16):
+            for x in range(16):
+                dist = abs(x - 7.5) + max(0, 11 - y) * 0.55
+                if dist < 5.5 and y >= 2:
+                    c = hex_rgb("#fff278") if y > 10 else (hex_rgb("#ff9422") if y > 6 else hex_rgb("#e84214"))
+                    t.px(x, y, c, a=240, h=0.9, rough=120, em=255)
+                else:
+                    t.px(x, y, (0, 0, 0), a=0, h=0.0)
+    elif name == "concrete_powder_white":
+        paint_stone(t, 432, [hex_rgb("#dcdfe2"), hex_rgb("#e8ebee"), hex_rgb("#cfd4d8")], rough=235)
+    elif name == "concrete_white":
+        paint_stone(t, 433, [hex_rgb("#e4e8ec"), hex_rgb("#eceff2"), hex_rgb("#dce0e4")], rough=182)
+    elif name == "concrete_powder_cyan":
+        paint_stone(t, 434, [hex_rgb("#248894"), hex_rgb("#2e9ca8"), hex_rgb("#1c7682")], rough=235)
+    elif name == "concrete_cyan":
+        paint_stone(t, 435, [hex_rgb("#187c8a"), hex_rgb("#1e8a98"), hex_rgb("#146c7a")], rough=178)
+    elif name == "sign_oak":
+        paint_stone(t, 436, [hex_rgb("#b08c54"), hex_rgb("#be9a60"), hex_rgb("#9c7a46")], rough=206)
+        t.rect(2, 4, 12, 2, hex_rgb("#4a3620"), elev=0.42)
+        t.rect(2, 8, 10, 2, hex_rgb("#4a3620"), elev=0.42)
+    elif name == "item_frame":
+        paint_stone(t, 437, [hex_rgb("#8c4a2c"), hex_rgb("#9c5636"), hex_rgb("#783e24")], rough=198)
+        for i in range(16):
+            for w in (0, 1, 14, 15):
+                t.px(i, w, hex_rgb("#b08c54"), h=0.86)
+                t.px(w, i, hex_rgb("#b08c54"), h=0.86)
+    elif name == "armor_stand":
+        for y in range(16):
+            for x in range(16):
+                if (6 <= x <= 9 and 2 <= y <= 14) or (3 <= x <= 12 and 4 <= y <= 6) or (4 <= x <= 11 and 14 <= y <= 15):
+                    c = hex_rgb("#888a90") if y >= 14 else hex_rgb("#b69058")
+                    t.px(x, y, c, a=255, h=0.78, rough=196)
+                else:
+                    t.px(x, y, (0, 0, 0), a=0, h=0.0)
+    elif name in ("bubble_up", "bubble_down"):
+        base_c = hex_rgb("#2c84d8") if name == "bubble_up" else hex_rgb("#3468b4")
+        bub_c = hex_rgb("#aef4ff") if name == "bubble_up" else hex_rgb("#ffae6e")
+        for y in range(16):
+            for x in range(16):
+                t.px(x, y, base_c, a=175, h=0.5, rough=42)
+        for bx, by in ((3, 3), (10, 5), (6, 10), (12, 12), (4, 13)):
+            t.rect(bx, by, 2, 2, bub_c, elev=0.92, em=110)
 
     else:
         raise ValueError(f"Unimplemented tile: {name}")

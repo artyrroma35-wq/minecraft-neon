@@ -136,6 +136,55 @@ export const MOB_SPECS = {
     hostile: true, isCreaking: true, hp: 40, speed: 3.8, dmg: 7, width: 0.78, height: 2.75, shadowScale: 1.24,
     drops: [{ id: BLOCK.PALE_OAK_LOG, min: 2, max: 4 }], xp: 12,
   },
+  // 1.0 Flagship 12 New Mobs (48 PBR GLBs Total)
+  witch: {
+    hostile: true, isRaider: true, isWitch: true, hp: 26, speed: 2.3, dmg: 5, width: 0.65, height: 2.15, shadowScale: 1.18,
+    drops: [{ id: ITEM.REDSTONE, min: 1, max: 3 }, { id: ITEM.GLOWSTONE_DUST, min: 1, max: 2 }, { id: ITEM.POTION_HEALING, min: 0, max: 1 }], xp: 8,
+  },
+  ravager: {
+    hostile: true, isRaider: true, isRavager: true, hp: 100, speed: 2.9, dmg: 12, width: 1.8, height: 2.15, shadowScale: 1.65,
+    drops: [{ id: ITEM.SADDLE, min: 1, max: 1 }, { id: ITEM.EMERALD, min: 3, max: 6 }], xp: 20,
+  },
+  strider: {
+    hostile: false, rideable: true, lavaWalker: true, hp: 20, speed: 2.5, dmg: 0, width: 0.95, height: 1.7, shadowScale: 1.24,
+    drops: [{ id: ITEM.STRING, min: 2, max: 5 }], xp: 3,
+  },
+  hoglin: {
+    hostile: true, isHoglin: true, hp: 40, speed: 3.0, dmg: 7, width: 1.35, height: 1.45, shadowScale: 1.38,
+    drops: [{ id: ITEM.RAW_PORK, min: 2, max: 4 }], xp: 8,
+  },
+  cat: {
+    hostile: false, tameable: true, isCat: true, hp: 10, speed: 3.3, dmg: 0, width: 0.6, height: 0.72, shadowScale: 1.05,
+    drops: [{ id: ITEM.STRING, min: 0, max: 2 }], xp: 2,
+  },
+  cave_spider: {
+    hostile: true, venomous: true, hp: 12, speed: 3.35, dmg: 3, width: 0.75, height: 0.55, shadowScale: 1.08,
+    drops: [{ id: ITEM.STRING, min: 1, max: 2 }], xp: 6,
+  },
+  turtle: {
+    hostile: false, aquatic: true, isTurtle: true, hp: 30, speed: 1.4, dmg: 0, width: 1.15, height: 0.55, shadowScale: 1.25,
+    drops: [{ id: ITEM.TURTLE_SCUTE, min: 1, max: 2 }, { id: BLOCK.SEAGRASS, min: 0, max: 2 }], xp: 3,
+  },
+  pufferfish: {
+    hostile: false, aquatic: true, venomous: true, isPufferfish: true, hp: 6, speed: 1.8, dmg: 3, width: 0.72, height: 0.72, shadowScale: 1.0,
+    drops: [{ id: ITEM.PUFFERFISH, min: 1, max: 1 }, { id: ITEM.BONE_MEAL, min: 0, max: 1 }], xp: 2,
+  },
+  wandering_trader: {
+    hostile: false, trader: true, isWanderingTrader: true, hp: 20, speed: 1.8, dmg: 0, width: 0.65, height: 2.05, shadowScale: 1.18,
+    drops: [{ id: ITEM.LEAD, min: 1, max: 2 }, { id: ITEM.EMERALD, min: 1, max: 2 }], xp: 4,
+  },
+  llama: {
+    hostile: false, neutral: true, tameable: true, hp: 22, speed: 2.2, dmg: 2, width: 0.9, height: 2.15, shadowScale: 1.22,
+    drops: [{ id: ITEM.LEAD, min: 0, max: 1 }], xp: 2,
+  },
+  phantom: {
+    hostile: true, flies: true, isPhantom: true, burnsInDay: true, hp: 20, speed: 4.1, dmg: 5, width: 0.95, height: 0.55, shadowScale: 1.18,
+    drops: [{ id: ITEM.PHANTOM_MEMBRANE, min: 1, max: 2 }], xp: 7,
+  },
+  allay: {
+    hostile: false, flies: true, isAllay: true, hp: 20, speed: 3.6, dmg: 0, width: 0.55, height: 0.75, shadowScale: 0.85,
+    drops: [], xp: 3,
+  },
 };
 
 let cachedShadowTex = null;

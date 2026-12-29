@@ -1,7 +1,7 @@
 {
-  "name": "Minecraft Neon Edition 0.5.2 pre-release",
+  "name": "Minecraft Neon Edition 1.0",
   "short_name": "MC Neon",
-  "description": "3D WebGL2 Minecraft v1.18–1.21 voxel engine with 128-tall world, Deep Dark & Warden, Oceans & Trident, 5 Nether biomes, 15 GLB mobs, acoustics, and P2P multiplayer.",
+  "description": "Flagship 3D WebGL2 Minecraft 1.21.5+ voxel engine: H=256 subchunk world, Vibrant Visuals 2.0 (CSM, SSAO, Bloom, God Rays, POM), 48 Blender PBR GLB models, 52 Advancements, 21 biomes, and P2P + 3D Voice multiplayer.",
   "start_url": "./",
   "display": "fullscreen",
   "background_color": "#0d1b2a",

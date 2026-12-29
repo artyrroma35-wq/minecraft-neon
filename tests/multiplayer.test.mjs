@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict';
 import {
+  MP_PROTOCOL_VERSION,
   SKIN_PRESETS,
   SlidingRateLimiter,
   buildInviteUrl,
   chunkDeltaEntries,
   decodeArmorMask,
+  electNextHost,
   encodeArmorMask,
   generatePeerId,
+  generateQrMatrix,
   generateRoomCode,
   isValidBlockCoord,
   isValidPacket,
@@ -19,6 +22,7 @@ import {
   sanitizeChatText,
   sanitizeName,
   sanitizeRoomName,
+  sanitizeSkinPayload,
   sha256Hex,
   unpackMove,
 } from '../js/net-protocol.js';
@@ -111,8 +115,8 @@ await test('Packet validator, block coordinate bounds, and rate limiter', () => 
   assert.equal(isValidPacket({ foo: 'bar' }), false);
   assert.equal(isValidPacket(null), false);
   assert.equal(isValidBlockCoord(0, 5, -10), true);
-  assert.equal(isValidBlockCoord(0, 127, 0), true);
-  assert.equal(isValidBlockCoord(0, 128, 0), false);
+  assert.equal(isValidBlockCoord(0, 255, 0), true);
+  assert.equal(isValidBlockCoord(0, 256, 0), false);
   assert.equal(isValidBlockCoord(1.5, 5, 0), false);
 
   const rl = new SlidingRateLimiter(3, 1000);
@@ -142,11 +146,39 @@ await test('Chunk delta batching & world merge import (no batch overwrite)', () 
   assert.equal(exported.deltas['0,0'].length, 700, 'Merged batches must retain all 700 block deltas');
 });
 
-await test('Invite URL builder and URL room param parser', () => {
+await test('Invite URL builder (?join=CODE + legacy ?room=CODE) and QR generator', () => {
+  assert.equal(MP_PROTOCOL_VERSION, 2);
   const url = buildInviteUrl('ab12cd', { href: 'https://minecraft-neon-2026.web.app/' });
-  assert.equal(url, 'https://minecraft-neon-2026.web.app/?room=AB12CD');
+  assert.equal(url, 'https://minecraft-neon-2026.web.app/?join=AB12CD');
   assert.equal(readRoomParamFromUrl({ href: url }), 'AB12CD');
-  assert.equal(readRoomParamFromUrl({ href: 'https://example.com/?room=bad!' }), '');
+  assert.equal(readRoomParamFromUrl({ href: 'https://minecraft-neon-2026.web.app/?room=ZX98KL' }), 'ZX98KL');
+  assert.equal(readRoomParamFromUrl({ href: 'https://example.com/?join=bad!' }), '');
+
+  const qr = generateQrMatrix(url);
+  assert.ok(qr.size >= 21 && qr.size <= 33);
+  assert.equal(qr.modules.length, qr.size);
+  assert.equal(qr.modules[0].length, qr.size);
+  // Top-left finder pattern corner and center must be dark
+  assert.equal(qr.modules[0][0], true);
+  assert.equal(qr.modules[3][3], true);
+  assert.equal(qr.modules[1][1], false);
+});
+
+await test('Deterministic Host Migration election and skin payload validation', () => {
+  const roster = [
+    { id: 'p_host00000001', name: 'Host', joinedAt: 1000 },
+    { id: 'p_peer00000003', name: 'Late', joinedAt: 3000 },
+    { id: 'p_peer00000002', name: 'Second', joinedAt: 2000 },
+  ];
+  const next = electNextHost(roster, 'p_host00000001');
+  assert.equal(next?.id, 'p_peer00000002');
+  assert.equal(electNextHost([{ id: 'p_host00000001', joinedAt: 1000 }], 'p_host00000001'), null);
+
+  const skin = sanitizeSkinPayload({ id: 'neon<1>', skin: '#112233', shirt: 'bad', accent: '#22d3ee' });
+  assert.equal(skin.id, 'neon1');
+  assert.equal(skin.skin, '#112233');
+  assert.equal(skin.shirt, '#2e9ca8');
+  assert.equal(skin.accent, '#22d3ee');
 });
 
 console.log(`ALL_MP_TESTS_PASSED: ${passed}/${passed}`);

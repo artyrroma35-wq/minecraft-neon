@@ -35,6 +35,19 @@ export const MOB_MODEL_TYPES = [
   'evoker',
   'horse',
   'creaking',
+  // 1.0 Flagship 12 New PBR GLB Models (48 Total)
+  'witch',
+  'ravager',
+  'strider',
+  'hoglin',
+  'cat',
+  'cave_spider',
+  'turtle',
+  'pufferfish',
+  'wandering_trader',
+  'llama',
+  'phantom',
+  'allay',
 ];
 
 export const BOSS_MODEL_TYPES = [
@@ -596,9 +609,26 @@ export function instantiatePlayerRig() {
   };
 }
 
+export function cloneMobModel(type) {
+  if (type === 'player') {
+    const rig = instantiatePlayerRig();
+    if (!rig?.modelRoot) return null;
+    rig.modelRoot.userData.limbs = {
+      legL: rig.legLPivot || null,
+      legR: rig.legRPivot || null,
+      armL: rig.armLPivot || null,
+      armR: rig.armRPivot || null,
+      head: rig.headPivot || null,
+    };
+    return rig.modelRoot;
+  }
+  const rig = instantiateMobRig(type);
+  return rig?.modelRoot || null;
+}
+
 export function refreshGlbCacheTextures() {
   const TEX_KEYS = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap', 'alphaMap'];
-  for (const tpl of loadedTemplates.values()) {
+  for (const tpl of templateCache.values()) {
     tpl?.traverse?.((obj) => {
       const mats = Array.isArray(obj.material) ? obj.material : (obj.material ? [obj.material] : []);
       for (const m of mats) {

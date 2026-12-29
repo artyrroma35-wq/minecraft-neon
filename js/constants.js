@@ -1,7 +1,13 @@
 export const CHUNK_SIZE = 16;
-export const CHUNK_HEIGHT = 128;
-export const SEA_LEVEL = 58;
+export const CHUNK_HEIGHT = 256;
+export const SUBCHUNK_HEIGHT = 16;
+export const SUBCHUNK_COUNT = CHUNK_HEIGHT / SUBCHUNK_HEIGHT; // 16 vertical sections
+export const SEA_LEVEL = 96;
 export const MAX_LIGHT = 15;
+export const MAX_BLOCK_ID = 1023;
+export const ATLAS_GRID = 32;
+export const WORLD_SCHEMA_VERSION = 2;
+export const LEGACY_Y_OFFSET = 38; // 96 - 58 for seamless v0.5.x -> v1.0 save migration
 
 export const GRAVITY = 28.0;
 export const JUMP_VELOCITY = 9.2;
@@ -43,6 +49,10 @@ export const STATUS_EFFECT = Object.freeze({
   MINING_FATIGUE: 'mining_fatigue',
   DOLPHINS_GRACE: 'dolphins_grace',
   WATER_BREATHING: 'water_breathing',
+  BAD_OMEN: 'bad_omen',
+  HERO_OF_THE_VILLAGE: 'hero_of_the_village',
+  CONDUIT_POWER: 'conduit_power',
+  INVISIBILITY: 'invisibility',
 });
 
 export const BLOCK = Object.freeze({
@@ -249,6 +259,48 @@ export const BLOCK = Object.freeze({
   DISPENSER: 193,
   HOPPER: 194,
   STONECUTTER: 195,
+  // 1.0 Flagship Uint16 Block Expansion (IDs 400..999 preserve 100% compatibility with ITEM 200..372)
+  MANGROVE_LOG: 400,
+  MANGROVE_LEAVES: 401,
+  MANGROVE_PLANKS: 402,
+  MANGROVE_ROOTS: 403,
+  MUD: 404,
+  PACKED_MUD: 405,
+  MUD_BRICKS: 406,
+  PACKED_ICE: 407,
+  BLUE_ICE: 408,
+  SMOOTH_BASALT: 409,
+  CALCITE: 410,
+  BUDDING_AMETHYST: 411,
+  SMALL_AMETHYST_BUD: 412,
+  MEDIUM_AMETHYST_BUD: 413,
+  LARGE_AMETHYST_BUD: 414,
+  AMETHYST_CLUSTER: 415,
+  CRAFTER: 416,
+  CONDUIT: 417,
+  RESPAWN_ANCHOR: 418,
+  SOUL_CAMPFIRE: 419,
+  LOOM: 420,
+  CARTOGRAPHY_TABLE: 421,
+  BELL: 422,
+  CAULDRON: 423,
+  COMPOSTER: 424,
+  LECTERN: 425,
+  FLETCHING_TABLE: 426,
+  BLAST_FURNACE: 427,
+  SMOKER: 428,
+  JUKEBOX: 429,
+  NOTE_BLOCK: 430,
+  FIRE: 431,
+  CONCRETE_POWDER_WHITE: 432,
+  CONCRETE_WHITE: 433,
+  CONCRETE_POWDER_CYAN: 434,
+  CONCRETE_CYAN: 435,
+  SIGN_OAK: 436,
+  ITEM_FRAME: 437,
+  ARMOR_STAND: 438,
+  BUBBLE_COLUMN_UP: 439,
+  BUBBLE_COLUMN_DOWN: 440,
 });
 
 export const ITEM = Object.freeze({
@@ -411,6 +463,40 @@ export const ITEM = Object.freeze({
   TRIM_SILENCE: 370,
   TRIM_BOLT: 371,
   TRIM_FLOW: 372,
+  // 1.0 Flagship Item Expansion (IDs 1000..1999)
+  AMETHYST_SHARD: 1000,
+  NAUTILUS_SHELL: 1001,
+  WOLF_ARMOR: 1002,
+  ARMADILLO_SCUTE: 1003,
+  WARPED_FUNGUS_ON_STICK: 1004,
+  CARROT_ON_STICK: 1005,
+  SHEARS: 1006,
+  GLOW_INK_SAC: 1007,
+  RAW_MUTTON: 1008,
+  COOKED_MUTTON: 1009,
+  RAW_COD: 1010,
+  COOKED_COD: 1011,
+  RAW_SALMON: 1012,
+  COOKED_SALMON: 1013,
+  FISHING_ROD: 1014,
+  BOOK_AND_QUILL: 1015,
+  WRITTEN_BOOK: 1016,
+  LEAD: 1017,
+  NAME_TAG: 1018,
+  PHANTOM_MEMBRANE: 1019,
+  TURTLE_SCUTE: 1020,
+  TURTLE_HELMET: 1021,
+  PUFFERFISH: 1022,
+  CHEST_BOAT: 1023,
+  CHEST_MINECART: 1024,
+  TNT_MINECART: 1025,
+  DISC_NEON_DAWN: 1026,
+  DISC_DEEP_ECHO: 1027,
+  DISC_NETHER_PULSE: 1028,
+  DISC_PALE_WALTZ: 1029,
+  DISC_OCEAN_DRIFT: 1030,
+  DISC_END_HORIZON: 1031,
+  CARROT: 1032,
 });
 
 export const BIOME = Object.freeze({
@@ -428,6 +514,8 @@ export const BIOME = Object.freeze({
   SAVANNA: 'savanna',
   BADLANDS: 'badlands',
   CHERRY_GROVE: 'cherry_grove',
+  MANGROVE_SWAMP: 'mangrove_swamp',
+  ICE_SPIKES: 'ice_spikes',
   NETHER_WASTES: 'nether_wastes',
   CRIMSON_FOREST: 'crimson_forest',
   WARPED_FOREST: 'warped_forest',
@@ -450,6 +538,8 @@ export const BIOME_LIST = Object.freeze([
   BIOME.SAVANNA,
   BIOME.BADLANDS,
   BIOME.CHERRY_GROVE,
+  BIOME.MANGROVE_SWAMP,
+  BIOME.ICE_SPIKES,
   BIOME.NETHER_WASTES,
   BIOME.CRIMSON_FOREST,
   BIOME.WARPED_FOREST,
@@ -477,6 +567,8 @@ export const BIOME_COLORS = Object.freeze({
   [BIOME.SAVANNA]: { grass: [0.74, 0.69, 0.32], foliage: [0.68, 0.64, 0.24], water: [0.22, 0.54, 0.84] },
   [BIOME.BADLANDS]: { grass: [0.58, 0.50, 0.26], foliage: [0.62, 0.49, 0.22], water: [0.25, 0.51, 0.76] },
   [BIOME.CHERRY_GROVE]: { grass: [0.69, 0.80, 0.45], foliage: [0.96, 0.68, 0.80], water: [0.29, 0.58, 0.93] },
+  [BIOME.MANGROVE_SWAMP]: { grass: [0.43, 0.53, 0.25], foliage: [0.36, 0.50, 0.20], water: [0.23, 0.48, 0.41] },
+  [BIOME.ICE_SPIKES]: { grass: [0.48, 0.66, 0.64], foliage: [0.42, 0.58, 0.58], water: [0.16, 0.40, 0.78] },
   [BIOME.NETHER_WASTES]: { grass: [0.56, 0.32, 0.24], foliage: [0.56, 0.28, 0.22], water: [0.22, 0.44, 0.80] },
   [BIOME.CRIMSON_FOREST]: { grass: [0.64, 0.18, 0.22], foliage: [0.62, 0.16, 0.20], water: [0.24, 0.40, 0.78] },
   [BIOME.WARPED_FOREST]: { grass: [0.18, 0.60, 0.56], foliage: [0.16, 0.56, 0.52], water: [0.20, 0.48, 0.82] },
@@ -499,6 +591,8 @@ export const BIOME_LABELS = Object.freeze({
   [BIOME.SAVANNA]: 'Savanna',
   [BIOME.BADLANDS]: 'Badlands',
   [BIOME.CHERRY_GROVE]: 'Cherry Grove',
+  [BIOME.MANGROVE_SWAMP]: 'Mangrove Swamp',
+  [BIOME.ICE_SPIKES]: 'Ice Spikes',
   [BIOME.NETHER_WASTES]: 'Nether Wastes',
   [BIOME.CRIMSON_FOREST]: 'Crimson Forest',
   [BIOME.WARPED_FOREST]: 'Warped Forest',

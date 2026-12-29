@@ -103,26 +103,26 @@ const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
 
 let albedoPng, normalPng, heightPng, pbrPng;
 
-run('1. Manifest covers 100% of BLOCK_DEFS tiles + grass_side_overlay', () => {
+run('1. Manifest covers 100% of BLOCK_DEFS tiles + grass_side_overlay (32x32 grid)', () => {
   assert.equal(manifest.tileSize, 16);
-  assert.equal(manifest.grid, 16);
-  assert.equal(manifest.atlasPx, 256);
+  assert.equal(manifest.grid, 32);
+  assert.equal(manifest.atlasPx, 512);
   assert.equal(manifest.count, expectedNames.length);
   for (const name of expectedNames) {
     const entry = manifest.tiles[name];
     assert.ok(entry, `Missing tile in manifest: ${name}`);
-    assert.ok(entry.col >= 0 && entry.col < 16 && entry.row >= 0 && entry.row < 16, `Invalid coords for ${name}`);
+    assert.ok(entry.col >= 0 && entry.col < 32 && entry.row >= 0 && entry.row < 32, `Invalid coords for ${name}`);
   }
 });
 
-run('2. All 4 atlas PNGs exist and decode as 256x256 RGBA', () => {
+run('2. All 4 atlas PNGs exist and decode as 512x512 RGBA', () => {
   albedoPng = decodePngRgba(path.join(TEX_DIR, 'atlas_albedo.png'));
   normalPng = decodePngRgba(path.join(TEX_DIR, 'atlas_normal.png'));
   heightPng = decodePngRgba(path.join(TEX_DIR, 'atlas_height.png'));
   pbrPng = decodePngRgba(path.join(TEX_DIR, 'atlas_pbr.png'));
   for (const [label, png] of [['albedo', albedoPng], ['normal', normalPng], ['height', heightPng], ['pbr', pbrPng]]) {
-    assert.equal(png.width, 256, `${label} width != 256`);
-    assert.equal(png.height, 256, `${label} height != 256`);
+    assert.equal(png.width, 512, `${label} width != 512`);
+    assert.equal(png.height, 512, `${label} height != 512`);
   }
 });
 
@@ -151,7 +151,7 @@ run('5. Solid terrain tiles have real heightmap variance (not flat)', () => {
     let mn = 255, mx = 0;
     for (let y = 0; y < 16; y++) {
       for (let x = 0; x < 16; x++) {
-        const i = ((row * 16 + y) * 256 + (col * 16 + x)) * 4;
+        const i = ((row * 16 + y) * 512 + (col * 16 + x)) * 4;
         const hv = heightPng.data[i];
         if (hv < mn) mn = hv;
         if (hv > mx) mx = hv;
@@ -162,13 +162,13 @@ run('5. Solid terrain tiles have real heightmap variance (not flat)', () => {
 });
 
 run('6. Biome-tinted foliage & grass tiles are neutral grayscale', () => {
-  const grayTiles = ['grass_top', 'grass_side_overlay', 'oak_leaves', 'birch_leaves', 'spruce_leaves', 'jungle_leaves', 'acacia_leaves', 'pale_oak_leaves', 'tall_grass'];
+  const grayTiles = ['grass_top', 'grass_side_overlay', 'oak_leaves', 'birch_leaves', 'spruce_leaves', 'jungle_leaves', 'acacia_leaves', 'pale_oak_leaves', 'mangrove_leaves', 'tall_grass'];
   for (const name of grayTiles) {
     const { col, row } = manifest.tiles[name];
     let maxChroma = 0;
     for (let y = 0; y < 16; y++) {
       for (let x = 0; x < 16; x++) {
-        const i = ((row * 16 + y) * 256 + (col * 16 + x)) * 4;
+        const i = ((row * 16 + y) * 512 + (col * 16 + x)) * 4;
         if (albedoPng.data[i + 3] === 0) continue;
         const r = albedoPng.data[i], g = albedoPng.data[i + 1], b = albedoPng.data[i + 2];
         const chroma = Math.max(r, g, b) - Math.min(r, g, b);
@@ -184,7 +184,7 @@ run('7. cherry_leaves has full-color pink petals & alpha cutouts', () => {
   let transparent = 0, pink = 0;
   for (let y = 0; y < 16; y++) {
     for (let x = 0; x < 16; x++) {
-      const i = ((row * 16 + y) * 256 + (col * 16 + x)) * 4;
+      const i = ((row * 16 + y) * 512 + (col * 16 + x)) * 4;
       const r = albedoPng.data[i], g = albedoPng.data[i + 1], b = albedoPng.data[i + 2], a = albedoPng.data[i + 3];
       if (a === 0) transparent++;
       else if (r > g + 25 && b > g) pink++;

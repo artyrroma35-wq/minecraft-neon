@@ -1,8 +1,8 @@
 import { BIOME_LABELS, BLOCK, DAY_TICKS, DIMENSION, ITEM, NAME_TO_ID } from './constants.js';
 import { getAllPlaceableAndItems, getArmorInfo, getDef, getMaxStack } from './blocks.js';
 import { craftFromInventory, getCraftableRecipes, matchRecipe } from './crafting.js';
-import { deleteWorld, listWorlds } from './storage.js';
-import { SKIN_PRESETS, buildInviteUrl, normalizeRoomCode } from './net-protocol.js';
+import { deleteWorld, exportWorldToMcNeon, importWorldFromMcNeon, listWorlds, loadWorld, saveWorld } from './storage.js';
+import { SKIN_PRESETS, buildInviteUrl, generateQrMatrix, normalizeRoomCode } from './net-protocol.js';
 import { renderSkinPreviewDataUrl } from './remote-players.js';
 import { HUD_ICONS, EFFECT_LABELS } from './hud-icons.js';
 import {
@@ -24,6 +24,9 @@ import {
   oxidizeCopperBlock,
 } from './trails-trials.js';
 import { locateFeature } from './living-world.js';
+import { ADVANCEMENTS, ADVANCEMENT_TABS } from './advancements.js';
+import { applyDomI18n, detectLanguage, getLanguage, setLanguage, t } from './i18n.js';
+import { SKIN_PRESETS as STUDIO_SKINS, loadSavedSkin, saveSkin } from './skin-studio.js';
 
 export class UIManager {
   constructor(app) {
@@ -187,6 +190,8 @@ export class UIManager {
       pauseMpInfo: document.getElementById('pause-mp-info'),
       btnOpenOnline: document.getElementById('btn-open-online'),
       btnCopyInvite: document.getElementById('btn-copy-invite'),
+      btnShareQr: document.getElementById('btn-share-qr'),
+      btnToggleVoice: document.getElementById('btn-toggle-voice'),
       btnTogglePvp: document.getElementById('btn-toggle-pvp'),
       btnSaveWorld: document.getElementById('btn-save-world'),
       btnToggleMode: document.getElementById('btn-toggle-mode'),
@@ -268,6 +273,42 @@ export class UIManager {
       }
     });
     this.els.btnCopyInvite?.addEventListener('click', () => this.copyInviteLink());
+    this.els.btnShareQr?.addEventListener('click', () => this.openQrModal());
+    document.getElementById('btn-qr-copy')?.addEventListener('click', () => this.copyInviteLink());
+    this.els.btnToggleVoice?.addEventListener('click', async () => {
+      if (!this.app.mp.isActive()) return;
+      try {
+        this.app.sound.unlock();
+        const on = await this.app.mp.toggleProximityVoice(this.app.sound.ctx);
+        this.els.btnToggleVoice.textContent = `3D Voice Chat: ${on ? 'ON' : 'OFF'}`;
+        this.addChat(on ? '3D Proximity Voice Chat enabled (max 36 blocks).' : '3D Proximity Voice Chat muted.', 'sys');
+      } catch (err) {
+        this.addChat(`Voice chat failed: ${err?.message || err}`, 'err');
+      }
+    });
+    document.getElementById('btn-title-skin')?.addEventListener('click', () => {
+      this.app.sound.unlock();
+      this.app.sound.playClick();
+      this.openSkinStudio();
+    });
+    document.getElementById('btn-pause-adv')?.addEventListener('click', () => this.openAdvancements());
+    document.getElementById('btn-pause-skin')?.addEventListener('click', () => this.openSkinStudio());
+    document.getElementById('btn-import-mcneon')?.addEventListener('click', () => {
+      document.getElementById('mcneon-file-input')?.click();
+    });
+    document.getElementById('mcneon-file-input')?.addEventListener('change', async (e) => {
+      const file = e.target?.files?.[0];
+      if (!file) return;
+      try {
+        const record = await importWorldFromMcNeon(file);
+        await saveWorld(record);
+        this.addChat(`Imported world "${record.name}" (.mcneon).`, 'sys');
+        this.openWorldsModal();
+      } catch (err) {
+        this.addChat(`Import failed: ${err?.message || err}`, 'err');
+      }
+      e.target.value = '';
+    });
     this.els.btnTogglePvp?.addEventListener('click', () => {
       if (!this.app.mp.isHost()) return;
       const next = !this.app.mp.roomMeta.pvp;
@@ -365,7 +406,9 @@ export class UIManager {
         this.app.saveSettings();
       });
     };
-    bindRange('set-render-dist', 'val-render-dist', 'renderDistance', (v) => `${v} chunks`);
+    bindRange('set-render-dist', 'val-render-dist', 'renderDistance', (v) => `${v} chunks`, () => {
+      this.app._syncCameraFar?.();
+    });
     bindRange('set-fov', 'val-fov', 'fov', (v) => `${v}°`, (v) => {
       this.app.camera.fov = v;
       this.app.camera.updateProjectionMatrix();
@@ -421,6 +464,68 @@ export class UIManager {
         this.app.saveSettings();
       });
     }
+
+    // 1.0 Flagship Settings: Graphics Preset, RU/EN Language, Touch HUD Scale/Opacity/Left-Handed
+    const gfxSel = document.getElementById('set-gfx');
+    if (gfxSel) {
+      gfxSel.value = this.app.settings.graphicsPreset || 'vibrant';
+      gfxSel.addEventListener('change', () => {
+        this.app.applyGraphicsPreset?.(gfxSel.value, true);
+        this.addChat(`Graphics preset: ${gfxSel.value}`, 'sys');
+      });
+    }
+    const langSel = document.getElementById('set-lang');
+    detectLanguage(this.app.settings.language || 'auto');
+    applyDomI18n();
+    if (langSel) {
+      langSel.value = this.app.settings.language || 'auto';
+      langSel.addEventListener('change', () => {
+        this.app.settings.language = langSel.value;
+        setLanguage(langSel.value);
+        applyDomI18n();
+        this.app.saveSettings();
+      });
+    }
+    const hudScaleEl = document.getElementById('set-hud-scale');
+    const hudScaleVal = document.getElementById('val-hud-scale');
+    const hudOpEl = document.getElementById('set-hud-opacity');
+    const hudOpVal = document.getElementById('val-hud-opacity');
+    const leftEl = document.getElementById('set-left-handed');
+    this.applyTouchHudPrefs();
+    if (hudScaleEl) {
+      hudScaleEl.value = String(this.app.settings.hudScale ?? 1.0);
+      if (hudScaleVal) hudScaleVal.textContent = `${Math.round((this.app.settings.hudScale ?? 1.0) * 100)}%`;
+      hudScaleEl.addEventListener('input', () => {
+        this.app.settings.hudScale = parseFloat(hudScaleEl.value) || 1.0;
+        if (hudScaleVal) hudScaleVal.textContent = `${Math.round(this.app.settings.hudScale * 100)}%`;
+        this.applyTouchHudPrefs();
+        this.app.saveSettings();
+      });
+    }
+    if (hudOpEl) {
+      hudOpEl.value = String(this.app.settings.hudOpacity ?? 0.88);
+      if (hudOpVal) hudOpVal.textContent = `${Math.round((this.app.settings.hudOpacity ?? 0.88) * 100)}%`;
+      hudOpEl.addEventListener('input', () => {
+        this.app.settings.hudOpacity = parseFloat(hudOpEl.value) || 0.88;
+        if (hudOpVal) hudOpVal.textContent = `${Math.round(this.app.settings.hudOpacity * 100)}%`;
+        this.applyTouchHudPrefs();
+        this.app.saveSettings();
+      });
+    }
+    if (leftEl) {
+      leftEl.checked = Boolean(this.app.settings.leftHanded);
+      leftEl.addEventListener('change', () => {
+        this.app.settings.leftHanded = leftEl.checked;
+        this.applyTouchHudPrefs();
+        this.app.saveSettings();
+      });
+    }
+
+    // 1.0 Mobile Quick Action buttons (F5 Camera, Advancements, Photo Mode)
+    document.getElementById('btn-f5')?.addEventListener('click', () => this.app.cycleCameraMode?.());
+    document.getElementById('btn-adv')?.addEventListener('click', () => this.toggleAdvancementsModal());
+    document.getElementById('btn-photo')?.addEventListener('click', () => this.app.capturePhotoModeScreenshot?.());
+    document.getElementById('btn-skin-save')?.addEventListener('click', () => this._saveCustomSkinFromModal());
 
     // World Map events
     this.els.worldMapCanvas?.addEventListener('click', (e) => {
@@ -494,6 +599,172 @@ export class UIManager {
     const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
     const show = mode === 'on' || (mode === 'auto' && isTouch);
     this.els.touchControls?.classList.toggle('touch-enabled', show);
+    this.applyTouchHudPrefs();
+  }
+
+  applyTouchHudPrefs() {
+    const tc = this.els.touchControls;
+    if (!tc) return;
+    tc.style.setProperty('--hud-scale', String(this.app.settings.hudScale ?? 1.0));
+    tc.style.setProperty('--hud-opacity', String(this.app.settings.hudOpacity ?? 0.88));
+    tc.classList.toggle('left-handed', Boolean(this.app.settings.leftHanded));
+  }
+
+  showAdvancementToast(adv) {
+    const toast = document.getElementById('adv-toast');
+    if (!toast || !adv) return;
+    const isRu = getLanguage() === 'ru';
+    const titleEl = document.getElementById('adv-toast-title');
+    const descEl = document.getElementById('adv-toast-desc');
+    if (titleEl) titleEl.textContent = isRu ? (adv.titleRu || adv.title) : adv.title;
+    if (descEl) descEl.textContent = isRu ? (adv.descRu || adv.desc) : adv.desc;
+    toast.classList.remove('hidden');
+    clearTimeout(this._advToastTimer);
+    this._advToastTimer = setTimeout(() => toast.classList.add('hidden'), 4200);
+  }
+
+  openAdvancements() {
+    const modal = document.getElementById('adv-modal');
+    if (modal && modal.classList.contains('hidden')) {
+      this.toggleAdvancementsModal();
+    }
+  }
+
+  toggleAdvancementsModal() {
+    const modal = document.getElementById('adv-modal');
+    if (!modal) return;
+    if (!modal.classList.contains('hidden')) {
+      this.closeAllModals(true);
+      return;
+    }
+    this.closeAllModals(false);
+    this.activeModal = 'advancements';
+    this.app.controls.setEnabled(false);
+    this.app.controls.exitPointerLock();
+    this._activeAdvTab = this._activeAdvTab || 'story';
+    this.renderAdvancementsModal();
+    modal.classList.remove('hidden');
+  }
+
+  renderAdvancementsModal() {
+    const tabsEl = document.getElementById('adv-tabs');
+    const gridEl = document.getElementById('adv-grid');
+    const headEl = document.getElementById('adv-modal-head');
+    if (!tabsEl || !gridEl) return;
+    const isRu = getLanguage() === 'ru';
+    const prog = this.app.advancements?.getProgress?.() || { unlocked: 0, total: ADVANCEMENTS.length, pct: 0 };
+    if (headEl) headEl.textContent = `${t('advancements')} (${prog.unlocked}/${prog.total} • ${prog.pct}%)`;
+    tabsEl.innerHTML = '';
+    for (const tab of ADVANCEMENT_TABS) {
+      const btn = document.createElement('button');
+      btn.className = `mc-btn sm${this._activeAdvTab === tab.id ? ' green' : ''}`;
+      btn.textContent = isRu ? tab.titleRu : tab.title;
+      btn.addEventListener('click', () => {
+        this._activeAdvTab = tab.id;
+        this.renderAdvancementsModal();
+      });
+      tabsEl.appendChild(btn);
+    }
+    gridEl.innerHTML = '';
+    const list = ADVANCEMENTS.filter((a) => a.tab === this._activeAdvTab);
+    for (const adv of list) {
+      const done = this.app.advancements?.has?.(adv.id);
+      const card = document.createElement('div');
+      card.className = `adv-card${done ? ' done' : ''}`;
+      card.innerHTML = `<div class="adv-c-title">${this._escape(isRu ? adv.titleRu : adv.title)} ${done ? '[OK]' : ''}</div>
+        <div class="adv-c-desc">${this._escape(isRu ? adv.descRu : adv.desc)} (+${adv.xp} XP)</div>`;
+      gridEl.appendChild(card);
+    }
+  }
+
+  openSkinStudio() {
+    const modal = document.getElementById('skin-modal');
+    if (!modal) return;
+    this.closeAllModals(false);
+    this.activeModal = 'skin';
+    this.app.controls.setEnabled(false);
+    this.app.controls.exitPointerLock();
+    const cur = loadSavedSkin();
+    const grid = document.getElementById('skin-presets-grid');
+    if (grid) {
+      grid.innerHTML = '';
+      for (const p of STUDIO_SKINS) {
+        const card = document.createElement('div');
+        card.className = `skin-card${cur.id === p.id ? ' active' : ''}`;
+        card.innerHTML = `<div>${this._escape(p.name)}</div>
+          <div class="skin-swatch-row">
+            <span class="skin-swatch" style="background:${p.skin}"></span>
+            <span class="skin-swatch" style="background:${p.shirt}"></span>
+            <span class="skin-swatch" style="background:${p.pants}"></span>
+            <span class="skin-swatch" style="background:${p.accent}"></span>
+          </div>`;
+        card.addEventListener('click', () => {
+          saveSkin(p);
+          this._syncSkinInputs(p);
+          this.openSkinStudio();
+          this.addChat(`Skin selected: ${p.name}`, 'sys');
+        });
+        grid.appendChild(card);
+      }
+    }
+    this._syncSkinInputs(cur);
+    modal.classList.remove('hidden');
+  }
+
+  _syncSkinInputs(s) {
+    const setVal = (id, v) => { const el = document.getElementById(id); if (el && v) el.value = v; };
+    setVal('skin-col-skin', s.skin);
+    setVal('skin-col-hair', s.hair);
+    setVal('skin-col-shirt', s.shirt);
+    setVal('skin-col-pants', s.pants);
+    setVal('skin-col-accent', s.accent);
+  }
+
+  _saveCustomSkinFromModal() {
+    const getVal = (id, fb) => document.getElementById(id)?.value || fb;
+    const saved = saveSkin({
+      id: 'custom',
+      name: 'Custom Studio',
+      skin: getVal('skin-col-skin', '#cfa07a'),
+      hair: getVal('skin-col-hair', '#4a301e'),
+      shirt: getVal('skin-col-shirt', '#2ea8c4'),
+      pants: getVal('skin-col-pants', '#3b4a8c'),
+      accent: getVal('skin-col-accent', '#22d3ee'),
+    });
+    this.app.mp?.setProfile(this.app.mp.playerName, saved.id, saved);
+    this.addChat(`Custom skin saved (${saved.shirt} / ${saved.accent})!`, 'sys');
+    this.closeAllModals(this.app.running);
+  }
+
+  openQrModal() {
+    if (!this.app.mp.isActive()) return;
+    const modal = document.getElementById('qr-modal');
+    const canvas = document.getElementById('qr-canvas');
+    if (!modal || !canvas) return;
+    this.closeAllModals(false);
+    this.activeModal = 'qr';
+    const url = buildInviteUrl(this.app.mp.roomCode);
+    const qr = generateQrMatrix(url);
+    const ctx = canvas.getContext('2d');
+    const quiet = 2;
+    const total = qr.size + quiet * 2;
+    const scale = Math.max(4, Math.floor(canvas.width / total));
+    const offset = Math.floor((canvas.width - total * scale) / 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#0d1b2a';
+    for (let r = 0; r < qr.size; r++) {
+      for (let c = 0; c < qr.size; c++) {
+        if (qr.modules[r][c]) {
+          ctx.fillRect(offset + (c + quiet) * scale, offset + (r + quiet) * scale, scale, scale);
+        }
+      }
+    }
+    const codeEl = document.getElementById('qr-code-label');
+    const urlEl = document.getElementById('qr-url-label');
+    if (codeEl) codeEl.textContent = `#${this.app.mp.roomCode}`;
+    if (urlEl) urlEl.textContent = url;
+    modal.classList.remove('hidden');
   }
 
   showTitle() {
@@ -534,6 +805,23 @@ export class UIManager {
           this.app.sound.unlock();
           this.app.loadAndStartWorld(w.id);
         };
+        const expBtn = document.createElement('button');
+        expBtn.className = 'mc-btn sm cyan';
+        expBtn.textContent = 'Export';
+        expBtn.onclick = async () => {
+          try {
+            const full = await loadWorld(w.id);
+            if (!full) return;
+            const blob = await exportWorldToMcNeon(full);
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `${(w.name || 'world').replace(/[^a-z0-9_-]+/gi, '_')}.mcneon`;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+          } catch (err) {
+            this.addChat(`Export failed: ${err?.message || err}`, 'err');
+          }
+        };
         const delBtn = document.createElement('button');
         delBtn.className = 'mc-btn sm red';
         delBtn.textContent = 'Del';
@@ -541,7 +829,7 @@ export class UIManager {
           await deleteWorld(w.id);
           this.openWorldsModal();
         };
-        actions.append(playBtn, delBtn);
+        actions.append(playBtn, expBtn, delBtn);
         row.append(info, actions);
         this.els.worldList.append(row);
       }
@@ -665,6 +953,9 @@ export class UIManager {
     this.els.paletteModal?.classList.add('hidden');
     this.els.galleryModal?.classList.add('hidden');
     this.els.galleryLightbox?.classList.add('hidden');
+    document.getElementById('adv-modal')?.classList.add('hidden');
+    document.getElementById('skin-modal')?.classList.add('hidden');
+    document.getElementById('qr-modal')?.classList.add('hidden');
   }
 
   invalidateIcons() {
@@ -733,15 +1024,68 @@ export class UIManager {
     line.className = `chat-line ${kind}`;
     line.textContent = msg;
     this.els.chatLog.append(line);
-    while (this.els.chatLog.children.length > 8) {
+    while (this.els.chatLog.children.length > 6) {
       this.els.chatLog.firstChild.remove();
     }
+    this.els.chatLog.scrollTop = this.els.chatLog.scrollHeight;
     setTimeout(() => {
       line.classList.add('fade');
     }, 6500);
   }
 
   handleChatSubmit(raw) {
+    if (raw.startsWith('//')) {
+      if (this.app.mp.isClient()) { this.addChat('WorldEdit is only available to host/singleplayer.', 'err'); return; }
+      const wp = raw.slice(2).trim().split(/\s+/);
+      const wcmd = (wp[0] || '').toLowerCase();
+      const wargs = wp.slice(1);
+      const we = this.app.worldEdit;
+      const px = Math.floor(this.app.player.pos.x), py = Math.floor(this.app.player.pos.y), pz = Math.floor(this.app.player.pos.z);
+      const hit = this.app.targetHit?.hit ? this.app.targetHit : { x: px, y: py, z: pz };
+      if (wcmd === 'pos1') {
+        const p = we.setPos1(hit.x, hit.y, hit.z);
+        this.addChat(`WorldEdit pos1 = (${p.x}, ${p.y}, ${p.z})`, 'sys');
+      } else if (wcmd === 'pos2') {
+        const p = we.setPos2(hit.x, hit.y, hit.z);
+        this.addChat(`WorldEdit pos2 = (${p.x}, ${p.y}, ${p.z})`, 'sys');
+      } else if (wcmd === 'set' || wcmd === 'walls') {
+        const bid = this.app.resolveWorldEditBlock?.(wargs[0]);
+        if (bid == null) { this.addChat(`Unknown block: ${wargs[0]}`, 'err'); return; }
+        const r = wcmd === 'set' ? we.set(this.app.world, bid) : we.walls(this.app.world, bid);
+        this.addChat(r.ok ? `WorldEdit //${wcmd}: ${r.changed} blocks updated.` : r.error, r.ok ? 'sys' : 'err');
+      } else if (wcmd === 'replace') {
+        const b1 = this.app.resolveWorldEditBlock?.(wargs[0]);
+        const b2 = this.app.resolveWorldEditBlock?.(wargs[1]);
+        if (b1 == null || b2 == null) { this.addChat('Usage: //replace <from> <to>', 'err'); return; }
+        const r = we.replace(this.app.world, b1, b2);
+        this.addChat(r.ok ? `WorldEdit //replace: ${r.changed} blocks replaced.` : r.error, r.ok ? 'sys' : 'err');
+      } else if (wcmd === 'sphere' || wcmd === 'hsphere') {
+        const bid = this.app.resolveWorldEditBlock?.(wargs[0]);
+        const rad = Number(wargs[1] || 4);
+        if (bid == null) { this.addChat('Usage: //sphere <block> <radius>', 'err'); return; }
+        const r = we.sphere(this.app.world, px, py + 1, pz, bid, rad, wcmd === 'hsphere');
+        this.addChat(r.ok ? `WorldEdit //${wcmd}: ${r.changed} blocks.` : r.error, r.ok ? 'sys' : 'err');
+      } else if (wcmd === 'cyl') {
+        const bid = this.app.resolveWorldEditBlock?.(wargs[0]);
+        const rad = Number(wargs[1] || 4);
+        const h = Number(wargs[2] || 3);
+        if (bid == null) { this.addChat('Usage: //cyl <block> <radius> [height]', 'err'); return; }
+        const r = we.cyl(this.app.world, px, py, pz, bid, rad, h);
+        this.addChat(r.ok ? `WorldEdit //cyl: ${r.changed} blocks.` : r.error, r.ok ? 'sys' : 'err');
+      } else if (wcmd === 'copy') {
+        const r = we.copy(this.app.world, px, py, pz);
+        this.addChat(r.ok ? `WorldEdit //copy: ${r.copied} blocks copied.` : r.error, r.ok ? 'sys' : 'err');
+      } else if (wcmd === 'paste') {
+        const r = we.paste(this.app.world, px, py, pz);
+        this.addChat(r.ok ? `WorldEdit //paste: ${r.pasted} blocks pasted.` : r.error, r.ok ? 'sys' : 'err');
+      } else if (wcmd === 'undo') {
+        const r = we.undo(this.app.world);
+        this.addChat(r.ok ? `WorldEdit //undo: restored ${r.restored} blocks.` : r.error, r.ok ? 'sys' : 'err');
+      } else {
+        this.addChat('WorldEdit: //pos1, //pos2, //set, //walls, //replace, //sphere, //hsphere, //cyl, //copy, //paste, //undo', 'sys');
+      }
+      return;
+    }
     if (!raw.startsWith('/')) {
       if (this.app.mp.isActive()) {
         this.app.mp.sendChat(raw);
@@ -757,8 +1101,31 @@ export class UIManager {
 
     switch (cmd) {
       case 'help':
-        this.addChat('/v05kit, /raid <start|stop>, /trim <silence|bolt|flow> <mat>, /oxidize, /livingkit, /kit, /bosskit, /redstonekit, /locate <target>, /summon <mob>, /dimension, /enchant, /effect, /tp, /give', 'sys');
+        this.addChat('/v10kit, //pos1..//undo (WorldEdit), /preset <potato|balanced|vibrant|ultra>, /raid <start|stop>, /v05kit, /trim, /oxidize, /locate, /summon, /dimension, /enchant, /effect, /tp, /give', 'sys');
         break;
+      case 'v10kit': {
+        if (isClient) { this.addChat('Only host can run /v10kit.', 'err'); break; }
+        const items = [
+          [BLOCK.CRAFTER, 2], [BLOCK.CONDUIT, 1], [BLOCK.RESPAWN_ANCHOR, 1], [BLOCK.SOUL_CAMPFIRE, 2],
+          [BLOCK.JUKEBOX, 1], [BLOCK.NOTE_BLOCK, 4], [BLOCK.SIGN_OAK, 4], [BLOCK.ITEM_FRAME, 4],
+          [BLOCK.ARMOR_STAND, 2], [BLOCK.LECTERN, 1], [BLOCK.BELL, 1], [BLOCK.MUD_BRICKS, 32],
+          [BLOCK.BLUE_ICE, 16], [BLOCK.BUDDING_AMETHYST, 4], [BLOCK.CONCRETE_POWDER_CYAN, 16],
+          [ITEM.FISHING_ROD, 1, 64], [ITEM.SHEARS, 1, 238], [ITEM.WOLF_ARMOR, 1, 64],
+          [ITEM.TURTLE_HELMET, 1, 275], [ITEM.WARPED_FUNGUS_ON_STICK, 1, 100],
+          [ITEM.BOOK_AND_QUILL, 1], [ITEM.GLOW_INK_SAC, 8], [ITEM.DISC_NEON_DAWN, 1],
+          [ITEM.DISC_DEEP_ECHO, 1], [ITEM.OMINOUS_BOTTLE, 2],
+        ];
+        for (const [id, cnt, dur] of items) this.app.inventory.addItem(id, cnt, dur ?? null);
+        this.lastHotbarHash = '';
+        this.addChat('Granted Minecraft Neon 1.0 Flagship Kit!', 'sys');
+        break;
+      }
+      case 'preset': {
+        const p = (args[0] || 'vibrant').toLowerCase();
+        this.app.applyGraphicsPreset?.(p, true);
+        this.addChat(`Graphics preset set to: ${this.app.settings.graphicsPreset}`, 'sys');
+        break;
+      }
       case 'v05kit': {
         if (isClient) { this.addChat('Only host can run /v05kit.', 'err'); break; }
         const items = [
@@ -2399,6 +2766,11 @@ export class UIManager {
     const isHost = this.app.mp.isHost();
     this.els.btnOpenOnline?.classList.toggle('hidden', active);
     this.els.btnCopyInvite?.classList.toggle('hidden', !active);
+    this.els.btnShareQr?.classList.toggle('hidden', !active);
+    this.els.btnToggleVoice?.classList.toggle('hidden', !active);
+    if (this.els.btnToggleVoice && active) {
+      this.els.btnToggleVoice.textContent = `3D Voice Chat: ${this.app.mp.voiceEnabled ? 'ON' : 'OFF'}`;
+    }
     this.els.btnTogglePvp?.classList.toggle('hidden', !isHost);
     this.els.btnSaveWorld?.classList.toggle('hidden', this.app.mp.isClient());
     this.els.btnToggleMode?.classList.toggle('hidden', this.app.mp.isClient());

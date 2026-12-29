@@ -32,6 +32,7 @@ const SKIP_ROOT_FILES = new Set([
   '.firebaserc',
   '.gitignore',
   'database.rules.json',
+  'database.rules.strict-auth.json',
   'README.md',
   'README.ru.md',
   'ROADMAP.md',
@@ -64,32 +65,39 @@ function walk(dir, base = ROOT) {
   return out;
 }
 
-const args = process.argv.slice(2);
-let outPath = null;
-const asJson = args.includes('--json');
-for (let i = 0; i < args.length; i++) {
-  if (args[i] === '--out' && args[i + 1]) outPath = path.resolve(args[++i]);
-  else if (args[i].startsWith('--out=')) outPath = path.resolve(args[i].slice(6));
+export function collectReleaseFiles(base = ROOT) {
+  return walk(base, base).map((f) => f.rel).sort((a, b) => a.localeCompare(b));
 }
 
-const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-const files = walk(ROOT).sort((a, b) => a.rel.localeCompare(b.rel));
-let totalBytes = 0;
-const entries = files.map(({ full, rel }) => {
-  const buf = fs.readFileSync(full);
-  totalBytes += buf.length;
-  const sha256 = crypto.createHash('sha256').update(buf).digest('hex');
-  return { path: rel, bytes: buf.length, sha256 };
-});
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isMain) {
+  const args = process.argv.slice(2);
+  let outPath = null;
+  const asJson = args.includes('--json');
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--out' && args[i + 1]) outPath = path.resolve(args[++i]);
+    else if (args[i].startsWith('--out=')) outPath = path.resolve(args[i].slice(6));
+  }
 
-const output = asJson
-  ? `${JSON.stringify({ version: pkg.version, fileCount: entries.length, totalBytes, files: entries }, null, 2)}\n`
-  : `${entries.map((e) => `${e.sha256}  ${e.path}`).join('\n')}\n`;
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  const files = walk(ROOT).sort((a, b) => a.rel.localeCompare(b.rel));
+  let totalBytes = 0;
+  const entries = files.map(({ full, rel }) => {
+    const buf = fs.readFileSync(full);
+    totalBytes += buf.length;
+    const sha256 = crypto.createHash('sha256').update(buf).digest('hex');
+    return { path: rel, bytes: buf.length, sha256 };
+  });
 
-if (outPath) {
-  fs.mkdirSync(path.dirname(outPath), { recursive: true });
-  fs.writeFileSync(outPath, output, 'utf8');
-  console.log(`Wrote ${entries.length} entries (${(totalBytes / 1024).toFixed(1)} KB) -> ${outPath}`);
-} else {
-  process.stdout.write(output);
+  const output = asJson
+    ? `${JSON.stringify({ version: pkg.version, fileCount: entries.length, totalBytes, files: entries }, null, 2)}\n`
+    : `${entries.map((e) => `${e.sha256}  ${e.path}`).join('\n')}\n`;
+
+  if (outPath) {
+    fs.mkdirSync(path.dirname(outPath), { recursive: true });
+    fs.writeFileSync(outPath, output, 'utf8');
+    console.log(`Wrote ${entries.length} entries (${(totalBytes / 1024).toFixed(1)} KB) -> ${outPath}`);
+  } else {
+    process.stdout.write(output);
+  }
 }

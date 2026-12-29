@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { BLOCK, ITEM } from './constants.js';
+import { ATLAS_GRID as CONST_ATLAS_GRID, BLOCK, ITEM } from './constants.js';
 import { BLOCK_DEFS, ITEM_DEFS, isBlock } from './blocks.js';
 
 const TILE_SIZE = 16;
-const ATLAS_GRID = 16; // 16x16 = 256 tile slots
-const ATLAS_PX = TILE_SIZE * ATLAS_GRID; // 256x256
+const ATLAS_GRID = CONST_ATLAS_GRID; // 32x32 = 1024 tile slots
+const ATLAS_PX = TILE_SIZE * ATLAS_GRID; // 512x512
 
 function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
@@ -2786,6 +2786,90 @@ function renderItemPixels16(id) {
       rect(4, 2, 8, 12, '#4a627c'); rect(5, 3, 6, 10, '#6e8eb0'); rect(6, 5, 4, 6, '#c8ecff');
       addOutline('#1e2a38');
       break;
+    case ITEM.AMETHYST_SHARD:
+      rect(6, 2, 4, 12, '#b87cff'); rect(7, 3, 2, 8, '#e6c8ff'); addOutline('#4a2078');
+      break;
+    case ITEM.NAUTILUS_SHELL:
+      rect(4, 4, 8, 8, '#e8dcc4'); rect(6, 6, 4, 4, '#c49468'); addOutline('#5c422c');
+      break;
+    case ITEM.WOLF_ARMOR:
+    case ITEM.ARMADILLO_SCUTE:
+      rect(3, 5, 10, 6, '#c48674'); rect(5, 6, 6, 4, '#e0a896'); addOutline('#5e382c');
+      break;
+    case ITEM.WARPED_FUNGUS_ON_STICK:
+    case ITEM.CARROT_ON_STICK:
+    case ITEM.FISHING_ROD:
+      for (let i = 2; i <= 12; i++) set(i, 15 - i, '#8c6238');
+      set(12, 4, '#e0e4ec'); set(12, 6, '#e0e4ec'); set(12, 8, '#e0e4ec');
+      rect(11, 9, 3, 3, id === ITEM.WARPED_FUNGUS_ON_STICK ? '#24c4b4' : (id === ITEM.CARROT_ON_STICK ? '#f08424' : '#d83a2c'));
+      break;
+    case ITEM.SHEARS:
+      rect(4, 3, 3, 7, '#cfd6de'); rect(9, 3, 3, 7, '#cfd6de'); rect(5, 9, 6, 4, '#686e78'); addOutline('#242830');
+      break;
+    case ITEM.GLOW_INK_SAC:
+      rect(5, 4, 6, 8, '#20e8d4'); rect(6, 5, 4, 5, '#9efcf4'); addOutline('#0c5454');
+      break;
+    case ITEM.RAW_MUTTON:
+    case ITEM.COOKED_MUTTON:
+      rect(4, 5, 8, 6, id === ITEM.RAW_MUTTON ? '#d85858' : '#8a5232'); rect(5, 6, 3, 3, '#f0d8c8'); addOutline('#3e1e18');
+      break;
+    case ITEM.RAW_COD:
+    case ITEM.COOKED_COD:
+    case ITEM.RAW_SALMON:
+    case ITEM.COOKED_SALMON:
+      rect(3, 6, 9, 4, id === ITEM.RAW_SALMON ? '#b8423e' : (id === ITEM.COOKED_SALMON ? '#c46c44' : (id === ITEM.RAW_COD ? '#b8a888' : '#9c7848')));
+      rect(12, 5, 2, 6, '#7a8a96'); addOutline('#2e2a24');
+      break;
+    case ITEM.BOOK_AND_QUILL:
+    case ITEM.WRITTEN_BOOK:
+      rect(3, 3, 9, 10, id === ITEM.WRITTEN_BOOK ? '#7c3aed' : '#8c522c'); rect(5, 5, 5, 6, '#f4eedc');
+      if (id === ITEM.BOOK_AND_QUILL) { rect(11, 2, 2, 7, '#f8fafc'); }
+      addOutline('#2e1c14');
+      break;
+    case ITEM.LEAD:
+      rect(4, 4, 8, 8, '#b89462'); rect(6, 6, 4, 4, null); addOutline('#5e4628');
+      break;
+    case ITEM.NAME_TAG:
+      rect(4, 5, 9, 6, '#e2d4b0'); rect(6, 7, 5, 2, '#5c5244'); set(3, 4, '#a0a6b0'); addOutline('#4a3c28');
+      break;
+    case ITEM.PHANTOM_MEMBRANE:
+      rect(3, 4, 10, 8, '#c8d4e8'); rect(5, 5, 6, 5, '#e8f0ff'); addOutline('#58647c');
+      break;
+    case ITEM.TURTLE_SCUTE:
+    case ITEM.TURTLE_HELMET:
+      rect(3, 4, 10, 8, '#46a846'); rect(5, 5, 6, 5, '#68cc58'); addOutline('#1e4c22');
+      break;
+    case ITEM.PUFFERFISH:
+      rect(4, 4, 8, 8, '#e8c448'); rect(5, 8, 6, 3, '#f4ecd0'); set(6, 6, '#1a1c20'); set(9, 6, '#1a1c20'); addOutline('#7c601c');
+      break;
+    case ITEM.CHEST_BOAT:
+      rect(2, 8, 12, 4, '#9a7242'); rect(5, 4, 6, 5, '#c49444'); addOutline('#4a341c');
+      break;
+    case ITEM.CHEST_MINECART:
+    case ITEM.TNT_MINECART:
+      rect(2, 8, 12, 5, '#787e88'); rect(5, 4, 6, 5, id === ITEM.TNT_MINECART ? '#d83828' : '#c49444'); addOutline('#282c34');
+      break;
+    case ITEM.DISC_NEON_DAWN:
+    case ITEM.DISC_DEEP_ECHO:
+    case ITEM.DISC_NETHER_PULSE:
+    case ITEM.DISC_PALE_WALTZ:
+    case ITEM.DISC_OCEAN_DRIFT:
+    case ITEM.DISC_END_HORIZON: {
+      const lbl = {
+        [ITEM.DISC_NEON_DAWN]: '#38f4e8',
+        [ITEM.DISC_DEEP_ECHO]: '#20a8b8',
+        [ITEM.DISC_NETHER_PULSE]: '#ff5a24',
+        [ITEM.DISC_PALE_WALTZ]: '#d8dce4',
+        [ITEM.DISC_OCEAN_DRIFT]: '#3498f4',
+        [ITEM.DISC_END_HORIZON]: '#c458ff',
+      }[id];
+      rect(3, 4, 10, 8, '#202228'); rect(4, 3, 8, 10, '#202228'); rect(6, 6, 4, 4, lbl); set(7, 7, '#101216');
+      addOutline('#0e1014');
+      break;
+    }
+    case ITEM.CARROT:
+      rect(4, 9, 4, 4, '#f07820'); rect(6, 6, 4, 4, '#f48a2c'); rect(9, 3, 3, 4, '#3ca038'); addOutline('#5e2e10');
+      break;
     default:
       rect(4, 4, 8, 8, '#ff00ff');
       break;
@@ -2842,7 +2926,7 @@ export function createTextureAtlas(onAssetsUpdated = null) {
   const pbrTexture = makeTex(pbrCanvas, false);
   const heightTexture = makeTex(heightCanvas, false);
 
-  const inset = 0.0008;
+  const inset = 0.0004;
   const tileUVCache = new Map();
   const tileUVTable = {};
   for (const [name, pos] of tileMap.entries()) {
@@ -3142,7 +3226,7 @@ export function createTextureAtlas(onAssetsUpdated = null) {
       img.src = url;
     });
 
-    const atlasVer = '?v=17';
+    const atlasVer = '?v=18';
     Promise.all([
       fetch(`./assets/textures/atlas_manifest.json${atlasVer}`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`manifest ${r.status}`)))),
       loadImg(`./assets/textures/atlas_albedo.png${atlasVer}`),

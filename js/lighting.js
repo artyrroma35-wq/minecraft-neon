@@ -9,15 +9,16 @@ import {
 } from './blocks.js';
 
 // Zero-GC packed pooled BFS queues (1 Int32 per entry!) with inQueue dedup & auto-grow
-// Sky / Block entry: (idx << 4) | level   (idx <= 32767 -> 15 bits)
-// RGB entry:         (idx << 12) | (r << 8) | (g << 4) | b (27 bits < 2^31)
-const Q_CAP = 98304;
+// Sky / Block entry: (idx << 4) | level   (idx <= 65535 -> 16 bits, fits Int32 cleanly)
+// RGB entry:         (idx << 12) | (r << 8) | (g << 4) | b (28 bits < 2^31)
+const CHUNK_VOL = CHUNK_SIZE * CHUNK_HEIGHT * CHUNK_SIZE; // 65536 at H=256
+const Q_CAP = 196608;
 let POOLED_SKY_Q = new Int32Array(Q_CAP);
 let POOLED_BLK_Q = new Int32Array(Q_CAP);
 let POOLED_RGB_Q = new Int32Array(Q_CAP);
-const IN_SKY_Q = new Uint8Array(32768);
-const IN_BLK_Q = new Uint8Array(32768);
-const IN_RGB_Q = new Uint8Array(32768);
+const IN_SKY_Q = new Uint8Array(CHUNK_VOL);
+const IN_BLK_Q = new Uint8Array(CHUNK_VOL);
+const IN_RGB_Q = new Uint8Array(CHUNK_VOL);
 
 function pushSky(tail, idx, lvl) {
   if (IN_SKY_Q[idx]) return tail;

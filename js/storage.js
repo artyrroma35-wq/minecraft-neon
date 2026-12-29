@@ -1,7 +1,149 @@
+import { CHUNK_HEIGHT, LEGACY_Y_OFFSET, WORLD_SCHEMA_VERSION } from './constants.js';
+
 const DB_NAME = 'MinecraftNeonDB';
 const DB_VERSION = 1;
 const STORE_NAME = 'worlds';
 const LS_FALLBACK_KEY = 'minecraft_neon_worlds_v1';
+
+function shiftCoordKey(key, dy) {
+  const parts = String(key).split(',');
+  if (parts.length !== 3) return key;
+  const x = Number(parts[0]);
+  const y = Math.max(1, Math.min(CHUNK_HEIGHT - 2, Number(parts[1]) + dy));
+  const z = Number(parts[2]);
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) return key;
+  return `${x},${y},${z}`;
+}
+
+function shiftDeltaEntries(entries, dy) {
+  const out = [];
+  for (const [idx, val] of entries) {
+    const lx = idx & 15;
+    const lz = (idx >> 4) & 15;
+    const y = (idx >> 8) + dy;
+    if (y >= 0 && y < CHUNK_HEIGHT) {
+      out.push([(y << 8) | (lz << 4) | lx, val]);
+    }
+  }
+  return out;
+}
+
+function migrateDimPayload(dimData, dy) {
+  if (!dimData || typeof dimData !== 'object') return dimData;
+  const migrated = { ...dimData };
+  if (dimData.deltas) {
+    const nextDeltas = {};
+    for (const [ck, entries] of Object.entries(dimData.deltas)) {
+      nextDeltas[ck] = shiftDeltaEntries(entries, dy);
+    }
+    migrated.deltas = nextDeltas;
+  }
+  if (dimData.metaDeltas) {
+    const nextMeta = {};
+    for (const [ck, entries] of Object.entries(dimData.metaDeltas)) {
+      nextMeta[ck] = shiftDeltaEntries(entries, dy);
+    }
+    migrated.metaDeltas = nextMeta;
+  }
+  for (const field of ['furnaces', 'chests', 'hoppers', 'brewingStands', 'beacons']) {
+    if (Array.isArray(dimData[field])) {
+      migrated[field] = dimData[field].map(([k, v]) => {
+        const nk = shiftCoordKey(k, dy);
+        if (v && typeof v === 'object' && typeof v.y === 'number') {
+          return [nk, { ...v, y: Math.max(1, Math.min(CHUNK_HEIGHT - 2, v.y + dy)) }];
+        }
+        return [nk, v];
+      });
+    }
+  }
+  return migrated;
+}
+
+/**
+ * Seamlessly migrates v0.5.x saves (schemaVersion < 2, H=128, SEA_LEVEL=58)
+ * to v1.0.0 (schemaVersion = 2, H=256, SEA_LEVEL=96) by offsetting Overworld Y by +38.
+ * Preserves all existing block IDs (0..195) & item IDs (200..372) verbatim.
+ */
+export function migrateWorldSave(saveData) {
+  if (!saveData || typeof saveData !== 'object') return saveData;
+  if ((saveData.schemaVersion || 1) >= WORLD_SCHEMA_VERSION) return saveData;
+
+  const isFlatOrSky = saveData.worldType === 'superflat' || saveData.worldType === 'skyblock';
+  const dy = isFlatOrSky ? 0 : LEGACY_Y_OFFSET;
+  const next = {
+    ...saveData,
+    schemaVersion: WORLD_SCHEMA_VERSION,
+    chunkHeight: CHUNK_HEIGHT,
+    migratedFromVersion: saveData.version || '0.5.x',
+    migratedAt: Date.now(),
+  };
+
+  if (dy !== 0) {
+    if (next.world) next.world = migrateDimPayload(next.world, dy);
+    if (next.dimensions?.overworld) {
+      next.dimensions = { ...next.dimensions, overworld: migrateDimPayload(next.dimensions.overworld, dy) };
+    }
+    if (next.player && typeof next.player.y === 'number' && (next.dimension || 'overworld') === 'overworld') {
+      next.player = { ...next.player, y: Math.min(CHUNK_HEIGHT - 3, next.player.y + dy) };
+    }
+    if (next.spawn && typeof next.spawn.y === 'number') {
+      next.spawn = { ...next.spawn, y: Math.min(CHUNK_HEIGHT - 3, next.spawn.y + dy) };
+    }
+  }
+  return next;
+}
+
+/**
+ * Export a world save into a portable compressed `.mcneon` Uint8Array (native gzip if available).
+ */
+export async function exportWorldToMcNeon(saveData) {
+  const payload = JSON.stringify({
+    format: 'mcneon',
+    schemaVersion: WORLD_SCHEMA_VERSION,
+    exportedAt: Date.now(),
+    world: saveData,
+  });
+  const rawBytes = new TextEncoder().encode(payload);
+  if (typeof CompressionStream !== 'undefined') {
+    const cs = new CompressionStream('gzip');
+    const writer = cs.writable.getWriter();
+    writer.write(rawBytes);
+    writer.close();
+    const buf = await new Response(cs.readable).arrayBuffer();
+    return new Uint8Array(buf);
+  }
+  return rawBytes;
+}
+
+/**
+ * Import a portable `.mcneon` file (gzip or plain JSON) and auto-migrate if needed.
+ */
+export async function importWorldFromMcNeon(input) {
+  let bytes;
+  if (input instanceof Uint8Array) bytes = input;
+  else if (input instanceof ArrayBuffer) bytes = new Uint8Array(input);
+  else if (typeof Blob !== 'undefined' && input instanceof Blob) bytes = new Uint8Array(await input.arrayBuffer());
+  else if (typeof input === 'string') bytes = new TextEncoder().encode(input);
+  else throw new Error('Unsupported .mcneon input');
+
+  let text;
+  const isGzip = bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b;
+  if (isGzip && typeof DecompressionStream !== 'undefined') {
+    const ds = new DecompressionStream('gzip');
+    const writer = ds.writable.getWriter();
+    writer.write(bytes);
+    writer.close();
+    text = await new Response(ds.readable).text();
+  } else {
+    text = new TextDecoder().decode(bytes);
+  }
+  const parsed = JSON.parse(text);
+  const world = parsed?.format === 'mcneon' && parsed.world ? parsed.world : parsed;
+  if (!world || typeof world !== 'object' || !world.seed) {
+    throw new Error('Invalid .mcneon archive');
+  }
+  return migrateWorldSave(world);
+}
 
 let dbPromise = null;
 
@@ -117,7 +259,7 @@ export async function listWorlds() {
 }
 
 export async function saveWorld(data) {
-  const record = { ...data, lastPlayed: Date.now() };
+  const record = { schemaVersion: WORLD_SCHEMA_VERSION, chunkHeight: CHUNK_HEIGHT, ...data, lastPlayed: Date.now() };
   try {
     return await runTx('readwrite', (tx, store, resolve, reject) => {
       store.put(record);
@@ -141,16 +283,26 @@ export async function saveWorld(data) {
 }
 
 export async function loadWorld(id) {
+  let raw = null;
   try {
-    return await runTx('readonly', (_tx, store, resolve, reject) => {
+    raw = await runTx('readonly', (_tx, store, resolve, reject) => {
       const req = store.get(id);
       req.onsuccess = () => resolve(req.result || null);
       req.onerror = () => reject(req.error);
     });
   } catch {
     const all = readFallback();
-    return all[id] || null;
+    raw = all[id] || null;
   }
+  if (!raw) return null;
+  if ((raw.schemaVersion || 1) < WORLD_SCHEMA_VERSION && !String(id).startsWith('backup_')) {
+    const backupId = `backup_${id}_v05`;
+    saveWorld({ ...raw, id: backupId, name: `${raw.name || id} (v0.5 backup)`, isBackup: true }).catch(() => {});
+    const migrated = migrateWorldSave(raw);
+    saveWorld(migrated).catch(() => {});
+    return migrated;
+  }
+  return raw;
 }
 
 export async function deleteWorld(id) {

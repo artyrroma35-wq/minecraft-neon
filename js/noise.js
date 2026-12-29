@@ -132,7 +132,7 @@ export class WorldNoise {
     if (c < -0.34) {
       biome = BIOME.OCEAN;
     } else if (c < -0.22) {
-      biome = t > 0.2 ? BIOME.BEACH : (h > 0.25 ? BIOME.SWAMP : BIOME.BEACH);
+      biome = t > 0.2 ? BIOME.BEACH : (h > 0.25 ? (t > 0.05 ? BIOME.MANGROVE_SWAMP : BIOME.SWAMP) : BIOME.BEACH);
     } else if (c > 0.42) {
       biome = BIOME.MOUNTAINS;
     } else if (c > 0.22 && t >= -0.14 && t <= 0.24 && h > -0.12) {
@@ -145,6 +145,8 @@ export class WorldNoise {
       biome = BIOME.SAVANNA;
     } else if (t > 0.14 && h >= 0.22) {
       biome = BIOME.JUNGLE;
+    } else if (t < -0.44 && h > 0.04) {
+      biome = BIOME.ICE_SPIKES;
     } else if (t < -0.25) {
       biome = BIOME.TAIGA;
     } else if (h > 0.36 && t <= -0.04 && t >= -0.25) {
@@ -154,7 +156,7 @@ export class WorldNoise {
     } else if (h > 0.14 && t < 0.1) {
       biome = BIOME.BIRCH_FOREST;
     } else if (h > 0.24 && c < -0.02) {
-      biome = BIOME.SWAMP;
+      biome = t > 0.08 ? BIOME.MANGROVE_SWAMP : BIOME.SWAMP;
     } else if (t > 0.02 && h > -0.18) {
       biome = BIOME.FOREST;
     } else {
@@ -182,19 +184,19 @@ export class WorldNoise {
     };
     const lerp = (a, b, k) => a + (b - a) * k;
 
-    const oceanH = SEA_LEVEL - 14.0 + base * 6.5 + fine * 1.2;
-    const beachH = SEA_LEVEL + 0.6 + base * 2.0 + fine * 0.7;
-    const plainsH = SEA_LEVEL + 4.5 + base * 5.2 + fine * 1.0;
-    const forestH = SEA_LEVEL + 6.0 + base * 7.8 + fine * 1.4;
-    const desertH = SEA_LEVEL + 4.8 + Math.sqrt(base * base + 0.08) * 6.2 + fine * 1.0;
+    const oceanH = SEA_LEVEL - 22.0 + base * 8.5 + fine * 1.4;
+    const beachH = SEA_LEVEL + 0.6 + base * 2.2 + fine * 0.7;
+    const plainsH = SEA_LEVEL + 5.0 + base * 6.5 + fine * 1.1;
+    const forestH = SEA_LEVEL + 7.0 + base * 9.5 + fine * 1.5;
+    const desertH = SEA_LEVEL + 5.2 + Math.sqrt(base * base + 0.08) * 7.5 + fine * 1.0;
     const swampH = SEA_LEVEL + 1.4 + base * 2.6 + fine * 0.6;
-    const taigaH = SEA_LEVEL + 6.5 + base * 8.5 + fine * 1.5;
-    const savannaH = SEA_LEVEL + 6.2 + base * 4.8 + fine * 0.9;
-    const jungleH = SEA_LEVEL + 7.4 + base * 8.6 + fine * 1.6;
-    const badlandsRaw = SEA_LEVEL + 15.0 + base * 11.0 + fine * 1.2;
+    const taigaH = SEA_LEVEL + 8.0 + base * 10.5 + fine * 1.6;
+    const savannaH = SEA_LEVEL + 7.5 + base * 5.8 + fine * 1.0;
+    const jungleH = SEA_LEVEL + 9.0 + base * 10.5 + fine * 1.8;
+    const badlandsRaw = SEA_LEVEL + 18.0 + base * 14.0 + fine * 1.3;
     const badlandsH = Math.round(badlandsRaw / 3) * 3; // Stepped mesa plateaus
-    const cherryH = SEA_LEVEL + 14.5 + base * 7.2 + fine * 1.2;
-    const mountH = SEA_LEVEL + 18.0 + Math.pow(Math.max(0, base * 0.5 + 0.5), 1.38) * 34.0 + fine * 2.5;
+    const cherryH = SEA_LEVEL + 20.0 + base * 10.0 + fine * 1.4;
+    const mountH = SEA_LEVEL + 28.0 + Math.pow(Math.max(0, base * 0.5 + 0.5), 1.35) * 68.0 + fine * 3.2;
 
     let landH = plainsH;
     const wForest = sstep(-0.08, 0.22, h) * sstep(-0.18, 0.16, t);
@@ -218,14 +220,14 @@ export class WorldNoise {
     target = lerp(target, landH, sstep(-0.26, -0.10, c));
     target = lerp(target, mountH, sstep(0.28, 0.54, c));
 
-    const hillBoost = Math.max(0, c - 0.15) * 6.5;
+    const hillBoost = Math.max(0, c - 0.15) * 10.0;
     let finalH = target + hillBoost;
     if (this.worldType === 'amplified') {
-      finalH = SEA_LEVEL + (finalH - SEA_LEVEL) * 1.72;
+      finalH = SEA_LEVEL + (finalH - SEA_LEVEL) * 1.85;
     } else if (this.worldType === 'islands') {
-      finalH = SEA_LEVEL + (finalH - SEA_LEVEL) * 1.18;
+      finalH = SEA_LEVEL + (finalH - SEA_LEVEL) * 1.22;
     }
-    return Math.max(26, Math.min(this.worldType === 'amplified' ? 120 : 114, Math.round(finalH)));
+    return Math.max(52, Math.min(this.worldType === 'amplified' ? 242 : 224, Math.round(finalH)));
   }
 
   sampleColumn(x, z) {
@@ -306,8 +308,8 @@ export class WorldNoise {
     const b = this.caveB(x * 0.048, y * 0.068, z * 0.048);
     const worm = a * a + b * b;
     if (worm < 0.014 * depthFade) return true;
-    // 1.18+ cheese caverns in lower stone/deepslate band
-    if (y >= 8 && y <= 42 && a > 0.60 && b > -0.15) return true;
+    // 1.18+ cheese caverns in lower stone/deepslate band (scaled for H=256)
+    if (y >= 10 && y <= 76 && a > 0.60 && b > -0.15) return true;
     return false;
   }
 
@@ -385,8 +387,8 @@ export class WorldNoise {
                 const depthFade = (surfLimit - y) < 6 ? (surfLimit - y) / 6 : 1;
                 if (
                   (a * a + b * b < 0.014 * depthFade) ||
-                  (y >= 8 && y <= 42 && a > 0.60 && b > -0.15) ||
-                  (isDD && y >= 6 && y <= 20 && a > 0.54 && b > -0.15)
+                  (y >= 10 && y <= 76 && a > 0.60 && b > -0.15) ||
+                  (isDD && y >= 8 && y <= 42 && a > 0.54 && b > -0.15)
                 ) {
                   outMask[(y << 8) | ci] = 1;
                 }

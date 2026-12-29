@@ -550,6 +550,19 @@ export class SoundEngine {
       this._setLoop('forest_birds', birdsOn, 0.28);
     }
 
+    // Sync WebAudio 3D AudioListener to player position for spatial PannerNode sounds
+    if (this.ctx?.listener && pos) {
+      const l = this.ctx.listener;
+      const t = this.ctx.currentTime;
+      if (l.positionX) {
+        l.positionX.setValueAtTime(pos.x, t);
+        l.positionY.setValueAtTime(pos.y + 1.6, t);
+        l.positionZ.setValueAtTime(pos.z, t);
+      } else if (l.setPosition) {
+        l.setPosition(pos.x, pos.y + 1.6, pos.z);
+      }
+    }
+
     // Gentle calm music cycling with long serene pauses
     if (this.musicEnabled && !this.musicSrc) {
       this.musicTimer -= dt;
@@ -571,6 +584,122 @@ export class SoundEngine {
           this.musicTimer = 8;
         }
       }
+    }
+  }
+
+  playBlockBreak(material = 'stone', vol = 1) {
+    return this.playBreak(material, vol);
+  }
+
+  updateListener(x, y, z, yaw = 0, pitch = 0) {
+    if (!this.ctx?.listener) return;
+    const l = this.ctx.listener;
+    const t = this.ctx.currentTime;
+    if (l.positionX) {
+      l.positionX.setValueAtTime(x, t);
+      l.positionY.setValueAtTime(y, t);
+      l.positionZ.setValueAtTime(z, t);
+    } else if (l.setPosition) {
+      l.setPosition(x, y, z);
+    }
+    const fx = -Math.sin(yaw) * Math.cos(pitch);
+    const fy = Math.sin(pitch);
+    const fz = -Math.cos(yaw) * Math.cos(pitch);
+    if (l.forwardX) {
+      l.forwardX.setValueAtTime(fx, t);
+      l.forwardY.setValueAtTime(fy, t);
+      l.forwardZ.setValueAtTime(fz, t);
+      l.upX.setValueAtTime(0, t);
+      l.upY.setValueAtTime(1, t);
+      l.upZ.setValueAtTime(0, t);
+    } else if (l.setOrientation) {
+      l.setOrientation(fx, fy, fz, 0, 1, 0);
+    }
+  }
+
+  _connectSpatial(node, x, y, z, maxDist = 42) {
+    if (!this.ctx || x == null || y == null || z == null || !this.ctx.createPanner) {
+      node.connect(this.sfxGain || this.master);
+      return;
+    }
+    const p = this.ctx.createPanner();
+    p.panningModel = 'HRTF';
+    p.distanceModel = 'inverse';
+    p.refDistance = 3;
+    p.maxDistance = maxDist;
+    p.rolloffFactor = 1.2;
+    if (p.positionX) {
+      p.positionX.value = x;
+      p.positionY.value = y;
+      p.positionZ.value = z;
+    } else if (p.setPosition) {
+      p.setPosition(x, y, z);
+    }
+    node.connect(p);
+    p.connect(this.sfxGain || this.master);
+  }
+
+  playNoteBlock(instrument = 'harp', freq = 330, x = null, y = null, z = null) {
+    if (!this.ctx) this.unlock();
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = instrument === 'bass' || instrument === 'guitar' ? 'triangle' : (instrument === 'bit' || instrument === 'pling' ? 'square' : 'sine');
+    const mult = instrument === 'bass' || instrument === 'basedrum' ? 0.5 : (instrument === 'bell' || instrument === 'chime' ? 2.0 : 1.0);
+    osc.frequency.setValueAtTime(freq * mult, t);
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(0.28, t + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.42);
+    osc.connect(g);
+    this._connectSpatial(g, x, y, z, 36);
+    osc.start(t);
+    osc.stop(t + 0.45);
+  }
+
+  playThunder(x = null, y = null, z = null) {
+    if (!this.ctx) this.unlock();
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const dur = 1.6;
+    const buf = this.ctx.createBuffer(1, Math.floor(this.ctx.sampleRate * dur), this.ctx.sampleRate);
+    const ch = buf.getChannelData(0);
+    for (let i = 0; i < ch.length; i++) ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ch.length * 0.42));
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    const filt = this.ctx.createBiquadFilter();
+    filt.type = 'lowpass';
+    filt.frequency.setValueAtTime(220, t);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.55, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    src.connect(filt);
+    filt.connect(g);
+    this._connectSpatial(g, x, y, z, 120);
+    src.start(t);
+  }
+
+  playMusicDisc(disc, x = null, y = null, z = null) {
+    this.stopMusicDisc();
+    if (!disc || !disc.scale) return;
+    if (!this.ctx) this.unlock();
+    if (!this.ctx) return;
+    let step = 0;
+    const beatMs = Math.round((60 / (disc.tempo || 100)) * 500);
+    this._discTimer = setInterval(() => {
+      if (!this.ctx) return;
+      const scale = disc.scale;
+      const freq = scale[(step * 2 + (step >> 2)) % scale.length];
+      this.playNoteBlock(step % 4 === 0 ? 'bass' : 'pling', freq, x, y, z);
+      step++;
+      if (step >= 64) this.stopMusicDisc();
+    }, beatMs);
+  }
+
+  stopMusicDisc() {
+    if (this._discTimer) {
+      clearInterval(this._discTimer);
+      this._discTimer = null;
     }
   }
 }

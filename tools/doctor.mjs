@@ -20,6 +20,13 @@ const PURE_MODULES = [
   'mesher-core.js',
   'living-world.js',
   'trails-trials.js',
+  'villagers-raids.js',
+  'world-physics.js',
+  'interactive-blocks.js',
+  'advancements.js',
+  'worldedit.js',
+  'i18n.js',
+  'skin-studio.js',
   'endgame.js',
   'fluids.js',
   'redstone.js',
@@ -118,8 +125,8 @@ check(
   'Pure-JS module boundary & DAG',
   pureViolations.length === 0 &&
     missingPure.length === 0 &&
-    pureCount === 28 &&
-    threeUsers.length === 11 &&
+    pureCount === 36 &&
+    threeUsers.length === 12 &&
     cycles.length === 0,
   pureViolations.length || missingPure.length || cycles.length
     ? `violations=[${pureViolations.join(', ')}] missing=[${missingPure.join(', ')}] cycles=${cycles.length}`

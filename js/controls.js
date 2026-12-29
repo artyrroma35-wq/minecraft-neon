@@ -81,6 +81,21 @@ export class GameControls {
         this.cb.onKeyAction?.('palette');
         return;
       }
+      if (e.key === 'F5') {
+        e.preventDefault();
+        this.cb.onKeyAction?.('camera_mode');
+        return;
+      }
+      if (e.key === 'F2') {
+        e.preventDefault();
+        this.cb.onKeyAction?.('screenshot');
+        return;
+      }
+      if (e.key === 'l' || e.key === 'L' || e.key === 'д' || e.key === 'Д') {
+        e.preventDefault();
+        this.cb.onKeyAction?.('advancements');
+        return;
+      }
       if (e.key === 'f' || e.key === 'F' || e.key === 'а' || e.key === 'А') {
         e.preventDefault();
         this.cb.onKeyAction?.('offhand_swap');

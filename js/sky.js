@@ -99,6 +99,9 @@ export class SkySystem {
       uSunColor: { value: this.sunColor.clone() },
       uGlowStrength: { value: 0.45 },
       uUnderwater: { value: 0.0 },
+      uTime: { value: 0.0 },
+      uAurora: { value: 0.0 },
+      uLightningFlash: { value: 0.0 },
     };
     const domeMat = new THREE.ShaderMaterial({
       uniforms: this.domeUniforms,
@@ -119,6 +122,9 @@ export class SkySystem {
         uniform vec3 uSunColor;
         uniform float uGlowStrength;
         uniform float uUnderwater;
+        uniform float uTime;
+        uniform float uAurora;
+        uniform float uLightningFlash;
         varying vec3 vDir;
         float hash12(vec2 p) {
           vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -134,6 +140,19 @@ export class SkySystem {
           float sunAmt = max(dot(d, normalize(uSunDir)), 0.0);
           sky += uSunColor * (pow(sunAmt, 7.0) * 0.28 + pow(sunAmt, 42.0) * 0.45) * uGlowStrength;
           sky = mix(sky, mix(uHorizonColor, uSunColor, 0.35), band * sunAmt * 0.35 * uGlowStrength);
+          // Aurora Borealis curtains in cold biomes at night
+          if (uAurora > 0.01 && d.y > 0.08 && uUnderwater < 0.5) {
+            float ang = atan(d.z, d.x);
+            float w1 = sin(ang * 3.0 + uTime * 0.35 + sin(d.y * 7.0 - uTime * 0.45)) * 0.5 + 0.5;
+            float w2 = cos(ang * 5.0 - uTime * 0.22 + d.y * 10.0) * 0.5 + 0.5;
+            float curtain = pow(w1 * w2, 2.2) * smoothstep(0.08, 0.35, d.y) * (1.0 - smoothstep(0.55, 0.92, d.y));
+            vec3 auroraCol = mix(vec3(0.08, 0.95, 0.58), vec3(0.45, 0.22, 0.98), clamp((d.y - 0.18) * 2.2, 0.0, 1.0));
+            sky += auroraCol * curtain * uAurora * 0.95;
+          }
+          // Thunderstorm sky flash
+          if (uLightningFlash > 0.01) {
+            sky += vec3(0.75, 0.86, 1.0) * uLightningFlash * 0.85;
+          }
           // Snell's Window (48.6° critical cone) when submerged underwater
           if (uUnderwater > 0.5) {
             float cone = smoothstep(0.60, 0.72, d.y);
@@ -261,6 +280,19 @@ export class SkySystem {
     this.rainPoints.visible = false;
     scene.add(this.rainPoints);
 
+    // 3D Lightning Bolt mesh (jagged emissive sky-to-ground strike during rainstorms)
+    this.lightningTimer = 14;
+    this.lightningFlash = 0;
+    const boltPts = new Float32Array(9 * 3);
+    const boltGeom = new THREE.BufferGeometry();
+    boltGeom.setAttribute('position', new THREE.BufferAttribute(boltPts, 3));
+    this.lightningMat = new THREE.LineBasicMaterial({ color: 0xe6f4ff, transparent: true, opacity: 0.95 });
+    this.lightningBolt = new THREE.Line(boltGeom, this.lightningMat);
+    this.lightningBolt.visible = false;
+    this.lightningBolt.frustumCulled = false;
+    scene.add(this.lightningBolt);
+    this.onThunder = null;
+
     this.roofCache = new Int16Array(32 * 32);
     this.roofOriginX = 1e9;
     this.roofOriginZ = 1e9;
@@ -340,8 +372,10 @@ export class SkySystem {
       this.skyColor.copy(this.horizonColor);
       this.skyIntensity = nightVision ? 0.92 : (isEnd ? 0.56 : 0.42);
       this.scene.background = this.horizonColor;
-      const fogNear = isEnd ? 32 : 18;
-      const fogFar = isEnd ? 96 : 54;
+      const fogFar = isEnd
+        ? Math.max(96, Math.min(260, renderDistanceChunks * 15))
+        : Math.max(54, Math.min(200, renderDistanceChunks * 11));
+      const fogNear = fogFar * 0.55;
       this.fog.color.copy(this.horizonColor);
       this.fog.near = fogNear;
       this.fog.far = fogFar;
@@ -447,12 +481,47 @@ export class SkySystem {
     this.skyIntensity *= this.weather === 'rain' ? 0.76 : 1.0;
     if (nightVision) this.skyIntensity = Math.max(this.skyIntensity, 0.92);
 
-    // Update sky dome shader
+    // Update sky dome shader (including Aurora Borealis & Lightning flash)
     this.domeUniforms.uZenithColor.value.copy(this.zenithColor);
     this.domeUniforms.uHorizonColor.value.copy(this.horizonColor);
     this.domeUniforms.uSunDir.value.copy(this.sunDir);
     this.domeUniforms.uSunColor.value.copy(this.sunColor);
     this.domeUniforms.uGlowStrength.value = this.weather === 'rain' ? 0.12 : glow;
+    this.domeUniforms.uTime.value = this._elapsed;
+    const isColdAurora = biome === 'ice_spikes' || biome === 'taiga' || biome === 'mountains';
+    const targetAurora = (isColdAurora && sinA < -0.06 && this.weather !== 'rain') ? Math.min(1, (-sinA - 0.06) * 2.4) : 0;
+    this.domeUniforms.uAurora.value += (targetAurora - this.domeUniforms.uAurora.value) * Math.min(1, dt * 1.2);
+
+    // Occasional 3D lightning bolts during storms
+    if (this.weather === 'rain' && !isDesert && !isUnderwater) {
+      this.lightningTimer -= dt;
+      if (this.lightningTimer <= 0) {
+        this.lightningTimer = 9 + Math.random() * 18;
+        this.lightningFlash = 1.0;
+        const bx = playerPos.x + (Math.random() - 0.5) * 90;
+        const bz = playerPos.z + (Math.random() - 0.5) * 90;
+        const arr = this.lightningBolt.geometry.attributes.position.array;
+        const topY = playerPos.y + 72;
+        const botY = playerPos.y - 4;
+        for (let i = 0; i < 9; i++) {
+          const f = i / 8;
+          const jx = (i === 0 || i === 8) ? 0 : (Math.random() - 0.5) * 6.5;
+          const jz = (i === 0 || i === 8) ? 0 : (Math.random() - 0.5) * 6.5;
+          arr[i * 3] = bx + jx;
+          arr[i * 3 + 1] = topY + (botY - topY) * f;
+          arr[i * 3 + 2] = bz + jz;
+        }
+        this.lightningBolt.geometry.attributes.position.needsUpdate = true;
+        this.lightningBolt.visible = true;
+        if (this.onThunder) this.onThunder(bx, botY, bz);
+      }
+    }
+    if (this.lightningFlash > 0) {
+      this.lightningFlash = Math.max(0, this.lightningFlash - dt * 3.8);
+      this.lightningMat.opacity = Math.min(1, this.lightningFlash * 1.4);
+      if (this.lightningFlash <= 0.02) this.lightningBolt.visible = false;
+    }
+    this.domeUniforms.uLightningFlash.value = this.lightningFlash;
     this.sunGlowMat.opacity = this.weather === 'rain' ? 0.08 : Math.min(0.85, glow * 0.95);
     this.sun.visible = sinA > -0.25;
     this.moon.visible = sinA < 0.25;
@@ -469,8 +538,8 @@ export class SkySystem {
 
     this.scene.background = this.horizonColor;
 
-    const fogFar = Math.max(52, (renderDistanceChunks + 0.4) * 16);
-    const fogNear = fogFar * 0.54;
+    const fogFar = Math.max(52, (renderDistanceChunks - 0.35) * 16);
+    const fogNear = fogFar * 0.74;
     this.fog.color.copy(this.horizonColor);
     this.fog.near = fogNear;
     this.fog.far = fogFar;

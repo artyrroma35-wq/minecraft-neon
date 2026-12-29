@@ -82,6 +82,7 @@ export class DistantHorizons {
     this.lastCx = 1e9;
     this.lastCz = 1e9;
     this._pendingRing2 = null;
+    this._pendingRing3 = null;
   }
 
   _surfaceColor(wx, wz, h, biome) {
@@ -92,10 +93,12 @@ export class DistantHorizons {
     if (biome === BIOME.DESERT || biome === BIOME.BEACH) return [0.76, 0.70, 0.48];
     if (biome === BIOME.BADLANDS) return [0.74, 0.42, 0.24];
     if (biome === BIOME.CHERRY_GROVE) return [0.88, 0.66, 0.76];
+    if (biome === BIOME.MANGROVE_SWAMP) return [0.34, 0.44, 0.24];
+    if (biome === BIOME.ICE_SPIKES) return [0.74, 0.88, 0.98];
     if (biome === BIOME.SAVANNA) return [0.68, 0.64, 0.30];
     if (biome === BIOME.JUNGLE) return [0.28, 0.68, 0.22];
-    if (biome === BIOME.MOUNTAINS && h >= SEA_LEVEL + 26) return [0.90, 0.93, 0.96];
-    if (biome === BIOME.MOUNTAINS && h >= SEA_LEVEL + 18) return [0.46, 0.48, 0.50];
+    if (biome === BIOME.MOUNTAINS && h >= SEA_LEVEL + 48) return [0.92, 0.95, 0.98];
+    if (biome === BIOME.MOUNTAINS && h >= SEA_LEVEL + 32) return [0.48, 0.50, 0.54];
     const bc = BIOME_COLORS[biome] || BIOME_COLORS.plains;
     return [bc.grass[0] * 0.88, bc.grass[1] * 0.90, bc.grass[2] * 0.84];
   }
@@ -170,16 +173,23 @@ export class DistantHorizons {
       this.uniforms.uSunColor.value.copy(sky.sunColor);
       this.uniforms.uHorizonColor.value.copy(sky.horizonColor);
       this.uniforms.uSkyIntensity.value = sky.skyIntensity;
-      this.uniforms.uFogNear.value = Math.max(48, renderDistChunks * 16 * 0.72);
-      this.uniforms.uFogFar.value = 265;
+      this.uniforms.uFogNear.value = Math.max(64, renderDistChunks * 16 * 0.78);
+      this.uniforms.uFogFar.value = 480;
     }
 
-    // Finish staggered ring 2 rebuild on the following frame so crossings never stall
+    // Distant Horizons 2.0: staggered 3-ring LOD up to 32 chunks (512 blocks)
     if (this._pendingRing2) {
       const p = this._pendingRing2;
       this._pendingRing2 = null;
-      const r2 = this._buildRing(p.cxW, p.czW, p.inner2 ?? 168, Math.max((p.inner2 ?? 168) + 96, 296), 16);
+      const outer2 = Math.max((p.inner2 ?? 168) + 128, 320);
+      const r2 = this._buildRing(p.cxW, p.czW, p.inner2 ?? 168, outer2, 16);
       if (r2) this.group.add(r2);
+      this._pendingRing3 = { cxW: p.cxW, czW: p.czW, inner3: outer2 };
+    } else if (this._pendingRing3) {
+      const p = this._pendingRing3;
+      this._pendingRing3 = null;
+      const r3 = this._buildRing(p.cxW, p.czW, p.inner3 ?? 320, 512, 32);
+      if (r3) this.group.add(r3);
     }
 
     const pcx = Math.floor(playerPos.x / CHUNK_SIZE);

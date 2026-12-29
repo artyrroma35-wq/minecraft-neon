@@ -2,7 +2,7 @@ import { CHUNK_HEIGHT } from './constants.js';
 
 // Pure multiplayer protocol helpers (browser + Node test safe, zero external imports)
 
-export const MP_PROTOCOL_VERSION = 1;
+export const MP_PROTOCOL_VERSION = 2;
 export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const ROOM_CODE_LENGTH = 6;
 export const MAX_CHAT_LEN = 200;
@@ -378,9 +378,10 @@ export class SlidingRateLimiter {
 
 export function buildInviteUrl(roomCode, loc = typeof window !== 'undefined' ? window.location : null) {
   const code = normalizeRoomCode(roomCode);
-  if (!loc) return `?room=${code}`;
+  if (!loc) return `?join=${code}`;
   const url = new URL(loc.href);
-  url.searchParams.set('room', code);
+  url.searchParams.delete('room');
+  url.searchParams.set('join', code);
   url.hash = '';
   return url.toString();
 }
@@ -388,10 +389,236 @@ export function buildInviteUrl(roomCode, loc = typeof window !== 'undefined' ? w
 export function readRoomParamFromUrl(loc = typeof window !== 'undefined' ? window.location : null) {
   if (!loc) return '';
   try {
-    const raw = new URL(loc.href).searchParams.get('room');
+    const sp = new URL(loc.href).searchParams;
+    const raw = sp.get('join') || sp.get('room');
     const code = normalizeRoomCode(raw);
     return isValidRoomCode(code) ? code : '';
   } catch {
     return '';
   }
+}
+
+export function electNextHost(rosterList, deadHostId) {
+  if (!Array.isArray(rosterList) || rosterList.length === 0) return null;
+  const candidates = rosterList
+    .filter((r) => r && r.id && r.id !== deadHostId)
+    .sort((a, b) => {
+      const ja = Number.isFinite(Number(a.joinedAt)) ? Number(a.joinedAt) : Number.MAX_SAFE_INTEGER;
+      const jb = Number.isFinite(Number(b.joinedAt)) ? Number(b.joinedAt) : Number.MAX_SAFE_INTEGER;
+      if (ja !== jb) return ja - jb;
+      return String(a.id).localeCompare(String(b.id));
+    });
+  return candidates[0] || null;
+}
+
+export function sanitizeSkinPayload(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const hex = (v, fb) => (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? v : fb);
+  return {
+    id: sanitizeName(raw.id || 'custom', 'custom').slice(0, 16),
+    skin: hex(raw.skin, '#cfa07a'),
+    hair: hex(raw.hair, '#4a3120'),
+    shirt: hex(raw.shirt, '#2e9ca8'),
+    pants: hex(raw.pants, '#3a469c'),
+    accent: hex(raw.accent, '#22d3ee'),
+  };
+}
+
+// Pure zero-dependency QR Code encoder (Versions 1..4, Byte mode, ECC Level L, up to 78 bytes)
+const QR_VERSIONS_L = [
+  { v: 1, size: 21, dataBytes: 19, eccBytes: 7, align: [] },
+  { v: 2, size: 25, dataBytes: 34, eccBytes: 10, align: [6, 18] },
+  { v: 3, size: 29, dataBytes: 55, eccBytes: 15, align: [6, 22] },
+  { v: 4, size: 33, dataBytes: 80, eccBytes: 20, align: [6, 26] },
+];
+
+const GF_EXP = new Uint8Array(512);
+const GF_LOG = new Uint8Array(256);
+(() => {
+  let x = 1;
+  for (let i = 0; i < 255; i++) {
+    GF_EXP[i] = x;
+    GF_LOG[x] = i;
+    x <<= 1;
+    if (x & 0x100) x ^= 0x11d;
+  }
+  for (let i = 255; i < 512; i++) GF_EXP[i] = GF_EXP[i - 255];
+})();
+
+function gfMul(a, b) {
+  return (a === 0 || b === 0) ? 0 : GF_EXP[GF_LOG[a] + GF_LOG[b]];
+}
+
+function rsGeneratorPoly(degree) {
+  let poly = [1];
+  for (let i = 0; i < degree; i++) {
+    const next = new Array(poly.length + 1).fill(0);
+    const factor = GF_EXP[i];
+    for (let j = 0; j < poly.length; j++) {
+      next[j] ^= poly[j];
+      next[j + 1] ^= gfMul(poly[j], factor);
+    }
+    poly = next;
+  }
+  return poly;
+}
+
+function rsEncode(data, eccLen) {
+  const gen = rsGeneratorPoly(eccLen);
+  const res = new Uint8Array(eccLen);
+  for (let i = 0; i < data.length; i++) {
+    const factor = data[i] ^ res[0];
+    res.copyWithin(0, 1);
+    res[eccLen - 1] = 0;
+    for (let j = 0; j < eccLen; j++) {
+      res[j] ^= gfMul(gen[j + 1], factor);
+    }
+  }
+  return res;
+}
+
+export function generateQrMatrix(text) {
+  const str = String(text || '');
+  const rawBytes = [];
+  for (let i = 0; i < str.length; i++) {
+    const c = str.charCodeAt(i);
+    if (c < 0x80) rawBytes.push(c);
+    else if (c < 0x800) rawBytes.push(0xc0 | (c >> 6), 0x80 | (c & 0x3f));
+    else rawBytes.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 0x3f), 0x80 | (c & 0x3f));
+  }
+  const spec = QR_VERSIONS_L.find((s) => rawBytes.length + 2 <= s.dataBytes) || QR_VERSIONS_L[QR_VERSIONS_L.length - 1];
+  const payload = rawBytes.slice(0, spec.dataBytes - 2);
+
+  // Bit stream: 0100 (byte mode) + 8-bit length + bytes + terminator + pad bytes
+  const bits = [];
+  const pushBits = (val, len) => {
+    for (let i = len - 1; i >= 0; i--) bits.push((val >>> i) & 1);
+  };
+  pushBits(0b0100, 4);
+  pushBits(payload.length, 8);
+  for (const b of payload) pushBits(b, 8);
+  const maxBits = spec.dataBytes * 8;
+  for (let i = 0; i < 4 && bits.length < maxBits; i++) bits.push(0);
+  while (bits.length % 8 !== 0) bits.push(0);
+  const padBytes = [0xec, 0x11];
+  let pi = 0;
+  while (bits.length < maxBits) {
+    pushBits(padBytes[pi++ & 1], 8);
+  }
+
+  const data = new Uint8Array(spec.dataBytes);
+  for (let i = 0; i < spec.dataBytes; i++) {
+    let b = 0;
+    for (let j = 0; j < 8; j++) b = (b << 1) | bits[i * 8 + j];
+    data[i] = b;
+  }
+  const ecc = rsEncode(data, spec.eccBytes);
+  const codewords = new Uint8Array(data.length + ecc.length);
+  codewords.set(data, 0);
+  codewords.set(ecc, data.length);
+
+  const N = spec.size;
+  const mat = Array.from({ length: N }, () => new Int8Array(N).fill(-1));
+  const reserved = Array.from({ length: N }, () => new Uint8Array(N));
+
+  const setMod = (r, c, dark, isFunc = true) => {
+    if (r < 0 || c < 0 || r >= N || c >= N) return;
+    mat[r][c] = dark ? 1 : 0;
+    if (isFunc) reserved[r][c] = 1;
+  };
+
+  // Finder patterns + separators
+  const drawFinder = (r0, c0) => {
+    for (let dr = -1; dr <= 7; dr++) {
+      for (let dc = -1; dc <= 7; dc++) {
+        const r = r0 + dr;
+        const c = c0 + dc;
+        if (r < 0 || c < 0 || r >= N || c >= N) continue;
+        const inOuter = dr >= 0 && dr <= 6 && dc >= 0 && dc <= 6;
+        const dark = inOuter && (
+          dr === 0 || dr === 6 || dc === 0 || dc === 6 ||
+          (dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4)
+        );
+        setMod(r, c, dark, true);
+      }
+    }
+  };
+  drawFinder(0, 0);
+  drawFinder(0, N - 7);
+  drawFinder(N - 7, 0);
+
+  // Alignment pattern (V2..V4)
+  if (spec.align.length === 2) {
+    const ar = spec.align[1];
+    const ac = spec.align[1];
+    for (let dr = -2; dr <= 2; dr++) {
+      for (let dc = -2; dc <= 2; dc++) {
+        const dark = Math.max(Math.abs(dr), Math.abs(dc)) !== 1;
+        setMod(ar + dr, ac + dc, dark, true);
+      }
+    }
+  }
+
+  // Timing patterns
+  for (let i = 8; i < N - 8; i++) {
+    setMod(6, i, (i & 1) === 0, true);
+    setMod(i, 6, (i & 1) === 0, true);
+  }
+  // Dark module
+  setMod(N - 8, 8, true, true);
+
+  // Reserve format info strips
+  for (let i = 0; i <= 8; i++) {
+    if (i !== 6) {
+      reserved[8][i] = 1;
+      reserved[i][8] = 1;
+    }
+  }
+  for (let i = N - 8; i < N; i++) {
+    reserved[8][i] = 1;
+    reserved[i][8] = 1;
+  }
+
+  // Place data + ECC bits in upward/downward 2-col zigzag with mask 0 ((r + c) % 2 === 0)
+  let bitIdx = 0;
+  const totalBits = codewords.length * 8;
+  let upward = true;
+  for (let col = N - 1; col >= 1; col -= 2) {
+    if (col === 6) col = 5;
+    for (let step = 0; step < N; step++) {
+      const r = upward ? (N - 1 - step) : step;
+      for (let dx = 0; dx < 2; dx++) {
+        const c = col - dx;
+        if (reserved[r][c]) continue;
+        let bit = 0;
+        if (bitIdx < totalBits) {
+          bit = (codewords[bitIdx >> 3] >>> (7 - (bitIdx & 7))) & 1;
+          bitIdx++;
+        }
+        // Mask pattern 0: (r + c) % 2 === 0
+        if (((r + c) & 1) === 0) bit ^= 1;
+        mat[r][c] = bit;
+      }
+    }
+    upward = !upward;
+  }
+
+  // Write format info for ECC Level L (01) + Mask 0 (000) -> 15-bit BCH + XOR 0x5412 = 0x77C4
+  const fmt = 0x77c4;
+  const fmtBit = (i) => (fmt >>> i) & 1;
+  const coordsA = [
+    [8, 0], [8, 1], [8, 2], [8, 3], [8, 4], [8, 5], [8, 7], [8, 8],
+    [7, 8], [5, 8], [4, 8], [3, 8], [2, 8], [1, 8], [0, 8],
+  ];
+  const coordsB = [
+    [N - 1, 8], [N - 2, 8], [N - 3, 8], [N - 4, 8], [N - 5, 8], [N - 6, 8], [N - 7, 8],
+    [8, N - 8], [8, N - 7], [8, N - 6], [8, N - 5], [8, N - 4], [8, N - 3], [8, N - 2], [8, N - 1],
+  ];
+  for (let i = 0; i < 15; i++) {
+    const bit = fmtBit(14 - i);
+    mat[coordsA[i][0]][coordsA[i][1]] = bit;
+    mat[coordsB[i][0]][coordsB[i][1]] = bit;
+  }
+
+  return { size: N, version: spec.v, modules: mat.map((row) => Array.from(row, (v) => v === 1)) };
 }

@@ -2,22 +2,22 @@
 
 **English** · [Русский](README.ru.md)
 
-<img src="assets/logo.webp" alt="Minecraft Neon Edition 0.5.2 pre-release" width="460" />
+<img src="assets/logo.webp" alt="Minecraft Neon Edition 1.0" width="460" />
 
-# Minecraft Neon Edition 0.5.2 pre-release — Vibrant PBR & Living World
+# Minecraft Neon Edition 1.0 — Flagship Release
 
-**Zero-build 3D WebGL2 voxel engine & survival sandbox powered by Three.js, greedy Web Worker meshing, 3 dimensions, P2P multiplayer, and dual-cache PWA.**
+**Zero-build 3D WebGL2 voxel engine & survival sandbox powered by Three.js, H=256 16×16×16 subchunks, Vibrant Visuals 2.0 (CSM, SSAO, Bloom, God Rays, POM), 48 Blender PBR GLB models, 52 Advancements, 3D Voice P2P multiplayer, and dual-cache PWA.**
 
 [![CI](https://github.com/artyrroma35-wq/minecraft-neon/actions/workflows/ci.yml/badge.svg)](https://github.com/artyrroma35-wq/minecraft-neon/actions/workflows/ci.yml)
-[![GitHub Pages](https://github.com/artyrroma35-wq/minecraft-neon/actions/workflows/pages/pages-build-deployment/badge.svg)](https://artyrroma35-wq.github.io/minecraft-neon/)
+[![GitHub Pages](https://github.com/artyrroma35-wq/minecraft-neon/actions/workflows/pages.yml/badge.svg)](https://artyrroma35-wq.github.io/minecraft-neon/)
 [![Project Hub](https://img.shields.io/badge/Project_Hub-Interactive_Docs-14b8a6?style=flat-square)](https://artyrroma35-wq.github.io/minecraft-neon/docs/)
-[![Pre-Release](https://img.shields.io/github/v/release/artyrroma35-wq/minecraft-neon?include_prereleases&style=flat-square&color=00d4ff)](https://github.com/artyrroma35-wq/minecraft-neon/releases)
+[![Release](https://img.shields.io/github/v/release/artyrroma35-wq/minecraft-neon?style=flat-square&color=00d4ff)](https://github.com/artyrroma35-wq/minecraft-neon/releases)
 [![Zero Dependencies](https://img.shields.io/badge/npm_deps-0-2ea043?style=flat-square)](#quick-start)
 [![License: MIT](https://img.shields.io/github/license/artyrroma35-wq/minecraft-neon?style=flat-square)](LICENSE)
 [![Live Demo](https://img.shields.io/badge/Live_Demo-Firebase_Hosting-ffca28?style=flat-square&logo=firebase&logoColor=000)](https://minecraft-neon-2026.web.app)
 [![Engine](https://img.shields.io/badge/Three.js-0.170.0_WebGL2-049ef4?style=flat-square&logo=three.js&logoColor=fff)](#architecture)
 
-[Play Live](https://minecraft-neon-2026.web.app) · [Interactive Project Hub](https://artyrroma35-wq.github.io/minecraft-neon/docs/) · [GitHub Pages Mirror](https://artyrroma35-wq.github.io/minecraft-neon/) · [Roadmap](ROADMAP.md) · [Showcase](#04-pre-release--beta-025-showcase) · [Architecture](#architecture) · [Benchmarks](docs/BENCHMARKS.md) · [Dev Guide](docs/DEVELOPMENT.md)
+[Play Live](https://minecraft-neon-2026.web.app) · [Interactive Project Hub](https://artyrroma35-wq.github.io/minecraft-neon/docs/) · [GitHub Pages Mirror](https://artyrroma35-wq.github.io/minecraft-neon/) · [Roadmap](ROADMAP.md) · [Showcase](#10-flagship-showcase) · [Architecture](#architecture) · [Benchmarks](docs/BENCHMARKS.md) · [Dev Guide](docs/DEVELOPMENT.md)
 
 <br />
 
@@ -31,25 +31,25 @@
 
 | Metric | Value |
 | --- | --- |
-| Bundle & runtime | **Zero-build ESM** · `159` deployable files (`4,060 KB`) · `0` npm dependencies |
-| Codebase | `39` ES modules (`27,700+` LOC) — **`28` pure-JS** / **`11` Three.js** (`0` cycles) |
-| Textures & PBR | `234`-tile `16×16` Minecraft `1.21.5+` atlas (`albedo` + opaque `normal` + `height` + `pbr`, `264 KB`) |
-| World & dimensions | `CHUNK_HEIGHT = 128` · `SEA_LEVEL = 58` · `3` dimensions (`overworld`, `nether`, `end`) |
-| Content | `195` blocks (excl. `AIR`) · `142` items · `19` biomes · `179` recipes · `17` enchantments |
-| Entities & bosses | **`36` Blender 5.2.5 LTS PBR `.glb` rigs (`727 KB`)** — `32` mobs (incl. **Breeze**, **Creaking**, **Horse**, **Illagers**) + `player` + **Warden**, **Wither** & **Ender Dragon** |
-| Studio audio (MIT) | `44` MP3 clips (`993.0 KB`) + 14-ray room acoustics & reverb |
-| Engine perf (ARM64) | `~4.17 ms/chunk` gen · `~0.78 ms/chunk` light · `~10.26 ms/chunk` greedy mesh · `38 B/vert` |
-| Automated checks | `doctor` + `deps` + `stats:check` + `audit` (`49/49` JS · `24/24` core · `8/8` MP · `36/36` models · `7/7` textures · `0` leaks) |
+| Bundle & runtime | **Zero-build ESM** · `180` deployable files (`4,548.8 KB`) · `0` npm dependencies |
+| Codebase | `48` ES modules (`34,000` LOC) — **`36` pure-JS** / **`12` Three.js** (`0` cycles) |
+| Textures & PBR | `291/1024`-slot `32×32` (`512×512`) Minecraft `1.21.5+` atlas (`albedo` + opaque `normal` + `height` + `pbr`) + 4-step POM |
+| World & dimensions | `CHUNK_HEIGHT = 256` · `SEA_LEVEL = 96` · `16×16×16` subchunks · `Uint16Array` blocks · `3` dimensions (`overworld`, `nether`, `end`) |
+| Content | `236` blocks (excl. `AIR`) · `175` items · `21` biomes · `216` recipes · `17` enchantments · `52` Advancements |
+| Entities & bosses | **`48` Blender 5.2.5 LTS PBR `.glb` rigs (`917.6 KB`)** — `44` mob specs (`0` procedural stubs) + `player` + **Warden**, **Wither** & **Ender Dragon** |
+| Studio audio (MIT) | `44` MP3 clips (`993.0 KB`) + 3D HRTF `PannerNode` + 16-instrument Note Block + 6 music discs |
+| Engine perf (ARM64) | `~9.1 ms/chunk` H=256 off-thread gen · `~1.19 ms/chunk` light · `~3.54 ms` incremental `16³` subchunk remesh · `38 B/vert` |
+| Automated checks | `doctor` + `deps` + `stats:check` + `audit` (`92/92` unit & asset tests: `28` core · `9` MP · `48` GLBs · `7` textures · `0` leaks) |
 
-## 0.5.2 pre-release Showcase
+## 1.0 Flagship Showcase
 
-| Tricky Trials, Copper Age & 6 New PBR Mobs (`v0.5`) | 36 Blender 5.2.5 LTS PBR GLB Mobs & Warden Boss |
+| 16-Chunk Real Voxel Horizon (Zero LOD, Vibrant Visuals 2.0) | 12 New v1.0 Blender 5.2.5 Vulkan Cycles PBR Mobs (`48` Total) |
 | :---: | :---: |
-| ![v0.5 Tricky Trials & Copper Age Showcase](docs/media/v05-tricky-trials.webp) | ![Nether, Ocean & Warden Blender GLB](docs/media/mobs-nether-bosses-30.webp) |
-| **Overworld Blender PBR GLB Mobs** | **234-Tile 1.21.5+ PBR Material Showcase** |
-| ![Overworld Blender GLB Mobs](docs/media/mobs-overworld-30.webp) | ![PBR Material Showcase](docs/media/pbr-showcase.webp) |
-| **5 Nether Biomes (Portal, Lava & Wart)** | **The End & Ender Dragon** |
-| ![Nether Biomes and Piglins](docs/media/nether-biomes.webp) | ![Ender Dragon Boss Fight](docs/media/end-dragon.webp) |
+| ![v1.0 16-Chunk Real Voxel Horizon](docs/media/v10-vibrant-16chunks.webp) | ![v1.0 12 New Blender Cycles PBR Mobs](docs/media/v10-12mobs-cycles-ultra.webp) |
+| **F5 Third-Person Camera (`player.glb`)** | **Tricky Trials, Copper Age & Redstone+** |
+| ![v1.0 F5 Third-Person Camera](docs/media/v10-f5-thirdperson.webp) | ![v0.5 Tricky Trials & Copper Age Showcase](docs/media/v05-tricky-trials.webp) |
+| **Overworld Blender PBR GLB Mobs** | **Nether, Ocean & Warden Boss GLB Lineup** |
+| ![Overworld Blender GLB Mobs](docs/media/mobs-overworld-30.webp) | ![Nether, Ocean & Warden Blender GLB](docs/media/mobs-nether-bosses-30.webp) |
 
 <details>
 <summary><strong>Beta 0.1 Art Gallery & Articulated GLB Mob Lineup</strong></summary>
@@ -69,7 +69,7 @@
 
 ## Architecture
 
-Pure voxel simulation runs completely free of `three` imports so test suites, benchmarks, and Web Workers execute cleanly without a DOM or GPU. Explore all 38 modules interactively in the **[Project Hub](https://artyrroma35-wq.github.io/minecraft-neon/docs/)** or read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+Pure voxel simulation runs completely free of `three` imports so test suites, benchmarks, and Web Workers (`mesh-worker.js` + `world-worker.js`) execute cleanly without a DOM or GPU. Explore all 48 modules interactively in the **[Project Hub](https://artyrroma35-wq.github.io/minecraft-neon/docs/)** or read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ![Minecraft Neon Engine Pipeline](docs/assets/engine-pipeline.svg)
 
@@ -79,14 +79,18 @@ Pure voxel simulation runs completely free of `three` imports so test suites, be
 
 Full 12-subsystem matrix, `0.3.0 / 0.4.0 / 0.5.0 / 1.0.0` milestones, and open gaps: [`ROADMAP.md`](ROADMAP.md) · [Interactive Roadmap Tab](https://artyrroma35-wq.github.io/minecraft-neon/docs/?tab=roadmap).
 
-## What's New in 0.5.2 pre-release — Tricky Trials, Copper Age, Redstone+ & 36 Blender PBR Models
+## What's New in 1.0 — Flagship Full Release
 
-- **Tricky Trials (`1.21`), Copper Age & Redstone+ ([`js/trails-trials.js`](js/trails-trials.js), [`js/redstone.js`](js/redstone.js), [`js/structures.js`](js/structures.js)):** Added `20` new blocks (`195` total), `14` items (`142` total), `16` recipes (`179` total), and `27` PBR atlas tiles (`234/256`): **Trial Chambers**, **Trial Spawner**, **Trial Vault** (`TRIAL_KEY` -> `HEAVY_CORE` + Armor Trims), **Pillager Outpost**, **Woodland Mansion**, 4-stage **Copper oxidation** + Honeycomb waxing + Axe scraping, **Copper Bulb** T-flip-flop, **Observer**, **Comparator**, **Dispenser**, **Hopper**, **Stonecutter**, **Crossbow**, **Spectral Arrows**, **Wind Charge** rocket-jumping, **3-Wave Village Raids** (`/raid start`), and **Armor Trims** (`/trim`).
-- **36 Articulated Blender 5.2.5 LTS PBR `.glb` Models ([`tools/build_models_blender.py`](tools/build_models_blender.py), `assets/models/`):** Added `6` new models (**`breeze`**, **`creaking`** with gaze-freeze Pale Garden AI, tameable **`horse`** with `Saddle`, **`pillager`**, **`vindicator`**, **`evoker`**) on top of our `30` PBR-baked models (`727 KB` total, `36/36` validated in [`tests/models.test.mjs`](tests/models.test.mjs)).
-- **Blender Cycles + Intel OIDN 2.5.1 + Real-ESRGAN 4× + RIFE 60 FPS Media:** Real 3D cinema diorama renders (`assets/og-cover.jpg`, `assets/title-bg*.webp`), 60 FPS turntable (`docs/media/showcase-turntable-60fps.mp4`), `0.5 PRE-RELEASE` emblem (`assets/logo.webp`), `75/75` automated tests, and `sw.js` `mc-neon-shell-v20` / `mc-neon-media-v10`.
+- **Engine 2.0 (`CHUNK_HEIGHT = 256`, `16`-Chunk Real Horizon Without LOD, `Uint16`, `16³` Subchunks, `32×32` PBR Atlas):** Doubled vertical world height (`SEA_LEVEL = 96`), migrated chunks to `Uint16Array` (`236` blocks, `175` items, `216` recipes, `21` biomes incl. **Mangrove Swamp** & **Ice Spikes**), default **`16`-chunk real circular render distance (slider `4–20`, Distant Horizons LOD OFF by default)** powered by up to `4` zero-copy `world-worker.js` + `4` `mesh-worker.js` threads (`simplex-noise@4.0.3` parity), single-pass neighbor meshing gate, deduped frame-paced GPU upload queue, `O(1)` distance-culled shadow passes, `matrixAutoUpdate = false`, `16×16×16` subchunk remeshing (`3.54 ms`), `32×32` (`512×512`, `291/1024`) PBR atlas, auto-migration of `v0.5.x` saves (`Y + 38` + backup), and gzip `.mcneon` export/import.
+- **Vibrant Visuals 2.0 (`js/postfx.js`, `js/mesher.js`, `js/sky.js`):** 2-Cascade Shadow Maps (CSM), WebGL2 Depth SSAO, half-res Kawase Selective Emissive Bloom, Volumetric God Rays, 4-step Parallax Occlusion Mapping (POM), Water Vibrant 2.0 reflections & coastal foam, **Aurora Borealis** + 3D Lightning, **F5 3rd-person camera** (`player.glb` + raycast collision), `F2` Photo Mode, 4 presets (`potato / balanced / vibrant / ultra`), and Adaptive DPR.
+- **48 Blender 5.2.5 LTS PBR `.glb` Models & Living World 1.21.5+:** Added `12` new Vulkan Cycles + OIDN 2.5.1 audited models (`witch`, `ravager`, `strider`, `hoglin`, `cat`, `cave_spider`, `turtle`, `pufferfish`, `wandering_trader`, `llama`, `phantom`, `allay` -> `48/48 PASS`, `0` procedural stubs), 6-profession 5-tier Villagers, 5-wave Raids, Fishing, Signs + Glow Ink, Item Frames, Armor Stands, Books/Lecterns, Jukebox (6 discs), Note Blocks (16 instruments), Conduit, Respawn Anchor, Redstone Crafter, Mineshafts, Igloos, Swamp Huts, Amethyst Geodes, **52 Advancements**, and Creative **WorldEdit** (`//pos1..//undo`).
+- **Mobile UX 2.0, RU/EN i18n, Skin Studio & Multiplayer 2.0:** Safe-zone touch HUD (zero chat/joystick overlap, scale/opacity/left-handed settings), RU/EN localization (`js/i18n.js`), `Skin Studio` (`js/skin-studio.js`), Protocol `v2`, **Automatic Host Migration**, opt-in **WebRTC 3D Proximity Voice Chat** (`PannerNode`), `?join=CODE` + built-in scannable QR code modal, Firebase Anonymous Auth (with safe compat fallback + `database.rules.strict-auth.json`), and isolated GitHub Pages CI (`.github/workflows/pages.yml`).
 
 <details>
-<summary><strong>Previous Releases (0.3.5 pre-release, 0.3 pre-release, Beta 0.1–0.2.5 & Alpha 0.0.1–0.0.5)</strong></summary>
+<summary><strong>Previous Releases (0.5.2 pre-release through Alpha 0.0.1)</strong></summary>
+
+- **0.5.2 pre-release (`8348b29`):** Real Hopper item transfer, Copper natural random-tick oxidation, mountable steerable Horses, Trial Spawner full wave lifecycle, Creaking Heart invulnerability link, full `webglcontextrestored` GPU reload, CSP headers, salted FIPS 180-4 SHA-256 fallback.
+- **0.5 pre-release (`5901865`):** Tricky Trials, Copper Age, Redstone+, 3-Wave Raids, Armor Trims, Wind Charge & `36` Blender PBR GLBs.
 
 - **0.3.5 pre-release — EGM Hardening (`54d1839`):** Closed 34-subagent EGM audit findings across entities, physics substepping, GPU disposals, RTDB rules, relay batching, XSS escaping, `mc-neon-cdn-v1` offline cache, and Node `20`/`22` CI matrix.
 - **0.3 pre-release — Living World 1.18–1.21 (`ce5120d`):** `CHUNK_HEIGHT = 128`, Deepslate, Lush/Dripstone Caves, Deep Dark & **Warden**, waterlogged Kelp/Seagrass/Coral, Ocean Monument, **Trident**, 5 Nether biomes & Piglin bartering, Jungle/Savanna/Badlands/Cherry Grove.
@@ -113,10 +117,10 @@ Requires **Node.js `>= 20.0.0`** — no `npm install` needed.
 npm run mc -- status  # Compact engineering dashboard (git, modules, deploy size)
 npm run dev           # Serve Game (http://127.0.0.1:8080/) & Project Hub (/docs/)
 npm run verify        # Run doctor + deps + stats:check + audit
-npm test              # Run core (23), multiplayer (8), models (15), and textures (7) suites
-npm run deps          # Inspect ES module DAG, cycles & 27/11 pure-JS boundary
+npm test              # Run core (28), multiplayer (9), models (48), and textures (7) suites (92 total)
+npm run deps          # Inspect ES module DAG, cycles & 36/12 pure-JS boundary
 npm run stats         # Regenerate deterministic docs/project-stats.json
-npm run bench:md      # Benchmark CHUNK_HEIGHT=128 gen, lighting & greedy meshing
+npm run bench:md      # Benchmark CHUNK_HEIGHT=256 gen, lighting & greedy meshing
 npm run audit:live    # Verify Firebase Hosting, GitHub Pages & /docs/ Project Hub
 npm run manifest      # Print deterministic SHA-256 checksums for deployable files
 ```

@@ -6,6 +6,7 @@ import {
   RELAY_MOVE_HZ,
   SlidingRateLimiter,
   chunkDeltaEntries,
+  electNextHost,
   generatePeerId,
   generateRoomCode,
   isValidPacket,
@@ -16,12 +17,14 @@ import {
   sanitizeChatText,
   sanitizeName,
   sanitizeRoomName,
+  sanitizeSkinPayload,
   sha256Hex,
   unpackMove,
 } from './net-protocol.js';
 
 const FB_APP_URL = 'https://www.gstatic.com/firebasejs/11.1.0/firebase-app.js';
 const FB_DB_URL = 'https://www.gstatic.com/firebasejs/11.1.0/firebase-database.js';
+const FB_AUTH_URL = 'https://www.gstatic.com/firebasejs/11.1.0/firebase-auth.js';
 
 let fbPromise = null;
 async function getFirebase() {
@@ -33,7 +36,27 @@ async function getFirebase() {
       ]);
       const app = appMod.getApps().length ? appMod.getApp() : appMod.initializeApp(FIREBASE_CONFIG);
       const db = dbMod.getDatabase(app);
-      return { app, db, api: dbMod };
+      let authUid = null;
+      let authMode = 'compat';
+      try {
+        const authMod = await import(FB_AUTH_URL);
+        const auth = authMod.getAuth(app);
+        if (auth.currentUser?.uid) {
+          authUid = auth.currentUser.uid;
+          authMode = 'anonymous';
+        } else {
+          const cred = await authMod.signInAnonymously(auth);
+          if (cred?.user?.uid) {
+            authUid = cred.user.uid;
+            authMode = 'anonymous';
+          }
+        }
+      } catch {
+        // Anonymous Auth disabled in Firebase Console or offline; safely fall back to compat mode
+        authUid = null;
+        authMode = 'compat';
+      }
+      return { app, db, api: dbMod, authUid, authMode };
     })().catch((err) => {
       fbPromise = null;
       throw err;
@@ -52,7 +75,20 @@ export class MultiplayerManager {
     this.peerId = generatePeerId();
     this.playerName = sanitizeName(this._loadPref('mp_name', 'Player'));
     this.skin = this._loadPref('mp_skin', 'neon');
+    this.skinData = null;
     this.hostId = null;
+    this.hostEpoch = 1;
+    this.authMode = 'compat';
+    this.authUid = null;
+    this._migrating = false;
+    this._migrationTimer = null;
+    this._lastJoinPassHash = '';
+
+    // 1.0 Opt-In WebRTC 3D Proximity Voice Chat
+    this.voiceEnabled = false;
+    this.voiceStream = null;
+    this.voiceAudioCtx = null;
+    this.remoteVoiceNodes = new Map(); // peerId -> { audioEl, source, panner, gain }
 
     this.db = null;
     this.api = null;
@@ -86,13 +122,30 @@ export class MultiplayerManager {
     try { return localStorage.getItem(`minecraft_neon_${k}`) || def; } catch { return def; }
   }
 
-  setProfile(name, skin) {
+  setProfile(name, skin, skinData = null) {
     this.playerName = sanitizeName(name, 'Player');
     if (skin) this.skin = skin;
+    if (skinData) this.skinData = sanitizeSkinPayload(skinData);
     try {
       localStorage.setItem('minecraft_neon_mp_name', this.playerName);
       localStorage.setItem('minecraft_neon_mp_skin', this.skin);
     } catch {}
+    if (this.active && this.skinData) {
+      this.sendSkinUpdate(this.skinData);
+    }
+  }
+
+  getAuthStatus() {
+    return { mode: this.authMode, uid: this.authUid };
+  }
+
+  sendSkinUpdate(skinData) {
+    const clean = sanitizeSkinPayload(skinData);
+    if (!clean || !this.active) return;
+    this.skinData = clean;
+    const msg = { t: 'skin_upd', id: this.peerId, skin: this.skin, data: clean };
+    if (this.isHost()) this.broadcast(msg, true);
+    else this.sendToHost(msg, true);
   }
 
   isActive() {
@@ -152,14 +205,18 @@ export class MultiplayerManager {
 
   async hostRoom({ name, worldMeta, maxPlayers = 8, isPublic = true, pvp = true, password = '' }) {
     await this.leave(false);
-    const { db, api } = await getFirebase();
+    const { db, api, authUid, authMode } = await getFirebase();
     this.db = db;
     this.api = api;
+    this.authUid = authUid;
+    this.authMode = authMode;
 
-    this.peerId = generatePeerId();
+    this.peerId = authUid || generatePeerId();
     this.hostId = this.peerId;
+    this.hostEpoch = 1;
     this.role = 'host';
     this.active = true;
+    this._migrating = false;
     this.bannedIds.clear();
     this.pendingTpa.clear();
     this.processedSigIds.clear();
@@ -183,6 +240,7 @@ export class MultiplayerManager {
 
     this.roomMeta = {
       hostId: this.peerId,
+      hostEpoch: this.hostEpoch,
       name: cleanName,
       hostName: this.playerName,
       mode: worldMeta.mode || 'survival',
@@ -221,7 +279,9 @@ export class MultiplayerManager {
       id: this.peerId,
       name: this.playerName,
       skin: this.skin,
+      skinData: this.skinData,
       isHost: true,
+      joinedAt: now,
       mode: worldMeta.mode || 'survival',
       health: 20,
       ping: 0,
@@ -355,9 +415,11 @@ export class MultiplayerManager {
       throw new Error('Room code must be 6 characters (letters/digits).');
     }
     await this.leave(false);
-    const { db, api } = await getFirebase();
+    const { db, api, authUid, authMode } = await getFirebase();
     this.db = db;
     this.api = api;
+    this.authUid = authUid;
+    this.authMode = authMode;
 
     this.cb.onStatus?.(`Finding room ${code}...`);
     const metaSnap = await api.get(api.ref(db, `mp/rooms/${code}/meta`));
@@ -384,14 +446,17 @@ export class MultiplayerManager {
     }
 
     const passHash = password ? await sha256Hex(password, code) : '';
+    this._lastJoinPassHash = passHash;
     if (meta.hasPassword && !passHash) {
       throw new Error('This room requires a password.');
     }
 
-    this.peerId = generatePeerId();
+    this.peerId = this.authUid || generatePeerId();
     this.hostId = meta.hostId;
+    this.hostEpoch = meta.hostEpoch || 1;
     this.role = 'client';
     this.active = true;
+    this._migrating = false;
     this.roomCode = code;
     this.roomMeta = meta;
     this.clientConnected = false;
@@ -423,6 +488,7 @@ export class MultiplayerManager {
       t: 'hello',
       name: this.playerName,
       skin: this.skin,
+      skinData: this.skinData,
       version: MP_PROTOCOL_VERSION,
       passHash,
     });
@@ -452,15 +518,26 @@ export class MultiplayerManager {
     const { db, api } = this;
     const code = this.roomCode;
 
-    // Watch host disconnect
+    // Watch host disconnect -> trigger v1.0 Automatic Host Migration before falling back to disconnect
     const hostMemRef = api.ref(db, `mp/rooms/${code}/members/${this.hostId}`);
     this.unsubs.push(
       api.onValue(hostMemRef, (snap) => {
-        if (!this.active || !this.isClient()) return;
+        if (!this.active || !this.isClient() || this._migrating) return;
         if (!snap.exists()) {
-          const reason = 'Host closed the server.';
-          this.leave(false).catch(() => {});
-          this.cb.onDisconnected?.(reason);
+          this._handleHostDisconnect();
+        }
+      })
+    );
+
+    // Watch room meta for host migration takeover by another peer
+    const metaRef = api.ref(db, `mp/rooms/${code}/meta`);
+    this.unsubs.push(
+      api.onValue(metaRef, (snap) => {
+        if (!this.active || !this.isClient()) return;
+        const m = snap.val();
+        if (!m || !m.hostId) return;
+        if (m.hostId !== this.hostId && (m.hostEpoch || 1) >= this.hostEpoch) {
+          this._switchToMigratedHost(m);
         }
       })
     );
@@ -513,7 +590,236 @@ export class MultiplayerManager {
     return p;
   }
 
+  async _handleHostDisconnect() {
+    if (!this.active || !this.isClient() || this._migrating) return;
+    const oldHostId = this.hostId;
+    const next = electNextHost(this.getRosterList(), oldHostId);
+    if (!next) {
+      this.leave(false).catch(() => {});
+      this.cb.onDisconnected?.('Host closed the server.');
+      return;
+    }
+    this._migrating = true;
+    this.cb.onChatMessage?.('', `Host disconnected — migrating host to ${next.name}...`, 'sys');
+    if (next.id === this.peerId) {
+      await this._promoteSelfToHost(oldHostId);
+      return;
+    }
+    clearTimeout(this._migrationTimer);
+    this._migrationTimer = setTimeout(() => {
+      if (this.active && this.isClient() && this._migrating) {
+        this._migrating = false;
+        this.leave(false).catch(() => {});
+        this.cb.onDisconnected?.('Host closed the server (migration timed out).');
+      }
+    }, 5500);
+  }
+
+  async _promoteSelfToHost(oldHostId) {
+    if (!this.active || !this.db) return;
+    const { db, api } = this;
+    const code = this.roomCode;
+    const newEpoch = (this.hostEpoch || 1) + 1;
+
+    for (const u of this.unsubs) { try { u(); } catch {} }
+    this.unsubs = [];
+    this.attachedSigSenders.clear();
+    if (oldHostId) this._removePeer(oldHostId, 'migrated');
+    this.roster.delete(oldHostId);
+
+    this.role = 'host';
+    this.hostId = this.peerId;
+    this.hostEpoch = newEpoch;
+    this._migrating = false;
+
+    const now = Date.now();
+    this.roomMeta = {
+      ...this.roomMeta,
+      hostId: this.peerId,
+      hostName: this.playerName,
+      hostEpoch: newEpoch,
+      updatedAt: now,
+    };
+
+    try {
+      await api.set(api.ref(db, `mp/rooms/${code}/meta`), this.roomMeta);
+      await api.update(api.ref(db, `mp/rooms/${code}/members/${this.peerId}`), { isHost: true });
+      if (this.roomMeta.isPublic) await this._publishPublicListing();
+    } catch {}
+
+    const selfR = this.roster.get(this.peerId);
+    if (selfR) {
+      selfR.isHost = true;
+      selfR.transport = 'host';
+    }
+
+    this._attachHostListeners();
+    this._startHostTimers();
+    this._broadcastRoster();
+    this.cb.onHostMigrated?.({ isSelf: true, newHostId: this.peerId, newHostName: this.playerName, hostEpoch: newEpoch });
+    this.cb.onChatMessage?.('', `You are now the host of room #${code} (epoch ${newEpoch}).`, 'sys');
+  }
+
+  async _switchToMigratedHost(newMeta) {
+    if (!this.active || !this.isClient()) return;
+    clearTimeout(this._migrationTimer);
+    this._migrationTimer = null;
+    const oldHostId = this.hostId;
+    this.hostId = newMeta.hostId;
+    this.hostEpoch = newMeta.hostEpoch || (this.hostEpoch + 1);
+    this.roomMeta = { ...this.roomMeta, ...newMeta };
+    this._migrating = false;
+
+    if (oldHostId && oldHostId !== this.hostId) {
+      const oldPeer = this.peers.get(oldHostId);
+      if (oldPeer) {
+        try { oldPeer.gameCh?.close(); } catch {}
+        try { oldPeer.moveCh?.close(); } catch {}
+        try { oldPeer.pc?.close(); } catch {}
+        this.peers.delete(oldHostId);
+      }
+      this.roster.delete(oldHostId);
+    }
+
+    for (const u of this.unsubs) { try { u(); } catch {} }
+    this.unsubs = [];
+    this.attachedSigSenders.clear();
+    this._ensurePeerRecord(this.hostId, newMeta.hostName || 'Host', 'steve', true);
+    this._attachClientListeners();
+
+    await this._sendRelay(this.hostId, {
+      t: 'hello',
+      migrated: true,
+      name: this.playerName,
+      skin: this.skin,
+      skinData: this.skinData,
+      version: MP_PROTOCOL_VERSION,
+      passHash: this._lastJoinPassHash || '',
+    }).catch(() => {});
+
+    this.cb.onHostMigrated?.({ isSelf: false, newHostId: this.hostId, newHostName: newMeta.hostName || 'Host', hostEpoch: this.hostEpoch });
+    this.cb.onChatMessage?.('', `Host migrated to ${newMeta.hostName || 'new host'}.`, 'sys');
+  }
+
+  // --- 1.0 Opt-In WebRTC 3D Proximity Voice Chat ---
+  async toggleProximityVoice(audioCtx = null) {
+    if (audioCtx) this.voiceAudioCtx = audioCtx;
+    if (this.voiceEnabled) {
+      this._stopLocalVoice();
+      return false;
+    }
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+      throw new Error('Microphone API is not available in this browser.');
+    }
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      video: false,
+    });
+    this.voiceStream = stream;
+    this.voiceEnabled = true;
+    for (const peer of this.peers.values()) {
+      this._attachLocalVoiceToPeer(peer);
+    }
+    return true;
+  }
+
+  _stopLocalVoice() {
+    this.voiceEnabled = false;
+    if (this.voiceStream) {
+      for (const tr of this.voiceStream.getTracks()) {
+        try { tr.stop(); } catch {}
+      }
+      this.voiceStream = null;
+    }
+    for (const peer of this.peers.values()) {
+      if (peer.pc && peer._voiceSenders) {
+        for (const sender of peer._voiceSenders) {
+          try { peer.pc.removeTrack(sender); } catch {}
+        }
+        peer._voiceSenders = [];
+      }
+    }
+  }
+
+  _attachLocalVoiceToPeer(peer) {
+    if (!this.voiceEnabled || !this.voiceStream || !peer?.pc) return;
+    if (peer._voiceSenders?.length) return;
+    peer._voiceSenders = [];
+    for (const track of this.voiceStream.getAudioTracks()) {
+      try {
+        peer._voiceSenders.push(peer.pc.addTrack(track, this.voiceStream));
+      } catch {}
+    }
+    if (peer.pc.signalingState === 'stable') {
+      peer.pc.createOffer()
+        .then((offer) => peer.pc.setLocalDescription(offer).then(() => offer))
+        .then((offer) => this._sendSignal(peer.id, 'offer', { sdp: offer.sdp, type: offer.type }))
+        .catch(() => {});
+    }
+  }
+
+  _attachRemoteVoiceTrack(peerId, stream) {
+    this._disposeRemoteVoice(peerId);
+    if (typeof document === 'undefined') return;
+    const audioEl = document.createElement('audio');
+    audioEl.autoplay = true;
+    audioEl.playsInline = true;
+    audioEl.srcObject = stream;
+
+    let source = null;
+    let panner = null;
+    let gain = null;
+    const ctx = this.voiceAudioCtx;
+    if (ctx && typeof ctx.createMediaStreamSource === 'function' && typeof ctx.createPanner === 'function') {
+      try {
+        audioEl.muted = true;
+        source = ctx.createMediaStreamSource(stream);
+        panner = ctx.createPanner();
+        panner.panningModel = 'HRTF';
+        panner.distanceModel = 'inverse';
+        panner.refDistance = 4;
+        panner.maxDistance = 36;
+        panner.rolloffFactor = 1.5;
+        gain = ctx.createGain();
+        gain.gain.value = 1.0;
+        source.connect(panner).connect(gain).connect(ctx.destination);
+      } catch {
+        audioEl.muted = false;
+      }
+    }
+    audioEl.play?.().catch(() => {});
+    this.remoteVoiceNodes.set(peerId, { audioEl, source, panner, gain });
+  }
+
+  _disposeRemoteVoice(peerId) {
+    const node = this.remoteVoiceNodes.get(peerId);
+    if (!node) return;
+    try { node.audioEl.srcObject = null; } catch {}
+    try { node.source?.disconnect(); } catch {}
+    try { node.panner?.disconnect(); } catch {}
+    try { node.gain?.disconnect(); } catch {}
+    this.remoteVoiceNodes.delete(peerId);
+  }
+
+  updateVoiceSpatialPositions(getPosFn) {
+    if (this.remoteVoiceNodes.size === 0 || !getPosFn) return;
+    const t = this.voiceAudioCtx?.currentTime || 0;
+    for (const [peerId, node] of this.remoteVoiceNodes.entries()) {
+      if (!node.panner) continue;
+      const pos = getPosFn(peerId);
+      if (!pos) continue;
+      if (node.panner.positionX) {
+        node.panner.positionX.setValueAtTime(pos.x, t);
+        node.panner.positionY.setValueAtTime(pos.y + 1.6, t);
+        node.panner.positionZ.setValueAtTime(pos.z, t);
+      } else if (node.panner.setPosition) {
+        node.panner.setPosition(pos.x, pos.y + 1.6, pos.z);
+      }
+    }
+  }
+
   _removePeer(peerId, reason = 'left') {
+    this._disposeRemoteVoice(peerId);
     const peer = this.peers.get(peerId);
     if (!peer) return;
     const label = peer.name || 'Player';
@@ -625,6 +931,19 @@ export class MultiplayerManager {
       }
     };
 
+    pc.ontrack = (ev) => {
+      if (ev.streams && ev.streams[0]) {
+        this._attachRemoteVoiceTrack(targetId, ev.streams[0]);
+      }
+    };
+
+    if (this.voiceEnabled && this.voiceStream) {
+      peer._voiceSenders = [];
+      for (const track of this.voiceStream.getAudioTracks()) {
+        try { peer._voiceSenders.push(pc.addTrack(track, this.voiceStream)); } catch {}
+      }
+    }
+
     pc.onconnectionstatechange = () => {
       if (!this.active) return;
       if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected' || pc.connectionState === 'closed') {
@@ -691,13 +1010,15 @@ export class MultiplayerManager {
 
   async _handleSignal(fromId, type, rawPayload) {
     const payload = JSON.parse(rawPayload);
-    if (type === 'offer' && this.isClient() && fromId === this.hostId) {
-      const peer = this._ensurePeerRecord(fromId, this.roomMeta?.hostName || 'Host', 'steve', true);
-      const pc = this._createPeerConnection(fromId);
+    if (type === 'offer' && ((this.isClient() && fromId === this.hostId) || (this.isHost() && this.peers.has(fromId)))) {
+      const peer = this._ensurePeerRecord(fromId, this.roomMeta?.hostName || 'Player', 'steve', fromId === this.hostId);
+      const pc = peer.pc && peer.pc.signalingState !== 'closed' ? peer.pc : this._createPeerConnection(fromId);
       if (!pc) return;
-      pc.ondatachannel = (ev) => {
-        this._wireDataChannel(peer, ev.channel, ev.channel.label === 'move' ? 'move' : 'game');
-      };
+      if (!peer.gameCh && this.isClient()) {
+        pc.ondatachannel = (ev) => {
+          this._wireDataChannel(peer, ev.channel, ev.channel.label === 'move' ? 'move' : 'game');
+        };
+      }
       await pc.setRemoteDescription(new RTCSessionDescription(payload));
       peer.remoteDescSet = true;
       for (const c of peer.pendingIce) await pc.addIceCandidate(new RTCIceCandidate(c)).catch(() => {});
@@ -705,7 +1026,7 @@ export class MultiplayerManager {
       const answer = await pc.createAnswer();
       await pc.setLocalDescription(answer);
       await this._sendSignal(fromId, 'answer', { sdp: answer.sdp, type: answer.type });
-    } else if (type === 'answer' && this.isHost()) {
+    } else if (type === 'answer') {
       const peer = this.peers.get(fromId);
       if (!peer?.pc) return;
       await peer.pc.setRemoteDescription(new RTCSessionDescription(payload));
@@ -790,6 +1111,7 @@ export class MultiplayerManager {
         const existingNames = Array.from(this.roster.values()).filter((r) => r.id !== fromId).map((r) => r.name);
         peer.name = makeUniqueName(msg.name, existingNames);
         peer.skin = msg.skin || 'steve';
+        peer.skinData = sanitizeSkinPayload(msg.skinData);
         peer.welcomed = true;
         peer.mode = this.roomMeta.mode;
 
@@ -797,12 +1119,27 @@ export class MultiplayerManager {
           id: fromId,
           name: peer.name,
           skin: peer.skin,
+          skinData: peer.skinData,
           isHost: false,
+          joinedAt: peer.joinedAt || Date.now(),
           mode: peer.mode,
           health: 20,
           ping: 0,
           transport: peer.transport,
         });
+
+        if (msg.migrated) {
+          this._sendToPeer(peer, {
+            t: 'welcome_migrated',
+            assignedId: fromId,
+            assignedName: peer.name,
+            hostId: this.peerId,
+            hostEpoch: this.hostEpoch,
+            roster: this.getRosterList(),
+          }, true);
+          this._broadcastRoster();
+          return;
+        }
 
         const snap = this.cb.getHostSnapshot?.();
         this._sendToPeer(peer, {
@@ -924,6 +1261,17 @@ export class MultiplayerManager {
           this._routeTpAccept(fromId, peer.name);
           break;
         }
+        case 'skin_upd': {
+          const cleanSkin = sanitizeSkinPayload(msg.data);
+          if (!cleanSkin) return;
+          peer.skin = msg.skin || peer.skin;
+          peer.skinData = cleanSkin;
+          const r = this.roster.get(fromId);
+          if (r) { r.skin = peer.skin; r.skinData = cleanSkin; }
+          this.broadcast({ t: 'skin_upd', id: fromId, skin: peer.skin, data: cleanSkin }, true, fromId);
+          this.cb.onRosterChange?.(this.getRosterList());
+          break;
+        }
       }
       return;
     }
@@ -944,6 +1292,22 @@ export class MultiplayerManager {
       case 'deltas':
         this.cb.onClientDeltas?.(msg.d);
         break;
+      case 'welcome_migrated':
+        this.hostId = msg.hostId || this.hostId;
+        this.hostEpoch = msg.hostEpoch || this.hostEpoch;
+        this.roster.clear();
+        for (const r of msg.roster || []) this.roster.set(r.id, r);
+        this.cb.onRosterChange?.(this.getRosterList());
+        break;
+      case 'skin_upd': {
+        const cleanSkin = sanitizeSkinPayload(msg.data);
+        if (cleanSkin && msg.id) {
+          const r = this.roster.get(msg.id);
+          if (r) { r.skin = msg.skin || r.skin; r.skinData = cleanSkin; }
+          this.cb.onRosterChange?.(this.getRosterList());
+        }
+        break;
+      }
       case 'welcome_done':
         this.cb.onClientWelcomeDone?.();
         break;
@@ -1272,11 +1636,18 @@ export class MultiplayerManager {
     clearInterval(this.heartbeatTimer);
     clearInterval(this.pingTimer);
     clearInterval(this.timeSyncTimer);
+    clearTimeout(this._migrationTimer);
     this.heartbeatTimer = null;
     this.pingTimer = null;
     this.timeSyncTimer = null;
+    this._migrationTimer = null;
+    this._migrating = false;
     this._welcomeResolve = null;
     this._welcomeReject = null;
+    this._stopLocalVoice();
+    for (const pid of Array.from(this.remoteVoiceNodes.keys())) {
+      this._disposeRemoteVoice(pid);
+    }
 
     if (notify && this.isHost()) {
       this.broadcast({ t: 'kick', r: 'Host closed the server.' }, true);

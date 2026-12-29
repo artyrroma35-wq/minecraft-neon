@@ -56,13 +56,13 @@ flowchart LR
 
 ## Module Boundary Rule
 
-Of the **38 ES modules** in `js/`:
-- **27 pure-JS modules** have zero `from 'three'` imports (`16` core modules are strictly gated by `npm run doctor` and `npm run audit`, and all `27` + zero cycles are enforced by `npm run deps`).
-- **11 Three.js modules** handle WebGL2 meshes, shaders, skies, articulated `.glb` rigs, particles, projectiles, and remote avatars.
+Of the **48 ES modules** in `js/`:
+- **36 pure-JS modules** have zero `from 'three'` imports (`24` core modules are strictly gated by `npm run doctor` and `npm run audit`, and all `36` + zero cycles are enforced by `npm run deps`).
+- **12 Three.js modules** handle WebGL2 meshes, Vibrant Visuals 2.0 post-processing (`postfx.js`), shaders, skies, articulated `.glb` rigs, particles, projectiles, and remote avatars.
 
 Interactive explorer: [Project Hub — Architecture Tab](https://artyrroma35-wq.github.io/minecraft-neon/docs/?tab=architecture). Vector pipeline diagram: [`assets/engine-pipeline.svg`](assets/engine-pipeline.svg).
 
-This separation guarantees that `tests/*.test.mjs`, `tools/bench.mjs`, and `js/mesh-worker.js` execute cleanly without DOM or GPU dependencies.
+This separation guarantees that `tests/*.test.mjs`, `tools/bench.mjs`, `js/mesh-worker.js`, and `js/world-worker.js` execute cleanly without DOM or GPU dependencies.
 
 ## Complete 38-Module Inventory
 
@@ -119,14 +119,14 @@ This separation guarantees that `tests/*.test.mjs`, `tools/bench.mjs`, and `js/m
 | `js/remote-players.js` | 668 | Interpolated multiplayer avatars (`player.glb`), skin selection, held item visuals, nametags |
 | `js/vehicles.js` | 176 | Oak Boats and Minecarts on powered/standard rails |
 
-## Known Trade-Offs & Limits (`v0.5 Pre-release`)
+## Known Trade-Offs & Limits (`v1.0.0`)
 
 | Area | Current Design | Rationale / Next Step |
 | --- | --- | --- |
-| Block IDs & Atlas | `Uint8Array` (`195/200` IDs) & `256`-tile atlas (`234/256` used) | Keeps per-chunk memory tiny; migrate to `Uint16Array` / `32×32` atlas before `0.6` expansion |
-| RTDB Demo Rooms | Unauthenticated schema-validated demo rooms | Zero-friction play without login wall; enable Firebase Anonymous Auth in Console when hardening public lobbies |
-| Offline PWA | `mc-neon-shell-v20` + `mc-neon-media-v10` + `mc-neon-cdn-v1` | Pinned CDN libs (`three`, `simplex-noise`, `firebasejs`) cached on first visit; zero build step |
-| Worldgen Threading | Main-thread terrain gen, Worker-pool greedy meshing | Keeps `world.js` deterministic and simple; greedy meshing is off-thread (`<=2` workers) |
+| Block IDs & Atlas | `Uint16Array` (`236/1024` IDs) & `32×32` (`512×512`) PBR atlas (`291/1024` used, `733` free) | Room for hundreds of future blocks & resource packs while keeping chunk RAM lean |
+| RTDB Auth Modes | Automatic Firebase Anonymous Auth with silent fallback to `compat` mode (`database.rules.strict-auth.json` ready via `npm run deploy:strict-rules`) | Zero-friction instant play out of the box; one command enables strict `auth.uid`-bound rules once Anonymous Auth is toggled in Console |
+| Offline PWA | `mc-neon-shell-v25` + `mc-neon-media-v12` + `mc-neon-cdn-v1` | Pinned CDN libs (`three`, `simplex-noise`, `firebasejs`) cached on first visit; zero build step |
+| Worldgen & Meshing | Off-thread `world-worker.js` (`H=256` gen) + `mesh-worker.js` (`16×16×16` subchunks, `3.54 ms`) | Smooth frame pacing on Android ARM64 without blocking the WebGL2 render loop |
 
 ## Web Worker Transferable Lifecycle
 
