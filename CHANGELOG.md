@@ -3,6 +3,18 @@
 All notable changes to **Minecraft Neon Edition** are documented in this file.
 Versioning tracks the real development stages: **Alpha (`0.0.1`–`0.0.5`)** -> **Beta (`0.1.0`–`0.2.5`)** -> **Pre-Release (`0.3`–`0.5.2 pre-release`)** -> **Flagship Release (`1.0.0`–`1.0.2`)**.
 
+## [1.1.0] — 2026-12-29 — Full WebGPU Engine (WebGL2 Fallback) & Startup Crash Hotfix
+
+- **Critical Fix (`js/textures.js:2417`):** Fixed `ReferenceError: px is not defined` inside `ITEM.FLINT_AND_STEEL` that aborted `createTextureAtlas()` and prevented title buttons from binding in `1.0.3`. Added test #8 in `tests/textures.test.mjs` catching any future undefined bare `px()` calls.
+- **Migrated Engine to `three@0.178.0` `WebGPURenderer` + TSL (`three/tsl`):**
+  - `js/mesher.js`: Full TSL `MeshBasicNodeMaterial` (PBR atlas, grass-side overlay, native `alphaTest`/`opacityNode` alpha cutouts replacing top-level `Discard()`, foliage/water vertex animation, height micro-shadows, RGB colored light, held-torch light, underwater caustics, SSS/specular/emissive, Water Fresnel/Beer-Lambert/foam, lava glow, flickering torches, fog + sun haze, ACES tone map). Packed chunk geometry into 8 pure Float32 vertex buffers (`position`, `normal`, `uv`, `aOvTint`, `color`, `aLightRGB`, `aMeta` [vec4: sky, blk, waterDepth, flag], `aTileIdx`) to stay within WebGPU baseline `maxVertexBuffers = 8` and avoid unsupported `Uint8`/`Int8`/`Int16` vertex formats on Adreno/Mali/Metal/Vulkan.
+  - `js/sky.js`: Full TSL sky dome (gradient, Mie sun glow, Aurora Borealis, lightning flash, Snell's window, ACES).
+  - `js/distant-horizons.js`: Full TSL LOD horizon material.
+  - `js/postfx.js`: `THREE.PostProcessing` + `BloomNode` (`threshold: 0.94`), vignette, underwater tint, darkness, low-HP pulse, spyglass mask, plus a composited `handPass` inside `PostProcessing` so a post-pass `clearDepth() + render(handScene)` never clears the WebGPU swapchain color buffer.
+  - `js/main.js`, `js/ui.js`, `js/i18n.js`, `index.html`: Moved `<script type="importmap">` before `<link rel="modulepreload">` (fixing `TypeError: Failed to resolve module specifier "three/webgpu"` in Chromium 159 / Android WebView), async `_bootRenderer()` with automatic WebGL2 fallback (`forceWebGL: true`), `?renderer=webgl2` override, Settings `Renderer` selector, `onDeviceLost` recovery, F3 active backend readout, `window.__MC_GAME__.getState().rendererBackend`.
+- **Verified live on vivo I2508 (Android 17, Adreno 829, WebView 159.0.8154.107):** Both native `WEBGPU` (`Dawn`, `qualcomm / adreno-8xx`, `Vibrant` preset with `BloomNode` + `handPass`) and `?renderer=webgl2` fallback render the full 3D world with 0 JS errors.
+- **Bumped `sw.js` cache to `mc-neon-shell-v29` and rebuilt offline Android APK `1.1.0` with vendored `three@0.178.0` WebGPU/TSL/Core/BloomNode.**
+
 ## [1.0.3] — 2026-12-29 — Real-Device Recording Bugfix Pass (10 Fixes)
 
 - **Fixed Advancements wipe on dimension travel (`js/main.js`):** Removed `this.advancements?.importState([])` from `switchDimension()` so advancements persist across Overworld / Nether / End portals (keeping reset strictly in `_resetSceneForWorld()`).

@@ -1,9 +1,26 @@
 import * as THREE from 'three';
+import {
+  uniform,
+  positionLocal,
+  normalLocal,
+  attribute,
+  modelViewMatrix,
+  vec3,
+  vec4,
+  float,
+  mix,
+  clamp,
+  smoothstep,
+  max,
+  pow,
+  dot,
+  normalize,
+} from 'three/tsl';
 import { BIOME, BIOME_COLORS, CHUNK_SIZE, SEA_LEVEL } from './constants.js';
 
 /**
  * Lightweight concentric LOD heightmap rings drawn beyond loaded chunk radius.
- * Uses pure procedural noise (zero chunk allocation) for vast scenic horizons.
+ * WebGPU + WebGL2 unified via Three.js TSL NodeMaterial.
  */
 export class DistantHorizons {
   constructor(scene) {
@@ -18,56 +35,41 @@ export class DistantHorizons {
     this.lastRenderDist = -1;
     this.world = null;
 
+    const uSunDir = uniform(new THREE.Vector3(0.55, 0.72, -0.38).normalize());
+    const uSunColor = uniform(new THREE.Color(1.0, 0.95, 0.84));
+    const uHorizonColor = uniform(new THREE.Color(0.68, 0.84, 0.98));
+    const uSkyIntensity = uniform(1.0);
+    const uFogNear = uniform(84.0);
+    const uFogFar = uniform(296.0);
+
     this.uniforms = {
-      uSunDir: { value: new THREE.Vector3(0.55, 0.72, -0.38).normalize() },
-      uSunColor: { value: new THREE.Color(1.0, 0.95, 0.84) },
-      uHorizonColor: { value: new THREE.Color(0.68, 0.84, 0.98) },
-      uSkyIntensity: { value: 1.0 },
-      uFogNear: { value: 84.0 },
-      uFogFar: { value: 296.0 },
+      uSunDir,
+      uSunColor,
+      uHorizonColor,
+      uSkyIntensity,
+      uFogNear,
+      uFogFar,
     };
 
-    this.material = new THREE.ShaderMaterial({
-      uniforms: this.uniforms,
-      vertexColors: true,
+    const mat = new THREE.MeshBasicNodeMaterial({
       side: THREE.FrontSide,
-      vertexShader: `
-        varying vec3 vColor;
-        varying vec3 vNormal;
-        varying float vDist;
-        void main() {
-          vColor = color;
-          vNormal = normal;
-          vec4 mv = modelViewMatrix * vec4(position, 1.0);
-          vDist = -mv.z;
-          gl_Position = projectionMatrix * mv;
-        }
-      `,
-      fragmentShader: `
-        uniform vec3 uSunDir;
-        uniform vec3 uSunColor;
-        uniform vec3 uHorizonColor;
-        uniform float uSkyIntensity;
-        uniform float uFogNear;
-        uniform float uFogFar;
-        varying vec3 vColor;
-        varying vec3 vNormal;
-        varying float vDist;
-        void main() {
-          vec3 N = normalize(vNormal);
-          float ndotl = max(dot(N, normalize(uSunDir)), 0.0);
-          float daySun = smoothstep(-0.08, 0.25, uSunDir.y) * uSkyIntensity;
-          vec3 col = pow(max(vColor, 0.0), vec3(2.2));
-          vec3 light = (vec3(0.46, 0.52, 0.62) * (0.35 + 0.65 * uSkyIntensity)) + uSunColor * ndotl * 0.78 * daySun;
-          col *= light;
-          float f = smoothstep(uFogNear, uFogFar, vDist);
-          col = mix(col, uHorizonColor, f);
-          col = clamp((col * 1.12 * (2.51 * col * 1.12 + 0.03)) / (col * 1.12 * (2.43 * col * 1.12 + 0.59) + 0.14), 0.0, 1.0);
-          col = pow(max(col, 0.0), vec3(1.0 / 2.2));
-          gl_FragColor = vec4(col, 1.0);
-        }
-      `,
+      toneMapped: false,
     });
+    const vCol = attribute('color', 'vec3');
+    const N = normalize(normalLocal);
+    const sunN = normalize(uSunDir);
+    const ndotl = max(dot(N, sunN), 0.0);
+    const daySun = smoothstep(-0.08, 0.25, uSunDir.y).mul(uSkyIntensity);
+    const baseLin = pow(max(vCol, vec3(0.0)), vec3(2.2));
+    const amb = vec3(0.46, 0.52, 0.62).mul(uSkyIntensity.mul(0.65).add(0.35));
+    const lit = baseLin.mul(amb.add(uSunColor.mul(ndotl).mul(0.78).mul(daySun)));
+    const dist = modelViewMatrix.mul(vec4(positionLocal, 1.0)).z.negate();
+    const f = smoothstep(uFogNear, uFogFar, dist);
+    const fogged = mix(lit, uHorizonColor, f);
+    const c1 = fogged.mul(1.12);
+    const mapped = clamp(c1.mul(c1.mul(2.51).add(0.03)).div(c1.mul(c1.mul(2.43).add(0.59)).add(0.14)), 0.0, 1.0);
+    mat.colorNode = pow(max(mapped, vec3(0.0)), vec3(1.0 / 2.2));
+    this.material = mat;
   }
 
   _clearMeshes() {

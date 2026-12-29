@@ -474,6 +474,15 @@ export class UIManager {
         this.addChat(`Graphics preset: ${gfxSel.value}`, 'sys');
       });
     }
+    const renSel = document.getElementById('set-renderer');
+    if (renSel) {
+      renSel.value = this.app.settings.rendererPref || 'auto';
+      renSel.addEventListener('change', () => {
+        this.app.settings.rendererPref = renSel.value;
+        this.app.saveSettings();
+        this.addChat(`Renderer set to ${renSel.value} — reload app to apply`, 'sys');
+      });
+    }
     const langSel = document.getElementById('set-lang');
     detectLanguage(this.app.settings.language || 'auto');
     applyDomI18n();
@@ -2674,8 +2683,9 @@ export class UIManager {
         const facing = deg < 45 || deg >= 315 ? 'North (-Z)' : deg < 135 ? 'West (-X)' : deg < 225 ? 'South (+Z)' : 'East (+X)';
         const calls = this.app._lastSceneCalls ?? this.app.renderer?.info?.render?.calls ?? 0;
         const tris = this.app._lastSceneTris ?? this.app.renderer?.info?.render?.triangles ?? 0;
+        const backend = (this.app.rendererBackend || 'webgpu').toUpperCase();
         this.els.debugOverlay.innerHTML = [
-          `Minecraft Neon 0.5.2 pre-release • ${fps} FPS • Dim: ${this._escape(world.dimension)} (${this._escape(this.app.worldMeta.worldType)})`,
+          `Minecraft Neon 1.1.0 (${backend}) • ${fps} FPS • Dim: ${this._escape(world.dimension)} (${this._escape(this.app.worldMeta.worldType)})`,
           `Calls: ${calls} | Tris: ${tris} | Workers: ${this.app._meshWorkers?.length || 0}`,
           `XYZ: ${player.pos.x.toFixed(1)} / ${player.pos.y.toFixed(1)} / ${player.pos.z.toFixed(1)}`,
           `Chunk: ${Math.floor(bx / 16)}, ${Math.floor(bz / 16)} (${((bx % 16) + 16) % 16}, ${by}, ${((bz % 16) + 16) % 16})`,

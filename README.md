@@ -2,9 +2,9 @@
 
 **English** · [Русский](README.ru.md)
 
-<img src="assets/logo.webp" alt="Minecraft Neon Edition 1.0.3" width="460" />
+<img src="assets/logo.webp" alt="Minecraft Neon Edition 1.1.0" width="460" />
 
-# Minecraft Neon Edition 1.0.3 — Gameplay Recording Bugfix Release
+# Minecraft Neon Edition 1.1.0 — WebGPU Engine (with WebGL2 Fallback)
 
 **Zero-build 3D WebGL2 voxel engine & survival sandbox powered by Three.js, H=256 16×16×16 subchunks, Vibrant Visuals 2.0 (CSM, SSAO, Bloom, God Rays, POM), 48 Blender PBR GLB models, 52 Advancements, 3D Voice P2P multiplayer, and dual-cache PWA.**
 
@@ -15,10 +15,10 @@
 [![Zero Dependencies](https://img.shields.io/badge/npm_deps-0-2ea043?style=flat-square)](#quick-start)
 [![License: MIT](https://img.shields.io/github/license/artyrroma35-wq/minecraft-neon?style=flat-square)](LICENSE)
 [![Live Demo](https://img.shields.io/badge/Live_Demo-Firebase_Hosting-ffca28?style=flat-square&logo=firebase&logoColor=000)](https://minecraft-neon-2026.web.app)
-[![Android APK](https://img.shields.io/badge/Android_APK-1.0.3_(4.0_MB)-3ddc84?style=flat-square&logo=android&logoColor=000)](https://github.com/artyrroma35-wq/minecraft-neon/releases/download/v1.0.3/Minecraft-Neon-1.0.3.apk)
-[![Engine](https://img.shields.io/badge/Three.js-0.170.0_WebGL2-049ef4?style=flat-square&logo=three.js&logoColor=fff)](#architecture)
+[![Android APK](https://img.shields.io/badge/Android_APK-1.1.0_(4.3_MB)-3ddc84?style=flat-square&logo=android&logoColor=000)](https://github.com/artyrroma35-wq/minecraft-neon/releases/download/v1.1.0/Minecraft-Neon-1.1.0.apk)
+[![Engine](https://img.shields.io/badge/Three.js-0.178.0_WebGPU_/_WebGL2-049ef4?style=flat-square&logo=three.js&logoColor=fff)](#architecture)
 
-[Play Live](https://minecraft-neon-2026.web.app) · [Download Android APK](https://github.com/artyrroma35-wq/minecraft-neon/releases/download/v1.0.3/Minecraft-Neon-1.0.3.apk) · [Interactive Project Hub](https://artyrroma35-wq.github.io/minecraft-neon/docs/) · [GitHub Pages Mirror](https://artyrroma35-wq.github.io/minecraft-neon/) · [Roadmap](ROADMAP.md) · [Showcase](#10-flagship-showcase) · [Architecture](#architecture) · [Benchmarks](docs/BENCHMARKS.md) · [Dev Guide](docs/DEVELOPMENT.md)
+[Play Live](https://minecraft-neon-2026.web.app) · [Download Android APK](https://github.com/artyrroma35-wq/minecraft-neon/releases/download/v1.1.0/Minecraft-Neon-1.1.0.apk) · [Interactive Project Hub](https://artyrroma35-wq.github.io/minecraft-neon/docs/) · [GitHub Pages Mirror](https://artyrroma35-wq.github.io/minecraft-neon/) · [Roadmap](ROADMAP.md) · [Showcase](#10-flagship-showcase) · [Architecture](#architecture) · [Benchmarks](docs/BENCHMARKS.md) · [Dev Guide](docs/DEVELOPMENT.md)
 
 <br />
 
@@ -79,6 +79,16 @@ Pure voxel simulation runs completely free of `three` imports so test suites, be
 ![Parity Matrix Progress](docs/assets/parity-matrix.svg)
 
 Full 12-subsystem matrix, `0.3.0 / 0.4.0 / 0.5.0 / 1.0.0` milestones, and open gaps: [`ROADMAP.md`](ROADMAP.md) · [Interactive Roadmap Tab](https://artyrroma35-wq.github.io/minecraft-neon/docs/?tab=roadmap).
+
+## What's New in 1.1.0 — Full WebGPU Engine + WebGL2 Fallback & `px()` Startup Crash Fix
+
+- **Full Migration to `THREE.WebGPURenderer` (`three@0.178.0`) + TSL (`three/tsl`):** All 4 custom GLSL shaders ported cleanly to unified **Three.js Shading Language (TSL)** Node Materials — compiling natively to **WGSL on WebGPU** (Vulkan/Metal/D3D12) AND automatically falling back to **WebGL2 (GLSL 3.00)** when WebGPU is unavailable or forced via `?renderer=webgl2` / Settings (`Renderer: Auto | WebGL2`):
+  - `js/mesher.js`: PBR atlas, grass-side tint overlay, alpha `Discard()`, wind sway & water waves, macro noise, height micro-shadow relief, RGB colored light + held-torch dynamic light, underwater caustics, SSS/specular/emissive, Water Fresnel/Beer-Lambert/foam, animated lava, flickering torches, horizon fog + sun haze, ACES tone map.
+  - `js/sky.js`: Sky gradient, Mie sun glow, Aurora Borealis curtains, lightning flash, Snell's window underwater, ACES tone map.
+  - `js/distant-horizons.js`: TSL LOD horizon shell with sun/ambient/fog/ACES.
+  - `js/postfx.js`: `THREE.PostProcessing` + `BloomNode` (high threshold `0.94` so desert sand never blows out), vignette, underwater tint, darkness, low-HP pulse, and spyglass mask.
+- **Fixed `1.0.3` Startup Crash (`js/textures.js:2417`):** Replaced undefined `px(...)` calls in `FLINT_AND_STEEL` with `set(...)` (regression check added as test #8 in `tests/textures.test.mjs`).
+- **Honest Tradeoff / Scope Note:** On the unified TSL `WebGPURenderer` pipeline, raw WebGL2 `scene.overrideMaterial` shadow cascades and custom GLSL 12-tap god-rays/SSAO passes are replaced by height-map micro-shadows + smooth vertex AO + cool shadow hemisphere + native TSL `BloomNode`, ensuring identical zero-crash rendering on both WGSL WebGPU and WebGL2 fallback.
 
 ## What's New in 1.0.3 — Real-Device Recording Bugfix Pass (10 Fixes)
 

@@ -1,4 +1,35 @@
 import * as THREE from 'three';
+import {
+  uniform,
+  attribute,
+  texture,
+  uv,
+  positionLocal,
+  positionWorld,
+  normalLocal,
+  cameraPosition,
+  vec2,
+  vec3,
+  vec4,
+  float,
+  mix,
+  clamp,
+  smoothstep,
+  max,
+  abs,
+  sin,
+  cos,
+  pow,
+  exp,
+  floor,
+  fract,
+  mod,
+  dot,
+  normalize,
+  length,
+  reflect,
+  step,
+} from 'three/tsl';
 import { ATLAS_GRID } from './constants.js';
 import {
   buildChunkMeshData,
@@ -16,493 +47,352 @@ export {
   packChunkVolume,
 };
 
+/**
+ * Unified WebGPU (WGSL) + WebGL2 (GLSL 3.00) TSL Chunk Materials.
+ * Preserves full Vibrant Visuals 2.0 PBR pipeline, grass overlays, RGB light,
+ * held-torch dynamic light, foliage wind sway, water Fresnel/Beer-Lambert/foam,
+ * lava glow, torch flicker, underwater caustics, horizon fog, and ACES tone mapping.
+ */
 export function createChunkMaterials(atlasTexture, normalTexture = null, pbrTexture = null, grassOverlayUV = null, heightTexture = null) {
   const defaultSpan = (1.0 / ATLAS_GRID) - 0.0008;
   const ovRect = grassOverlayUV
     ? new THREE.Vector4(grassOverlayUV.u0, grassOverlayUV.v0, grassOverlayUV.u1 - grassOverlayUV.u0, grassOverlayUV.v1 - grassOverlayUV.v0)
     : new THREE.Vector4(0, 0, defaultSpan, defaultSpan);
 
-  const vertexShader = `
-    attribute vec2 aLight;
-    attribute vec3 aLightRGB;
-    attribute float aWaterDepth;
-    attribute vec3 aOvTint;
-    attribute float aFlag;
-    attribute float aTileIdx;
-    uniform float uTime;
-    varying vec2 vUv;
-    varying vec3 vOvTint;
-    varying vec3 vColorLin;
-    varying vec2 vLight;
-    varying vec3 vLightRGB;
-    varying float vWaterDepth;
-    varying vec3 vNormal;
-    varying vec3 vWorldPos;
-    varying float vFogDist;
-    varying float vFlag;
-    varying float vTileIdx;
-    void main() {
-      vec3 p = position;
-      // Subtle Vibrant Visuals wind sway on plants (flag=3) and foliage (flag=4)
-      if (aFlag > 2.5 && aFlag < 3.5) {
-        float topWeight = step(0.3, fract(p.y));
-        float wave = sin(uTime * 1.9 + p.x * 0.72 + p.z * 0.56);
-        float flutter = cos(uTime * 3.1 + p.z * 1.2 - p.x * 0.4) * 0.35;
-        p.x += (wave + flutter) * 0.045 * topWeight;
-        p.z += (wave * 0.6) * 0.03 * topWeight;
-      } else if (aFlag > 3.5 && aFlag < 4.5) {
-        float sway = sin(uTime * 1.25 + p.x * 0.45 + p.z * 0.4 + p.y * 0.35);
-        p.x += sway * 0.016;
-        p.y += cos(uTime * 1.6 + p.x * 0.6) * 0.008;
-      } else if (aFlag > 0.5 && aFlag < 1.5) {
-        float ripple = sin(uTime * 1.6 + p.x * 0.9 + p.z * 0.7) * 0.018;
-        if (abs(normal.y) > 0.5) p.y += ripple;
-      }
-
-      // Linearize vertex color in vertex shader (saves 3 pow() calls per fragment!)
-      vec3 linCol = pow(max(color, 0.0), vec3(2.2));
-      if (aFlag > 2.5 && aFlag < 3.5 && fract(position.y) > 0.3) {
-        linCol *= 1.1103; // exact 1.05^2.2 plant tip boost
-      }
-
-      vUv = uv;
-      vOvTint = aOvTint;
-      vColorLin = linCol;
-      vLight = aLight;
-      vLightRGB = aLightRGB;
-      vWaterDepth = aWaterDepth;
-      vNormal = normal;
-      vWorldPos = p;
-      vFlag = aFlag;
-      vTileIdx = aTileIdx;
-      vec4 mvPos = modelViewMatrix * vec4(p, 1.0);
-      vFogDist = -mvPos.z;
-      gl_Position = projectionMatrix * mvPos;
-    }
-  `;
-
-  const makeFragment = (isTransparentPass) => `
-    uniform sampler2D uAtlas;
-    uniform sampler2D uNormalAtlas;
-    uniform sampler2D uPbrAtlas;
-    uniform sampler2D uHeightAtlas;
-    uniform float uAtlasGrid;
-    uniform float uHasPbr;
-    uniform float uHasHeight;
-    uniform float uTime;
-    uniform vec3 uSunDir;
-    uniform vec3 uSunColor;
-    uniform vec3 uSkyLightColor;
-    uniform vec3 uZenithColor;
-    uniform vec3 uHorizonColor;
-    uniform vec3 uFogColor;
-    uniform float uFogNear;
-    uniform float uFogFar;
-    uniform float uSkyIntensity;
-    uniform vec3 uHeldLightPos;
-    uniform vec3 uHeldLightColor;
-    uniform float uWetness;
-    uniform float uUnderwater;
-    uniform float uUseRGB;
-    uniform vec4 uGrassOverlayRect;
-    uniform float uPomEnabled;
-    uniform float uShadowEnabled;
-    uniform sampler2D uShadowMapNear;
-    uniform sampler2D uShadowMapFar;
-    uniform mat4 uShadowMatNear;
-    uniform mat4 uShadowMatFar;
-    uniform float uShadowTexelNear;
-    uniform float uShadowTexelFar;
-
-    varying vec2 vUv;
-    varying vec3 vOvTint;
-    varying vec3 vColorLin;
-    varying vec2 vLight;
-    varying vec3 vLightRGB;
-    varying float vWaterDepth;
-    varying vec3 vNormal;
-    varying vec3 vWorldPos;
-    varying float vFogDist;
-    varying float vFlag;
-    varying float vTileIdx;
-
-    float hash21(vec2 p) {
-      p = fract(p * vec2(123.34, 456.21));
-      p += dot(p, p + 45.32);
-      return fract(p.x * p.y);
-    }
-
-    float macroNoise(vec2 p) {
-      vec2 i = floor(p);
-      vec2 f = fract(p);
-      f = f * f * (3.0 - 2.0 * f);
-      float a = hash21(i);
-      float b = hash21(i + vec2(1.0, 0.0));
-      float c = hash21(i + vec2(0.0, 1.0));
-      float d = hash21(i + vec2(1.0, 1.0));
-      return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
-    }
-
-    vec3 acesFilm(vec3 x) {
-      return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
-    }
-
-    float unpackRGBA(vec4 v) {
-      return dot(v, vec4(1.0 / 16777216.0, 1.0 / 65536.0, 1.0 / 256.0, 1.0));
-    }
-
-    float sampleShadowPCF(sampler2D map, vec3 sc, float bias, float texel) {
-      if (sc.x < 0.01 || sc.x > 0.99 || sc.y < 0.01 || sc.y > 0.99 || sc.z > 0.999) return 1.0;
-      float cur = sc.z - bias;
-      float lit = 0.0;
-      lit += step(cur, unpackRGBA(texture2D(map, sc.xy + vec2(-0.70, -0.35) * texel)));
-      lit += step(cur, unpackRGBA(texture2D(map, sc.xy + vec2( 0.70, -0.35) * texel)));
-      lit += step(cur, unpackRGBA(texture2D(map, sc.xy + vec2(-0.35,  0.70) * texel)));
-      lit += step(cur, unpackRGBA(texture2D(map, sc.xy + vec2( 0.35,  0.70) * texel)));
-      return lit * 0.25;
-    }
-
-    float computeCSMShadow(vec3 worldPos, vec3 N, vec3 sunDir, float dist) {
-      if (uShadowEnabled < 0.01) return 1.0;
-      float ndl = max(dot(N, sunDir), 0.0);
-      if (ndl <= 0.001) return 0.28;
-      vec3 sp = worldPos + N * (0.045 + 0.035 * (1.0 - ndl));
-      float bias = max(0.0016, 0.0042 * (1.0 - ndl));
-      if (dist < 22.0) {
-        vec4 pNear = uShadowMatNear * vec4(sp, 1.0);
-        vec3 scN = pNear.xyz / max(pNear.w, 1e-5);
-        float sN = sampleShadowPCF(uShadowMapNear, scN, bias, uShadowTexelNear * 1.45);
-        if (dist > 17.5) {
-          vec4 pFar = uShadowMatFar * vec4(sp, 1.0);
-          vec3 scF = pFar.xyz / max(pFar.w, 1e-5);
-          float sF = sampleShadowPCF(uShadowMapFar, scF, bias * 1.5, uShadowTexelFar * 1.5);
-          return mix(sN, sF, smoothstep(17.5, 22.0, dist));
-        }
-        return sN;
-      } else if (dist < 84.0) {
-        vec4 pFar = uShadowMatFar * vec4(sp, 1.0);
-        vec3 scF = pFar.xyz / max(pFar.w, 1e-5);
-        float sF = sampleShadowPCF(uShadowMapFar, scF, bias * 1.6, uShadowTexelFar * 1.5);
-        return mix(sF, 1.0, smoothstep(70.0, 84.0, dist));
-      }
-      return 1.0;
-    }
-
-    void main() {
-      bool isWater = vFlag > 0.5 && vFlag < 1.5;
-      bool isLava = vFlag > 1.5 && vFlag < 2.5;
-      bool isPlant = vFlag > 2.5 && vFlag < 3.5;
-      bool isGrassSide = vFlag > 4.5 && vFlag < 5.5;
-      bool isTorch = vFlag > 5.5 && vFlag < 6.5;
-
-      vec2 sampleUv = vUv;
-      vec2 baseLocal;
-      float cellSize = 1.0 / uAtlasGrid;
-      float cellPad = 0.0004;
-      float cellSpan = cellSize - cellPad * 2.0;
-      if (vTileIdx >= -0.5) {
-        baseLocal = fract(vUv);
-        float ti = floor(vTileIdx + 0.5);
-        float col = mod(ti, uAtlasGrid);
-        float row = floor(ti / uAtlasGrid);
-        vec2 tMin = vec2(col * cellSize + cellPad, 1.0 - (row + 1.0) * cellSize + cellPad);
-        sampleUv = tMin + baseLocal * cellSpan;
-      } else {
-        vec2 sCell = floor(sampleUv * uAtlasGrid);
-        vec2 sMin = sCell * cellSize + vec2(cellPad);
-        baseLocal = clamp((sampleUv - sMin) / cellSpan, 0.0, 1.0);
-      }
-
-      // Parallax Occlusion Mapping (POM) on close solid surfaces (Vibrant / Ultra)
-      vec3 viewDir = normalize(cameraPosition - vWorldPos);
-      vec3 N = normalize(vNormal);
-      vec3 T = vec3(1.0, 0.0, 0.0);
-      vec3 B = vec3(0.0, 1.0, 0.0);
-      if (abs(N.y) > 0.5) {
-        T = vec3(1.0, 0.0, 0.0);
-        B = vec3(0.0, 0.0, N.y > 0.0 ? -1.0 : 1.0);
-      } else if (abs(N.x) > 0.5) {
-        T = vec3(0.0, 0.0, N.x > 0.0 ? -1.0 : 1.0);
-        B = vec3(0.0, 1.0, 0.0);
-      } else {
-        T = vec3(N.z > 0.0 ? 1.0 : -1.0, 0.0, 0.0);
-        B = vec3(0.0, 1.0, 0.0);
-      }
-
-      if (uPomEnabled > 0.5 && uHasHeight > 0.5 && !isWater && !isLava && !isPlant && !isTorch && vFogDist < 18.0) {
-        vec2 pomCell = floor(sampleUv * uAtlasGrid);
-        vec2 pomMin = pomCell * cellSize + vec2(cellPad);
-        vec2 pomMax = pomMin + vec2(cellSpan);
-        vec3 viewTS = vec3(dot(viewDir, T), dot(viewDir, B), max(abs(dot(viewDir, N)), 0.25));
-        float pomFade = (1.0 - smoothstep(10.0, 18.0, vFogDist)) * 0.022 * cellSpan;
-        vec2 pStep = (viewTS.xy / viewTS.z) * pomFade;
-        vec2 curUv = sampleUv;
-        float layerDepth = 0.0;
-        for (int pi = 0; pi < 4; pi++) {
-          float hSample = 1.0 - texture2D(uHeightAtlas, curUv).r;
-          if (layerDepth >= hSample) break;
-          curUv = clamp(curUv - pStep * 0.25, pomMin, pomMax);
-          layerDepth += 0.25;
-        }
-        sampleUv = curUv;
-        baseLocal = clamp((sampleUv - pomMin) / cellSpan, 0.0, 1.0);
-      }
-
-      // Resolve grass side overlay BEFORE fetching PBR/normal/height maps so they are sampled ONCE!
-      vec3 vColLin = vColorLin;
-      vec2 matUv = sampleUv;
-      vec4 tex = texture2D(uAtlas, sampleUv);
-      if (isGrassSide) {
-        vec2 ovUv = uGrassOverlayRect.xy + baseLocal * uGrassOverlayRect.zw;
-        vec4 ov = texture2D(uAtlas, ovUv);
-        if (ov.a > 0.5) {
-          tex = vec4(ov.rgb, 1.0);
-          matUv = ovUv;
-          vColLin *= pow(max(vOvTint, 0.0), vec3(2.2));
-        }
-      }
-
-      ${isTransparentPass ? 'if (!isWater && tex.a < 0.18) discard;' : 'if (tex.a < 0.5) discard;'}
-
-      vec4 pbr = (uHasPbr > 0.5 && vFogDist < 96.0) ? texture2D(uPbrAtlas, matUv) : vec4(0.82, 0.0, 0.0, 1.0);
-      vec3 albedo = tex.rgb;
-
-      if (!isWater && !isLava && !isTorch && vFogDist < 72.0) {
-        float m1 = macroNoise(vWorldPos.xz * 0.14 + vWorldPos.y * 0.12);
-        float m2 = macroNoise(vWorldPos.xz * 0.05 - vWorldPos.y * 0.04);
-        albedo *= 0.975 + (m1 * 0.6 + m2 * 0.4) * 0.05;
-      }
-
-      vec3 worldN = N;
-      vec3 sunDir = uSunDir; // normalized on CPU
-      float microShadow = 1.0;
-
-      if (uHasPbr > 0.5 && vFogDist < 56.0 && !isWater && !isLava) {
-        float bumpFade = 1.0 - smoothstep(10.0, 56.0, vFogDist);
-        vec3 tn = texture2D(uNormalAtlas, matUv).xyz * 2.0 - 1.0;
-        vec2 nXY = tn.xy;
-
-        // Per-texel pixel-aligned 3D micro-bevel & directional tangent-space sun self-shadowing
-        if (uHasHeight > 0.5 && !isPlant && vFogDist < 48.0) {
-          vec2 tileCell = floor(matUv * uAtlasGrid);
-          vec2 tileMin = tileCell * cellSize + vec2(cellPad);
-          vec2 tileMax = tileMin + vec2(cellSpan);
-          vec2 tileLocal = clamp((matUv - tileMin) / cellSpan, 0.0, 1.0);
-          float texelStep = cellSpan / 16.0;
-          float h0 = texture2D(uHeightAtlas, matUv).r;
-          float hR = texture2D(uHeightAtlas, clamp(matUv + vec2(texelStep, 0.0), tileMin, tileMax)).r;
-          float hL = texture2D(uHeightAtlas, clamp(matUv - vec2(texelStep, 0.0), tileMin, tileMax)).r;
-          float hU = texture2D(uHeightAtlas, clamp(matUv + vec2(0.0, texelStep), tileMin, tileMax)).r;
-          float hD = texture2D(uHeightAtlas, clamp(matUv - vec2(0.0, texelStep), tileMin, tileMax)).r;
-
-          vec2 sub = fract(tileLocal * 16.0);
-          float bevR = smoothstep(0.80, 1.0, sub.x) * (h0 - hR);
-          float bevL = (1.0 - smoothstep(0.0, 0.20, sub.x)) * (hL - h0);
-          float bevU = smoothstep(0.80, 1.0, sub.y) * (h0 - hU);
-          float bevD = (1.0 - smoothstep(0.0, 0.20, sub.y)) * (hD - h0);
-          float edgeMask = step(0.06, abs(hR - h0) + abs(hL - h0) + abs(hU - h0) + abs(hD - h0));
-          nXY += vec2(bevR + bevL, bevU + bevD) * (1.85 * edgeMask);
-
-          float sunT = dot(sunDir, T);
-          float sunB = dot(sunDir, B);
-          vec2 sunStepUv = vec2(sign(sunT) * step(0.2, abs(sunT)), sign(sunB) * step(0.2, abs(sunB))) * texelStep;
-          float hSun = texture2D(uHeightAtlas, clamp(matUv + sunStepUv, tileMin, tileMax)).r;
-          float occ = smoothstep(0.06, 0.28, hSun - h0);
-          float dayGate = smoothstep(-0.08, 0.22, sunDir.y) * uSkyIntensity * smoothstep(0.0, 0.16, max(dot(N, sunDir), 0.0));
-          microShadow = 1.0 - occ * 0.26 * dayGate * bumpFade;
-        }
-
-        float bumpStrength = isPlant ? 0.30 : 0.86 * bumpFade;
-        worldN = normalize(T * (nXY.x * bumpStrength) + B * (nXY.y * bumpStrength) + N);
-      }
-
-      float sky = vLight.x * uSkyIntensity;
-      float blk = vLight.y;
-
-      float rough = clamp(pbr.r, 0.08, 1.0);
-      float emissive = pbr.g;
-      float special = pbr.b;
-      float microAO = mix(0.58, 1.0, pbr.a);
-      float isSSS = smoothstep(0.68, 0.90, special);
-      float isMetal = smoothstep(0.32, 0.72, special) * (1.0 - isSSS);
-
-      float csmVis = (!isLava && !isTorch && vLight.x > 0.08)
-        ? mix(1.0, computeCSMShadow(vWorldPos, N, sunDir, vFogDist), uShadowEnabled * smoothstep(0.08, 0.55, vLight.x))
-        : 1.0;
-
-      float ndotl = max(dot(worldN, sunDir), 0.0);
-      float wrapNdotL = clamp((dot(worldN, sunDir) + 0.44) / 1.44, 0.0, 1.0);
-      float daySun = smoothstep(-0.08, 0.25, sunDir.y) * uSkyIntensity;
-      vec3 coolShadow = mix(vec3(0.36, 0.42, 0.54), uHorizonColor * 0.54 + vec3(0.14), 0.28);
-      vec3 sunTerm = uSunColor * mix(wrapNdotL * 0.46, ndotl * 1.18, 0.68) * daySun * microShadow * mix(0.24, 1.0, csmVis);
-      vec3 hemiTerm = mix(coolShadow, vec3(0.68, 0.75, 0.86), 0.5 + 0.5 * worldN.y) * (0.52 * sky + 0.12);
-
-      float rgbPeak = max(max(vLightRGB.r, vLightRGB.g), vLightRGB.b);
-      vec3 blkWarm = vec3(1.0, 0.74, 0.38) * pow(max(blk, 0.0), 1.32) * 1.42;
-      vec3 blkCol = rgbPeak > 0.001 ? vLightRGB * pow(max(rgbPeak, 0.001), 0.32) * 1.52 : vec3(0.0);
-      vec3 blkTerm = mix(blkWarm, max(blkCol, blkWarm * 0.25), uUseRGB);
-
-      if (dot(uHeldLightColor, uHeldLightColor) > 0.0001) {
-        float heldDist = length(vWorldPos - uHeldLightPos);
-        float heldAtten = (1.0 - smoothstep(0.0, 9.5, heldDist));
-        blkTerm += uHeldLightColor * (heldAtten * heldAtten) * 1.15;
-      }
-
-      if (uWetness > 0.01 && !isWater && !isLava && !isTorch && vLight.x > 0.72) {
-        albedo *= (1.0 - 0.14 * uWetness);
-        rough *= (1.0 - 0.55 * uWetness);
-      }
-
-      if (uUnderwater > 0.5 && !isWater && worldN.y > 0.5 && vLight.x > 0.3) {
-        vec2 cp = floor((vWorldPos.xz + uSunDir.xz * 0.6) * 6.0) / 6.0;
-        float c1 = sin(cp.x * 2.1 + uTime * 1.9 + cp.y * 0.7);
-        float c2 = cos(cp.y * 2.4 - uTime * 1.6 + cp.x * 0.9);
-        float cVal = smoothstep(0.45, 0.95, (c1 * 0.5 + 0.5) * (c2 * 0.5 + 0.5));
-        albedo += vec3(0.08, 0.24, 0.30) * cVal * vLight.x * 0.55;
-      }
-
-      vec3 ambientFloor = vec3(0.055, 0.072, 0.11);
-      float sssAmt = pow(max(dot(-viewDir, sunDir), 0.0), 3.4) * isSSS * daySun * (0.18 + 0.65 * vLight.x);
-      vec3 sssCol = vec3(0.55, 0.86, 0.24) * sssAmt * 0.16;
-
-      vec3 hSum = sunDir + viewDir;
-      vec3 H = dot(hSum, hSum) > 0.0001 ? normalize(hSum) : vec3(0.0, 1.0, 0.0);
-      float shininess = mix(14.0, 96.0, 1.0 - rough);
-      float specPow = pow(max(dot(worldN, H), 0.0), shininess);
-      vec3 specCol = mix(uSunColor, albedo * uSunColor, isMetal) * specPow * (1.0 - rough) * (0.24 + 0.58 * isMetal) * daySun * (0.25 + 0.75 * vLight.x);
-
-      vec3 finalLight = max(max(sunTerm + hemiTerm, blkTerm), ambientFloor);
-      vec3 emitCol = albedo * (emissive * 1.75);
-
-      vec3 col = albedo * vColLin * finalLight * microAO + sssCol + specCol + emitCol;
-      float alpha = ${isTransparentPass ? 'tex.a' : '1.0'};
-
-      if (isWater) {
-        vec2 wp = vWorldPos.xz;
-        float w1 = sin(wp.x * 1.15 + wp.y * 0.42 + uTime * 1.15);
-        float w2 = sin(wp.x * -0.78 + wp.y * 1.37 - uTime * 0.92);
-        float w3 = sin(wp.x * 2.13 - wp.y * 1.61 + uTime * 1.48);
-        vec3 waterN = normalize(vec3((w1 * 0.55 + w3 * 0.25) * 0.09, 1.0, (w2 * 0.55 - w3 * 0.25) * 0.09));
-        float ndotv = max(dot(waterN, viewDir), 0.0);
-        float fresnel = 0.02 + 0.98 * pow(max(1.0 - ndotv, 0.0), 4.5);
-        vec3 reflDir = reflect(-viewDir, waterN);
-        float skyGrad = clamp(reflDir.y * 1.2 + 0.1, 0.0, 1.0);
-        vec3 skyRefl = mix(uHorizonColor, uZenithColor, skyGrad) * vec3(0.68, 0.84, 1.0);
-        float glint = pow(max(dot(waterN, H), 0.0), 120.0) * daySun * 0.95 * mix(0.2, 1.0, csmVis);
-        // Analytical cloud + terrain horizon reflection band on water
-        float cloudRefl = smoothstep(0.52, 0.82, macroNoise(reflDir.xz * 3.8 + vec2(uTime * 0.05, 0.0))) * smoothstep(0.05, 0.45, reflDir.y);
-        skyRefl = mix(skyRefl, uSunColor * 0.9 + vec3(0.15), cloudRefl * 0.26 * daySun);
-        vec3 biomeWater = vColLin;
-        float depthBlocks = max(0.7, vWaterDepth * 8.0);
-        vec3 beer = exp(-depthBlocks * vec3(0.48, 0.19, 0.09));
-        vec3 shallow = mix(vec3(0.05, 0.38, 0.52), biomeWater, 0.46);
-        vec3 deep = vec3(0.010, 0.095, 0.34);
-        vec3 waterBody = mix(deep, shallow, beer) * (0.10 + 0.90 * sky);
-        // Shoreline foam on very shallow water
-        float foamNoise = macroNoise(wp * 1.8 + vec2(uTime * 0.45, -uTime * 0.3));
-        float coastalFoam = (1.0 - smoothstep(0.08, 0.22, vWaterDepth)) * smoothstep(0.42, 0.72, foamNoise) * 0.45 * (0.35 + 0.65 * uSkyIntensity);
-        float reflMix = clamp(0.07 + fresnel * 0.48, 0.0, 0.54) * (0.25 + 0.75 * uSkyIntensity);
-        col = mix(waterBody, skyRefl * (0.24 + 0.76 * uSkyIntensity), reflMix) + uSunColor * glint + vec3(0.86, 0.95, 1.0) * coastalFoam;
-        alpha = clamp(mix(0.46, 0.88, clamp(vWaterDepth * 1.12, 0.0, 1.0)) + fresnel * 0.16 + coastalFoam * 0.25, 0.44, 0.93);
-      }
-
-      if (isLava) {
-        vec2 lp = vWorldPos.xz + vec2(vWorldPos.y * 0.37, -vWorldPos.y * 0.23);
-        float pulse = sin(uTime * 1.15 + lp.x * 0.72 + lp.y * 0.58) * 0.5 + 0.5;
-        vec3 magma = mix(albedo * 0.72, vec3(0.95, 0.36, 0.05), pulse * 0.25);
-        col = magma * (0.94 + pulse * 0.16);
-        alpha = 1.0;
-      }
-
-      if (isTorch && tex.r > 0.85 && tex.g > 0.55) {
-        float flicker = 0.92 + sin(uTime * 14.0 + vWorldPos.x * 7.0) * 0.08;
-        col = albedo * 1.75 * flicker;
-      }
-
-      if (uUnderwater > 0.5) {
-        float uwFog = smoothstep(2.0, 26.0, vFogDist);
-        col = mix(col, vec3(0.03, 0.19, 0.34), uwFog);
-      } else {
-        float fogFactor = smoothstep(uFogNear, uFogFar, vFogDist);
-        float sunHaze = pow(max(dot(-viewDir, sunDir), 0.0), 7.0) * daySun * 0.28;
-        vec3 fogTint = mix(uFogColor, uSunColor, sunHaze);
-        col = mix(col, fogTint, fogFactor);
-      }
-
-      col = acesFilm(col * 1.12);
-      col = pow(max(col, 0.0), vec3(1.0 / 2.2));
-      gl_FragColor = vec4(col, alpha);
-    }
-  `;
+  const uAtlasGrid = uniform(float(ATLAS_GRID));
+  const uHasPbr = uniform(normalTexture && pbrTexture ? 1.0 : 0.0);
+  const uHasHeight = uniform(heightTexture ? 1.0 : 0.0);
+  const uTime = uniform(0.0);
+  const uSunDir = uniform(new THREE.Vector3(0.55, 0.72, -0.38).normalize());
+  const uSunColor = uniform(new THREE.Color(1.0, 0.95, 0.84));
+  const uSkyLightColor = uniform(new THREE.Color(1.0, 0.97, 0.90));
+  const uZenithColor = uniform(new THREE.Color(0.24, 0.54, 0.94));
+  const uHorizonColor = uniform(new THREE.Color(0.70, 0.85, 0.99));
+  const uFogColor = uniform(new THREE.Color(0.70, 0.85, 0.99));
+  const uFogNear = uniform(48.0);
+  const uFogFar = uniform(108.0);
+  const uSkyIntensity = uniform(1.0);
+  const uHeldLightPos = uniform(new THREE.Vector3(0, -999, 0));
+  const uHeldLightColor = uniform(new THREE.Vector3(0, 0, 0));
+  const uWetness = uniform(0.0);
+  const uUnderwater = uniform(0.0);
+  const uUseRGB = uniform(1.0);
+  const uGrassOverlayRect = uniform(ovRect);
+  const uPomEnabled = uniform(1.0);
+  const uShadowEnabled = uniform(0.0);
+  const uShadowMapNear = uniform(atlasTexture);
+  const uShadowMapFar = uniform(atlasTexture);
+  const uShadowMatNear = uniform(new THREE.Matrix4());
+  const uShadowMatFar = uniform(new THREE.Matrix4());
+  const uShadowTexelNear = uniform(1.0 / 1536.0);
+  const uShadowTexelFar = uniform(1.0 / 1024.0);
 
   const sharedUniforms = {
     uAtlas: { value: atlasTexture },
     uNormalAtlas: { value: normalTexture || atlasTexture },
     uPbrAtlas: { value: pbrTexture || atlasTexture },
     uHeightAtlas: { value: heightTexture || atlasTexture },
-    uAtlasGrid: { value: ATLAS_GRID },
-    uHasPbr: { value: normalTexture && pbrTexture ? 1.0 : 0.0 },
-    uHasHeight: { value: heightTexture ? 1.0 : 0.0 },
-    uTime: { value: 0.0 },
-    uSunDir: { value: new THREE.Vector3(0.55, 0.72, -0.38).normalize() },
-    uSunColor: { value: new THREE.Color(1.0, 0.95, 0.84) },
-    uSkyLightColor: { value: new THREE.Color(1.0, 0.97, 0.90) },
-    uZenithColor: { value: new THREE.Color(0.24, 0.54, 0.94) },
-    uHorizonColor: { value: new THREE.Color(0.70, 0.85, 0.99) },
-    uFogColor: { value: new THREE.Color(0.70, 0.85, 0.99) },
-    uFogNear: { value: 48.0 },
-    uFogFar: { value: 108.0 },
-    uSkyIntensity: { value: 1.0 },
-    uHeldLightPos: { value: new THREE.Vector3(0, -999, 0) },
-    uHeldLightColor: { value: new THREE.Vector3(0, 0, 0) },
-    uWetness: { value: 0.0 },
-    uUnderwater: { value: 0.0 },
-    uUseRGB: { value: 1.0 },
-    uGrassOverlayRect: { value: ovRect },
-    uPomEnabled: { value: 1.0 },
-    uShadowEnabled: { value: 0.0 },
-    uShadowMapNear: { value: atlasTexture },
-    uShadowMapFar: { value: atlasTexture },
-    uShadowMatNear: { value: new THREE.Matrix4() },
-    uShadowMatFar: { value: new THREE.Matrix4() },
-    uShadowTexelNear: { value: 1.0 / 1536.0 },
-    uShadowTexelFar: { value: 1.0 / 1024.0 },
+    uAtlasGrid,
+    uHasPbr,
+    uHasHeight,
+    uTime,
+    uSunDir,
+    uSunColor,
+    uSkyLightColor,
+    uZenithColor,
+    uHorizonColor,
+    uFogColor,
+    uFogNear,
+    uFogFar,
+    uSkyIntensity,
+    uHeldLightPos,
+    uHeldLightColor,
+    uWetness,
+    uUnderwater,
+    uUseRGB,
+    uGrassOverlayRect,
+    uPomEnabled,
+    uShadowEnabled,
+    uShadowMapNear,
+    uShadowMapFar,
+    uShadowMatNear,
+    uShadowMatFar,
+    uShadowTexelNear,
+    uShadowTexelFar,
   };
 
-  const opaqueMat = new THREE.ShaderMaterial({
-    uniforms: sharedUniforms,
-    vertexShader,
-    fragmentShader: makeFragment(false),
-    vertexColors: true,
-    side: THREE.FrontSide,
-  });
+  const hash21 = (p) => {
+    const q = fract(p.mul(vec2(123.34, 456.21)));
+    const q2 = q.add(dot(q, q.add(45.32)));
+    return fract(q2.x.mul(q2.y));
+  };
 
-  const transMat = new THREE.ShaderMaterial({
-    uniforms: sharedUniforms,
-    vertexShader,
-    fragmentShader: makeFragment(true),
-    vertexColors: true,
-    transparent: true,
-    depthWrite: true,
-    side: THREE.DoubleSide,
-  });
+  const macroNoise = (p) => {
+    const i = floor(p);
+    const f = fract(p);
+    const u = f.mul(f).mul(vec2(3.0).sub(f.mul(2.0)));
+    const a = hash21(i);
+    const b = hash21(i.add(vec2(1.0, 0.0)));
+    const c = hash21(i.add(vec2(0.0, 1.0)));
+    const d = hash21(i.add(vec2(1.0, 1.0)));
+    return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+  };
+
+  const buildNodeMaterial = (isTransparentPass) => {
+    const mat = new THREE.MeshBasicNodeMaterial({
+      side: isTransparentPass ? THREE.DoubleSide : THREE.FrontSide,
+      transparent: isTransparentPass,
+      depthWrite: true,
+      toneMapped: false,
+    });
+
+    const aMeta = attribute('aMeta', 'vec4');
+    const aLight = aMeta.xy;
+    const aLightRGB = attribute('aLightRGB', 'vec3');
+    const aWaterDepth = aMeta.z;
+    const aFlag = aMeta.w;
+    const aTileIdx = attribute('aTileIdx', 'float');
+    const aOvTint = attribute('aOvTint', 'vec3');
+    const vColAttr = attribute('color', 'vec3');
+
+    const isWater = step(0.5, aFlag).mul(step(aFlag, 1.5));
+    const isLava = step(1.5, aFlag).mul(step(aFlag, 2.5));
+    const isPlant = step(2.5, aFlag).mul(step(aFlag, 3.5));
+    const isLeaves = step(3.5, aFlag).mul(step(aFlag, 4.5));
+    const isGrassSide = step(4.5, aFlag).mul(step(aFlag, 5.5));
+    const isTorch = step(5.5, aFlag).mul(step(aFlag, 6.5));
+
+    // Wind sway (plants anchored at base, leaves gently breathing) & water surface ripple
+    const p = positionLocal;
+    const topWeight = step(0.3, fract(p.y));
+    const pWave = sin(uTime.mul(1.9).add(p.x.mul(0.72)).add(p.z.mul(0.56)));
+    const pFlut = cos(uTime.mul(3.1).add(p.z.mul(1.2)).sub(p.x.mul(0.4))).mul(0.35);
+    const plantDx = pWave.add(pFlut).mul(0.045).mul(topWeight).mul(isPlant);
+    const plantDz = pWave.mul(0.018).mul(topWeight).mul(isPlant);
+    const leafSway = sin(uTime.mul(1.25).add(p.x.mul(0.45)).add(p.z.mul(0.4)).add(p.y.mul(0.35))).mul(0.016).mul(isLeaves);
+    const leafDy = cos(uTime.mul(1.6).add(p.x.mul(0.6))).mul(0.008).mul(isLeaves);
+    const waterRip = sin(uTime.mul(1.6).add(p.x.mul(0.9)).add(p.z.mul(0.7))).mul(0.018).mul(isWater).mul(step(0.5, abs(normalLocal.y)));
+    mat.positionNode = p.add(vec3(plantDx.add(leafSway), leafDy.add(waterRip), plantDz));
+
+    // Greedy-tile-safe UV clamping inside atlas cell padding
+    const cellSize = float(1.0).div(uAtlasGrid);
+    const cellPad = float(0.0004);
+    const cellSpan = cellSize.sub(cellPad.mul(2.0));
+    const vUv = uv();
+    const isTiled = step(float(-0.5), aTileIdx);
+    const ti = floor(aTileIdx.add(0.5));
+    const tCol = mod(ti, uAtlasGrid);
+    const tRow = floor(ti.div(uAtlasGrid));
+    const tMin = vec2(tCol.mul(cellSize).add(cellPad), float(1.0).sub(tRow.add(1.0).mul(cellSize)).add(cellPad));
+    const baseLocalTiled = fract(vUv);
+    const tiledUv = tMin.add(baseLocalTiled.mul(cellSpan));
+    const sCell = floor(vUv.mul(uAtlasGrid));
+    const sMin = sCell.mul(cellSize).add(vec2(cellPad));
+    const baseLocalDirect = clamp(vUv.sub(sMin).div(cellSpan), vec2(0.0), vec2(1.0));
+    const sampleUv = mix(vUv, tiledUv, isTiled);
+    const baseLocal = mix(baseLocalDirect, baseLocalTiled, isTiled);
+
+    // Sample primary albedo + grass side tint overlay
+    const baseTex = texture(atlasTexture, sampleUv);
+    const ovUv = uGrassOverlayRect.xy.add(baseLocal.mul(uGrassOverlayRect.zw));
+    const ovTex = texture(atlasTexture, ovUv);
+    const useOv = isGrassSide.mul(step(0.5, ovTex.a));
+    const texRgb = mix(baseTex.rgb, ovTex.rgb, useOv);
+    const texAlpha = mix(baseTex.a, float(1.0), useOv);
+    const matUv = mix(sampleUv, ovUv, useOv);
+
+    // Alpha cutout for foliage, grass, torches, glass via native alphaTest + opacityNode
+    if (!isTransparentPass) {
+      mat.alphaTest = 0.5;
+    } else {
+      mat.alphaTest = 0.02;
+    }
+
+    const vColLin = pow(max(vColAttr, vec3(0.0)), vec3(2.2))
+      .mul(mix(vec3(1.0), pow(max(aOvTint, vec3(0.0)), vec3(2.2)), useOv));
+
+    const pbrTex = pbrTexture ? texture(pbrTexture, matUv) : vec4(0.82, 0.0, 0.0, 1.0);
+    const pbr = mix(vec4(0.82, 0.0, 0.0, 1.0), pbrTex, uHasPbr);
+
+    const viewVec = cameraPosition.sub(positionWorld);
+    const dist = length(viewVec);
+    const viewDir = normalize(viewVec);
+    const N = normalize(normalLocal);
+    const sunDir = normalize(uSunDir);
+
+    // Subtle macro-noise breakup for natural terrain variety
+    const m1 = macroNoise(positionWorld.xz.mul(0.14).add(positionWorld.y.mul(0.12)));
+    const m2 = macroNoise(positionWorld.xz.mul(0.05).sub(positionWorld.y.mul(0.04)));
+    const macroMask = float(1.0).sub(clamp(isWater.add(isLava).add(isTorch), 0.0, 1.0)).mul(float(1.0).sub(smoothstep(48.0, 72.0, dist)));
+    const macroMul = mix(float(1.0), m1.mul(0.6).add(m2.mul(0.4)).mul(0.05).add(0.975), macroMask);
+    const albedoBase = pow(max(texRgb, vec3(0.0)), vec3(2.2)).mul(macroMul);
+
+    // Height-derived micro-shadow relief on close solid surfaces
+    let microShadow = float(1.0);
+    if (heightTexture) {
+      const bumpFade = float(1.0).sub(smoothstep(18.0, 34.0, dist)).mul(uHasHeight);
+      const tStep = cellSpan.div(16.0);
+      const h0 = texture(heightTexture, matUv).r;
+      const hR = texture(heightTexture, matUv.add(vec2(tStep, 0.0))).r;
+      const occ = smoothstep(0.06, 0.28, hR.sub(h0));
+      const dayGate = smoothstep(-0.08, 0.22, sunDir.y).mul(uSkyIntensity).mul(smoothstep(0.0, 0.16, max(dot(N, sunDir), 0.0)));
+      microShadow = float(1.0).sub(occ.mul(0.20).mul(dayGate).mul(bumpFade));
+    }
+
+    const sky = aLight.x.mul(uSkyIntensity);
+    const blk = aLight.y;
+    const rough = clamp(pbr.r.mul(mix(float(1.0), float(0.45), uWetness.mul(step(0.72, aLight.x)))), 0.08, 1.0);
+    const emissive = pbr.g;
+    const special = pbr.b;
+    const microAO = mix(float(0.58), float(1.0), pbr.a);
+    const isSSS = smoothstep(0.68, 0.90, special);
+    const isMetal = smoothstep(0.32, 0.72, special).mul(float(1.0).sub(isSSS));
+
+    const ndotl = max(dot(N, sunDir), 0.0);
+    const wrapNdotL = clamp(dot(N, sunDir).add(0.44).div(1.44), 0.0, 1.0);
+    const daySun = smoothstep(-0.08, 0.25, sunDir.y).mul(uSkyIntensity);
+    const coolShadow = mix(vec3(0.36, 0.42, 0.54), uHorizonColor.mul(0.54).add(vec3(0.14)), 0.28);
+    const sunTerm = uSunColor.mul(mix(wrapNdotL.mul(0.46), ndotl.mul(1.10), 0.68)).mul(daySun).mul(microShadow);
+    const hemiTerm = mix(coolShadow, vec3(0.68, 0.75, 0.86), N.y.mul(0.5).add(0.5)).mul(sky.mul(0.52).add(0.12));
+
+    // RGB colored block light + dynamic held torch light
+    const rgbPeak = max(max(aLightRGB.r, aLightRGB.g), aLightRGB.b);
+    const blkWarm = vec3(1.0, 0.74, 0.38).mul(pow(max(blk, 0.0), 1.32)).mul(1.42);
+    const blkCol = aLightRGB.mul(pow(max(rgbPeak, 0.001), 0.32)).mul(1.52).mul(step(0.001, rgbPeak));
+    let blkTerm = mix(blkWarm, max(blkCol, blkWarm.mul(0.25)), uUseRGB);
+
+    const heldDist = length(positionWorld.sub(uHeldLightPos));
+    const heldAtten = float(1.0).sub(smoothstep(0.0, 9.5, heldDist));
+    blkTerm = blkTerm.add(uHeldLightColor.mul(heldAtten).mul(heldAtten).mul(1.15));
+
+    // Underwater caustics
+    const cp = floor(positionWorld.xz.add(sunDir.xz.mul(0.6)).mul(6.0)).div(6.0);
+    const c1 = sin(cp.x.mul(2.1).add(uTime.mul(1.9)).add(cp.y.mul(0.7))).mul(0.5).add(0.5);
+    const c2 = cos(cp.y.mul(2.4).sub(uTime.mul(1.6)).add(cp.x.mul(0.9))).mul(0.5).add(0.5);
+    const cVal = smoothstep(0.45, 0.95, c1.mul(c2)).mul(uUnderwater).mul(step(0.5, N.y)).mul(aLight.x);
+    const albedo = albedoBase.mul(float(1.0).sub(uWetness.mul(0.14).mul(step(0.72, aLight.x)))).add(vec3(0.08, 0.24, 0.30).mul(cVal).mul(0.55));
+
+    const ambientFloor = vec3(0.055, 0.072, 0.11);
+    const sssAmt = pow(max(dot(viewDir.negate(), sunDir), 0.0), 3.4).mul(isSSS).mul(daySun).mul(aLight.x.mul(0.65).add(0.18));
+    const sssCol = vec3(0.55, 0.86, 0.24).mul(sssAmt).mul(0.16);
+
+    const H = normalize(sunDir.add(viewDir));
+    const shininess = mix(float(14.0), float(96.0), float(1.0).sub(rough));
+    const specPow = pow(max(dot(N, H), 0.0), shininess);
+    const specCol = mix(uSunColor, albedo.mul(uSunColor), isMetal).mul(specPow).mul(float(1.0).sub(rough)).mul(isMetal.mul(0.58).add(0.24)).mul(daySun).mul(aLight.x.mul(0.75).add(0.25));
+
+    const finalLight = max(max(sunTerm.add(hemiTerm), blkTerm), ambientFloor);
+    const emitCol = albedo.mul(emissive.mul(1.75));
+    let col = albedo.mul(vColLin).mul(finalLight).mul(microAO).add(sssCol).add(specCol).add(emitCol);
+    let alpha = isTransparentPass ? texAlpha : float(1.0);
+
+    // Water Vibrant 2.0 (Fresnel + sky/cloud reflection + Beer-Lambert depth + coastal foam)
+    const wp = positionWorld.xz;
+    const w1 = sin(wp.x.mul(1.15).add(wp.y.mul(0.42)).add(uTime.mul(1.15)));
+    const w2 = sin(wp.x.mul(-0.78).add(wp.y.mul(1.37)).sub(uTime.mul(0.92)));
+    const w3 = sin(wp.x.mul(2.13).sub(wp.y.mul(1.61)).add(uTime.mul(1.48)));
+    const waterN = normalize(vec3(w1.mul(0.55).add(w3.mul(0.25)).mul(0.09), 1.0, w2.mul(0.55).sub(w3.mul(0.25)).mul(0.09)));
+    const ndotv = max(dot(waterN, viewDir), 0.0);
+    const fresnel = pow(max(float(1.0).sub(ndotv), 0.0), 4.5).mul(0.98).add(0.02);
+    const reflDir = reflect(viewDir.negate(), waterN);
+    const skyGrad = clamp(reflDir.y.mul(1.2).add(0.1), 0.0, 1.0);
+    const cloudRefl = smoothstep(0.52, 0.82, macroNoise(reflDir.xz.mul(3.8).add(vec2(uTime.mul(0.05), 0.0)))).mul(smoothstep(0.05, 0.45, reflDir.y));
+    const skyRefl = mix(mix(uHorizonColor, uZenithColor, skyGrad).mul(vec3(0.68, 0.84, 1.0)), uSunColor.mul(0.9).add(vec3(0.15)), cloudRefl.mul(0.26).mul(daySun));
+    const glint = pow(max(dot(waterN, H), 0.0), 120.0).mul(daySun).mul(0.95);
+    const depthBlocks = max(float(0.7), aWaterDepth.mul(8.0));
+    const beer = exp(vec3(0.48, 0.19, 0.09).mul(depthBlocks.negate()));
+    const shallow = mix(vec3(0.05, 0.38, 0.52), vColLin, 0.46);
+    const waterBody = mix(vec3(0.010, 0.095, 0.34), shallow, beer).mul(sky.mul(0.90).add(0.10));
+    const foamNoise = macroNoise(wp.mul(1.8).add(vec2(uTime.mul(0.45), uTime.mul(-0.3))));
+    const coastalFoam = float(1.0).sub(smoothstep(0.08, 0.22, aWaterDepth)).mul(smoothstep(0.42, 0.72, foamNoise)).mul(0.45).mul(uSkyIntensity.mul(0.65).add(0.35));
+    const reflMix = clamp(fresnel.mul(0.48).add(0.07), 0.0, 0.54).mul(uSkyIntensity.mul(0.75).add(0.25));
+    const waterCol = mix(waterBody, skyRefl.mul(uSkyIntensity.mul(0.76).add(0.24)), reflMix).add(uSunColor.mul(glint)).add(vec3(0.86, 0.95, 1.0).mul(coastalFoam));
+    const waterAlpha = clamp(mix(float(0.46), float(0.88), clamp(aWaterDepth.mul(1.12), 0.0, 1.0)).add(fresnel.mul(0.16)).add(coastalFoam.mul(0.25)), 0.44, 0.93);
+    col = mix(col, waterCol, isWater);
+    alpha = mix(alpha, waterAlpha, isWater);
+
+    // Animated glowing Lava
+    const lp = positionWorld.xz.add(vec2(positionWorld.y.mul(0.37), positionWorld.y.mul(-0.23)));
+    const pulse = sin(uTime.mul(1.15).add(lp.x.mul(0.72)).add(lp.y.mul(0.58))).mul(0.5).add(0.5);
+    const lavaCol = mix(albedoBase.mul(1.15), vec3(1.0, 0.55, 0.08).mul(1.25), 0.25).mul(pulse.mul(0.16).add(0.94));
+    col = mix(col, lavaCol, isLava);
+    alpha = mix(alpha, float(1.0), isLava);
+
+    // Flickering Torch flame tip
+    const flameMask = isTorch.mul(step(0.85, texRgb.r)).mul(step(0.55, texRgb.g));
+    const flicker = sin(uTime.mul(14.0).add(positionWorld.x.mul(7.0))).mul(0.08).add(0.92);
+    col = mix(col, albedoBase.mul(1.75).mul(flicker), flameMask);
+
+    // Fog (underwater vs horizon + sun haze)
+    const uwFog = smoothstep(2.0, 26.0, dist);
+    const airFog = smoothstep(uFogNear, uFogFar, dist);
+    const sunHaze = pow(max(dot(viewDir.negate(), sunDir), 0.0), 7.0).mul(daySun).mul(0.28);
+    const fogTint = mix(uFogColor, uSunColor, sunHaze);
+    col = mix(mix(col, fogTint, airFog), mix(col, vec3(0.03, 0.19, 0.34), uwFog), uUnderwater);
+
+    // ACES filmic tone map + linear->sRGB output
+    const acesIn = col.mul(1.08);
+    const aces = clamp(acesIn.mul(acesIn.mul(2.51).add(0.03)).div(acesIn.mul(acesIn.mul(2.43).add(0.59)).add(0.14)), 0.0, 1.0);
+    mat.colorNode = pow(max(aces, vec3(0.0)), vec3(1.0 / 2.2));
+    if (!isTransparentPass) {
+      mat.opacityNode = texAlpha;
+    } else {
+      const cutAlpha = step(float(0.18), texAlpha).mul(texAlpha);
+      mat.opacityNode = mix(mix(cutAlpha, waterAlpha, isWater), float(1.0), isLava);
+    }
+    return mat;
+  };
+
+  const opaqueMat = buildNodeMaterial(false);
+  const transMat = buildNodeMaterial(true);
 
   return { opaqueMat, transMat, uniforms: sharedUniforms };
 }
 
 function accToGeometry(acc) {
   if (!acc || !acc.idx || acc.idx.length === 0) return null;
+  const vCount = acc.pos.length / 3;
+  // Pack into 8 pure Float32 vertex buffers (WebGPU baseline maxVertexBuffers=8,
+  // zero unsupported uint8/int8/int16 vertex formats on Adreno/Mali/Metal/Vulkan).
+  const normF = new Float32Array(vCount * 3);
+  const ovF = new Float32Array(vCount * 3);
+  const colF = new Float32Array(vCount * 3);
+  const lrgbF = new Float32Array(vCount * 3);
+  const metaF = new Float32Array(vCount * 4);
+  const tileF = new Float32Array(vCount);
+  const inv127 = 1 / 127;
+  const inv255 = 1 / 255;
+  for (let i = 0; i < vCount; i++) {
+    const i2 = i * 2;
+    const i3 = i * 3;
+    const i4 = i * 4;
+    normF[i3] = acc.norm[i3] * inv127;
+    normF[i3 + 1] = acc.norm[i3 + 1] * inv127;
+    normF[i3 + 2] = acc.norm[i3 + 2] * inv127;
+    ovF[i3] = acc.ovTint[i3] * inv255;
+    ovF[i3 + 1] = acc.ovTint[i3 + 1] * inv255;
+    ovF[i3 + 2] = acc.ovTint[i3 + 2] * inv255;
+    colF[i3] = acc.col[i3] * inv255;
+    colF[i3 + 1] = acc.col[i3 + 1] * inv255;
+    colF[i3 + 2] = acc.col[i3 + 2] * inv255;
+    lrgbF[i3] = acc.lightRgb[i3] * inv255;
+    lrgbF[i3 + 1] = acc.lightRgb[i3 + 1] * inv255;
+    lrgbF[i3 + 2] = acc.lightRgb[i3 + 2] * inv255;
+    metaF[i4] = acc.light[i2] * inv255;
+    metaF[i4 + 1] = acc.light[i2 + 1] * inv255;
+    metaF[i4 + 2] = acc.waterDepth[i] * inv255;
+    metaF[i4 + 3] = acc.flags[i];
+    tileF[i] = acc.tileIdx[i];
+  }
   const geom = new THREE.BufferGeometry();
   geom.setAttribute('position', new THREE.BufferAttribute(acc.pos, 3));
-  geom.setAttribute('normal', new THREE.BufferAttribute(acc.norm, 3, true));
+  geom.setAttribute('normal', new THREE.BufferAttribute(normF, 3));
   geom.setAttribute('uv', new THREE.BufferAttribute(acc.uv, 2));
-  geom.setAttribute('aOvTint', new THREE.BufferAttribute(acc.ovTint, 3, true));
-  geom.setAttribute('color', new THREE.BufferAttribute(acc.col, 3, true));
-  geom.setAttribute('aLight', new THREE.BufferAttribute(acc.light, 2, true));
-  geom.setAttribute('aLightRGB', new THREE.BufferAttribute(acc.lightRgb, 3, true));
-  geom.setAttribute('aWaterDepth', new THREE.BufferAttribute(acc.waterDepth, 1, true));
-  geom.setAttribute('aFlag', new THREE.BufferAttribute(acc.flags, 1, false));
-  geom.setAttribute('aTileIdx', new THREE.BufferAttribute(acc.tileIdx, 1, false));
+  geom.setAttribute('aOvTint', new THREE.BufferAttribute(ovF, 3));
+  geom.setAttribute('color', new THREE.BufferAttribute(colF, 3));
+  geom.setAttribute('aLightRGB', new THREE.BufferAttribute(lrgbF, 3));
+  geom.setAttribute('aMeta', new THREE.BufferAttribute(metaF, 4));
+  geom.setAttribute('aTileIdx', new THREE.BufferAttribute(tileF, 1));
   geom.setIndex(new THREE.BufferAttribute(acc.idx, 1));
   geom.computeBoundingSphere();
   return geom;

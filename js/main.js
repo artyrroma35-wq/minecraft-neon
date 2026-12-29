@@ -94,17 +94,20 @@ class MinecraftNeonApp {
     this.settings = this._loadSettings();
     this.contextLost = false;
 
-    // Renderer (stencil disabled saves ~25% mobile tile GPU depth/stencil bandwidth)
-    this.renderer = new THREE.WebGLRenderer({
+    // WebGPU-first Renderer (native WGSL on Vulkan/Metal/D3D12) with automatic WebGL2 fallback
+    const urlRenderer = new URLSearchParams(window.location.search).get('renderer');
+    const forceWebGL = urlRenderer === 'webgl2' || this.settings.rendererPref === 'webgl2';
+    this.rendererBackend = forceWebGL ? 'webgl2' : 'initializing';
+    this.rendererReady = false;
+    this.renderer = new THREE.WebGPURenderer({
       canvas: this.canvas,
       antialias: false,
-      stencil: false,
       powerPreference: 'high-performance',
+      forceWebGL,
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    this.renderer.setSize(window.innerWidth, window.innerHeight, false);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.autoClear = false;
+    this._forceWebGLRequested = forceWebGL;
 
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(this.settings.fov, window.innerWidth / window.innerHeight, 0.08, 340);
@@ -577,6 +580,8 @@ class MinecraftNeonApp {
         chunkHeight: CHUNK_HEIGHT,
         graphicsPreset: this.settings.graphicsPreset || 'vibrant',
         cameraMode: this.cameraMode,
+        rendererBackend: this.rendererBackend,
+        rendererReady: this.rendererReady,
         advancementsCount: this.advancements ? this.advancements.getProgress().total : 52,
       }),
       cycleCameraMode: () => this.cycleCameraMode(),
@@ -697,6 +702,43 @@ class MinecraftNeonApp {
       },
     };
 
+    this._lastTime = performance.now();
+    this._bootRenderer();
+  }
+
+  async _bootRenderer() {
+    try {
+      await this.renderer.init();
+      this.rendererBackend = this.renderer.backend?.isWebGPUBackend ? 'webgpu' : 'webgl2';
+    } catch (err) {
+      console.warn('[Renderer] WebGPU init failed, falling back to WebGL2:', err?.message || err);
+      this.renderer = new THREE.WebGPURenderer({
+        canvas: this.canvas,
+        antialias: false,
+        powerPreference: 'high-performance',
+        forceWebGL: true,
+      });
+      await this.renderer.init();
+      this.rendererBackend = 'webgl2';
+      if (this.postfx) this.postfx.renderer = this.renderer;
+    }
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.autoClear = false;
+    this.rendererReady = true;
+    console.info(`[Renderer] Active backend: ${this.rendererBackend.toUpperCase()}`);
+
+    // Handle WebGPU device loss gracefully
+    this.renderer.backend?.device?.lost?.then?.((info) => {
+      if (info?.reason === 'destroyed') return;
+      console.warn('[WebGPU] Device lost:', info?.message || info);
+      this.contextLost = true;
+      if (document.pointerLockElement) document.exitPointerLock?.();
+      if (this.running && !this.mp.isClient()) this.saveCurrentWorld();
+      document.getElementById('webgl-lost-modal')?.classList.remove('hidden');
+    });
+
+    this.applyGraphicsPreset(this.settings.graphicsPreset || 'vibrant', false);
+    this._onResize();
     this._lastTime = performance.now();
     this._loop(this._lastTime);
   }
@@ -1212,6 +1254,7 @@ class MinecraftNeonApp {
       rgbLighting: true,
       graphicsPreset: 'vibrant',
       adaptiveDpr: true,
+      rendererPref: 'auto',
       language: 'auto',
       hudScale: 1.0,
       hudOpacity: 0.85,
@@ -1278,8 +1321,10 @@ class MinecraftNeonApp {
     }
     this.adaptiveDpr.enabled = this.settings.adaptiveDpr !== false;
     const dpr = this.adaptiveDpr.configure(p);
-    this.renderer.setPixelRatio(dpr);
-    this.postfx?.resize(window.innerWidth * dpr, window.innerHeight * dpr);
+    if (this.rendererReady) {
+      this.renderer.setPixelRatio(dpr);
+      this.postfx?.resize(window.innerWidth * dpr, window.innerHeight * dpr);
+    }
     if (save) this.saveSettings();
   }
 
@@ -3241,7 +3286,7 @@ class MinecraftNeonApp {
 
   _loop(now) {
     requestAnimationFrame((t) => this._loop(t));
-    if (this.contextLost) {
+    if (this.contextLost || !this.rendererReady) {
       this._lastTime = now;
       return;
     }
@@ -3862,7 +3907,8 @@ class MinecraftNeonApp {
       );
     }
     const lowHp = this.player.mode === 'survival' && this.player.health <= 6 ? (1 - this.player.health / 6) : 0;
-    this.postfx.renderScene(this.scene, this.camera, {
+    const showHand = !zooming && this.cameraMode === 0;
+    const compositedHand = this.postfx.renderScene(this.scene, this.camera, {
       sunDir: this.sky.sunDir,
       sunColor: this.sky.sunColor,
       weather: this.sky.weather,
@@ -3872,10 +3918,14 @@ class MinecraftNeonApp {
       spyglass: zooming,
       dimension: this.world.dimension,
       time: this.sky._elapsed || 0,
+      handScene: this.handScene,
+      handCam: this.handCam,
+      showHand,
     });
-    this._lastSceneCalls = this.renderer.info.render.calls;
-    this._lastSceneTris = this.renderer.info.render.triangles;
-    if (!zooming && this.cameraMode === 0) {
+    this._lastSceneCalls = this.renderer.info?.render?.calls ?? 0;
+    this._lastSceneTris = this.renderer.info?.render?.triangles ?? 0;
+    if (showHand && !compositedHand) {
+      this.renderer.autoClear = false;
       this.renderer.clearDepth();
       this.renderer.render(this.handScene, this.handCam);
     }

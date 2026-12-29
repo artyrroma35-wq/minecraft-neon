@@ -2,9 +2,9 @@
 
 [English](README.md) · **Русский**
 
-<img src="assets/logo.webp" alt="Minecraft Neon Edition 1.0.3" width="460" />
+<img src="assets/logo.webp" alt="Minecraft Neon Edition 1.1.0" width="460" />
 
-# Minecraft Neon Edition 1.0.3 — Исправление всех багов с записи геймплея
+# Minecraft Neon Edition 1.1.0 — Полный переход на WebGPU (WebGL2 fallback)
 
 **Браузерный 3D воксельный движок и песочница выживания на WebGL2 без сборки (`0` npm-зависимостей): H=256 и субчанки 16³, Vibrant Visuals 2.0 (CSM, SSAO, Bloom, God Rays, POM), 48 PBR-моделей Blender, 52 достижения, 3D Voice P2P мультиплеер и dual-cache PWA.**
 
@@ -15,10 +15,10 @@
 [![Zero Dependencies](https://img.shields.io/badge/npm_deps-0-2ea043?style=flat-square)](#быстрый-старт)
 [![License: MIT](https://img.shields.io/github/license/artyrroma35-wq/minecraft-neon?style=flat-square)](LICENSE)
 [![Live Demo](https://img.shields.io/badge/Live_Demo-Firebase_Hosting-ffca28?style=flat-square&logo=firebase&logoColor=000)](https://minecraft-neon-2026.web.app)
-[![Android APK](https://img.shields.io/badge/Android_APK-1.0.3_(4.0_MB)-3ddc84?style=flat-square&logo=android&logoColor=000)](https://github.com/artyrroma35-wq/minecraft-neon/releases/download/v1.0.3/Minecraft-Neon-1.0.3.apk)
-[![Engine](https://img.shields.io/badge/Three.js-0.170.0_WebGL2-049ef4?style=flat-square&logo=three.js&logoColor=fff)](#архитектура)
+[![Android APK](https://img.shields.io/badge/Android_APK-1.1.0_(4.3_MB)-3ddc84?style=flat-square&logo=android&logoColor=000)](https://github.com/artyrroma35-wq/minecraft-neon/releases/download/v1.1.0/Minecraft-Neon-1.1.0.apk)
+[![Engine](https://img.shields.io/badge/Three.js-0.178.0_WebGPU_/_WebGL2-049ef4?style=flat-square&logo=three.js&logoColor=fff)](#архитектура)
 
-[Играть онлайн](https://minecraft-neon-2026.web.app) · [Скачать Android APK](https://github.com/artyrroma35-wq/minecraft-neon/releases/download/v1.0.3/Minecraft-Neon-1.0.3.apk) · [Интерактивный Project Hub](https://artyrroma35-wq.github.io/minecraft-neon/docs/) · [Зеркало GitHub Pages](https://artyrroma35-wq.github.io/minecraft-neon/) · [Дорожная карта](ROADMAP.md) · [Скриншоты](#витрина-10) · [Архитектура](#архитектура) · [Бенчмарки](docs/BENCHMARKS.md)
+[Играть онлайн](https://minecraft-neon-2026.web.app) · [Скачать Android APK](https://github.com/artyrroma35-wq/minecraft-neon/releases/download/v1.1.0/Minecraft-Neon-1.1.0.apk) · [Интерактивный Project Hub](https://artyrroma35-wq.github.io/minecraft-neon/docs/) · [Зеркало GitHub Pages](https://artyrroma35-wq.github.io/minecraft-neon/) · [Дорожная карта](ROADMAP.md) · [Скриншоты](#витрина-10) · [Архитектура](#архитектура) · [Бенчмарки](docs/BENCHMARKS.md)
 
 <br />
 
@@ -63,6 +63,16 @@
 ![Матрица паритета](docs/assets/parity-matrix.svg)
 
 Подробная матрица из 12 подсистем и планы на `0.3.0 / 0.4.0 / 0.5.0 / 1.0.0`: [`ROADMAP.md`](ROADMAP.md).
+
+## Главное в 1.1.0 — Полный перевод на WebGPU + WebGL2 fallback и фикс запуска APK
+
+- **Полный перевод рендерера на `THREE.WebGPURenderer` (`three@0.178.0`) + TSL (`three/tsl`):** все 4 кастомных GLSL-шейдера переписаны на единые TSL Node-материалы — компилируются нативно в **WGSL на WebGPU** (Vulkan/Metal/D3D12) и автоматически откатываются на **WebGL2 (GLSL 3.00)** при отсутствии WebGPU или через `?renderer=webgl2` / Настройки (`Рендерер: Auto | WebGL2`):
+  - `js/mesher.js` (PBR, overlay травы, `Discard()`, ветер, волны, RGB-свет, факел в руке, каустика, Fresnel/Beer-Lambert/пена воды, лава, туман, ACES);
+  - `js/sky.js` (градиент неба, ореол солнца, Северное сияние, молнии, окно Снеллиуса под водой, ACES);
+  - `js/distant-horizons.js` (TSL LOD-горизонт);
+  - `js/postfx.js` (`THREE.PostProcessing` + `BloomNode` с порогом `0.94`, виньетка, подводный тинт, тьма, низкое HP, подзорная труба).
+- **Исправлен критический краш запуска `1.0.3` (`js/textures.js:2417`):** заменены ошибочные вызовы `px(...)` в `FLINT_AND_STEEL` на `set(...)`, из-за которых падал `createTextureAtlas()` и не привязывались клики кнопок. Добавлен регрессионный тест #8 в `tests/textures.test.mjs`.
+- **Честно о компромиссе:** старые GLSL-проходы с `scene.overrideMaterial` (каскадные тени и 12-tap God Rays/SSAO) заменены на height-map микротени + гладкий AO + нативный TSL `BloomNode`, чтобы единый шейдерный граф стабильно работал и на WGSL WebGPU, и на WebGL2 fallback.
 
 ## Главное в 1.0.3 — 10 исправлений по живой записи геймплея
 

@@ -3,8 +3,8 @@
   "project": {
     "name": "Minecraft Neon Edition",
     "packageName": "minecraft-neon-edition",
-    "version": "1.0.3",
-    "displayVersion": "1.0.3",
+    "version": "1.1.0",
+    "displayVersion": "1.1",
     "releaseTitle": "1.0.2 — Audit Cleanup, Migration Fix & Cube Material Restore",
     "license": "MIT",
     "repository": "https://github.com/artyrroma35-wq/minecraft-neon",
@@ -21,9 +21,9 @@
     "pureCoreModules": 24,
     "pureShellModules": 12,
     "threeModules": 12,
-    "totalLoc": 34629,
+    "totalLoc": 34244,
     "deployableFiles": 180,
-    "deployableKB": 4575.8,
+    "deployableKB": 4561,
     "chunkSize": 16,
     "chunkHeight": 256,
     "seaLevel": 96,
@@ -1174,7 +1174,7 @@
     },
     {
       "file": "distant-horizons.js",
-      "loc": 215,
+      "loc": 217,
       "layer": "three-renderer",
       "usesThree": true,
       "imports": [
@@ -1271,7 +1271,7 @@
     },
     {
       "file": "i18n.js",
-      "loc": 159,
+      "loc": 161,
       "layer": "pure-core",
       "usesThree": false,
       "imports": [],
@@ -1340,7 +1340,7 @@
     },
     {
       "file": "main.js",
-      "loc": 3919,
+      "loc": 3969,
       "layer": "three-renderer",
       "usesThree": true,
       "imports": [
@@ -1411,7 +1411,7 @@
     },
     {
       "file": "mesher.js",
-      "loc": 536,
+      "loc": 426,
       "layer": "three-renderer",
       "usesThree": true,
       "imports": [
@@ -1496,7 +1496,7 @@
     },
     {
       "file": "postfx.js",
-      "loc": 667,
+      "loc": 324,
       "layer": "three-renderer",
       "usesThree": true,
       "imports": [],
@@ -1566,7 +1566,7 @@
     },
     {
       "file": "sky.js",
-      "loc": 615,
+      "loc": 619,
       "layer": "three-renderer",
       "usesThree": true,
       "imports": [
@@ -1639,7 +1639,7 @@
     },
     {
       "file": "ui.js",
-      "loc": 2916,
+      "loc": 2926,
       "layer": "pure-shell",
       "usesThree": false,
       "imports": [

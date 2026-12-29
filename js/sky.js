@@ -1,4 +1,22 @@
 import * as THREE from 'three';
+import {
+  uniform,
+  positionLocal,
+  vec3,
+  float,
+  mix,
+  clamp,
+  smoothstep,
+  max,
+  abs,
+  sin,
+  cos,
+  pow,
+  exp,
+  dot,
+  normalize,
+  atan,
+} from 'three/tsl';
 import { DAY_TICKS, SEA_LEVEL } from './constants.js';
 
 const WHITE_COLOR = new THREE.Color(1, 1, 1);
@@ -91,84 +109,70 @@ export class SkySystem {
     this.skyColor = new THREE.Color(0.62, 0.80, 0.98);
     this.skyIntensity = 1.0;
 
-    // Gradient GLSL Sky Dome with atmospheric Mie glow, Snell's Window underwater & anti-banding dither
+    // Gradient TSL Sky Dome (WebGPU WGSL + WebGL2 GLSL) with Mie glow, Aurora Borealis & Snell's Window
+    const uZenithColor = uniform(this.zenithColor.clone());
+    const uHorizonColor = uniform(this.horizonColor.clone());
+    const uSunDir = uniform(this.sunDir.clone());
+    const uSunColor = uniform(this.sunColor.clone());
+    const uGlowStrength = uniform(0.45);
+    const uUnderwater = uniform(0.0);
+    const uTime = uniform(0.0);
+    const uAurora = uniform(0.0);
+    const uLightningFlash = uniform(0.0);
+
     this.domeUniforms = {
-      uZenithColor: { value: this.zenithColor.clone() },
-      uHorizonColor: { value: this.horizonColor.clone() },
-      uSunDir: { value: this.sunDir.clone() },
-      uSunColor: { value: this.sunColor.clone() },
-      uGlowStrength: { value: 0.45 },
-      uUnderwater: { value: 0.0 },
-      uTime: { value: 0.0 },
-      uAurora: { value: 0.0 },
-      uLightningFlash: { value: 0.0 },
+      uZenithColor,
+      uHorizonColor,
+      uSunDir,
+      uSunColor,
+      uGlowStrength,
+      uUnderwater,
+      uTime,
+      uAurora,
+      uLightningFlash,
     };
-    const domeMat = new THREE.ShaderMaterial({
-      uniforms: this.domeUniforms,
+
+    const d = normalize(positionLocal);
+    const h = clamp(d.y.mul(0.95).add(0.05), 0.0, 1.0);
+    const curve = pow(h, float(0.58));
+    let skyCol = mix(uHorizonColor, uZenithColor, curve);
+    const band = exp(abs(d.y).negate().mul(5.2));
+    const sunAmt = max(dot(d, normalize(uSunDir)), 0.0);
+    skyCol = skyCol.add(uSunColor.mul(pow(sunAmt, 7.0).mul(0.28).add(pow(sunAmt, 42.0).mul(0.45))).mul(uGlowStrength));
+    skyCol = mix(skyCol, mix(uHorizonColor, uSunColor, 0.35), band.mul(sunAmt).mul(0.35).mul(uGlowStrength));
+
+    // Aurora Borealis curtains in cold biomes at night
+    const ang = atan(d.z, d.x);
+    const w1 = sin(ang.mul(3.0).add(uTime.mul(0.35)).add(sin(d.y.mul(7.0).sub(uTime.mul(0.45))))).mul(0.5).add(0.5);
+    const w2 = cos(ang.mul(5.0).sub(uTime.mul(0.22)).add(d.y.mul(10.0))).mul(0.5).add(0.5);
+    const curtain = pow(w1.mul(w2), 2.2)
+      .mul(smoothstep(0.08, 0.35, d.y))
+      .mul(float(1.0).sub(smoothstep(0.55, 0.92, d.y)));
+    const auroraCol = mix(vec3(0.08, 0.95, 0.58), vec3(0.45, 0.22, 0.98), clamp(d.y.sub(0.18).mul(2.2), 0.0, 1.0));
+    const auroraMask = smoothstep(0.01, 0.05, uAurora).mul(smoothstep(0.08, 0.12, d.y)).mul(float(1.0).sub(uUnderwater));
+    skyCol = skyCol.add(auroraCol.mul(curtain).mul(uAurora).mul(0.95).mul(auroraMask));
+
+    // Thunderstorm sky flash
+    skyCol = skyCol.add(vec3(0.75, 0.86, 1.0).mul(uLightningFlash).mul(0.85));
+
+    // Snell's Window (48.6° critical cone) when submerged underwater
+    const cone = smoothstep(0.60, 0.72, d.y);
+    const rim = exp(pow(d.y.sub(0.661).mul(14.0), 2.0).negate());
+    const deepSea = vec3(0.012, 0.095, 0.21);
+    const refractedSky = skyCol.mul(vec3(0.55, 0.88, 1.0)).add(uSunColor.mul(pow(sunAmt, 16.0).mul(0.35)));
+    const uwSky = mix(deepSea, refractedSky, cone).add(vec3(0.14, 0.52, 0.66).mul(rim).mul(0.65));
+    skyCol = mix(skyCol, uwSky, uUnderwater);
+
+    const sc = skyCol.mul(1.12);
+    const mappedSky = clamp(sc.mul(sc.mul(2.51).add(0.03)).div(sc.mul(sc.mul(2.43).add(0.59)).add(0.14)), 0.0, 1.0);
+
+    const domeMat = new THREE.MeshBasicNodeMaterial({
       side: THREE.BackSide,
       depthWrite: false,
       fog: false,
-      vertexShader: `
-        varying vec3 vDir;
-        void main() {
-          vDir = normalize(position);
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-        }
-      `,
-      fragmentShader: `
-        uniform vec3 uZenithColor;
-        uniform vec3 uHorizonColor;
-        uniform vec3 uSunDir;
-        uniform vec3 uSunColor;
-        uniform float uGlowStrength;
-        uniform float uUnderwater;
-        uniform float uTime;
-        uniform float uAurora;
-        uniform float uLightningFlash;
-        varying vec3 vDir;
-        float hash12(vec2 p) {
-          vec3 p3 = fract(vec3(p.xyx) * 0.1031);
-          p3 += dot(p3, p3.yzx + 33.33);
-          return fract((p3.x + p3.y) * p3.z);
-        }
-        void main() {
-          vec3 d = normalize(vDir);
-          float h = clamp(d.y * 0.95 + 0.05, 0.0, 1.0);
-          float curve = pow(h, 0.58);
-          vec3 sky = mix(uHorizonColor, uZenithColor, curve);
-          float band = exp(-abs(d.y) * 5.2);
-          float sunAmt = max(dot(d, normalize(uSunDir)), 0.0);
-          sky += uSunColor * (pow(sunAmt, 7.0) * 0.28 + pow(sunAmt, 42.0) * 0.45) * uGlowStrength;
-          sky = mix(sky, mix(uHorizonColor, uSunColor, 0.35), band * sunAmt * 0.35 * uGlowStrength);
-          // Aurora Borealis curtains in cold biomes at night
-          if (uAurora > 0.01 && d.y > 0.08 && uUnderwater < 0.5) {
-            float ang = atan(d.z, d.x);
-            float w1 = sin(ang * 3.0 + uTime * 0.35 + sin(d.y * 7.0 - uTime * 0.45)) * 0.5 + 0.5;
-            float w2 = cos(ang * 5.0 - uTime * 0.22 + d.y * 10.0) * 0.5 + 0.5;
-            float curtain = pow(w1 * w2, 2.2) * smoothstep(0.08, 0.35, d.y) * (1.0 - smoothstep(0.55, 0.92, d.y));
-            vec3 auroraCol = mix(vec3(0.08, 0.95, 0.58), vec3(0.45, 0.22, 0.98), clamp((d.y - 0.18) * 2.2, 0.0, 1.0));
-            sky += auroraCol * curtain * uAurora * 0.95;
-          }
-          // Thunderstorm sky flash
-          if (uLightningFlash > 0.01) {
-            sky += vec3(0.75, 0.86, 1.0) * uLightningFlash * 0.85;
-          }
-          // Snell's Window (48.6° critical cone) when submerged underwater
-          if (uUnderwater > 0.5) {
-            float cone = smoothstep(0.60, 0.72, d.y);
-            float rim = exp(-pow((d.y - 0.661) * 14.0, 2.0));
-            vec3 deepSea = vec3(0.012, 0.095, 0.21);
-            vec3 refractedSky = sky * vec3(0.55, 0.88, 1.0) + uSunColor * pow(sunAmt, 16.0) * 0.35;
-            sky = mix(deepSea, refractedSky, cone) + vec3(0.14, 0.52, 0.66) * rim * 0.65;
-          }
-          sky = clamp((sky * 1.12 * (2.51 * sky * 1.12 + 0.03)) / (sky * 1.12 * (2.43 * sky * 1.12 + 0.59) + 0.14), 0.0, 1.0);
-          sky = pow(max(sky, 0.0), vec3(1.0 / 2.2));
-          // Triangular anti-banding dither (eliminates OLED twilight stripes)
-          sky += (hash12(gl_FragCoord.xy) - 0.5) / 255.0;
-          gl_FragColor = vec4(sky, 1.0);
-        }
-      `,
+      toneMapped: false,
     });
+    domeMat.colorNode = pow(max(mappedSky, vec3(0.0)), vec3(1.0 / 2.2));
     this.skyDome = new THREE.Mesh(new THREE.SphereGeometry(180, 24, 16), domeMat);
     this.skyDome.renderOrder = -10;
     this.group.add(this.skyDome);

@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'mc-neon-shell-v28';
+const SHELL_CACHE = 'mc-neon-shell-v29';
 const MEDIA_CACHE = 'mc-neon-media-v12';
 const CDN_CACHE = 'mc-neon-cdn-v1';
 

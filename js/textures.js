@@ -2414,7 +2414,7 @@ function renderItemPixels16(id) {
       rect(10, 7, 2, 2, s2); rect(8, 8, 3, 2, s1);
       rect(8, 3, 3, 1, s3); rect(11, 4, 1, 2, s3);
       // Tiny spark glint in center gap
-      px(8, 6, '#ffcf5c'); px(9, 5, '#ff8f2c');
+      set(8, 6, '#ffcf5c'); set(9, 5, '#ff8f2c');
       addOutline('#1b1c20');
       break;
     }

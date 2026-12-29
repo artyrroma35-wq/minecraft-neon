@@ -194,4 +194,17 @@ run('7. cherry_leaves has full-color pink petals & alpha cutouts', () => {
   assert.ok(pink >= 100, `cherry_leaves lacks pink petals (${pink})`);
 });
 
-console.log('ALL 7/7 texture atlas tests PASSED!');
+run('8. js/textures.js has zero undefined bare px() calls', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'js', 'textures.js'), 'utf8');
+  const lines = src.split('\n');
+  const bad = [];
+  for (let i = 0; i < lines.length; i++) {
+    const ln = lines[i];
+    if (/(^|[^.\w])px\s*\(/.test(ln) && !/^\s*px\s*\(/.test(ln)) {
+      bad.push(`L${i + 1}: ${ln.trim()}`);
+    }
+  }
+  assert.equal(bad.length, 0, `Found undefined bare px() calls:\n${bad.join('\n')}`);
+});
+
+console.log('ALL 8/8 texture atlas tests PASSED!');
