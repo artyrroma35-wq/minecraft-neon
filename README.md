@@ -84,7 +84,7 @@ Full 12-subsystem matrix, `0.3.0 / 0.4.0 / 0.5.0 / 1.0.0` milestones, and open g
 - **Replaced dead `this.drops?.cubeMatCache` (`js/main.js`, `js/textures.js`):** Exported `atlas.markCubeMaterialsDirty()` from `createTextureAtlas()` so `webglcontextrestored` refreshes cached block cube materials directly instead of referencing a nonexistent property on `DropManager`.
 - **Removed duplicate `passHash` send on Host Migration (`js/net.js`):** Deleted `_lastJoinPassHash` storage and stopped re-transmitting `passHash` in `migrated: true` `hello` packets (peers already present in the room roster bypass password re-check during migration).
 - **Updated gallery caption (`index.html`):** Fixed leftover `0.5.2 pre-release` caption to `1.0.2 — Vibrant Visuals 2.0 & Living World Key Art`.
-- **Honest Firebase Auth status:** Verified `firebase auth:export` returns `400 CONFIGURATION_NOT_FOUND` on `minecraft-neon-2026` — Firebase Authentication (Anonymous) is not yet enabled in Console, so `firebase.json` intentionally retains `database.rules.json` until Anonymous Auth is toggled on, after which `npm run deploy:strict-rules` activates `database.rules.strict-auth.json`.
+- **Strict Firebase RTDB Auth LIVE (`firebase.json` -> `database.rules.strict-auth.json`):** Anonymous Auth is enabled on `minecraft-neon-2026` and strict `auth.uid`-bound rules are deployed and verified **14/14 PASS** against live RTDB (`HTTP 401` on unauth read, spoofed `from`, foreign `relay` read, foreign `meta` write/delete, and foreign `state` write; `HTTP 200` on valid ops and child-before-meta teardown).
 
 ## What's New in 1.0.1 — Audit Hotfix & Persistence Hardening
 

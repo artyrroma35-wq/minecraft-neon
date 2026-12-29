@@ -68,7 +68,7 @@
 - **Убран мёртвый `this.drops?.cubeMatCache` (`js/main.js`, `js/textures.js`):** из `createTextureAtlas()` проброшен `markCubeMaterialsDirty()`, и `webglcontextrestored` теперь реально обновляет материалы кубов блоков из `textures.js`.
 - **Убрана повторная отправка `passHash` при миграции хоста (`js/net.js`):** удалено хранение `_lastJoinPassHash`; `migrated: true` больше не шлёт `passHash` в открытый relay (хост принимает уже известных участников из `roster`).
 - **Обновлена подпись в галерее (`index.html`):** убран хвост `0.5.2 pre-release` -> `1.0.2 — Vibrant Visuals 2.0 & Living World Key Art`.
-- **Честный статус Firebase Auth:** проверка `firebase auth:export` вернула `400 CONFIGURATION_NOT_FOUND` — Firebase Authentication в `minecraft-neon-2026` ещё не включён. До включения Anonymous Auth в консоли `firebase.json` намеренно оставляет `database.rules.json` (иначе живой мультиплеер ляжет с `PERMISSION_DENIED`); после включения переключается на `database.rules.strict-auth.json` командой `npm run deploy:strict-rules`.
+- **Строгие правила Firebase RTDB ВКЛЮЧЕНЫ В ПРОДЕ (`firebase.json` -> `database.rules.strict-auth.json`):** Anonymous Auth включён на `minecraft-neon-2026`, строгие правила с привязкой к `auth.uid` задеплоены и подтверждены **14/14 PASS** на живой RTDB (`HTTP 401` на неавторизованное чтение, спуфинг `from`, чтение чужого `relay`, перезапись/удаление чужого `meta` и чужой `state`; `HTTP 200` на легитимные операции и teardown хоста).
 
 ## Главное в 1.0.1 — Критический фикс миграции, ачивок и Trial Spawner
 

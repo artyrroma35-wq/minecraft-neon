@@ -124,7 +124,7 @@ This separation guarantees that `tests/*.test.mjs`, `tools/bench.mjs`, `js/mesh-
 | Area | Current Design | Rationale / Next Step |
 | --- | --- | --- |
 | Block IDs & Atlas | `Uint16Array` (`236/1024` IDs) & `32×32` (`512×512`) PBR atlas (`291/1024` used, `733` free) | Room for hundreds of future blocks & resource packs while keeping chunk RAM lean |
-| RTDB Auth Modes | Automatic Firebase Anonymous Auth with silent fallback to `compat` mode (`database.rules.strict-auth.json` ready via `npm run deploy:strict-rules`) | Zero-friction instant play out of the box; one command enables strict `auth.uid`-bound rules once Anonymous Auth is toggled in Console |
+| RTDB Auth Rules | **Strict `auth.uid`-bound rules active** (`firebase.json` -> `database.rules.strict-auth.json`) with Firebase Anonymous Auth | Blocks unauthenticated access, spoofed `from`, foreign `relay`/`sig` reads, and foreign `meta`/`state` tampering (`14/14` verified live) |
 | Offline PWA | `mc-neon-shell-v27` + `mc-neon-media-v12` + `mc-neon-cdn-v1` | Pinned CDN libs (`three`, `simplex-noise`, `firebasejs`) cached on first visit; zero build step |
 | Worldgen & Meshing | Off-thread `world-worker.js` (`H=256` gen) + `mesh-worker.js` (`16×16×16` subchunks, `3.54 ms`) | Smooth frame pacing on Android ARM64 without blocking the WebGL2 render loop |
 

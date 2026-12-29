@@ -8,7 +8,7 @@ Versioning tracks the real development stages: **Alpha (`0.0.1`–`0.0.5`)** -> 
 - **Fixed dead `this.drops?.cubeMatCache` (`js/main.js`, `js/textures.js`):** Added `markCubeMaterialsDirty()` to `createTextureAtlas()` and called it on `webglcontextrestored`, removing the dead reference on `DropManager`.
 - **Removed duplicate `passHash` transmission on Host Migration (`js/net.js`):** Removed `_lastJoinPassHash` retention and dropped `passHash` from `migrated: true` `hello` packets (accepting already-rostered peers without re-sending password hashes).
 - **Updated stale gallery caption (`index.html`):** Changed `0.5.2 pre-release — Vibrant PBR & Living World Key Art` to `1.0.2 — Vibrant Visuals 2.0 & Living World Key Art`.
-- **Verified Firebase Auth state:** `firebase auth:export` returned `HTTP 400 CONFIGURATION_NOT_FOUND` on `minecraft-neon-2026`, confirming Anonymous Auth is disabled in Firebase Console. Left `firebase.json` pointing to `database.rules.json` intentionally until Anonymous Auth is enabled and `database.rules.strict-auth.json` is deployed.
+- **Strict Firebase RTDB Auth LIVE (`firebase.json` -> `database.rules.strict-auth.json`):** Anonymous Auth enabled on `minecraft-neon-2026`; deployed strict `auth.uid`-bound rules and verified **14/14 PASS** live with two real Anonymous Auth clients (`HTTP 401` on unauth read, spoofed `from`, foreign `relay` read, foreign `meta` write/delete, foreign `state` write; `HTTP 200` on legitimate ops and child-before-meta host teardown; temp test accounts & room cleaned up).
 - **Bumped `sw.js` cache to `mc-neon-shell-v27`.**
 
 ## [1.0.1] — 2026-12-29 — Critical Migration Fix, Advancement Triggers, Trial Spawner Cooldown & `.mcneon` `seed=0`
