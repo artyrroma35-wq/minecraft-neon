@@ -21,9 +21,9 @@
     "pureCoreModules": 24,
     "pureShellModules": 12,
     "threeModules": 12,
-    "totalLoc": 34290,
+    "totalLoc": 34302,
     "deployableFiles": 180,
-    "deployableKB": 4563.3,
+    "deployableKB": 4563.9,
     "chunkSize": 16,
     "chunkHeight": 256,
     "seaLevel": 96,
@@ -1639,7 +1639,7 @@
     },
     {
       "file": "ui.js",
-      "loc": 2947,
+      "loc": 2959,
       "layer": "pure-shell",
       "usesThree": false,
       "imports": [

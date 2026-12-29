@@ -477,20 +477,30 @@ export class UIManager {
     const renSel = document.getElementById('set-renderer');
     if (renSel) {
       renSel.value = this.app.settings.rendererPref || 'auto';
-      let note = document.getElementById('set-renderer-note');
-      renSel.addEventListener('change', () => {
-        this.app.settings.rendererPref = renSel.value;
-        this.app.saveSettings();
-        const msg = `Renderer set to ${renSel.value} — reload app to apply`;
-        this.addChat(msg, 'sys');
+      const ensureRenNote = (msg) => {
+        let note = document.getElementById('set-renderer-note');
         if (!note) {
           note = document.createElement('div');
           note.id = 'set-renderer-note';
           note.className = 'setting-note';
-          note.style.cssText = 'font-size:11px;color:#5ef2eb;padding:2px 0 4px;text-align:right;';
+          note.style.cssText = 'font-size:11px;font-weight:700;color:#0d4f58;padding:2px 0 4px;text-align:right;';
           renSel.closest('.setting-row')?.after(note);
         }
         note.textContent = msg;
+      };
+      const syncRenNote = () => {
+        const active = (this.app.rendererBackend || 'initializing').toUpperCase();
+        ensureRenNote(`Active backend: ${active}`);
+      };
+      this._syncRendererNote = syncRenNote;
+      syncRenNote();
+      renSel.addEventListener('change', () => {
+        this.app.settings.rendererPref = renSel.value;
+        this.app.saveSettings();
+        const active = (this.app.rendererBackend || 'initializing').toUpperCase();
+        const msg = `Active: ${active} • "${renSel.value}" applies after reload`;
+        this.addChat(msg, 'sys');
+        ensureRenNote(msg);
       });
     }
     const langSel = document.getElementById('set-lang');
@@ -903,7 +913,7 @@ export class UIManager {
     switch (name) {
       case 'worlds': this.els.worldsModal.classList.remove('hidden'); break;
       case 'mp': this.els.mpModal.classList.remove('hidden'); break;
-      case 'settings': this.els.settingsModal.classList.remove('hidden'); break;
+      case 'settings': this._syncRendererNote?.(); this.els.settingsModal.classList.remove('hidden'); break;
       case 'pause': this._syncPauseMpUI(); this.els.pauseModal.classList.remove('hidden'); break;
       case 'death':
         this.els.deathScore.textContent = `Score: ${this.app.player.xp} XP • Level ${this.app.player.level}`;
@@ -2848,7 +2858,9 @@ export class UIManager {
       this.els.btnTogglePvp.textContent = `PvP: ${this.app.mp.roomMeta?.pvp ? 'ON' : 'OFF'}`;
     }
     if (this.els.btnQuitTitle) {
-      this.els.btnQuitTitle.textContent = isHost ? 'Save, Close Server & Quit' : (this.app.mp.isClient() ? 'Disconnect' : 'Save & Quit to Title');
+      this.els.btnQuitTitle.textContent = isHost
+        ? (getLanguage() === 'ru' ? 'Сохранить, закрыть сервер и выйти' : 'Save, Close Server & Quit')
+        : (this.app.mp.isClient() ? (getLanguage() === 'ru' ? 'Отключиться' : 'Disconnect') : t('save_quit'));
     }
   }
 

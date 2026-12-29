@@ -116,9 +116,9 @@ class MinecraftNeonApp {
     // Held item / hand overlay scene (never clips through world walls)
     this.handScene = new THREE.Scene();
     this.handCam = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.05, 10);
-    this.handAmbient = new THREE.AmbientLight(0xf4f7ff, 1.32);
+    this.handAmbient = new THREE.AmbientLight(0xf6f8ff, 1.68);
     this.handScene.add(this.handAmbient);
-    this.handDir = new THREE.DirectionalLight(0xfff6e8, 0.92);
+    this.handDir = new THREE.DirectionalLight(0xfff7ea, 1.25);
     this.handDir.position.set(1.2, 2.2, 1.8);
     this.handScene.add(this.handDir);
     this.handGroup = new THREE.Group();
