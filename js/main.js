@@ -8,6 +8,7 @@ import {
   ITEM,
   PLAYER_EYE_HEIGHT,
   REACH_DISTANCE,
+  detectHardwareProfile,
 } from './constants.js';
 import {
   getAttackDamage,
@@ -79,7 +80,7 @@ import {
 import { AdvancementTracker } from './advancements.js';
 import { WorldEditEngine, resolveBlockName } from './worldedit.js';
 import { DropManager, MobManager, ParticleManager } from './entities.js';
-import { cloneMobModel, refreshGlbCacheTextures, whenModelsReady } from './mob-assets.js';
+import { cloneMobModel, ensureModelLoaded, getLoadedModelCount, refreshGlbCacheTextures, whenModelsReady } from './mob-assets.js';
 import { SoundEngine } from './audio.js';
 import { loadWorld, saveWorld } from './storage.js';
 import { GameControls } from './controls.js';
@@ -92,12 +93,35 @@ const SETTINGS_KEY = 'minecraft_neon_settings_v1';
 
 class MinecraftNeonApp {
   constructor() {
+    this._bootStartMs = performance.now();
+    this._rendererReadyMs = 0;
+    this._worldReadyMs = 0;
+    this._contextLostCount = 0;
+    this._runtimeErrors = [];
+    this._perfStats = { genCount: 0, genMsTotal: 0, meshCount: 0, meshMsTotal: 0 };
+    this._bench = null;
+    this._lastTitleFrame = 0;
+    this._physInput = {};
+    this._whiteCol = new THREE.Color(1, 1, 1);
+    this.gpuRenderer = 'unknown';
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('error', (ev) => {
+        if (this._runtimeErrors.length < 20) this._runtimeErrors.push(String(ev?.message || 'error'));
+      });
+      window.addEventListener('unhandledrejection', (ev) => {
+        if (this._runtimeErrors.length < 20) this._runtimeErrors.push(String(ev?.reason?.message || ev?.reason || 'rejection'));
+      });
+    }
+
     this.canvas = document.getElementById('game-canvas');
+    this._urlParams = new URLSearchParams(window.location.search);
+    this.hardwareProfile = this._probeHardwareProfile();
     this.settings = this._loadSettings();
     this.contextLost = false;
 
     // WebGPU-first Renderer (native WGSL on Vulkan/Metal/D3D12) with automatic WebGL2 fallback
-    const urlRenderer = new URLSearchParams(window.location.search).get('renderer');
+    const urlRenderer = this._urlParams.get('renderer');
     const forceWebGL = urlRenderer === 'webgl2' || this.settings.rendererPref === 'webgl2';
     this.rendererBackend = forceWebGL ? 'webgl2' : 'initializing';
     this.rendererReady = false;
@@ -201,11 +225,12 @@ class MinecraftNeonApp {
     this._inFlightWorldGen = new Set();
     this._worldWorkerRR = 0;
     this._initWorldWorkers();
-    this.applyGraphicsPreset(this.settings.graphicsPreset || 'vibrant', false);
+    this.applyGraphicsPreset(this.settings.graphicsPreset || this.hardwareProfile.graphicsPreset || 'balanced', false);
     this.distantHorizons = new DistantHorizons(this.scene);
     this.distantHorizons.enabled = this.settings.distantHorizons;
     this.worldMap = new WorldMapSystem();
-    whenModelsReady().then(() => this._initLocalAvatar());
+    // Lazy GLB loading: fetch only player.glb on boot (~18 KB vs 48 GLBs / ~1 MB); mob GLBs load on demand
+    ensureModelLoaded('player').then(() => this._initLocalAvatar());
     this.builder = new BuilderTools();
     this.worldEdit = new WorldEditEngine();
     this.villageRaid = new VillageRaidSystem();
@@ -241,6 +266,7 @@ class MinecraftNeonApp {
     this.world = this.dimensions.activeWorld;
     this.worldMeta = { id: 'quick-survival', name: 'Survival World', seed: 1337, mode: 'survival', worldType: 'default' };
     this.mobs = new MobManager(this.scene, this.world, this._mobCallbacks());
+    this.mobs.maxMobs = this.hardwareProfile.maxMobs;
     this.drops = new DropManager(this.scene, this.world, (id) => this.atlas.getItemIcon(id));
     this.particles = new ParticleManager(this.scene);
     this.projectiles = new ProjectileManager(this.scene, this.world, {
@@ -522,12 +548,20 @@ class MinecraftNeonApp {
         mpPing: this.mp.localPing,
         remoteAvatars: this.remotePlayers.players.size,
         chunkHeight: CHUNK_HEIGHT,
-        graphicsPreset: this.settings.graphicsPreset || 'vibrant',
+        graphicsPreset: this.settings.graphicsPreset || 'balanced',
+        hardwareTier: this.hardwareProfile?.id || 'mid',
+        gpuRenderer: this.gpuRenderer,
+        renderDistance: this.settings.renderDistance,
+        dpr: +(this.adaptiveDpr?.currentDpr || 1).toFixed(2),
+        workers: { world: this._worldWorkers.length, mesh: this._meshWorkers.length },
+        glbLoaded: getLoadedModelCount(),
         cameraMode: this.cameraMode,
         rendererBackend: this.rendererBackend,
         rendererReady: this.rendererReady,
         advancementsCount: this.advancements ? this.advancements.getProgress().total : 52,
       }),
+      runBenchmark: (sec = 20) => this.runMobileBenchmark(sec),
+      getBenchmarkResult: () => window.__MC_BENCH_RESULT__ || null,
       cycleCameraMode: () => this.cycleCameraMode(),
       openAdvancements: () => this.ui.openAdvancements(),
       openSkinStudio: () => this.ui.openSkinStudio(),
@@ -711,6 +745,7 @@ class MinecraftNeonApp {
 
   _handleDeviceLost(info) {
     if (info?.reason === 'destroyed' || this.contextLost) return;
+    this._contextLostCount++;
     console.warn(`[${info?.api || 'Renderer'}] Device lost:`, info?.message || info);
     this.contextLost = true;
     if (document.pointerLockElement) document.exitPointerLock?.();
@@ -756,12 +791,79 @@ class MinecraftNeonApp {
     this.renderer.autoClear = false;
     this.renderer.onDeviceLost = (info) => this._handleDeviceLost(info);
     this.rendererReady = true;
-    console.info(`[Renderer] Active backend: ${this.rendererBackend.toUpperCase()}`);
+    this._rendererReadyMs = +(performance.now() - this._bootStartMs).toFixed(1);
+    this._detectGpuAndRefineTier();
+    console.info(`[Renderer] Active backend: ${this.rendererBackend.toUpperCase()} | Tier: ${this.hardwareProfile.id} | GPU: ${this.gpuRenderer}`);
 
-    this.applyGraphicsPreset(this.settings.graphicsPreset || 'vibrant', false);
+    this.applyGraphicsPreset(this.settings.graphicsPreset || this.hardwareProfile.graphicsPreset, false);
     this._onResize();
     this._lastTime = performance.now();
     this._loop(this._lastTime);
+
+    // Optional reproducible benchmark mode via ?bench=1 (default 20s) or ?bench=10..60
+    const benchParam = this._urlParams?.get('bench');
+    if (benchParam && benchParam !== '0' && benchParam !== 'false') {
+      const parsed = Number(benchParam);
+      const dur = Number.isFinite(parsed) && parsed >= 3 ? Math.min(60, parsed) : 20;
+      setTimeout(() => this.runMobileBenchmark(dur), 250);
+    }
+  }
+
+  _probeHardwareProfile(gpuRenderer = '', backend = '') {
+    const isCoarsePointer = typeof window !== 'undefined' && Boolean(window.matchMedia?.('(pointer: coarse)')?.matches);
+    const ua = typeof navigator !== 'undefined' ? (navigator.userAgent || '') : '';
+    const isMobileUA = /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
+    const deviceMemory = typeof navigator !== 'undefined' ? Number(navigator.deviceMemory) : NaN;
+    const hardwareConcurrency = typeof navigator !== 'undefined' ? Number(navigator.hardwareConcurrency) : 4;
+    const tierOverride = this._urlParams?.get('tier') || '';
+    return detectHardwareProfile({
+      isCoarsePointer,
+      isMobileUA,
+      deviceMemory,
+      hardwareConcurrency,
+      gpuRenderer,
+      backend,
+      tierOverride,
+    });
+  }
+
+  _detectGpuAndRefineTier() {
+    let gpu = '';
+    try {
+      const backend = this.renderer?.backend;
+      if (backend?.isWebGPUBackend) {
+        const info = backend?.device?.adapterInfo || backend?.adapter?.info;
+        if (info) {
+          gpu = [info.vendor, info.architecture, info.description, info.device].filter(Boolean).join(' ').trim();
+        }
+        if (!gpu) gpu = 'WebGPU Adapter';
+      } else {
+        const gl = backend?.gl || this.renderer?.getContext?.();
+        if (gl) {
+          const dbg = gl.getExtension?.('WEBGL_debug_renderer_info');
+          if (dbg) gpu = String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '');
+          if (!gpu) gpu = String(gl.getParameter(gl.RENDERER) || '');
+        }
+      }
+    } catch {}
+    this.gpuRenderer = gpu || `${this.rendererBackend.toUpperCase()} GPU`;
+
+    const refined = this._probeHardwareProfile(this.gpuRenderer, this.rendererBackend);
+    const prevTier = this.hardwareProfile?.id;
+    this.hardwareProfile = refined;
+    if (this.mobs) this.mobs.maxMobs = refined.maxMobs;
+
+    // Auto-adapt defaults for users who haven't manually customized settings
+    const urlGfx = this._urlParams?.get('gfx');
+    const urlRd = Number(this._urlParams?.get('rd'));
+    if (!this.settings.userEditedGfx && !urlGfx && prevTier !== refined.id) {
+      this.settings.graphicsPreset = refined.graphicsPreset;
+    }
+    if (!this.settings.userEditedRd && !(Number.isFinite(urlRd) && urlRd >= 3) && prevTier !== refined.id) {
+      this.settings.renderDistance = refined.renderDistance;
+      this._syncCameraFar();
+    }
+    if (this.ui?.syncSettingsDisplay) this.ui.syncSettingsDisplay();
   }
 
   _mobCallbacks() {
@@ -1263,9 +1365,10 @@ class MinecraftNeonApp {
   }
 
   _loadSettings() {
+    const prof = this.hardwareProfile || detectHardwareProfile({});
     const defaults = {
-      settingsVersion: 2,
-      renderDistance: 16,
+      settingsVersion: 3,
+      renderDistance: prof.renderDistance,
       fov: 74,
       sensitivity: 1.0,
       volume: 0.6,
@@ -1274,7 +1377,7 @@ class MinecraftNeonApp {
       distantHorizons: false,
       musicEnabled: true,
       rgbLighting: true,
-      graphicsPreset: 'vibrant',
+      graphicsPreset: prof.graphicsPreset,
       adaptiveDpr: true,
       rendererPref: 'auto',
       language: 'auto',
@@ -1284,26 +1387,35 @@ class MinecraftNeonApp {
       leftHanded: false,
       autoJump: true,
       keepInventory: true,
+      userEditedGfx: false,
+      userEditedRd: false,
     };
+    let merged = { ...defaults };
     try {
       const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
-      const merged = { ...defaults, ...saved };
-      // One-time settings migration (v2): default to 16-chunk direct rendering without LOD
-      if ((saved.settingsVersion || 0) < 2) {
-        merged.settingsVersion = 2;
-        if (!saved.renderDistance || saved.renderDistance <= 8) merged.renderDistance = 16;
+      merged = { ...defaults, ...saved };
+      // One-time settings migration (v3): align unedited profiles to hardware-aware mobile/desktop tier
+      if ((saved.settingsVersion || 0) < 3) {
+        merged.settingsVersion = 3;
+        if (!saved.userEditedRd) merged.renderDistance = prof.renderDistance;
+        if (!saved.userEditedGfx) merged.graphicsPreset = prof.graphicsPreset;
         merged.distantHorizons = false;
         try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(merged)); } catch {}
       }
-      return merged;
     } catch {
-      return defaults;
+      merged = { ...defaults };
     }
+    // Non-persistent URL overrides for deterministic testing (?rd=6&gfx=balanced)
+    const urlRd = Number(this._urlParams?.get('rd'));
+    if (Number.isFinite(urlRd) && urlRd >= 3 && urlRd <= 20) merged.renderDistance = urlRd | 0;
+    const urlGfx = this._urlParams?.get('gfx');
+    if (urlGfx && GRAPHICS_PRESETS[urlGfx]) merged.graphicsPreset = urlGfx;
+    return merged;
   }
 
   _syncCameraFar() {
-    const r = Math.max(4, Number(this.settings?.renderDistance) || 16);
-    const far = Math.max(420, (r + 4) * 16 + 120);
+    const r = Math.max(3, Number(this.settings?.renderDistance) || 6);
+    const far = Math.max(240, (r + 4) * 16 + 100);
     if (this.camera && this.camera.far !== far) {
       this.camera.far = far;
       this.camera.updateProjectionMatrix();
@@ -1335,6 +1447,7 @@ class MinecraftNeonApp {
   applyGraphicsPreset(presetId, save = true) {
     const p = getGraphicsPreset(presetId);
     this.settings.graphicsPreset = p.id;
+    if (save) this.settings.userEditedGfx = true;
     this.shadows?.configure(p);
     this.postfx?.configure(p);
     if (this.chunkMats?.uniforms?.uPomEnabled) {
@@ -1343,8 +1456,17 @@ class MinecraftNeonApp {
     if (this.chunkMats?.uniforms?.uShadowEnabled && !p.shadows) {
       this.chunkMats.uniforms.uShadowEnabled.value = 0.0;
     }
+    if (this.chunkMats?.uniforms?.uShaderDetail) {
+      this.chunkMats.uniforms.uShaderDetail.value = p.shaderDetail ? 1.0 : 0.0;
+    }
+    if (this.chunkMats?.uniforms?.uHasHeight) {
+      this.chunkMats.uniforms.uHasHeight.value = (this.atlas?.heightTexture && p.shaderDetail) ? 1.0 : 0.0;
+    }
+    if (this.chunkMats?.uniforms?.uHasPbr) {
+      this.chunkMats.uniforms.uHasPbr.value = (this.atlas?.normalTexture && this.atlas?.pbrTexture && p.pbr !== false) ? 1.0 : 0.0;
+    }
     this.adaptiveDpr.enabled = this.settings.adaptiveDpr !== false;
-    const dpr = this.adaptiveDpr.configure(p);
+    const dpr = this.adaptiveDpr.configure(p, this.hardwareProfile);
     if (this.rendererReady) {
       this.renderer.setPixelRatio(dpr);
       this.postfx?.resize(window.innerWidth * dpr, window.innerHeight * dpr);
@@ -1385,8 +1507,7 @@ class MinecraftNeonApp {
 
   _initWorldWorkers() {
     if (typeof Worker === 'undefined') return;
-    const cores = navigator.hardwareConcurrency || 4;
-    const count = Math.min(4, Math.max(2, Math.floor(cores / 2)));
+    const count = Math.max(1, this.hardwareProfile?.worldWorkers || 1);
     for (let i = 0; i < count; i++) {
       try {
         const w = new Worker('./js/world-worker.js', { type: 'module' });
@@ -1417,10 +1538,17 @@ class MinecraftNeonApp {
 
   _onWorldWorkerGenerated(msg) {
     if (!msg || msg.type !== 'generated') return;
+    if (typeof msg.genMs === 'number') {
+      this._perfStats.genCount++;
+      this._perfStats.genMsTotal += msg.genMs;
+    }
     const key = chunkKey(msg.cx, msg.cz);
     this._inFlightWorldGen.delete(key);
     if (msg.epoch !== this._dimEpoch || !this.world) return;
     this.world.ingestWorkerChunk(msg);
+    if (!this.running && this._meshWorkers.length > 0) {
+      this._dispatchChunkToWorker(msg.cx, msg.cz);
+    }
   }
 
   _dispatchWorldGenToWorker(cx, cz) {
@@ -1619,8 +1747,7 @@ class MinecraftNeonApp {
 
   _initMeshWorkers() {
     if (typeof Worker === 'undefined') return;
-    const cores = navigator.hardwareConcurrency || 4;
-    const count = Math.min(4, Math.max(2, Math.floor(cores / 2)));
+    const count = Math.max(1, this.hardwareProfile?.meshWorkers || 2);
     for (let i = 0; i < count; i++) {
       try {
         const w = new Worker('./js/mesh-worker.js', { type: 'module' });
@@ -1640,6 +1767,10 @@ class MinecraftNeonApp {
 
   _onWorkerMeshed(msg) {
     if (!msg || msg.type !== 'meshed') return;
+    if (typeof msg.meshMs === 'number') {
+      this._perfStats.meshCount++;
+      this._perfStats.meshMsTotal += msg.meshMs;
+    }
     const { cx, cz, version, epoch, opaque, trans } = msg;
     const key = chunkKey(cx, cz);
     this._inFlightMeshes.delete(key);
@@ -1699,28 +1830,31 @@ class MinecraftNeonApp {
   }
 
   _setupTitleBackdrop() {
-    // Render a pleasant live rotating vista behind the title screen
+    // Render a pleasant live rotating vista behind the title screen with minimal main-thread boot stall
     this.world = new World({ seed: 202607, worldType: 'default', createNoise2D, createNoise3D });
     this._clearChunkMeshes();
     this._dimEpoch++;
     this._inFlightMeshes.clear();
     this._syncCameraFar();
     this._syncWorldWorkers();
-    for (let dz = -2; dz <= 2; dz++) {
-      for (let dx = -2; dx <= 2; dx++) {
+    // Instant center 3x3 synchronous paint (9 chunks instead of 25 -> ~65% faster cold title load on budget Android)
+    for (let dz = -1; dz <= 1; dz++) {
+      for (let dx = -1; dx <= 1; dx++) {
         this.world.ensureChunk(dx, dz);
       }
     }
-    // Instant center 3x3 synchronous paint; outer ring streams via worker pool
     for (let dz = -1; dz <= 1; dz++) {
       for (let dx = -1; dx <= 1; dx++) {
         this._remeshChunk(dx, dz);
       }
     }
-    for (let dz = -2; dz <= 2; dz++) {
-      for (let dx = -2; dx <= 2; dx++) {
-        if (Math.abs(dx) <= 1 && Math.abs(dz) <= 1) continue;
-        if (!this._dispatchChunkToWorker(dx, dz)) this._remeshChunk(dx, dz);
+    // Outer ring streams asynchronously on desktop/high-tier devices only
+    if ((this.hardwareProfile?.titleRing || 1) >= 2 && this._worldWorkers.length > 0) {
+      for (let dz = -2; dz <= 2; dz++) {
+        for (let dx = -2; dx <= 2; dx++) {
+          if (Math.abs(dx) <= 1 && Math.abs(dz) <= 1) continue;
+          this._dispatchWorldGenToWorker(dx, dz);
+        }
       }
     }
     const sp = this.world.findSpawnPoint();
@@ -3318,12 +3452,13 @@ class MinecraftNeonApp {
   }
 
   _updateChunksBudgeted() {
-    // 0. Drain deduped frame-paced WebGL2 BufferGeometry uploads first (max 12/frame, <=5ms)
-    this._drainMeshUploads(5.0, 12);
+    const prof = this.hardwareProfile;
+    // 0. Drain deduped frame-paced BufferGeometry uploads (budgeted by hardware tier)
+    this._drainMeshUploads(prof?.maxUploadBudgetMs || 3.5, prof?.maxUploadsPerFrame || 6);
 
     const pcx = chunkCoord(this.player.pos.x);
     const pcz = chunkCoord(this.player.pos.z);
-    const r = Math.max(4, this.settings.renderDistance | 0);
+    const r = Math.max(3, this.settings.renderDistance | 0);
     const r2 = r * r + 0.5;
     const lookX = -Math.sin(this.player.yaw);
     const lookZ = -Math.cos(this.player.yaw);
@@ -3332,7 +3467,8 @@ class MinecraftNeonApp {
 
     // 1. Missing chunks along precomputed circular spiral (ZERO per-frame sort / Math.sqrt!)
     const hasWorldWorkers = this._worldWorkers.length > 0;
-    const maxGenInFlight = Math.max(6, this._worldWorkers.length * 3);
+    const maxGenInFlight = Math.max(4, this._worldWorkers.length * 3);
+    const maxGenBatch = prof?.maxGenDispatched || 8;
     let genDispatched = 0;
     // Two-pass over circular spiral: front-of-camera chunks first, then rear
     for (let pass = 0; pass < 2; pass++) {
@@ -3351,13 +3487,13 @@ class MinecraftNeonApp {
         if (hasWorldWorkers && off.d2 > 2) {
           if (this._inFlightWorldGen.has(chunkKey(cx, cz))) continue;
           if (!this._dispatchWorldGenToWorker(cx, cz)) break;
-          if (++genDispatched >= 12) break;
+          if (++genDispatched >= maxGenBatch) break;
         } else {
           this.world.ensureChunk(cx, cz);
-          if (++genDispatched >= 2 || performance.now() - tStart >= 4.0) break;
+          if (++genDispatched >= 2 || performance.now() - tStart >= 3.5) break;
         }
       }
-      if (genDispatched >= 12 || performance.now() - tStart >= 4.0) break;
+      if (genDispatched >= maxGenBatch || performance.now() - tStart >= 3.5) break;
     }
 
     // 2. Dirty chunks inside circular radius -> offloaded to up to 4 Web Workers (12 in-flight)
@@ -3408,8 +3544,9 @@ class MinecraftNeonApp {
       }
     }
 
-    // 3. Unload chunks beyond circular radius + 2 hysteresis buffer
-    const unloaded = this.world.unloadDistantChunks(pcx, pcz, r + 2);
+    // 3. Unload chunks beyond circular radius + tier hysteresis buffer (r+1 on low/mid saves ~35% RAM)
+    const unloadPad = this.hardwareProfile?.unloadPadding ?? 2;
+    const unloaded = this.world.unloadDistantChunks(pcx, pcz, r + unloadPad);
     for (const key of unloaded) {
       this._inFlightMeshes.delete(key);
       this._pendingMeshUploads.delete(key);
@@ -3435,9 +3572,166 @@ class MinecraftNeonApp {
     this.postfx?.resize(w * dpr, h * dpr);
   }
 
+  runMobileBenchmark(durationSec = 20) {
+    const dur = Math.max(3, Math.min(60, Number(durationSec) || 20));
+    this.ui?.closeAllModals?.(false);
+    const tWorld0 = performance.now();
+    this.createAndStartWorld({
+      id: 'bench-1337',
+      name: 'Benchmark 1337',
+      seed: 1337,
+      mode: 'creative',
+      worldType: 'default',
+      keepInventory: true,
+      bonusChest: false,
+    });
+    this._worldReadyMs = +(performance.now() - tWorld0).toFixed(1);
+    this.tutorialStep = 4;
+    this.ui?.updateTutorialToast?.(null);
+
+    const startX = this.spawnPoint.x;
+    const startZ = this.spawnPoint.z;
+    const baseY = Math.max(this.spawnPoint.y + 12, 108);
+    this.player.flying = true;
+    this.player.pos.x = startX;
+    this.player.pos.y = baseY;
+    this.player.pos.z = startZ;
+    this.player.vel.x = 0;
+    this.player.vel.y = 0;
+    this.player.vel.z = 0;
+
+    this._bench = {
+      active: true,
+      durationSec: dur,
+      elapsed: 0,
+      startX,
+      startZ,
+      baseY,
+      genStart: this._perfStats.genCount,
+      genMsStart: this._perfStats.genMsTotal,
+      meshStart: this._perfStats.meshCount,
+      meshMsStart: this._perfStats.meshMsTotal,
+      frameTimes: [],
+      drawCallsSum: 0,
+      drawCallsMax: 0,
+      trisSum: 0,
+      samples: 0,
+    };
+    this.ui?.addChat?.(`Benchmark started (${dur}s, seed 1337, tier=${this.hardwareProfile.id}, RD=${this.settings.renderDistance})...`, 'sys');
+    return true;
+  }
+
+  _stepBenchmark(dt, frameMs) {
+    const b = this._bench;
+    if (!b || !b.active) return;
+    b.elapsed += dt;
+    // Deterministic smooth flyover path crossing multiple chunks & biomes
+    const t = b.elapsed;
+    this.player.flying = true;
+    this.player.pos.x = b.startX + Math.sin(t * 0.45) * 18;
+    this.player.pos.z = b.startZ + t * 5.2;
+    this.player.pos.y = b.baseY + Math.sin(t * 0.7) * 3.5;
+    this.player.yaw = Math.sin(t * 0.35) * 0.65;
+    this.player.pitch = -0.24 + Math.sin(t * 0.5) * 0.08;
+    this.player.vel.x = 0;
+    this.player.vel.y = 0;
+    this.player.vel.z = 0;
+
+    // Warm up 1.0s before sampling frames so first-frame shader compile doesn't skew steady-state
+    if (b.elapsed >= 1.0) {
+      b.frameTimes.push(frameMs);
+      const calls = this._lastSceneCalls || 0;
+      const tris = this._lastSceneTris || 0;
+      b.drawCallsSum += calls;
+      if (calls > b.drawCallsMax) b.drawCallsMax = calls;
+      b.trisSum += tris;
+      b.samples++;
+    }
+
+    if (b.elapsed >= b.durationSec) {
+      this._finishBenchmark();
+    }
+  }
+
+  _finishBenchmark() {
+    const b = this._bench;
+    if (!b) return;
+    b.active = false;
+    this._bench = null;
+
+    const times = b.frameTimes.length ? b.frameTimes.slice().sort((a, c) => a - c) : [16.67];
+    const n = times.length;
+    const sum = times.reduce((acc, v) => acc + v, 0);
+    const frameMsAvg = sum / n;
+    const frameMsMedian = times[Math.floor(n * 0.5)];
+    const frameMsP95 = times[Math.min(n - 1, Math.floor(n * 0.95))];
+    const frameMs99 = times[Math.min(n - 1, Math.floor(n * 0.99))];
+    const frameMsMax = times[n - 1];
+    let jankFrames = 0;
+    let stutterFrames = 0;
+    for (let i = 0; i < n; i++) {
+      if (times[i] > 33.33) jankFrames++;
+      if (times[i] > 50.0) stutterFrames++;
+    }
+
+    const genCount = this._perfStats.genCount - b.genStart;
+    const genMs = this._perfStats.genMsTotal - b.genMsStart;
+    const meshCount = this._perfStats.meshCount - b.meshStart;
+    const meshMs = this._perfStats.meshMsTotal - b.meshMsStart;
+    const jsHeapMB = performance?.memory?.usedJSHeapSize
+      ? +(performance.memory.usedJSHeapSize / (1024 * 1024)).toFixed(1)
+      : null;
+
+    const result = {
+      version: '1.1.0',
+      timestamp: new Date().toISOString(),
+      durationSec: b.durationSec,
+      frames: n,
+      coldBootMs: this._rendererReadyMs,
+      worldReadyMs: this._worldReadyMs,
+      fpsAvg: +(1000 / Math.max(0.1, frameMsAvg)).toFixed(1),
+      fpsMedian: +(1000 / Math.max(0.1, frameMsMedian)).toFixed(1),
+      fps5Low: +(1000 / Math.max(0.1, frameMsP95)).toFixed(1),
+      fps1Low: +(1000 / Math.max(0.1, frameMs99)).toFixed(1),
+      frameMsAvg: +frameMsAvg.toFixed(2),
+      frameMsP95: +frameMsP95.toFixed(2),
+      frameMsMax: +frameMsMax.toFixed(2),
+      jankFrames,
+      stutterFrames,
+      chunksLoaded: this.world?.chunks?.size || 0,
+      chunkMeshes: this.chunkMeshes?.size || 0,
+      chunkGenCount: genCount,
+      chunkGenAvgMs: genCount > 0 ? +(genMs / genCount).toFixed(2) : 0,
+      chunkMeshCount: meshCount,
+      chunkMeshAvgMs: meshCount > 0 ? +(meshMs / meshCount).toFixed(2) : 0,
+      drawCallsAvg: b.samples > 0 ? Math.round(b.drawCallsSum / b.samples) : 0,
+      drawCallsMax: b.drawCallsMax,
+      trianglesAvg: b.samples > 0 ? Math.round(b.trisSum / b.samples) : 0,
+      jsHeapMB,
+      glbLoadedCount: getLoadedModelCount(),
+      workers: { world: this._worldWorkers.length, mesh: this._meshWorkers.length },
+      backend: this.rendererBackend,
+      gpuRenderer: this.gpuRenderer,
+      tier: this.hardwareProfile?.id || 'mid',
+      tierReason: this.hardwareProfile?.reason || '',
+      preset: this.settings.graphicsPreset,
+      renderDistance: this.settings.renderDistance,
+      dpr: +(this.adaptiveDpr?.currentDpr || 1).toFixed(2),
+      viewport: `${window.innerWidth}x${window.innerHeight}`,
+      deviceMemory: typeof navigator !== 'undefined' ? (navigator.deviceMemory || null) : null,
+      cores: typeof navigator !== 'undefined' ? (navigator.hardwareConcurrency || null) : null,
+      contextLostCount: this._contextLostCount,
+      errors: this._runtimeErrors.slice(0, 10),
+    };
+
+    window.__MC_BENCH_RESULT__ = result;
+    console.info('[BENCH_JSON]', JSON.stringify(result));
+    this.ui?.showBenchmarkReport?.(result);
+  }
+
   _loop(now) {
     requestAnimationFrame((t) => this._loop(t));
-    if (this.contextLost || !this.rendererReady) {
+    if (this.contextLost || !this.rendererReady || document.hidden) {
       this._lastTime = now;
       return;
     }
@@ -3458,7 +3752,11 @@ class MinecraftNeonApp {
     }
 
     if (!this.running) {
-      // Gentle scenic horizon orbit on Title Screen (shows crisp blue sky dome, clouds, trees & terrain!)
+      // Drain background title ring meshes and throttle title vista to 30 FPS (pauses while modal covers screen)
+      this._drainMeshUploads(2.5, 4);
+      if (this.ui?.activeModal) return;
+      if (now - this._lastTitleFrame < 32) return;
+      this._lastTitleFrame = now;
       const t = now * 0.00018;
       this.camera.position.set(
         this.spawnPoint.x + Math.cos(t) * 20,
@@ -3475,8 +3773,13 @@ class MinecraftNeonApp {
       return;
     }
 
-    // Active Gameplay
-    const input = this.controls.getInput();
+    // Active Gameplay (or deterministic mobile benchmark flight)
+    if (this._bench?.active) {
+      this._stepBenchmark(dt, frameMs);
+    }
+    const input = this._bench?.active
+      ? { forward: 0, strafe: 0, jump: false, sneak: false, sprint: false, mine: false, use: false }
+      : this.controls.getInput();
     this.useCooldown = Math.max(0, this.useCooldown - dt);
     this.attackCooldown = Math.max(0, this.attackCooldown - dt);
     this.player.damageFlash = Math.max(0, this.player.damageFlash - dt);
@@ -3497,7 +3800,8 @@ class MinecraftNeonApp {
       }
       this.vehicles.update(dt, this.player, input);
     } else {
-      const physInput = { ...input, autoJump: this.settings.autoJump !== false };
+      const physInput = Object.assign(this._physInput, input);
+      physInput.autoJump = this.settings.autoJump !== false;
       const physEv = stepPlayerPhysics(this.player, physInput, this.world, dt);
       if (this.tutorialStep === 0 && (Math.abs(input.forward) > 0.1 || Math.abs(input.strafe) > 0.1)) {
         this.tutorialMoveDist = (this.tutorialMoveDist || 0) + dt;
@@ -4007,7 +4311,7 @@ class MinecraftNeonApp {
     this._updateOffhandItem();
     if (this.handAmbient && this.handDir) {
       const skyI = Math.max(0.28, this.sky.skyIntensity);
-      this.handAmbient.color.copy(this.sky.horizonColor).lerp(new THREE.Color(1, 1, 1), 0.35);
+      this.handAmbient.color.copy(this.sky.horizonColor).lerp(this._whiteCol, 0.35);
       this.handAmbient.intensity = skyI * 0.72;
       this.handDir.color.copy(this.sky.sunColor);
       this.handDir.intensity = skyI * 0.95;
@@ -4090,11 +4394,20 @@ class MinecraftNeonApp {
       this.renderer.render(this.handScene, this.handCam);
     }
 
-    // Adaptive DPR 60 FPS auto-tuning
-    const nextDpr = this.adaptiveDpr?.step(frameMs, dt);
-    if (nextDpr != null) {
-      this.renderer.setPixelRatio(nextDpr);
-      this.postfx?.resize(window.innerWidth * nextDpr, window.innerHeight * nextDpr);
+    // Adaptive DPR + sustained low-FPS emergency Bloom shutoff
+    const dprStep = this.adaptiveDpr?.step(frameMs, dt);
+    if (dprStep != null) {
+      const nextDpr = typeof dprStep === 'number' ? dprStep : dprStep.dpr;
+      if (Number.isFinite(nextDpr)) {
+        this.renderer.setPixelRatio(nextDpr);
+        this.postfx?.resize(window.innerWidth * nextDpr, window.innerHeight * nextDpr);
+      }
+      if (typeof dprStep === 'object' && dprStep.dropPostfx && this.postfx?.enabled) {
+        this.postfx.enabled = false;
+        this.postfx.bloomEnabled = false;
+        this.postfx.recreate();
+        this.ui?.addChat?.('Auto-perf: Bloom disabled to protect mobile FPS.', 'sys');
+      }
     }
 
     // HUD refresh

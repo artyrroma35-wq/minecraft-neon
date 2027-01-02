@@ -25,9 +25,11 @@ let initializing = false;
 
 function handleGen(msg) {
   if (!workerWorld) return;
+  const t0 = performance.now();
   const { cx, cz, epoch } = msg;
   const chunk = workerWorld.generateChunk(cx, cz);
   workerWorld.computeChunkLighting(chunk);
+  const genMs = performance.now() - t0;
 
   // Transfer chunk buffers directly zero-copy (worker immediately evicts chunk from its local map)
   const blocks = chunk.blocks;
@@ -61,6 +63,7 @@ function handleGen(msg) {
       cx,
       cz,
       epoch,
+      genMs,
       maxNonAirY,
       blocks,
       meta,

@@ -456,6 +456,7 @@ export class UIManager {
     };
     const formatRenderDist = (v) => t('chunks_unit', { count: v });
     bindRange('set-render-dist', 'val-render-dist', 'renderDistance', formatRenderDist, () => {
+      this.app.settings.userEditedRd = true;
       this.app._syncCameraFar?.();
     });
     bindRange('set-fov', 'val-fov', 'fov', (v) => `${v}°`, (v) => {
@@ -628,6 +629,23 @@ export class UIManager {
     document.getElementById('btn-adv')?.addEventListener('click', () => this.toggleAdvancementsModal());
     document.getElementById('btn-photo')?.addEventListener('click', () => this.app.capturePhotoModeScreenshot?.());
     document.getElementById('btn-skin-save')?.addEventListener('click', () => this._saveCustomSkinFromModal());
+    document.getElementById('btn-run-bench')?.addEventListener('click', () => {
+      this.app.runMobileBenchmark?.(20);
+    });
+    document.getElementById('btn-bench-rerun')?.addEventListener('click', () => {
+      document.getElementById('bench-modal')?.classList.add('hidden');
+      this.app.runMobileBenchmark?.(20);
+    });
+    document.getElementById('btn-bench-copy')?.addEventListener('click', async () => {
+      const text = document.getElementById('bench-json-out')?.textContent || '';
+      if (!text) return;
+      try {
+        await navigator.clipboard.writeText(text);
+        this.addChat(t('bench_copied'), 'sys');
+      } catch {
+        this.addChat(t('bench_copy_fail'), 'sys');
+      }
+    });
 
     // World Map events
     this.els.worldMapCanvas?.addEventListener('click', (e) => {
@@ -1106,6 +1124,7 @@ export class UIManager {
     document.getElementById('skin-modal')?.classList.add('hidden');
     document.getElementById('qr-modal')?.classList.add('hidden');
     document.getElementById('controls-modal')?.classList.add('hidden');
+    document.getElementById('bench-modal')?.classList.add('hidden');
   }
 
   invalidateIcons() {
@@ -3074,6 +3093,43 @@ export class UIManager {
     const trCls = tr === 'p2p' ? 'p2p' : (tr === 'relay' ? 'relay' : '');
     this.els.mpHudBadge.innerHTML = `<span class="code">#${this._escape(this.app.mp.roomCode)}</span><span>${count}/${max}</span><span class="mp-badge ${trCls}">${tr.toUpperCase()}</span>${this.app.mp.isClient() ? `<span>${ping}ms</span>` : ''}`;
     if (this.playerListVisible) this.renderPlayerList();
+  }
+
+  syncSettingsDisplay() {
+    const rdEl = document.getElementById('set-render-dist');
+    const rdVal = document.getElementById('val-render-dist');
+    if (rdEl) rdEl.value = String(this.app.settings.renderDistance);
+    if (rdVal) rdVal.textContent = t('chunks_unit', { count: this.app.settings.renderDistance });
+    const gfxEl = document.getElementById('set-gfx');
+    if (gfxEl) gfxEl.value = this.app.settings.graphicsPreset || 'balanced';
+  }
+
+  showBenchmarkReport(res) {
+    const modal = document.getElementById('bench-modal');
+    const grid = document.getElementById('bench-summary-grid');
+    const pre = document.getElementById('bench-json-out');
+    if (!modal || !grid || !pre || !res) return;
+    const cards = [
+      ['AVG FPS', `${res.fpsAvg}`],
+      ['1% LOW', `${res.fps1Low}`],
+      ['P95 MS', `${res.frameMsP95} ms`],
+      ['BACKEND', `${String(res.backend || '').toUpperCase()}`],
+      ['TIER / RD', `${res.tier} / ${res.renderDistance}`],
+      ['DPR', `${res.dpr}x`],
+      ['CHUNKS', `${res.chunksLoaded}`],
+      ['GLB LOADED', `${res.glbLoadedCount}/48`],
+      ['HEAP', res.jsHeapMB != null ? `${res.jsHeapMB} MB` : 'n/a'],
+      ['BOOT', `${res.coldBootMs} ms`],
+      ['WORLD', `${res.worldReadyMs} ms`],
+      ['JANK >33ms', `${res.jankFrames}/${res.frames}`],
+    ];
+    grid.innerHTML = cards
+      .map(([k, v]) => `<div class="bench-stat"><span class="k">${this._escape(k)}</span><span class="v">${this._escape(v)}</span></div>`)
+      .join('');
+    pre.textContent = JSON.stringify(res, null, 2);
+    this.activeModal = 'bench';
+    modal.classList.remove('hidden');
+    if (document.pointerLockElement) document.exitPointerLock?.();
   }
 
   _escape(s) {

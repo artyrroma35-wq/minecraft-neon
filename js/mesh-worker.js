@@ -1,30 +1,25 @@
 /**
  * Pure Web Worker for off-thread greedy voxel meshing (full chunk & incremental 16x16x16 subchunks).
  * ZERO `three` import — runs cleanly across desktop & Android Chromium Web Workers.
+ * Packs GPU-ready Float32 vertex buffers + bounding sphere off-thread so main-thread upload is zero-loop.
  */
-import { buildChunkMeshDataFromVolume, buildSubchunkMeshDataFromVolume } from './mesher-core.js';
+import { buildChunkMeshDataFromVolume, buildSubchunkMeshDataFromVolume, packAccForGPU } from './mesher-core.js';
 
 let tileUVTable = null;
 
-function collectTransfers(res, transfers) {
-  const pushBufs = (b) => {
-    if (!b) return;
-    transfers.push(
-      b.pos.buffer,
-      b.norm.buffer,
-      b.uv.buffer,
-      b.ovTint.buffer,
-      b.col.buffer,
-      b.light.buffer,
-      b.lightRgb.buffer,
-      b.waterDepth.buffer,
-      b.flags.buffer,
-      b.tileIdx.buffer,
-      b.idx.buffer
-    );
-  };
-  pushBufs(res.opaque);
-  pushBufs(res.trans);
+function collectTransfers(packed, transfers) {
+  if (!packed) return;
+  transfers.push(
+    packed.pos.buffer,
+    packed.normF.buffer,
+    packed.uv.buffer,
+    packed.ovF.buffer,
+    packed.colF.buffer,
+    packed.lrgbF.buffer,
+    packed.metaF.buffer,
+    packed.tileF.buffer,
+    packed.idx.buffer
+  );
 }
 
 self.onmessage = (ev) => {
@@ -39,13 +34,17 @@ self.onmessage = (ev) => {
 
   if (msg.type === 'mesh') {
     if (!tileUVTable) return;
+    const t0 = performance.now();
     const { vol, version, epoch, smoothAO, subY } = msg;
     const isSub = Number.isInteger(subY) && subY >= 0;
     const res = isSub
       ? buildSubchunkMeshDataFromVolume(vol, subY, tileUVTable, { smoothAO })
       : buildChunkMeshDataFromVolume(vol, tileUVTable, { smoothAO });
+    const opaque = packAccForGPU(res.opaque);
+    const trans = packAccForGPU(res.trans);
     const transfers = [];
-    collectTransfers(res, transfers);
+    collectTransfers(opaque, transfers);
+    collectTransfers(trans, transfers);
     self.postMessage(
       {
         type: 'meshed',
@@ -54,8 +53,9 @@ self.onmessage = (ev) => {
         subY: isSub ? subY : -1,
         version,
         epoch,
-        opaque: res.opaque,
-        trans: res.trans,
+        meshMs: performance.now() - t0,
+        opaque,
+        trans,
       },
       transfers
     );

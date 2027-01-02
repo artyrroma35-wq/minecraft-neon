@@ -21,9 +21,9 @@
     "pureCoreModules": 24,
     "pureShellModules": 12,
     "threeModules": 12,
-    "totalLoc": 35421,
+    "totalLoc": 36168,
     "deployableFiles": 179,
-    "deployableKB": 4912.8,
+    "deployableKB": 4942.9,
     "chunkSize": 16,
     "chunkHeight": 256,
     "seaLevel": 96,
@@ -1036,7 +1036,7 @@
     },
     {
       "file": "boss.js",
-      "loc": 842,
+      "loc": 878,
       "layer": "three-renderer",
       "usesThree": true,
       "imports": [
@@ -1064,7 +1064,7 @@
     },
     {
       "file": "constants.js",
-      "loc": 672,
+      "loc": 807,
       "layer": "pure-core",
       "usesThree": false,
       "imports": [],
@@ -1195,7 +1195,7 @@
     },
     {
       "file": "entities.js",
-      "loc": 1467,
+      "loc": 1481,
       "layer": "three-renderer",
       "usesThree": true,
       "imports": [
@@ -1248,7 +1248,7 @@
     },
     {
       "file": "i18n.js",
-      "loc": 691,
+      "loc": 705,
       "layer": "pure-core",
       "usesThree": false,
       "imports": [
@@ -1320,7 +1320,7 @@
     },
     {
       "file": "main.js",
-      "loc": 4129,
+      "loc": 4442,
       "layer": "three-renderer",
       "usesThree": true,
       "imports": [
@@ -1377,7 +1377,7 @@
     },
     {
       "file": "mesher-core.js",
-      "loc": 1340,
+      "loc": 1432,
       "layer": "pure-core",
       "usesThree": false,
       "imports": [
@@ -1392,7 +1392,7 @@
     },
     {
       "file": "mesher.js",
-      "loc": 417,
+      "loc": 445,
       "layer": "three-renderer",
       "usesThree": true,
       "imports": [
@@ -1406,7 +1406,7 @@
     },
     {
       "file": "mob-assets.js",
-      "loc": 643,
+      "loc": 657,
       "layer": "three-renderer",
       "usesThree": true,
       "imports": [],
@@ -1477,7 +1477,7 @@
     },
     {
       "file": "postfx.js",
-      "loc": 324,
+      "loc": 350,
       "layer": "three-renderer",
       "usesThree": true,
       "imports": [],
@@ -1520,7 +1520,7 @@
     },
     {
       "file": "remote-players.js",
-      "loc": 669,
+      "loc": 670,
       "layer": "three-renderer",
       "usesThree": true,
       "imports": [
@@ -1560,7 +1560,7 @@
     },
     {
       "file": "storage.js",
-      "loc": 429,
+      "loc": 444,
       "layer": "pure-shell",
       "usesThree": false,
       "imports": [
@@ -1620,7 +1620,7 @@
     },
     {
       "file": "ui.js",
-      "loc": 3083,
+      "loc": 3139,
       "layer": "pure-shell",
       "usesThree": false,
       "imports": [
@@ -1687,7 +1687,7 @@
     },
     {
       "file": "world-worker.js",
-      "loc": 123,
+      "loc": 126,
       "layer": "pure-shell",
       "usesThree": false,
       "imports": [

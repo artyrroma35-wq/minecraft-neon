@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { BLOCK, CHUNK_HEIGHT, DIMENSION, ITEM } from './constants.js';
 import { evaluateBeaconPyramid } from './endgame.js';
-import { instantiateBossRig } from './mob-assets.js';
+import { ensureModelLoaded, instantiateBossRig } from './mob-assets.js';
 
 function createDragonRig() {
   const root = new THREE.Group();
@@ -90,6 +90,18 @@ export class EndBossManager {
     this.rig = instantiateBossRig('ender_dragon') || createDragonRig();
     this.rig.root.position.copy(this.pos);
     this.scene.add(this.rig.root);
+    if (!this.rig.isGlb) {
+      ensureModelLoaded('ender_dragon').then((tpl) => {
+        if (!tpl || !this.active || !this.rig || this.rig.isGlb) return;
+        const upgraded = instantiateBossRig('ender_dragon');
+        if (!upgraded) return;
+        this.scene.remove(this.rig.root);
+        upgraded.root.position.copy(this.pos);
+        upgraded.root.rotation.copy(this.rig.root.rotation);
+        this.rig = upgraded;
+        this.scene.add(this.rig.root);
+      });
+    }
 
     // Spawn 8 End Crystals atop Obsidian pillars
     const outerGeo = new THREE.BoxGeometry(1.4, 1.4, 1.4);
@@ -369,6 +381,18 @@ export class WitherBossManager {
     this.rig = instantiateBossRig('wither') || createWitherRig();
     this.rig.root.position.copy(this.pos);
     this.scene.add(this.rig.root);
+    if (!this.rig.isGlb) {
+      ensureModelLoaded('wither').then((tpl) => {
+        if (!tpl || !this.active || !this.rig || this.rig.isGlb) return;
+        const upgraded = instantiateBossRig('wither');
+        if (!upgraded) return;
+        this.scene.remove(this.rig.root);
+        upgraded.root.position.copy(this.pos);
+        upgraded.root.rotation.copy(this.rig.root.rotation);
+        this.rig = upgraded;
+        this.scene.add(this.rig.root);
+      });
+    }
     this.cb.onSound?.('roar');
     this.cb.onParticle?.('smoke', x, y + 1.5, z, 24);
   }
@@ -660,6 +684,18 @@ export class WardenBossManager {
     this.rig = instantiateBossRig('warden') || createWardenRig();
     this.rig.root.position.copy(this.pos);
     this.scene.add(this.rig.root);
+    if (!this.rig.isGlb) {
+      ensureModelLoaded('warden').then((tpl) => {
+        if (!tpl || !this.active || !this.rig || this.rig.isGlb) return;
+        const upgraded = instantiateBossRig('warden');
+        if (!upgraded) return;
+        this.scene.remove(this.rig.root);
+        upgraded.root.position.copy(this.pos);
+        upgraded.root.rotation.copy(this.rig.root.rotation);
+        this.rig = upgraded;
+        this.scene.add(this.rig.root);
+      });
+    }
     this.cb.onSound?.('roar');
     this.cb.onApplyEffect?.('darkness', 8, 1);
     this.cb.onParticle?.('sculk_soul', x, y + 1.5, z, 28);

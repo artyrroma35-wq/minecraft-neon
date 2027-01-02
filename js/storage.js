@@ -334,7 +334,22 @@ export async function listWorlds() {
   }
 }
 
+let _persistRequested = false;
+
+export function requestPersistentStorage() {
+  if (_persistRequested) return;
+  _persistRequested = true;
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.storage?.persist === 'function') {
+      navigator.storage.persist().catch(() => {});
+    }
+  } catch {
+    // ignore environments without StorageManager
+  }
+}
+
 export async function saveWorld(data) {
+  requestPersistentStorage();
   const record = { schemaVersion: WORLD_SCHEMA_VERSION, chunkHeight: CHUNK_HEIGHT, ...data, lastPlayed: Date.now() };
   try {
     return await runTx('readwrite', (tx, store, resolve, reject) => {

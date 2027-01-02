@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { BIOME, BLOCK, CHUNK_HEIGHT, DIMENSION, ITEM, SEA_LEVEL } from './constants.js';
 import { getDef, isLiquid, isSolid, WATERLOGGED_LUT } from './blocks.js';
-import { instantiateMobRig, preloadAllModels } from './mob-assets.js';
+import { ensureModelLoaded, hasModel, instantiateMobRig } from './mob-assets.js';
 import { rollPiglinBarter } from './living-world.js';
 import { isPlayerLookingAtMob } from './trails-trials.js';
 
@@ -388,13 +388,26 @@ export class MobManager {
     this.dirLight = new THREE.DirectionalLight(0xfff6e5, 0.90);
     this.dirLight.position.set(22, 40, 18);
     scene.add(this.dirLight);
+    this._whiteCol = new THREE.Color(0xffffff);
+    this._zenithFallback = new THREE.Color(0xcbe2ff);
+    this._sunFallback = new THREE.Color(0xfff6e5);
+    this._loadingTypes = new Set();
+    this.modelsReadyPromise = Promise.resolve(true);
+  }
 
-    // Preload all .glb models immediately and hot-swap any mob spawned before completion
-    this.modelsReadyPromise = preloadAllModels().then(() => {
+  _requestMobModel(type) {
+    if (hasModel(type) || this._loadingTypes.has(type)) return;
+    this._loadingTypes.add(type);
+    ensureModelLoaded(type).then((tpl) => {
+      this._loadingTypes.delete(type);
+      if (!tpl) return;
       for (const m of this.mobs) {
-        if (!m.isGlb) attachRigToMob(m);
+        if (m.type === type && !m.isGlb && !m.dying) {
+          attachRigToMob(m);
+          if (type === 'drowned' && m.rig?.tridentMesh) m.rig.tridentMesh.visible = Boolean(m.hasTrident);
+          if (m.baby && m.rig?.head) m.rig.head.scale.setScalar(1.45);
+        }
       }
-      return true;
     });
   }
 
@@ -404,11 +417,11 @@ export class MobManager {
     // Noticeable night drop so mobs darken naturally with terrain while Spider eyes glow!
     const nightScale = si < 0.35 ? si * 0.62 : si;
     this.hemiLight.intensity = Math.max(0.09, nightScale * 0.86);
-    this.hemiLight.color.copy(sky.zenithColor || new THREE.Color(0xcbe2ff)).lerp(new THREE.Color(0xffffff), 0.56);
+    this.hemiLight.color.copy(sky.zenithColor || this._zenithFallback).lerp(this._whiteCol, 0.56);
     this.hemiLight.groundColor.setRGB(0.24 * nightScale, 0.28 * nightScale, 0.20 * nightScale);
 
     this.dirLight.intensity = Math.max(0.05, nightScale * 1.05);
-    this.dirLight.color.copy(sky.sunColor || new THREE.Color(0xfff6e5)).lerp(new THREE.Color(0xffffff), 0.20);
+    this.dirLight.color.copy(sky.sunColor || this._sunFallback).lerp(this._whiteCol, 0.20);
     if (sky.sunDir) {
       this.dirLight.position.set(sky.sunDir.x * 40, Math.max(8, sky.sunDir.y * 40), sky.sunDir.z * 40);
     }
@@ -483,6 +496,7 @@ export class MobManager {
     };
 
     attachRigToMob(mob);
+    if (!mob.isGlb) this._requestMobModel(type);
     if (type === 'drowned') {
       mob.hasTrident = opts?.hasTrident != null ? Boolean(opts.hasTrident) : Math.random() < 0.32;
       if (mob.rig?.tridentMesh) mob.rig.tridentMesh.visible = mob.hasTrident;

@@ -124,6 +124,20 @@ function loadOne(name) {
   return p;
 }
 
+export function ensureModelLoaded(name) {
+  if (!name) return Promise.resolve(null);
+  return loadOne(name);
+}
+
+export function preloadModelList(names = []) {
+  const unique = Array.from(new Set(names.filter(Boolean)));
+  return Promise.all(unique.map((n) => loadOne(n))).then(() => true);
+}
+
+export function getLoadedModelCount() {
+  return templateCache.size;
+}
+
 export function preloadAllModels() {
   if (!preloadPromise) {
     const all = [...MOB_MODEL_TYPES, ...BOSS_MODEL_TYPES, 'player'];

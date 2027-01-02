@@ -80,6 +80,7 @@ export function createChunkMaterials(atlasTexture, normalTexture = null, pbrText
   const uGrassOverlayRect = uniform(ovRect);
   const uPomEnabled = uniform(1.0);
   const uShadowEnabled = uniform(0.0);
+  const uShaderDetail = uniform(1.0);
 
   const sharedUniforms = {
     uAtlas: { value: atlasTexture },
@@ -107,6 +108,7 @@ export function createChunkMaterials(atlasTexture, normalTexture = null, pbrText
     uGrassOverlayRect,
     uPomEnabled,
     uShadowEnabled,
+    uShaderDetail,
   };
 
   const hash21 = (p) => {
@@ -211,18 +213,18 @@ export function createChunkMaterials(atlasTexture, normalTexture = null, pbrText
     const N = normalize(normalLocal);
     const sunDir = normalize(uSunDir);
 
-    // Subtle macro-noise breakup for natural terrain variety
+    // Subtle macro-noise breakup for natural terrain variety (scaled by uShaderDetail)
     const m1 = macroNoise(positionWorld.xz.mul(0.14).add(positionWorld.y.mul(0.12)));
     const m2 = macroNoise(positionWorld.xz.mul(0.05).sub(positionWorld.y.mul(0.04)));
-    const macroMask = float(1.0).sub(clamp(isWater.add(isLava).add(isTorch), 0.0, 1.0)).mul(float(1.0).sub(smoothstep(48.0, 72.0, dist)));
+    const macroMask = float(1.0).sub(clamp(isWater.add(isLava).add(isTorch), 0.0, 1.0)).mul(float(1.0).sub(smoothstep(48.0, 72.0, dist))).mul(uShaderDetail);
     const macroMul = mix(float(1.0), m1.mul(0.6).add(m2.mul(0.4)).mul(0.05).add(0.975), macroMask);
     // atlasTexture uses THREE.SRGBColorSpace (rgba8unorm-srgb), so texRgb is already linear.
     const albedoBase = max(texRgb, vec3(0.0)).mul(macroMul);
 
-    // Height-derived micro-shadow relief on close solid surfaces
+    // Height-derived micro-shadow relief on close solid surfaces (disabled on budget mobile tiers via uHasHeight=0)
     let microShadow = float(1.0);
     if (heightTexture) {
-      const bumpFade = float(1.0).sub(smoothstep(18.0, 34.0, dist)).mul(uHasHeight);
+      const bumpFade = float(1.0).sub(smoothstep(18.0, 34.0, dist)).mul(uHasHeight).mul(uShaderDetail);
       const tStep = cellSpan.div(16.0);
       const h0 = texture(heightTexture, matUv).r;
       const hR = texture(heightTexture, matUv.add(vec2(tStep, 0.0))).r;
@@ -279,29 +281,32 @@ export function createChunkMaterials(atlasTexture, normalTexture = null, pbrText
     const emitCol = albedo.mul(emissive.mul(1.75));
     let col = albedo.mul(vColLin).mul(finalLight).mul(microAO).add(sssCol).add(specCol).add(emitCol);
 
-    // Water Vibrant 2.0 (Fresnel + sky/cloud reflection + Beer-Lambert depth + coastal foam)
-    const wp = positionWorld.xz;
-    const w1 = sin(wp.x.mul(1.15).add(wp.y.mul(0.42)).add(uTime.mul(1.15)));
-    const w2 = sin(wp.x.mul(-0.78).add(wp.y.mul(1.37)).sub(uTime.mul(0.92)));
-    const w3 = sin(wp.x.mul(2.13).sub(wp.y.mul(1.61)).add(uTime.mul(1.48)));
-    const waterN = normalize(vec3(w1.mul(0.55).add(w3.mul(0.25)).mul(0.09), 1.0, w2.mul(0.55).sub(w3.mul(0.25)).mul(0.09)));
-    const ndotv = max(dot(waterN, viewDir), 0.0);
-    const fresnel = pow(max(float(1.0).sub(ndotv), 0.0), 4.5).mul(0.98).add(0.02);
-    const reflDir = reflect(viewDir.negate(), waterN);
-    const skyGrad = clamp(reflDir.y.mul(1.2).add(0.1), 0.0, 1.0);
-    const cloudRefl = smoothstep(0.52, 0.82, macroNoise(reflDir.xz.mul(3.8).add(vec2(uTime.mul(0.05), 0.0)))).mul(smoothstep(0.05, 0.45, reflDir.y));
-    const skyRefl = mix(mix(uHorizonColor, uZenithColor, skyGrad).mul(vec3(0.68, 0.84, 1.0)), uSunColor.mul(0.9).add(vec3(0.15)), cloudRefl.mul(0.26).mul(daySun));
-    const glint = pow(max(dot(waterN, H), 0.0), 120.0).mul(daySun).mul(0.95);
-    const depthBlocks = max(float(0.7), aWaterDepth.mul(8.0));
-    const beer = exp(vec3(0.48, 0.19, 0.09).mul(depthBlocks.negate()));
-    const shallow = mix(vec3(0.05, 0.38, 0.52), vColLin, 0.46);
-    const waterBody = mix(vec3(0.010, 0.095, 0.34), shallow, beer).mul(sky.mul(0.90).add(0.10));
-    const foamNoise = macroNoise(wp.mul(1.8).add(vec2(uTime.mul(0.45), uTime.mul(-0.3))));
-    const coastalFoam = float(1.0).sub(smoothstep(0.08, 0.22, aWaterDepth)).mul(smoothstep(0.42, 0.72, foamNoise)).mul(0.45).mul(uSkyIntensity.mul(0.65).add(0.35));
-    const reflMix = clamp(fresnel.mul(0.48).add(0.07), 0.0, 0.54).mul(uSkyIntensity.mul(0.75).add(0.25));
-    const waterCol = mix(waterBody, skyRefl.mul(uSkyIntensity.mul(0.76).add(0.24)), reflMix).add(uSunColor.mul(glint)).add(vec3(0.86, 0.95, 1.0).mul(coastalFoam));
-    const waterAlpha = clamp(mix(float(0.46), float(0.88), clamp(aWaterDepth.mul(1.12), 0.0, 1.0)).add(fresnel.mul(0.16)).add(coastalFoam.mul(0.25)), 0.44, 0.93);
-    col = mix(col, waterCol, isWater);
+    // Water Vibrant 2.0 (only compiled into transparent pass — saves ~40% fragment ALU on opaque terrain!)
+    let waterAlpha = float(1.0);
+    if (isTransparentPass) {
+      const wp = positionWorld.xz;
+      const w1 = sin(wp.x.mul(1.15).add(wp.y.mul(0.42)).add(uTime.mul(1.15)));
+      const w2 = sin(wp.x.mul(-0.78).add(wp.y.mul(1.37)).sub(uTime.mul(0.92)));
+      const w3 = sin(wp.x.mul(2.13).sub(wp.y.mul(1.61)).add(uTime.mul(1.48)));
+      const waterN = normalize(vec3(w1.mul(0.55).add(w3.mul(0.25)).mul(0.09), 1.0, w2.mul(0.55).sub(w3.mul(0.25)).mul(0.09)));
+      const ndotv = max(dot(waterN, viewDir), 0.0);
+      const fresnel = pow(max(float(1.0).sub(ndotv), 0.0), 4.5).mul(0.98).add(0.02);
+      const reflDir = reflect(viewDir.negate(), waterN);
+      const skyGrad = clamp(reflDir.y.mul(1.2).add(0.1), 0.0, 1.0);
+      const cloudRefl = smoothstep(0.52, 0.82, macroNoise(reflDir.xz.mul(3.8).add(vec2(uTime.mul(0.05), 0.0)))).mul(smoothstep(0.05, 0.45, reflDir.y));
+      const skyRefl = mix(mix(uHorizonColor, uZenithColor, skyGrad).mul(vec3(0.68, 0.84, 1.0)), uSunColor.mul(0.9).add(vec3(0.15)), cloudRefl.mul(0.26).mul(daySun));
+      const glint = pow(max(dot(waterN, H), 0.0), 120.0).mul(daySun).mul(0.95);
+      const depthBlocks = max(float(0.7), aWaterDepth.mul(8.0));
+      const beer = exp(vec3(0.48, 0.19, 0.09).mul(depthBlocks.negate()));
+      const shallow = mix(vec3(0.05, 0.38, 0.52), vColLin, 0.46);
+      const waterBody = mix(vec3(0.010, 0.095, 0.34), shallow, beer).mul(sky.mul(0.90).add(0.10));
+      const foamNoise = macroNoise(wp.mul(1.8).add(vec2(uTime.mul(0.45), uTime.mul(-0.3))));
+      const coastalFoam = float(1.0).sub(smoothstep(0.08, 0.22, aWaterDepth)).mul(smoothstep(0.42, 0.72, foamNoise)).mul(0.45).mul(uSkyIntensity.mul(0.65).add(0.35));
+      const reflMix = clamp(fresnel.mul(0.48).add(0.07), 0.0, 0.54).mul(uSkyIntensity.mul(0.75).add(0.25));
+      const waterCol = mix(waterBody, skyRefl.mul(uSkyIntensity.mul(0.76).add(0.24)), reflMix).add(uSunColor.mul(glint)).add(vec3(0.86, 0.95, 1.0).mul(coastalFoam));
+      waterAlpha = clamp(mix(float(0.46), float(0.88), clamp(aWaterDepth.mul(1.12), 0.0, 1.0)).add(fresnel.mul(0.16)).add(coastalFoam.mul(0.25)), 0.44, 0.93);
+      col = mix(col, waterCol, isWater);
+    }
 
     // Animated glowing Lava
     const lp = positionWorld.xz.add(vec2(positionWorld.y.mul(0.37), positionWorld.y.mul(-0.23)));
@@ -342,6 +347,30 @@ export function createChunkMaterials(atlasTexture, normalTexture = null, pbrText
 
 function accToGeometry(acc) {
   if (!acc || !acc.idx || acc.idx.length === 0) return null;
+  const geom = new THREE.BufferGeometry();
+
+  // Zero-loop fast path: worker already packed GPU-ready Float32 buffers + bounding sphere
+  if (acc.gpuPacked) {
+    geom.setAttribute('position', new THREE.BufferAttribute(acc.pos, 3));
+    geom.setAttribute('normal', new THREE.BufferAttribute(acc.normF, 3));
+    geom.setAttribute('uv', new THREE.BufferAttribute(acc.uv, 2));
+    geom.setAttribute('aOvTint', new THREE.BufferAttribute(acc.ovF, 3));
+    geom.setAttribute('color', new THREE.BufferAttribute(acc.colF, 3));
+    geom.setAttribute('aLightRGB', new THREE.BufferAttribute(acc.lrgbF, 3));
+    geom.setAttribute('aMeta', new THREE.BufferAttribute(acc.metaF, 4));
+    geom.setAttribute('aTileIdx', new THREE.BufferAttribute(acc.tileF, 1));
+    geom.setIndex(new THREE.BufferAttribute(acc.idx, 1));
+    if (acc.sphere) {
+      geom.boundingSphere = new THREE.Sphere(
+        new THREE.Vector3(acc.sphere[0], acc.sphere[1], acc.sphere[2]),
+        acc.sphere[3]
+      );
+    } else {
+      geom.computeBoundingSphere();
+    }
+    return geom;
+  }
+
   const vCount = acc.pos.length / 3;
   // Pack into 8 pure Float32 vertex buffers (WebGPU baseline maxVertexBuffers=8,
   // zero unsupported uint8/int8/int16 vertex formats on Adreno/Mali/Metal/Vulkan).
@@ -375,7 +404,6 @@ function accToGeometry(acc) {
     metaF[i4 + 3] = acc.flags[i];
     tileF[i] = acc.tileIdx[i];
   }
-  const geom = new THREE.BufferGeometry();
   geom.setAttribute('position', new THREE.BufferAttribute(acc.pos, 3));
   geom.setAttribute('normal', new THREE.BufferAttribute(normF, 3));
   geom.setAttribute('uv', new THREE.BufferAttribute(acc.uv, 2));

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { getDef, isBlock } from './blocks.js';
 import { decodeArmorMask, getSkinPreset, lerpAngle } from './net-protocol.js';
-import { instantiatePlayerRig, preloadAllModels } from './mob-assets.js';
+import { ensureModelLoaded, instantiatePlayerRig } from './mob-assets.js';
 
 function paintBoxNet(ctx, u, v, w, h, d, fillFn) {
   const faces = {
@@ -308,8 +308,9 @@ export class RemotePlayerManager {
     this.iconMatCache = new Map();
     this.lightLevel = 1.0;
 
-    // Hot-swap any preview/remote avatar created before player.glb finishes preloading
-    preloadAllModels().then(() => {
+    // Hot-swap any preview/remote avatar created before player.glb finishes lazy loading
+    ensureModelLoaded('player').then((tpl) => {
+      if (!tpl) return;
       for (const p of this.players.values()) {
         if (!p.isGlb) this._attachGlbRig(p);
       }

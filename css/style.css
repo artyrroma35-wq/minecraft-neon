@@ -1825,3 +1825,54 @@ select:focus-visible,
     transition-duration: 0.01ms !important;
   }
 }
+
+.bench-panel {
+  width: min(560px, 94vw);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.bench-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 6px;
+}
+.bench-stat {
+  background: #8b8b8b;
+  border: 2px solid #373737;
+  border-right-color: #efefef;
+  border-bottom-color: #efefef;
+  padding: 6px 8px;
+}
+.bench-stat .k {
+  display: block;
+  font-size: 11px;
+  color: #1f1f1f;
+  text-transform: uppercase;
+}
+.bench-stat .v {
+  display: block;
+  font-size: 16px;
+  font-weight: 800;
+  color: #ffffff;
+  text-shadow: 1px 1px 0 #1b1b1b;
+}
+.bench-pre {
+  margin: 0;
+  max-height: 170px;
+  overflow: auto;
+  background: #14171c;
+  color: #d7e3ee;
+  border: 2px solid #373737;
+  padding: 8px;
+  font-size: 11px;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.bench-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}

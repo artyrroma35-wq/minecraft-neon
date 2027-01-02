@@ -450,8 +450,8 @@
         </div>
         <div class="setting-row">
           <label for="set-render-dist" data-i18n="render_distance">Render Distance</label>
-          <input id="set-render-dist" type="range" min="4" max="20" step="1" value="16" />
-          <span id="val-render-dist">16 chunks</span>
+          <input id="set-render-dist" type="range" min="3" max="20" step="1" value="6" />
+          <span id="val-render-dist">6 chunks</span>
         </div>
         <div class="setting-row">
           <label for="set-fov" data-i18n="fov">FOV</label>
@@ -499,6 +499,10 @@
         <div class="setting-row">
           <label for="set-music" data-i18n="ambient_music">Ambient Music</label>
           <input id="set-music" type="checkbox" checked />
+        </div>
+        <div class="setting-row">
+          <span data-i18n="perf_benchmark">Performance Benchmark (20s)</span>
+          <button type="button" id="btn-run-bench" class="mc-btn sm" data-i18n="run_benchmark">Run Benchmark</button>
         </div>
       </div>
     </div>
@@ -807,6 +811,22 @@
     <div id="death-score" style="font-size:18px;font-weight:700;"></div>
     <button id="btn-respawn" class="mc-btn green" style="min-width:220px;" data-i18n="respawn">Respawn</button>
     <button id="btn-death-title" class="mc-btn" style="min-width:220px;" data-i18n="title_screen">Title Screen</button>
+  </div>
+
+  <!-- Mobile Benchmark Report Modal -->
+  <div id="bench-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="bench-modal-title">
+    <div class="mc-panel bench-panel">
+      <div class="panel-head">
+        <h2 id="bench-modal-title" data-i18n="bench_title">Benchmark Report</h2>
+        <button class="mc-btn sm" data-close-modal data-i18n="done">Done</button>
+      </div>
+      <div id="bench-summary-grid" class="bench-grid"></div>
+      <pre id="bench-json-out" class="bench-pre"></pre>
+      <div class="bench-actions">
+        <button type="button" id="btn-bench-copy" class="mc-btn green sm" data-i18n="copy_report">Copy Report</button>
+        <button type="button" id="btn-bench-rerun" class="mc-btn sm" data-i18n="run_again">Run Again</button>
+      </div>
+    </div>
   </div>
 
   <!-- Graphics Context Lost Modal -->

@@ -1337,3 +1337,95 @@ export function buildSubchunkMeshDataFromVolume(vol, subY, tileUVTable, { smooth
   const yStart = subY * SUBCHUNK_HEIGHT;
   return buildChunkMeshDataFromVolume(vol, tileUVTable, { smoothAO, yStart, yEnd: yStart + SUBCHUNK_HEIGHT });
 }
+
+/**
+ * Packs compact mesher buffers into WebGPU/WebGL2-ready Float32 vertex buffers
+ * plus an exact bounding sphere inside the mesh worker so main-thread upload
+ * performs zero per-vertex loops.
+ */
+export function packAccForGPU(acc) {
+  if (!acc || !acc.idx || acc.idx.length === 0) return null;
+  const pos = acc.pos;
+  const vCount = (pos.length / 3) | 0;
+  const normF = new Float32Array(vCount * 3);
+  const ovF = new Float32Array(vCount * 3);
+  const colF = new Float32Array(vCount * 3);
+  const lrgbF = new Float32Array(vCount * 3);
+  const metaF = new Float32Array(vCount * 4);
+  const tileF = new Float32Array(vCount);
+
+  const norm = acc.norm;
+  const ovTint = acc.ovTint;
+  const col = acc.col;
+  const lightRgb = acc.lightRgb;
+  const light = acc.light;
+  const waterDepth = acc.waterDepth;
+  const flags = acc.flags;
+  const tileIdx = acc.tileIdx;
+
+  const inv127 = 1 / 127;
+  const inv255 = 1 / 255;
+
+  let minX = Infinity, minY = Infinity, minZ = Infinity;
+  let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+
+  for (let i = 0; i < vCount; i++) {
+    const i2 = i * 2;
+    const i3 = i * 3;
+    const i4 = i * 4;
+    const px = pos[i3];
+    const py = pos[i3 + 1];
+    const pz = pos[i3 + 2];
+    if (px < minX) minX = px;
+    if (px > maxX) maxX = px;
+    if (py < minY) minY = py;
+    if (py > maxY) maxY = py;
+    if (pz < minZ) minZ = pz;
+    if (pz > maxZ) maxZ = pz;
+
+    normF[i3] = norm[i3] * inv127;
+    normF[i3 + 1] = norm[i3 + 1] * inv127;
+    normF[i3 + 2] = norm[i3 + 2] * inv127;
+    ovF[i3] = ovTint[i3] * inv255;
+    ovF[i3 + 1] = ovTint[i3 + 1] * inv255;
+    ovF[i3 + 2] = ovTint[i3 + 2] * inv255;
+    colF[i3] = col[i3] * inv255;
+    colF[i3 + 1] = col[i3 + 1] * inv255;
+    colF[i3 + 2] = col[i3 + 2] * inv255;
+    lrgbF[i3] = lightRgb[i3] * inv255;
+    lrgbF[i3 + 1] = lightRgb[i3 + 1] * inv255;
+    lrgbF[i3 + 2] = lightRgb[i3 + 2] * inv255;
+    metaF[i4] = light[i2] * inv255;
+    metaF[i4 + 1] = light[i2 + 1] * inv255;
+    metaF[i4 + 2] = waterDepth[i] * inv255;
+    metaF[i4 + 3] = flags[i];
+    tileF[i] = tileIdx[i];
+  }
+
+  const scx = (minX + maxX) * 0.5;
+  const scy = (minY + maxY) * 0.5;
+  const scz = (minZ + maxZ) * 0.5;
+  let maxR2 = 0;
+  for (let i = 0; i < vCount; i++) {
+    const i3 = i * 3;
+    const dx = pos[i3] - scx;
+    const dy = pos[i3 + 1] - scy;
+    const dz = pos[i3 + 2] - scz;
+    const r2 = dx * dx + dy * dy + dz * dz;
+    if (r2 > maxR2) maxR2 = r2;
+  }
+
+  return {
+    gpuPacked: true,
+    pos,
+    normF,
+    uv: acc.uv,
+    ovF,
+    colF,
+    lrgbF,
+    metaF,
+    tileF,
+    idx: acc.idx,
+    sphere: [scx, scy, scz, Math.sqrt(maxR2)],
+  };
+}

@@ -31,9 +31,11 @@ export const GRAPHICS_PRESETS = Object.freeze({
     bloom: false,
     godRays: false,
     ssao: false,
-    minDpr: 0.75,
-    maxDpr: 1.0,
-    renderDistance: 3,
+    pbr: false,
+    shaderDetail: 0,
+    minDpr: 0.6,
+    maxDpr: 0.85,
+    renderDistance: 4,
   },
   balanced: {
     id: 'balanced',
@@ -46,9 +48,11 @@ export const GRAPHICS_PRESETS = Object.freeze({
     bloom: false,
     godRays: false,
     ssao: false,
-    minDpr: 0.9,
-    maxDpr: 1.35,
-    renderDistance: 4,
+    pbr: true,
+    shaderDetail: 0,
+    minDpr: 0.65,
+    maxDpr: 1.25,
+    renderDistance: 6,
   },
   vibrant: {
     id: 'vibrant',
@@ -61,9 +65,11 @@ export const GRAPHICS_PRESETS = Object.freeze({
     bloom: true,
     godRays: false,
     ssao: false,
-    minDpr: 0.85,
+    pbr: true,
+    shaderDetail: 1,
+    minDpr: 0.8,
     maxDpr: 1.6,
-    renderDistance: 5,
+    renderDistance: 12,
   },
   ultra: {
     id: 'ultra',
@@ -76,9 +82,11 @@ export const GRAPHICS_PRESETS = Object.freeze({
     bloom: true,
     godRays: false,
     ssao: false,
+    pbr: true,
+    shaderDetail: 1,
     minDpr: 1.0,
     maxDpr: 2.0,
-    renderDistance: 6,
+    renderDistance: 16,
   },
 });
 
@@ -87,27 +95,31 @@ export function getGraphicsPreset(name) {
 }
 
 /**
- * Dynamic Adaptive DPR controller targeting smooth 60 FPS on mobile GPUs.
+ * Dynamic Adaptive DPR + sustained-low-FPS watchdog targeting smooth gameplay on budget & flagship mobile GPUs.
  */
 export class AdaptiveDPR {
   constructor() {
     this.enabled = true;
-    this.minDpr = 0.85;
+    this.minDpr = 0.65;
     this.maxDpr = 1.6;
     this.currentDpr = 1.0;
     this._samples = 0;
     this._sumMs = 0;
     this._cooldown = 0;
+    this._slowStreaks = 0;
   }
 
-  configure(preset) {
+  configure(preset, tierCap = null) {
     const p = typeof preset === 'string' ? getGraphicsPreset(preset) : (preset || GRAPHICS_PRESETS.vibrant);
     const nativeDpr = Math.min(window.devicePixelRatio || 1, 2.0);
-    this.minDpr = Math.min(p.minDpr, nativeDpr);
-    this.maxDpr = Math.min(p.maxDpr, nativeDpr);
-    this.currentDpr = this.enabled ? Math.min(this.maxDpr, Math.max(this.minDpr, nativeDpr * 0.92)) : this.maxDpr;
+    const capMin = tierCap?.minDpr != null ? Math.min(p.minDpr, tierCap.minDpr) : p.minDpr;
+    const capMax = tierCap?.maxDpr != null ? Math.min(p.maxDpr, tierCap.maxDpr) : p.maxDpr;
+    this.minDpr = Math.min(capMin, nativeDpr);
+    this.maxDpr = Math.max(this.minDpr, Math.min(capMax, nativeDpr));
+    this.currentDpr = this.enabled ? Math.min(this.maxDpr, Math.max(this.minDpr, nativeDpr * 0.9)) : this.maxDpr;
     this._samples = 0;
     this._sumMs = 0;
+    this._slowStreaks = 0;
     return this.currentDpr;
   }
 
@@ -117,23 +129,37 @@ export class AdaptiveDPR {
       this._cooldown -= dt;
       return null;
     }
-    this._sumMs += Math.min(frameMs, 80);
+    this._sumMs += Math.min(frameMs, 100);
     this._samples++;
-    if (this._samples < 28) return null;
+    if (this._samples < 24) return null;
 
     const avgMs = this._sumMs / this._samples;
     this._samples = 0;
     this._sumMs = 0;
 
-    if (avgMs > 23.5 && this.currentDpr > this.minDpr + 0.04) {
-      this.currentDpr = Math.max(this.minDpr, this.currentDpr - 0.12);
-      this._cooldown = 1.1;
-      return this.currentDpr;
+    if (avgMs > 25.0) {
+      if (this.currentDpr > this.minDpr + 0.04) {
+        const drop = avgMs > 38.0 ? 0.18 : 0.12;
+        this.currentDpr = Math.max(this.minDpr, +(this.currentDpr - drop).toFixed(2));
+        this._cooldown = 1.0;
+        this._slowStreaks = 0;
+        return { dpr: this.currentDpr, dropPostfx: false };
+      }
+      if (avgMs > 36.0) {
+        this._slowStreaks++;
+        if (this._slowStreaks >= 3) {
+          this._slowStreaks = 0;
+          this._cooldown = 2.0;
+          return { dpr: this.currentDpr, dropPostfx: true };
+        }
+      }
+      return null;
     }
-    if (avgMs < 13.8 && this.currentDpr < this.maxDpr - 0.04) {
-      this.currentDpr = Math.min(this.maxDpr, this.currentDpr + 0.08);
+    this._slowStreaks = 0;
+    if (avgMs < 14.5 && this.currentDpr < this.maxDpr - 0.04) {
+      this.currentDpr = Math.min(this.maxDpr, +(this.currentDpr + 0.08).toFixed(2));
       this._cooldown = 1.6;
-      return this.currentDpr;
+      return { dpr: this.currentDpr, dropPostfx: false };
     }
     return null;
   }

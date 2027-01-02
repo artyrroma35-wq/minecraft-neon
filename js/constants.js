@@ -669,3 +669,138 @@ export const NAME_TO_ID = Object.freeze(
     ...Object.entries(ITEM).map(([k, v]) => [k.toLowerCase(), v]),
   ])
 );
+
+export const HARDWARE_TIERS = Object.freeze({
+  low: Object.freeze({
+    id: 'low',
+    label: 'Budget Mobile',
+    graphicsPreset: 'balanced',
+    renderDistance: 6,
+    unloadPadding: 1,
+    worldWorkers: 1,
+    meshWorkers: 2,
+    maxGenDispatched: 4,
+    maxUploadBudgetMs: 2.5,
+    maxUploadsPerFrame: 4,
+    maxMobs: 14,
+    minDpr: 0.65,
+    maxDpr: 1.0,
+    titleRing: 1,
+    shaderDetail: 0,
+  }),
+  mid: Object.freeze({
+    id: 'mid',
+    label: 'Mid-Range Mobile',
+    graphicsPreset: 'balanced',
+    renderDistance: 8,
+    unloadPadding: 1,
+    worldWorkers: 2,
+    meshWorkers: 2,
+    maxGenDispatched: 6,
+    maxUploadBudgetMs: 3.5,
+    maxUploadsPerFrame: 6,
+    maxMobs: 20,
+    minDpr: 0.75,
+    maxDpr: 1.25,
+    titleRing: 1,
+    shaderDetail: 0,
+  }),
+  high: Object.freeze({
+    id: 'high',
+    label: 'Flagship Mobile / Desktop',
+    graphicsPreset: 'vibrant',
+    renderDistance: 12,
+    unloadPadding: 2,
+    worldWorkers: 2,
+    meshWorkers: 3,
+    maxGenDispatched: 10,
+    maxUploadBudgetMs: 4.5,
+    maxUploadsPerFrame: 10,
+    maxMobs: 24,
+    minDpr: 0.85,
+    maxDpr: 1.6,
+    titleRing: 2,
+    shaderDetail: 1,
+  }),
+  ultra: Object.freeze({
+    id: 'ultra',
+    label: 'Desktop High',
+    graphicsPreset: 'vibrant',
+    renderDistance: 16,
+    unloadPadding: 2,
+    worldWorkers: 4,
+    meshWorkers: 4,
+    maxGenDispatched: 12,
+    maxUploadBudgetMs: 5.0,
+    maxUploadsPerFrame: 12,
+    maxMobs: 26,
+    minDpr: 0.9,
+    maxDpr: 1.75,
+    titleRing: 2,
+    shaderDetail: 1,
+  }),
+});
+
+const LOW_GPU_RE = /\b(adreno\s*\(tm\)\s*[345]\d\d|adreno\s*\(tm\)\s*6(0[0-9]|1[0-9]|2[0-9])|adreno\s*[345]\d\d|adreno\s*6(0[0-9]|1[0-9]|2[0-9])|mali-g(31|51|52|57|68|71|72|76)|mali-t\d+|powervr|swiftshader|llvmpipe|softpipe|angle.*microsoft basic)\b/i;
+const FLAGSHIP_MOBILE_GPU_RE = /\b(adreno\s*\(tm\)\s*(7[345]\d|8\d\d)|adreno\s*(7[345]\d|8\d\d)|immortalis-g\d+|mali-g7[12]5|mali-g720|xclipse\s*9[45]\d|apple\s*(a1[6-9]|m[1-5]))\b/i;
+const DESKTOP_GPU_RE = /\b(nvidia|geforce|rtx|gtx|radeon\s*rx|amd\s*radeon|intel.*(arc|iris|uhd)|apple\s*m[1-5])\b/i;
+
+/**
+ * Pure deterministic hardware tier classifier for budget Android, mid/flagship mobile, and desktop.
+ * Keeps zero browser/Three.js dependencies so unit tests and CI matrices can validate every device profile.
+ */
+export function detectHardwareProfile(env = {}) {
+  const override = typeof env.tierOverride === 'string' ? env.tierOverride.toLowerCase() : '';
+  if (override && HARDWARE_TIERS[override]) {
+    return { ...HARDWARE_TIERS[override], reason: `override:${override}` };
+  }
+
+  const isMobile = Boolean(env.isMobileUA || env.isCoarsePointer);
+  const mem = Number.isFinite(env.deviceMemory) && env.deviceMemory > 0 ? env.deviceMemory : (isMobile ? 4 : 8);
+  const cores = Number.isFinite(env.hardwareConcurrency) && env.hardwareConcurrency > 0 ? env.hardwareConcurrency : 4;
+  const gpu = String(env.gpuRenderer || '');
+  const backend = String(env.backend || '').toLowerCase();
+
+  let tierId = 'high';
+  let reason = 'default';
+
+  if (LOW_GPU_RE.test(gpu)) {
+    tierId = 'low';
+    reason = 'low_gpu';
+  } else if (isMobile) {
+    if (FLAGSHIP_MOBILE_GPU_RE.test(gpu) && mem >= 6) {
+      tierId = 'high';
+      reason = 'flagship_mobile_gpu';
+    } else if (mem <= 4 || cores <= 4 || backend === 'webgl2') {
+      tierId = 'low';
+      reason = mem <= 4 ? 'mobile_low_ram' : (backend === 'webgl2' ? 'mobile_webgl2' : 'mobile_low_cores');
+    } else if (mem <= 8) {
+      tierId = 'mid';
+      reason = 'mobile_mid';
+    } else {
+      tierId = 'high';
+      reason = 'mobile_high_ram';
+    }
+  } else {
+    if (DESKTOP_GPU_RE.test(gpu) && mem >= 8 && cores >= 6) {
+      tierId = 'ultra';
+      reason = 'desktop_discrete';
+    } else if (mem <= 4 || cores <= 4) {
+      tierId = 'mid';
+      reason = 'desktop_low_spec';
+    } else {
+      tierId = 'ultra';
+      reason = 'desktop_default';
+    }
+  }
+
+  const base = HARDWARE_TIERS[tierId];
+  const worldWorkers = Math.min(base.worldWorkers, Math.max(1, Math.floor(cores / 4) || 1));
+  const meshWorkers = Math.min(base.meshWorkers, Math.max(1, Math.floor(cores / 2) || 1));
+  return {
+    ...base,
+    worldWorkers,
+    meshWorkers,
+    reason,
+  };
+}

@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 
-const { BLOCK, ITEM, CHUNK_SIZE, CHUNK_HEIGHT, BIOME } = await import('../js/constants.js');
+const { BLOCK, ITEM, CHUNK_SIZE, CHUNK_HEIGHT, BIOME, HARDWARE_TIERS, detectHardwareProfile } = await import('../js/constants.js');
 const { getDef, getBreakTime, canHarvest, getBlockDrop, isSolid, getAllPlaceableAndItems } = await import('../js/blocks.js');
 const { World, chunkCoord, localCoord } = await import('../js/world.js');
-const { buildChunkMeshData, buildChunkMeshDataFromVolume, packChunkVolume } = await import('../js/mesher-core.js');
+const { buildChunkMeshData, buildChunkMeshDataFromVolume, packAccForGPU, packChunkVolume } = await import('../js/mesher-core.js');
 const { Inventory } = await import('../js/inventory.js');
 const { matchRecipe, getCraftableRecipes, craftFromInventory, RECIPES } = await import('../js/crafting.js');
 const { stepPlayerPhysics, raycastVoxel, aabbIntersectsBlock } = await import('../js/physics.js');
@@ -1407,5 +1407,80 @@ await (async () => {
   console.log('  PASS: Spawn Eggs (24), Creative Categories, Bedrock Auto-Jump & RU Item/Mob Localization');
   passed++;
 })();
+
+test('Hardware tier auto-profile (Redmi Note 12, Mali-G52, Flagship, Desktop) & off-thread GPU vertex packing', () => {
+  // 1. Redmi Note 12 (Snapdragon 685 / Adreno 610 / 4-6GB RAM / WebGL2)
+  const redmi = detectHardwareProfile({
+    isMobileUA: true,
+    isCoarsePointer: true,
+    deviceMemory: 4,
+    hardwareConcurrency: 8,
+    gpuRenderer: 'ANGLE (Qualcomm, Adreno (TM) 610, OpenGL ES 3.2)',
+    backend: 'webgl2',
+  });
+  assert.equal(redmi.id, 'low');
+  assert.equal(redmi.graphicsPreset, 'balanced');
+  assert.equal(redmi.renderDistance, 6);
+  assert.equal(redmi.unloadPadding, 1);
+  assert.ok(redmi.worldWorkers <= 1 && redmi.meshWorkers <= 2, 'Budget phone must cap worker pool to avoid RAM bloat');
+
+  // 2. Budget Galaxy A14 / MediaTek (Mali-G52)
+  const mali = detectHardwareProfile({
+    isMobileUA: true,
+    isCoarsePointer: true,
+    deviceMemory: 6,
+    hardwareConcurrency: 8,
+    gpuRenderer: 'Mali-G52 MC2',
+    backend: 'webgl2',
+  });
+  assert.equal(mali.id, 'low');
+  assert.equal(mali.renderDistance, 6);
+
+  // 3. Flagship Android (Adreno 829 WebGPU)
+  const flagship = detectHardwareProfile({
+    isMobileUA: true,
+    isCoarsePointer: true,
+    deviceMemory: 8,
+    hardwareConcurrency: 8,
+    gpuRenderer: 'Qualcomm Adreno (TM) 829',
+    backend: 'webgpu',
+  });
+  assert.equal(flagship.id, 'high');
+  assert.equal(flagship.graphicsPreset, 'vibrant');
+  assert.equal(flagship.renderDistance, 12);
+
+  // 4. Desktop discrete GPU
+  const desktop = detectHardwareProfile({
+    isMobileUA: false,
+    isCoarsePointer: false,
+    deviceMemory: 16,
+    hardwareConcurrency: 12,
+    gpuRenderer: 'NVIDIA GeForce RTX 4070',
+    backend: 'webgpu',
+  });
+  assert.equal(desktop.id, 'ultra');
+  assert.equal(desktop.renderDistance, 16);
+
+  // 5. Explicit tier override (?tier=low)
+  const forced = detectHardwareProfile({ tierOverride: 'low', deviceMemory: 32, hardwareConcurrency: 16 });
+  assert.equal(forced.id, 'low');
+  assert.equal(Object.keys(HARDWARE_TIERS).length, 4);
+
+  // 6. Off-thread GPU vertex packing + bounding sphere accuracy
+  const w = new World({ seed: 1337, worldType: 'default' });
+  w.ensureChunk(0, 0);
+  const tileUV = () => ({ u0: 0, v0: 0, u1: 0.03125, v1: 0.03125, idx: 1 });
+  const raw = buildChunkMeshData(w, 0, 0, tileUV, { smoothAO: true });
+  assert.ok(raw.opaque && raw.opaque.idx.length > 0, 'Expected opaque geometry in chunk 0,0');
+  const packed = packAccForGPU(raw.opaque);
+  assert.equal(packed.gpuPacked, true);
+  const vCount = raw.opaque.pos.length / 3;
+  assert.equal(packed.normF.length, vCount * 3);
+  assert.equal(packed.metaF.length, vCount * 4);
+  assert.equal(packed.tileF.length, vCount);
+  assert.equal(packed.sphere.length, 4);
+  assert.ok(Number.isFinite(packed.sphere[3]) && packed.sphere[3] > 5, 'Bounding sphere radius must be valid');
+  assert.equal(packAccForGPU(null), null);
+});
 
 console.log(`ALL_TESTS_PASSED: ${passed}/${passed}`);
