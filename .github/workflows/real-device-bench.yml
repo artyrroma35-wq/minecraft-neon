@@ -1,0 +1,104 @@
+name: Real-Device Benchmark (TestingBot)
+
+# Manual dispatch only so free TestingBot device minutes are never spent on regular commits.
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: "Device tier preset (auto-picks an available real device)"
+        type: choice
+        default: budget-android
+        options:
+          - budget-android
+          - mid-android
+          - ios
+          - custom
+      device_name:
+        description: "Optional device name or regex (e.g. Galaxy A14, Redmi, iPhone 13)"
+        type: string
+        default: ""
+      platform_version:
+        description: "Optional OS version (e.g. 13, 14, 17)"
+        type: string
+        default: ""
+      duration_sec:
+        description: "Benchmark flight duration in seconds (5-60)"
+        type: string
+        default: "15"
+      target_url:
+        description: "Live game URL to benchmark"
+        type: string
+        default: "https://minecraft-neon-2026.web.app/"
+      extra_query:
+        description: "Optional extra query params (e.g. renderer=webgl2 or tier=low&rd=6)"
+        type: string
+        default: ""
+      list_only:
+        description: "Only list currently available real devices (0 billable minutes)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run TestingBot real-device benchmark
+        env:
+          TESTINGBOT_KEY: ${{ secrets.TESTINGBOT_KEY }}
+          TESTINGBOT_SECRET: ${{ secrets.TESTINGBOT_SECRET }}
+        run: |
+          mkdir -p bench-out
+          if [ "${{ inputs.list_only }}" = "true" ]; then
+            node tools/testingbot-bench.mjs --list | tee bench-out/devices.txt
+            echo "## Available TestingBot Real Devices" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            cat bench-out/devices.txt >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          ARGS=(
+            --profile "${{ inputs.profile }}"
+            --duration "${{ inputs.duration_sec }}"
+            --url "${{ inputs.target_url }}"
+            --out-dir bench-out
+          )
+          if [ -n "${{ inputs.device_name }}" ]; then
+            ARGS+=(--device "${{ inputs.device_name }}")
+          fi
+          if [ -n "${{ inputs.platform_version }}" ]; then
+            ARGS+=(--version "${{ inputs.platform_version }}")
+          fi
+          if [ -n "${{ inputs.extra_query }}" ]; then
+            ARGS+=(--extra-query "${{ inputs.extra_query }}")
+          fi
+          if [ "${{ inputs.profile }}" = "ios" ]; then
+            ARGS+=(--platform iOS)
+          elif [ "${{ inputs.profile }}" != "custom" ]; then
+            ARGS+=(--platform Android)
+          fi
+
+          node tools/testingbot-bench.mjs "${ARGS[@]}"
+          if [ -f bench-out/bench-summary.md ]; then
+            cat bench-out/bench-summary.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload benchmark artifacts (JSON, Markdown, Screenshot)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: real-device-bench-${{ inputs.profile }}-${{ github.run_number }}
+          path: bench-out/
+          retention-days: 30

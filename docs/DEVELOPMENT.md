@@ -22,11 +22,12 @@ Editor intelligence is preconfigured without `node_modules`:
 | --- | --- |
 | `npm run mc -- help` | List all subcommands of the unified CLI (`tools/cli.mjs`) |
 | `npm run verify` | Run `doctor.mjs` + `deps.mjs` + `stats.mjs --check` + `audit.mjs` |
-| `npm test` | Execute `core.test.mjs`, `multiplayer.test.mjs`, `models.test.mjs`, and `textures.test.mjs` (`96` tests) |
+| `npm test` | Execute `core.test.mjs`, `multiplayer.test.mjs`, `models.test.mjs`, and `textures.test.mjs` (`97` tests) |
 | `npm run deps` | Verify ES module DAG, cycles, orphans & `36` pure / `12` Three.js split |
 | `npm run stats` | Regenerate [`project-stats.json`](project-stats.json) deterministically |
 | `npm run bench:md` | Run reproducible `CHUNK_HEIGHT = 256` CPU & meshing benchmark |
 | `npm run audit:live` | Verify Firebase Hosting, GitHub Pages mirror & `/docs/` Project Hub |
+| `node tools/testingbot-bench.mjs --list` | Query available real Android/iOS devices on TestingBot (`workflow_dispatch` via `.github/workflows/real-device-bench.yml`) |
 
 ## 3. Architecture Rules Before Editing
 

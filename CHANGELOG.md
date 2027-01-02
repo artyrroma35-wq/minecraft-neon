@@ -5,6 +5,9 @@ Versioning tracks development stages: **Alpha (`0.0.1`–`0.0.5`)** -> **Beta (`
 
 ## [Unreleased]
 
+- **Real-Device Cloud Benchmark Automation (`tools/testingbot-bench.mjs`, `.github/workflows/real-device-bench.yml`, `docs/DEVELOPMENT.md`):**
+  - Added zero-dependency Node.js TestingBot real-device benchmark runner (`W3C WebDriver` + `/v1/devices` auto-picker for `budget-android`, `mid-android`, `ios`, `custom`, always closing sessions in `finally`, saving `bench-report.json`, Markdown summary, and PNG screenshot).
+  - Added manual-only GitHub Actions workflow (`workflow_dispatch`) using `TESTINGBOT_KEY` / `TESTINGBOT_SECRET` secrets so device minutes are never spent automatically on regular commits.
 - **Budget-Mobile Performance Optimization & Reproducible Benchmark (`js/constants.js`, `js/mesher-core.js`, `js/mesh-worker.js`, `js/mesher.js`, `js/mob-assets.js`, `js/entities.js`, `js/remote-players.js`, `js/boss.js`, `js/postfx.js`, `js/storage.js`, `js/main.js`, `js/ui.js`, `js/i18n.js`, `index.html`, `css/style.css`, `sw.js`, `tests/core.test.mjs`):**
   - Added pure-JS **hardware auto-tiering** (`detectHardwareProfile` in `js/constants.js`) with GPU renderer string & backend refinement (`low` / `mid` / `high` / `ultra`, plus `?tier=`, `?rd=`, `?gfx=` overrides): budget phones (e.g. Adreno 610 / Mali-G52 / `<= 4 GB` RAM) automatically launch with `balanced` (direct single-pass, no Bloom), `renderDistance: 6` (~58 MB chunk RAM vs ~412 MB at RD=16), `r + 1` eviction buffer, `1+2` worker pool (instead of `4+4`), `maxMobs: 14`, and DPR cap `0.65–1.0`.
   - Moved **GPU Float32 vertex packing and bounding-sphere calculation off the main thread** (`packAccForGPU` in `js/mesher-core.js` -> transferred zero-copy from `js/mesh-worker.js`), removing per-vertex loops from main-thread chunk uploads.
