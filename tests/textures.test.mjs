@@ -209,11 +209,13 @@ run('8. js/textures.js has zero undefined bare px() calls', () => {
   assert.equal(bad.length, 0, `Found undefined bare px() calls:\n${bad.join('\n')}`);
 });
 
-run('9. TSL WebGPU shaders avoid double-gamma decode/encode', () => {
+run('9. TSL WebGPU shaders avoid double-gamma decode/encode and preserve Early-Z on opaque terrain', () => {
   const mesher = fs.readFileSync(path.join(ROOT, 'js', 'mesher.js'), 'utf8');
   const sky = fs.readFileSync(path.join(ROOT, 'js', 'sky.js'), 'utf8');
   const dh = fs.readFileSync(path.join(ROOT, 'js', 'distant-horizons.js'), 'utf8');
   assert.ok(!/pow\s*\(\s*max\s*\(\s*texRgb/.test(mesher), 'mesher.js must not double-decode sRGB texRgb');
+  assert.ok(/fastOpaqueMat/.test(mesher) && /setFastMode/.test(mesher), 'mesher.js must provide compile-time fast mobile shader bundle');
+  assert.ok(!/mat\.alphaTest\s*=\s*0\.5/.test(mesher), 'opaqueMat must not set alphaTest=0.5 (breaks Adreno LRZ / Mali Early-Z)');
   for (const [name, src] of [['mesher.js', mesher], ['sky.js', sky], ['distant-horizons.js', dh]]) {
     assert.ok(!/1\.0\s*\/\s*2\.2/.test(src), `${name} must not manually encode linear->sRGB (WebGPURenderer/PostProcessing handle sRGB output)`);
   }

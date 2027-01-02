@@ -33,7 +33,7 @@ Editor intelligence is preconfigured without `node_modules`:
 
 1. **Preserve the pure-JS boundary:** Keep all `36` pure-JS modules (`24` core + `12` shell/audio/worker) completely free of `from 'three'` imports. Run `npm run deps` after adding imports.
 2. **Avoid circular dependencies:** `tools/deps.mjs` enforces a strict acyclic graph (`0` cycles across `48` modules).
-3. **Bump cache versions when modifying app-shell code:** When shipping player-facing edits to `index.html`, `css/style.css`, `js/*.js`, or `manifest.webmanifest`, bump `SHELL_CACHE` in `sw.js` (currently `mc-neon-shell-v38`).
+3. **Bump cache versions when modifying app-shell code:** When shipping player-facing edits to `index.html`, `css/style.css`, `js/*.js`, or `manifest.webmanifest`, bump `SHELL_CACHE` in `sw.js` (currently `mc-neon-shell-v39`).
 4. **Never commit `archives-vault/` or secrets:** Ignored by `.gitignore` and `firebase.json`. Note that `tools/audit.mjs` skips `archives-vault/` during secret scanning — keep it strictly local.
 
 ## 4. Extension Recipes

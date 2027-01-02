@@ -688,7 +688,7 @@ export const HARDWARE_TIERS = Object.freeze({
     titleRing: 1,
     shaderDetail: 0,
     smoothAO: false,
-    caveCullDist2: 2,
+    caveCullDist2: 0,
   }),
   mid: Object.freeze({
     id: 'mid',

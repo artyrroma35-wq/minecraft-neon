@@ -1470,6 +1470,16 @@ class MinecraftNeonApp {
     if (this.chunkMats?.uniforms?.uHasPbr) {
       this.chunkMats.uniforms.uHasPbr.value = (this.atlas?.normalTexture && this.atlas?.pbrTexture && p.pbr !== false) ? 1.0 : 0.0;
     }
+    if (this.chunkMats?.setFastMode) {
+      const wantFast = !p.shaderDetail;
+      if (this.chunkMats.fastMode !== wantFast) {
+        this.chunkMats.setFastMode(wantFast);
+        for (const entry of this.chunkMeshes.values()) {
+          if (entry.opaqueMesh) entry.opaqueMesh.material = this.chunkMats.activeOpaqueMat;
+          if (entry.transparentMesh) entry.transparentMesh.material = this.chunkMats.activeTransMat;
+        }
+      }
+    }
     this.adaptiveDpr.enabled = this.settings.adaptiveDpr !== false;
     const dpr = this.adaptiveDpr.configure(p, this.hardwareProfile);
     if (this.rendererReady) {
@@ -1816,10 +1826,11 @@ class MinecraftNeonApp {
     if (!this.world || this.world.dimension !== DIMENSION.OVERWORLD) return 0;
     if (this.world.worldType === 'superflat' || this.world.worldType === 'skyblock') return 0;
     if (!this.running) return 58; // Title vista is purely above-ground (~3.5x faster cold boot)
-    if (!this.player?.pos || this.player.pos.y <= 74) return 0;
+    if (!this.player?.pos || this.player.pos.y <= 78) return 0;
+    const cullD2 = this.hardwareProfile?.caveCullDist2 ?? 5;
+    if (cullD2 <= 0) return 58; // Low tier: avoid double-meshing caves while on surface (auto-reveals at Y<=78)
     const dx = cx - chunkCoord(this.player.pos.x);
     const dz = cz - chunkCoord(this.player.pos.z);
-    const cullD2 = this.hardwareProfile?.caveCullDist2 ?? 5;
     return (dx * dx + dz * dz) > cullD2 ? 58 : 0;
   }
 
@@ -3652,6 +3663,8 @@ class MinecraftNeonApp {
       drawCallsSum: 0,
       drawCallsMax: 0,
       trisSum: 0,
+      cpuTickSum: 0,
+      cpuRenderSum: 0,
       samples: 0,
     };
     this.ui?.addChat?.(`Benchmark started (${dur}s, seed 1337, tier=${this.hardwareProfile.id}, RD=${this.settings.renderDistance})...`, 'sys');
@@ -3682,6 +3695,8 @@ class MinecraftNeonApp {
       b.drawCallsSum += calls;
       if (calls > b.drawCallsMax) b.drawCallsMax = calls;
       b.trisSum += tris;
+      b.cpuTickSum += this._lastCpuTickMs || 0;
+      b.cpuRenderSum += this._lastCpuRenderMs || 0;
       b.samples++;
     }
 
@@ -3744,6 +3759,9 @@ class MinecraftNeonApp {
       drawCallsAvg: b.samples > 0 ? Math.round(b.drawCallsSum / b.samples) : 0,
       drawCallsMax: b.drawCallsMax,
       trianglesAvg: b.samples > 0 ? Math.round(b.trisSum / b.samples) : 0,
+      cpuTickMsAvg: b.samples > 0 ? +(b.cpuTickSum / b.samples).toFixed(2) : 0,
+      cpuRenderMsAvg: b.samples > 0 ? +(b.cpuRenderSum / b.samples).toFixed(2) : 0,
+      fastShader: Boolean(this.chunkMats?.fastMode),
       jsHeapMB,
       glbLoadedCount: getLoadedModelCount(),
       workers: { world: this._worldWorkers.length, mesh: this._meshWorkers.length },
@@ -3811,6 +3829,8 @@ class MinecraftNeonApp {
     }
 
     // Active Gameplay (or deterministic mobile benchmark flight)
+    const tCpuFrame0 = performance.now();
+    this.renderer.info?.reset?.();
     if (this._bench?.active) {
       this._stepBenchmark(dt, frameMs);
     }
@@ -4409,8 +4429,8 @@ class MinecraftNeonApp {
     }
     const lowHp = this.player.mode === 'survival' && this.player.health <= 6 ? (1 - this.player.health / 6) : 0;
     const showHand = !zooming && this.cameraMode === 0;
-    const callsBefore = this.renderer.info?.render?.calls ?? 0;
-    const trisBefore = this.renderer.info?.render?.triangles ?? 0;
+    const tRender0 = performance.now();
+    this._lastCpuTickMs = tRender0 - tCpuFrame0;
     const compositedHand = this.postfx.renderScene(this.scene, this.camera, {
       sunDir: this.sky.sunDir,
       sunColor: this.sky.sunColor,
@@ -4425,15 +4445,14 @@ class MinecraftNeonApp {
       handCam: this.handCam,
       showHand,
     });
-    const callsAfter = this.renderer.info?.render?.calls ?? 0;
-    const trisAfter = this.renderer.info?.render?.triangles ?? 0;
-    this._lastSceneCalls = callsAfter >= callsBefore ? (callsAfter - callsBefore) : callsAfter;
-    this._lastSceneTris = trisAfter >= trisBefore ? (trisAfter - trisBefore) : trisAfter;
+    this._lastSceneCalls = this.renderer.info?.render?.drawCalls ?? this.renderer.info?.render?.calls ?? 0;
+    this._lastSceneTris = this.renderer.info?.render?.triangles ?? 0;
     if (showHand && !compositedHand) {
       this.renderer.autoClear = false;
       this.renderer.clearDepth();
       this.renderer.render(this.handScene, this.handCam);
     }
+    this._lastCpuRenderMs = performance.now() - tRender0;
 
     // Adaptive DPR + sustained low-FPS emergency Bloom shutoff
     const dprStep = this.adaptiveDpr?.step(frameMs, dt);

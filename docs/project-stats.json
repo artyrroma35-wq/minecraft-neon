@@ -21,9 +21,9 @@
     "pureCoreModules": 24,
     "pureShellModules": 12,
     "threeModules": 12,
-    "totalLoc": 36223,
+    "totalLoc": 36318,
     "deployableFiles": 179,
-    "deployableKB": 4945.8,
+    "deployableKB": 4950.6,
     "chunkSize": 16,
     "chunkHeight": 256,
     "seaLevel": 96,
@@ -1320,7 +1320,7 @@
     },
     {
       "file": "main.js",
-      "loc": 4483,
+      "loc": 4502,
       "layer": "three-renderer",
       "usesThree": true,
       "imports": [
@@ -1392,7 +1392,7 @@
     },
     {
       "file": "mesher.js",
-      "loc": 445,
+      "loc": 521,
       "layer": "three-renderer",
       "usesThree": true,
       "imports": [

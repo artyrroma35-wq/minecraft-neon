@@ -128,7 +128,7 @@ export function createChunkMaterials(atlasTexture, normalTexture = null, pbrText
     return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
   };
 
-  const buildNodeMaterial = (isTransparentPass) => {
+  const buildNodeMaterial = (isTransparentPass, isFast = false) => {
     const mat = new THREE.MeshBasicNodeMaterial({
       side: isTransparentPass ? THREE.DoubleSide : THREE.FrontSide,
       transparent: isTransparentPass,
@@ -145,24 +145,27 @@ export function createChunkMaterials(atlasTexture, normalTexture = null, pbrText
     const aOvTint = attribute('aOvTint', 'vec3');
     const vColAttr = attribute('color', 'vec3');
 
-    const isWater = step(0.5, aFlag).mul(step(aFlag, 1.5));
-    const isLava = step(1.5, aFlag).mul(step(aFlag, 2.5));
-    const isPlant = step(2.5, aFlag).mul(step(aFlag, 3.5));
-    const isLeaves = step(3.5, aFlag).mul(step(aFlag, 4.5));
     const isGrassSide = step(4.5, aFlag).mul(step(aFlag, 5.5));
-    const isTorch = step(5.5, aFlag).mul(step(aFlag, 6.5));
+    const isWater = isTransparentPass ? step(0.5, aFlag).mul(step(aFlag, 1.5)) : float(0.0);
+    const isLava = isTransparentPass ? step(1.5, aFlag).mul(step(aFlag, 2.5)) : float(0.0);
+    const isPlant = isTransparentPass ? step(2.5, aFlag).mul(step(aFlag, 3.5)) : float(0.0);
+    const isLeaves = isTransparentPass ? step(3.5, aFlag).mul(step(aFlag, 4.5)) : float(0.0);
+    const isTorch = isTransparentPass ? step(5.5, aFlag).mul(step(aFlag, 6.5)) : float(0.0);
 
-    // Wind sway (plants anchored at base, leaves gently breathing) & water surface ripple
-    const p = positionLocal;
-    const topWeight = step(0.3, fract(p.y));
-    const pWave = sin(uTime.mul(1.9).add(p.x.mul(0.72)).add(p.z.mul(0.56)));
-    const pFlut = cos(uTime.mul(3.1).add(p.z.mul(1.2)).sub(p.x.mul(0.4))).mul(0.35);
-    const plantDx = pWave.add(pFlut).mul(0.045).mul(topWeight).mul(isPlant);
-    const plantDz = pWave.mul(0.018).mul(topWeight).mul(isPlant);
-    const leafSway = sin(uTime.mul(1.25).add(p.x.mul(0.45)).add(p.z.mul(0.4)).add(p.y.mul(0.35))).mul(0.016).mul(isLeaves);
-    const leafDy = cos(uTime.mul(1.6).add(p.x.mul(0.6))).mul(0.008).mul(isLeaves);
-    const waterRip = sin(uTime.mul(1.6).add(p.x.mul(0.9)).add(p.z.mul(0.7))).mul(0.018).mul(isWater).mul(step(0.5, abs(normalLocal.y)));
-    mat.positionNode = p.add(vec3(plantDx.add(leafSway), leafDy.add(waterRip), plantDz));
+    // Wind sway & water ripple compiled ONLY into transparent pass (zero vertex trig on opaque terrain!)
+    let topWeight = float(0.0);
+    if (isTransparentPass) {
+      const p = positionLocal;
+      topWeight = step(0.3, fract(p.y));
+      const pWave = sin(uTime.mul(1.9).add(p.x.mul(0.72)).add(p.z.mul(0.56)));
+      const pFlut = cos(uTime.mul(3.1).add(p.z.mul(1.2)).sub(p.x.mul(0.4))).mul(0.35);
+      const plantDx = pWave.add(pFlut).mul(0.045).mul(topWeight).mul(isPlant);
+      const plantDz = pWave.mul(0.018).mul(topWeight).mul(isPlant);
+      const leafSway = sin(uTime.mul(1.25).add(p.x.mul(0.45)).add(p.z.mul(0.4)).add(p.y.mul(0.35))).mul(0.016).mul(isLeaves);
+      const leafDy = cos(uTime.mul(1.6).add(p.x.mul(0.6))).mul(0.008).mul(isLeaves);
+      const waterRip = sin(uTime.mul(1.6).add(p.x.mul(0.9)).add(p.z.mul(0.7))).mul(0.018).mul(isWater).mul(step(0.5, abs(normalLocal.y)));
+      mat.positionNode = p.add(vec3(plantDx.add(leafSway), leafDy.add(waterRip), plantDz));
+    }
 
     // Greedy-tile-safe UV clamping inside atlas cell padding
     const cellSize = float(1.0).div(uAtlasGrid);
@@ -191,27 +194,92 @@ export function createChunkMaterials(atlasTexture, normalTexture = null, pbrText
     const texAlpha = mix(baseTex.a, float(1.0), useOv);
     const matUv = mix(sampleUv, ovUv, useOv);
 
-    // Alpha cutout for foliage, grass, torches, glass via native alphaTest + opacityNode
-    if (!isTransparentPass) {
-      mat.alphaTest = 0.5;
-    } else {
+    // Solid opaque terrain has ZERO alpha-cutout blocks -> omit alphaTest/discard so Adreno LRZ & Mali Early-Z work at 100% speed!
+    if (isTransparentPass) {
       mat.alphaTest = 0.02;
     }
-
-    // Subtle tip lift on plants for crisp meadow contrast (exact 1.05^2.2 linear boost)
-    const plantTipBoost = mix(float(1.0), float(1.1103), isPlant.mul(topWeight));
-    const vColLin = pow(max(vColAttr, vec3(0.0)), vec3(2.2))
-      .mul(plantTipBoost)
-      .mul(mix(vec3(1.0), pow(max(aOvTint, vec3(0.0)), vec3(2.2)), useOv));
-
-    const pbrTex = pbrTexture ? texture(pbrTexture, matUv) : vec4(0.82, 0.0, 0.0, 1.0);
-    const pbr = mix(vec4(0.82, 0.0, 0.0, 1.0), pbrTex, uHasPbr);
 
     const viewVec = cameraPosition.sub(positionWorld);
     const dist = length(viewVec);
     const viewDir = viewVec.div(max(dist, float(0.0001)));
     const N = normalize(normalLocal);
     const sunDir = normalize(uSunDir);
+    const sky = aLight.x.mul(uSkyIntensity);
+    const blk = aLight.y;
+
+    const ndotl = max(dot(N, sunDir), 0.0);
+    const wrapNdotL = clamp(dot(N, sunDir).add(0.44).div(1.44), 0.0, 1.0);
+    const daySun = smoothstep(-0.08, 0.25, sunDir.y).mul(uSkyIntensity);
+    const coolShadow = mix(vec3(0.36, 0.42, 0.54), uHorizonColor.mul(0.54).add(vec3(0.14)), 0.28);
+    const hemiTerm = mix(coolShadow, vec3(0.68, 0.75, 0.86), N.y.mul(0.5).add(0.5)).mul(sky.mul(0.52).add(0.12));
+
+    // Fast compile-time mobile shader (potato / balanced presets): 0 height/pbr fetches, 0 macroNoise, 0 pow() on opaque!
+    if (isFast) {
+      const vc = max(vColAttr, vec3(0.0));
+      const ovc = max(aOvTint, vec3(0.0));
+      const plantBoost = isTransparentPass ? mix(float(1.0), float(1.1103), isPlant.mul(topWeight)) : float(1.0);
+      const vColLin = vc.mul(vc).mul(plantBoost).mul(mix(vec3(1.0), ovc.mul(ovc), useOv));
+      const albedoBase = max(texRgb, vec3(0.0));
+      const sunTerm = uSunColor.mul(mix(wrapNdotL.mul(0.46), ndotl.mul(1.10), 0.68)).mul(daySun);
+
+      const blkSq = blk.mul(blk);
+      const blkWarm = vec3(1.0, 0.74, 0.38).mul(blk.mul(0.65).add(blkSq.mul(0.35))).mul(1.42);
+      const rgbPeak = max(max(aLightRGB.r, aLightRGB.g), aLightRGB.b);
+      const blkCol = aLightRGB.mul(1.48).mul(step(0.001, rgbPeak));
+      let blkTerm = mix(blkWarm, max(blkCol, blkWarm.mul(0.25)), uUseRGB);
+
+      const heldDist = length(positionWorld.sub(uHeldLightPos));
+      const heldAtten = float(1.0).sub(smoothstep(0.0, 9.5, heldDist));
+      blkTerm = blkTerm.add(uHeldLightColor.mul(heldAtten).mul(heldAtten).mul(1.15));
+
+      const ambientFloor = vec3(0.055, 0.072, 0.11);
+      const finalLight = max(max(sunTerm.add(hemiTerm), blkTerm), ambientFloor);
+      let col = albedoBase.mul(vColLin).mul(finalLight);
+
+      let waterAlpha = float(1.0);
+      if (isTransparentPass) {
+        const ndotv = max(dot(N, viewDir), 0.0);
+        const f1 = max(float(1.0).sub(ndotv), 0.0);
+        const f2 = f1.mul(f1);
+        const fresnel = f2.mul(f2).mul(0.95).add(0.05);
+        const depthBlocks = max(float(0.7), aWaterDepth.mul(8.0));
+        const beer = exp(vec3(0.48, 0.19, 0.09).mul(depthBlocks.negate()));
+        const shallow = mix(vec3(0.05, 0.38, 0.52), vColLin, 0.46);
+        const waterBody = mix(vec3(0.010, 0.095, 0.34), shallow, beer).mul(sky.mul(0.90).add(0.10));
+        const skyRefl = mix(uHorizonColor, uZenithColor, float(0.45)).mul(vec3(0.68, 0.84, 1.0));
+        const reflMix = clamp(fresnel.mul(0.46).add(0.08), 0.0, 0.52).mul(uSkyIntensity.mul(0.75).add(0.25));
+        const waterCol = mix(waterBody, skyRefl.mul(uSkyIntensity.mul(0.76).add(0.24)), reflMix);
+        waterAlpha = clamp(mix(float(0.46), float(0.88), clamp(aWaterDepth.mul(1.12), 0.0, 1.0)).add(fresnel.mul(0.14)), 0.44, 0.92);
+        col = mix(col, waterCol, isWater);
+
+        const lavaCol = mix(albedoBase.mul(1.15), vec3(1.0, 0.55, 0.08).mul(1.25), 0.25);
+        col = mix(col, lavaCol, isLava);
+
+        const flameMask = isTorch.mul(step(0.68, texRgb.r)).mul(step(0.28, texRgb.g));
+        col = mix(col, albedoBase.mul(1.75), flameMask);
+      }
+
+      const uwFog = smoothstep(2.0, 26.0, dist);
+      const airFog = smoothstep(uFogNear, uFogFar, dist);
+      col = mix(mix(col, uFogColor, airFog), mix(col, vec3(0.03, 0.19, 0.34), uwFog), uUnderwater);
+
+      const acesIn = col.mul(1.12);
+      mat.colorNode = clamp(acesIn.mul(acesIn.mul(2.51).add(0.03)).div(acesIn.mul(acesIn.mul(2.43).add(0.59)).add(0.14)), 0.0, 1.0);
+      if (isTransparentPass) {
+        const cutAlpha = step(float(0.18), texAlpha).mul(texAlpha);
+        mat.opacityNode = mix(mix(cutAlpha, waterAlpha, isWater), float(1.0), isLava);
+      }
+      return mat;
+    }
+
+    // Subtle tip lift on plants for crisp meadow contrast (exact 1.05^2.2 linear boost)
+    const plantTipBoost = isTransparentPass ? mix(float(1.0), float(1.1103), isPlant.mul(topWeight)) : float(1.0);
+    const vColLin = pow(max(vColAttr, vec3(0.0)), vec3(2.2))
+      .mul(plantTipBoost)
+      .mul(mix(vec3(1.0), pow(max(aOvTint, vec3(0.0)), vec3(2.2)), useOv));
+
+    const pbrTex = pbrTexture ? texture(pbrTexture, matUv) : vec4(0.82, 0.0, 0.0, 1.0);
+    const pbr = mix(vec4(0.82, 0.0, 0.0, 1.0), pbrTex, uHasPbr);
 
     // Subtle macro-noise breakup for natural terrain variety (scaled by uShaderDetail)
     const m1 = macroNoise(positionWorld.xz.mul(0.14).add(positionWorld.y.mul(0.12)));
@@ -233,8 +301,6 @@ export function createChunkMaterials(atlasTexture, normalTexture = null, pbrText
       microShadow = float(1.0).sub(occ.mul(0.20).mul(dayGate).mul(bumpFade));
     }
 
-    const sky = aLight.x.mul(uSkyIntensity);
-    const blk = aLight.y;
     const rough = clamp(pbr.r.mul(mix(float(1.0), float(0.45), uWetness.mul(step(0.72, aLight.x)))), 0.08, 1.0);
     const emissive = pbr.g;
     const special = pbr.b;
@@ -242,12 +308,7 @@ export function createChunkMaterials(atlasTexture, normalTexture = null, pbrText
     const isSSS = smoothstep(0.68, 0.90, special);
     const isMetal = smoothstep(0.32, 0.72, special).mul(float(1.0).sub(isSSS));
 
-    const ndotl = max(dot(N, sunDir), 0.0);
-    const wrapNdotL = clamp(dot(N, sunDir).add(0.44).div(1.44), 0.0, 1.0);
-    const daySun = smoothstep(-0.08, 0.25, sunDir.y).mul(uSkyIntensity);
-    const coolShadow = mix(vec3(0.36, 0.42, 0.54), uHorizonColor.mul(0.54).add(vec3(0.14)), 0.28);
     const sunTerm = uSunColor.mul(mix(wrapNdotL.mul(0.46), ndotl.mul(1.10), 0.68)).mul(daySun).mul(microShadow);
-    const hemiTerm = mix(coolShadow, vec3(0.68, 0.75, 0.86), N.y.mul(0.5).add(0.5)).mul(sky.mul(0.52).add(0.12));
 
     // RGB colored block light + dynamic held torch light
     const rgbPeak = max(max(aLightRGB.r, aLightRGB.g), aLightRGB.b);
@@ -281,7 +342,7 @@ export function createChunkMaterials(atlasTexture, normalTexture = null, pbrText
     const emitCol = albedo.mul(emissive.mul(1.75));
     let col = albedo.mul(vColLin).mul(finalLight).mul(microAO).add(sssCol).add(specCol).add(emitCol);
 
-    // Water Vibrant 2.0 (only compiled into transparent pass — saves ~40% fragment ALU on opaque terrain!)
+    // Water Vibrant 2.0 + Animated Lava + Flickering Torch (only compiled into transparent pass!)
     let waterAlpha = float(1.0);
     if (isTransparentPass) {
       const wp = positionWorld.xz;
@@ -306,18 +367,16 @@ export function createChunkMaterials(atlasTexture, normalTexture = null, pbrText
       const waterCol = mix(waterBody, skyRefl.mul(uSkyIntensity.mul(0.76).add(0.24)), reflMix).add(uSunColor.mul(glint)).add(vec3(0.86, 0.95, 1.0).mul(coastalFoam));
       waterAlpha = clamp(mix(float(0.46), float(0.88), clamp(aWaterDepth.mul(1.12), 0.0, 1.0)).add(fresnel.mul(0.16)).add(coastalFoam.mul(0.25)), 0.44, 0.93);
       col = mix(col, waterCol, isWater);
+
+      const lp = positionWorld.xz.add(vec2(positionWorld.y.mul(0.37), positionWorld.y.mul(-0.23)));
+      const pulse = sin(uTime.mul(1.15).add(lp.x.mul(0.72)).add(lp.y.mul(0.58))).mul(0.5).add(0.5);
+      const lavaCol = mix(albedoBase.mul(1.15), vec3(1.0, 0.55, 0.08).mul(1.25), 0.25).mul(pulse.mul(0.16).add(0.94));
+      col = mix(col, lavaCol, isLava);
+
+      const flameMask = isTorch.mul(step(0.68, texRgb.r)).mul(step(0.28, texRgb.g));
+      const flicker = sin(uTime.mul(14.0).add(positionWorld.x.mul(7.0))).mul(0.08).add(0.92);
+      col = mix(col, albedoBase.mul(1.75).mul(flicker), flameMask);
     }
-
-    // Animated glowing Lava
-    const lp = positionWorld.xz.add(vec2(positionWorld.y.mul(0.37), positionWorld.y.mul(-0.23)));
-    const pulse = sin(uTime.mul(1.15).add(lp.x.mul(0.72)).add(lp.y.mul(0.58))).mul(0.5).add(0.5);
-    const lavaCol = mix(albedoBase.mul(1.15), vec3(1.0, 0.55, 0.08).mul(1.25), 0.25).mul(pulse.mul(0.16).add(0.94));
-    col = mix(col, lavaCol, isLava);
-
-    // Flickering Torch flame tip (thresholds in linear space matching ~0.84 / ~0.56 sRGB)
-    const flameMask = isTorch.mul(step(0.68, texRgb.r)).mul(step(0.28, texRgb.g));
-    const flicker = sin(uTime.mul(14.0).add(positionWorld.x.mul(7.0))).mul(0.08).add(0.92);
-    col = mix(col, albedoBase.mul(1.75).mul(flicker), flameMask);
 
     // Fog (underwater vs horizon + sun haze)
     const uwFog = smoothstep(2.0, 26.0, dist);
@@ -330,19 +389,34 @@ export function createChunkMaterials(atlasTexture, normalTexture = null, pbrText
     const acesIn = col.mul(1.12);
     const aces = clamp(acesIn.mul(acesIn.mul(2.51).add(0.03)).div(acesIn.mul(acesIn.mul(2.43).add(0.59)).add(0.14)), 0.0, 1.0);
     mat.colorNode = aces;
-    if (!isTransparentPass) {
-      mat.opacityNode = texAlpha;
-    } else {
+    if (isTransparentPass) {
       const cutAlpha = step(float(0.18), texAlpha).mul(texAlpha);
       mat.opacityNode = mix(mix(cutAlpha, waterAlpha, isWater), float(1.0), isLava);
     }
     return mat;
   };
 
-  const opaqueMat = buildNodeMaterial(false);
-  const transMat = buildNodeMaterial(true);
+  const opaqueMat = buildNodeMaterial(false, false);
+  const transMat = buildNodeMaterial(true, false);
+  const fastOpaqueMat = buildNodeMaterial(false, true);
+  const fastTransMat = buildNodeMaterial(true, true);
 
-  return { opaqueMat, transMat, uniforms: sharedUniforms };
+  const bundle = {
+    opaqueMat,
+    transMat,
+    fastOpaqueMat,
+    fastTransMat,
+    activeOpaqueMat: opaqueMat,
+    activeTransMat: transMat,
+    fastMode: false,
+    setFastMode(enabled) {
+      bundle.fastMode = Boolean(enabled);
+      bundle.activeOpaqueMat = bundle.fastMode ? fastOpaqueMat : opaqueMat;
+      bundle.activeTransMat = bundle.fastMode ? fastTransMat : transMat;
+    },
+    uniforms: sharedUniforms,
+  };
+  return bundle;
 }
 
 function accToGeometry(acc) {
@@ -420,8 +494,10 @@ function accToGeometry(acc) {
 export function buffersToMeshes(data, materials, cx = 0, cz = 0) {
   const opaqueGeom = accToGeometry(data.opaque);
   const transGeom = accToGeometry(data.trans);
-  const opaqueMesh = opaqueGeom ? new THREE.Mesh(opaqueGeom, materials.opaqueMat) : null;
-  const transparentMesh = transGeom ? new THREE.Mesh(transGeom, materials.transMat) : null;
+  const opMat = materials.activeOpaqueMat || materials.opaqueMat;
+  const trMat = materials.activeTransMat || materials.transMat;
+  const opaqueMesh = opaqueGeom ? new THREE.Mesh(opaqueGeom, opMat) : null;
+  const transparentMesh = transGeom ? new THREE.Mesh(transGeom, trMat) : null;
   if (opaqueMesh) {
     opaqueMesh.matrixAutoUpdate = false;
     opaqueMesh.updateMatrix();
