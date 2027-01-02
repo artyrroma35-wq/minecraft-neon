@@ -10,7 +10,7 @@
  * Usage:
  *   node tools/testingbot-bench.mjs --list
  *   node tools/testingbot-bench.mjs --profile budget-android --duration 15 --out-dir ./bench-out
- *   node tools/testingbot-bench.mjs --profile custom --platform Android --device "Galaxy A54" --version 13
+ *   node tools/testingbot-bench.mjs --all-available --concurrency 2 --duration 10 --out-dir ./bench-out
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -22,11 +22,14 @@ function parseArgs(argv) {
   const opts = {
     list: false,
     dryRun: false,
+    allAvailable: false,
+    concurrency: 2,
+    maxDevices: 40,
     profile: 'budget-android',
     platform: '',
     device: '',
     version: '',
-    duration: 15,
+    duration: 10,
     url: 'https://minecraft-neon-2026.web.app/',
     extraQuery: '',
     outDir: '.',
@@ -36,11 +39,14 @@ function parseArgs(argv) {
     const next = () => argv[++i] ?? '';
     if (a === '--list') opts.list = true;
     else if (a === '--dry-run') opts.dryRun = true;
+    else if (a === '--all-available') opts.allAvailable = true;
+    else if (a === '--concurrency') opts.concurrency = Math.max(1, Math.min(4, Number(next()) || 2));
+    else if (a === '--max-devices') opts.maxDevices = Math.max(1, Math.min(100, Number(next()) || 40));
     else if (a === '--profile') opts.profile = next();
     else if (a === '--platform') opts.platform = next();
     else if (a === '--device') opts.device = next();
     else if (a === '--version') opts.version = next();
-    else if (a === '--duration') opts.duration = Math.max(5, Math.min(60, Number(next()) || 15));
+    else if (a === '--duration') opts.duration = Math.max(5, Math.min(60, Number(next()) || 10));
     else if (a === '--url') opts.url = next();
     else if (a === '--extra-query') opts.extraQuery = next();
     else if (a === '--out-dir') opts.outDir = next();
@@ -52,6 +58,10 @@ function authHeader(key, secret) {
   return 'Basic ' + Buffer.from(`${key}:${secret}`).toString('base64');
 }
 
+function slugify(s) {
+  return String(s || 'device').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48);
+}
+
 async function fetchDeviceCatalog(key, secret) {
   const headers = { Accept: 'application/json' };
   if (key && secret) headers.Authorization = authHeader(key, secret);
@@ -61,6 +71,42 @@ async function fetchDeviceCatalog(key, secret) {
   }
   const data = await res.json();
   return Array.isArray(data) ? data : (Array.isArray(data?.data) ? data.data : []);
+}
+
+function getUniqueAvailableFleet(devices, platformFilter = '') {
+  const want = platformFilter.toLowerCase();
+  const mobile = devices.filter((d) => {
+    const p = String(d.platform_name || d.platform || '').toLowerCase();
+    if (!/^(android|ios)$/.test(p)) return false;
+    if (want && p !== want) return false;
+    return d.available !== false;
+  });
+
+  // Deduplicate identical model names (keep newest OS version for same model)
+  const byName = new Map();
+  for (const d of mobile) {
+    const key = `${String(d.platform_name || '').toLowerCase()}|${String(d.name || '').trim().toLowerCase()}`;
+    const prev = byName.get(key);
+    if (!prev || parseFloat(String(d.version || 0)) > parseFloat(String(prev.version || 0))) {
+      byName.set(key, d);
+    }
+  }
+
+  // Prioritize budget/mid Android first, then flagship Android, then iOS (oldest to newest)
+  const list = Array.from(byName.values());
+  const priority = (d) => {
+    const p = String(d.platform_name || '').toLowerCase();
+    const n = String(d.name || '');
+    const v = parseFloat(String(d.version || '15')) || 15;
+    if (p === 'android') {
+      if (/galaxy a1|redmi|moto g|poco|galaxy m|nokia|realme/i.test(n)) return 0 + v * 0.01;
+      if (/galaxy s(8|9|10)|huawei|galaxy a5/i.test(n)) return 10 + v * 0.01;
+      return 20 + v * 0.01;
+    }
+    return 40 + v * 0.01;
+  };
+  list.sort((a, b) => priority(a) - priority(b));
+  return list;
 }
 
 function pickRealDevice(devices, opts) {
@@ -125,7 +171,6 @@ function pickRealDevice(devices, opts) {
     return candidates[0];
   }
 
-  // mid-android
   const scoreMid = (d) => {
     const n = String(d.name || '');
     if (/galaxy a5|pixel [678]a|pixel [78]\b|galaxy s2[23]/i.test(n)) return 100;
@@ -136,24 +181,33 @@ function pickRealDevice(devices, opts) {
   return candidates[0];
 }
 
-async function wdReq(method, endpoint, body, key, secret) {
-  const res = await fetch(`${TB_HUB}${endpoint}`, {
-    method,
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-      Authorization: authHeader(key, secret),
-    },
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  });
-  const text = await res.text();
-  let json;
-  try { json = JSON.parse(text); } catch { json = { raw: text }; }
-  if (!res.ok || json?.value?.error) {
-    const msg = json?.value?.message || json?.message || text.slice(0, 300);
-    throw new Error(`WebDriver ${method} ${endpoint} failed (HTTP ${res.status}): ${msg}`);
+async function wdReq(method, endpoint, body, key, secret, timeoutMs = 45000) {
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), timeoutMs);
+  try {
+    const res = await fetch(`${TB_HUB}${endpoint}`, {
+      method,
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        Authorization: authHeader(key, secret),
+      },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+      signal: ac.signal,
+    });
+    const text = await res.text();
+    let json;
+    try { json = JSON.parse(text); } catch { json = { raw: text }; }
+    if (!res.ok || json?.value?.error) {
+      const msg = json?.value?.message || json?.message || text.slice(0, 300);
+      const err = new Error(`WebDriver ${method} ${endpoint} failed (HTTP ${res.status}): ${msg}`);
+      err.httpStatus = res.status;
+      throw err;
+    }
+    return json;
+  } finally {
+    clearTimeout(timer);
   }
-  return json;
 }
 
 function buildTargetUrl(base, duration, extraQuery) {
@@ -168,7 +222,7 @@ function buildTargetUrl(base, duration, extraQuery) {
   return u.toString();
 }
 
-function formatMarkdown(device, targetUrl, bench, sessionId) {
+function formatSingleMarkdown(device, targetUrl, bench, sessionId) {
   const lines = [
     `## Real-Device Benchmark — ${device.name} (${device.platform_name || 'Android'} ${device.version || ''})`,
     '',
@@ -199,28 +253,37 @@ function formatMarkdown(device, targetUrl, bench, sessionId) {
   return lines.join('\n');
 }
 
-async function main() {
-  const opts = parseArgs(process.argv.slice(2));
-  const key = process.env.TESTINGBOT_KEY || '';
-  const secret = process.env.TESTINGBOT_SECRET || '';
-
-  if (opts.list) {
-    const devices = await fetchDeviceCatalog(key, secret);
-    const mobile = devices.filter((d) => /android|ios/i.test(String(d.platform_name || d.platform || '')));
-    const available = mobile.filter((d) => d.available !== false);
-    console.log(`TestingBot real devices: ${available.length} available / ${mobile.length} total`);
-    for (const d of available.slice(0, 60)) {
-      console.log(`  [${d.platform_name} ${d.version}] ${d.name} (${d.model_number || '-'}) ${d.resolution || ''}`);
+function formatFleetMarkdown(results, targetUrl) {
+  const okCount = results.filter((r) => r.passed).length;
+  const lines = [
+    `## TestingBot Full Real-Device Fleet Benchmark (${okCount}/${results.length} passed)`,
+    '',
+    `- **Target URL:** \`${targetUrl}\``,
+    `- **Generated:** \`${new Date().toISOString()}\``,
+    '',
+    '| Device | OS | Status | Backend | GPU | Tier / RD | Avg FPS | 1% Low | P95 ms | Calls | Tris | Heap MB | Boot ms | Errors |',
+    '| :--- | :--- | :--- | :--- | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
+  ];
+  for (const r of results) {
+    const dev = r.device?.name || '?';
+    const os = `${r.device?.platform_name || ''} ${r.device?.version || ''}`.trim();
+    const b = r.bench;
+    if (b) {
+      const status = r.passed ? 'PASS' : (b.contextLostCount > 0 ? 'CTX_LOST' : 'ERR');
+      const gpuShort = String(b.gpuRenderer || '').replace(/ANGLE \(([^)]+)\)/, '$1').slice(0, 26);
+      lines.push(
+        `| ${dev} | ${os} | ${status} | \`${b.backend}\` | ${gpuShort} | ${b.tier}/${b.renderDistance} | **${b.fpsAvg}** | ${b.fps1Low} | ${b.frameMsP95} | ${b.drawCallsAvg} | ${Math.round((b.trianglesAvg || 0) / 1000)}k | ${b.jsHeapMB ?? '-'} | ${Math.round(b.coldBootMs || 0)} | ${(b.errors || []).length} |`
+      );
+    } else {
+      const errMsg = String(r.error || 'failed').replace(/\|/g, '/').slice(0, 52);
+      lines.push(`| ${dev} | ${os} | FAIL | - | ${errMsg} | - | - | - | - | - | - | - | - | 1 |`);
     }
-    return;
   }
+  lines.push('');
+  return lines.join('\n');
+}
 
-  if (!key || !secret) {
-    throw new Error('Missing TESTINGBOT_KEY or TESTINGBOT_SECRET environment variables.');
-  }
-
-  const catalog = await fetchDeviceCatalog(key, secret).catch(() => []);
-  const device = pickRealDevice(catalog, opts);
+async function runOneDevice(device, opts, key, secret, screenshotPrefix = '') {
   const platformName = /ios/i.test(String(device.platform_name || opts.platform)) ? 'iOS' : 'Android';
   const browserName = platformName === 'iOS' ? 'safari' : 'chrome';
   const targetUrl = buildTargetUrl(opts.url, opts.duration, opts.extraQuery);
@@ -236,35 +299,25 @@ async function main() {
           key,
           secret,
           realDevice: true,
-          name: `Minecraft Neon Bench (${device.name} / ${opts.profile})`,
+          name: `Minecraft Neon Bench (${device.name} ${device.version || ''})`,
         },
       },
     },
   };
 
-  console.log(`Selected device: ${device.name} (${platformName} ${device.version || 'auto'})`);
-  console.log(`Target URL: ${targetUrl}`);
-
-  if (opts.dryRun) {
-    console.log('Dry-run OK (no billable session started).');
-    return;
-  }
-
-  fs.mkdirSync(opts.outDir, { recursive: true });
   let sessionId = null;
   let passed = false;
+  const startedAt = Date.now();
 
   try {
-    console.log('Starting real-device WebDriver session on TestingBot...');
-    const created = await wdReq('POST', '/session', capabilities, key, secret);
+    console.log(`[start] ${device.name} (${platformName} ${device.version || 'auto'})`);
+    const created = await wdReq('POST', '/session', capabilities, key, secret, 75000);
     sessionId = created.value?.sessionId || created.sessionId;
     if (!sessionId) throw new Error('TestingBot did not return a sessionId');
-    console.log(`Session started: ${sessionId}`);
 
-    await wdReq('POST', `/session/${sessionId}/url`, { url: targetUrl }, key, secret);
-    console.log('Navigated to benchmark URL; waiting for window.__MC_BENCH_RESULT__...');
+    await wdReq('POST', `/session/${sessionId}/url`, { url: targetUrl }, key, secret, 45000);
 
-    const deadline = Date.now() + (opts.duration + 90) * 1000;
+    const deadline = Date.now() + (opts.duration + 75) * 1000;
     let bench = null;
     let lastState = null;
 
@@ -278,7 +331,8 @@ async function main() {
           args: [],
         },
         key,
-        secret
+        secret,
+        20000
       );
       const parsed = JSON.parse(evalRes.value || '{}');
       lastState = parsed.state;
@@ -286,38 +340,57 @@ async function main() {
         bench = parsed.bench;
         break;
       }
-      if (lastState) {
-        console.log(`  [wait] running=${lastState.running} backend=${lastState.rendererBackend} tier=${lastState.hardwareTier} fps=${lastState.fps} chunks=${lastState.chunksLoaded} ctxLost=${lastState.contextLost}`);
+      if (lastState?.rendererBackend === 'failed') {
+        throw new Error(`Renderer failed to initialize (WebGPU + WebGL2 unavailable)`);
       }
     }
 
-    // Capture real-device screenshot before closing session
     try {
-      const shot = await wdReq('GET', `/session/${sessionId}/screenshot`, undefined, key, secret);
+      const shot = await wdReq('GET', `/session/${sessionId}/screenshot`, undefined, key, secret, 20000);
       if (shot?.value) {
-        fs.writeFileSync(path.join(opts.outDir, 'bench-screenshot.png'), Buffer.from(shot.value, 'base64'));
+        const fname = screenshotPrefix ? `${screenshotPrefix}.png` : 'bench-screenshot.png';
+        fs.writeFileSync(path.join(opts.outDir, fname), Buffer.from(shot.value, 'base64'));
       }
-    } catch (shotErr) {
-      console.warn('Screenshot capture skipped:', shotErr.message);
+    } catch {
+      // ignore screenshot errors
     }
 
     if (!bench) {
-      fs.writeFileSync(
-        path.join(opts.outDir, 'bench-report.json'),
-        JSON.stringify({ device, targetUrl, sessionId, error: 'Timed out waiting for __MC_BENCH_RESULT__', lastState }, null, 2)
-      );
-      throw new Error(`Benchmark did not finish before timeout. Last state: ${JSON.stringify(lastState)}`);
+      return {
+        device,
+        targetUrl,
+        sessionId,
+        passed: false,
+        elapsedSec: +((Date.now() - startedAt) / 1000).toFixed(1),
+        error: `Timeout waiting for __MC_BENCH_RESULT__ (last: backend=${lastState?.rendererBackend}, running=${lastState?.running}, ctxLost=${lastState?.contextLost})`,
+        lastState,
+      };
     }
 
     passed = bench.contextLostCount === 0 && (bench.errors || []).length === 0 && bench.frames > 0;
-    const report = { device, targetUrl, sessionId, passed, bench };
-    const md = formatMarkdown(device, targetUrl, bench, sessionId);
-    fs.writeFileSync(path.join(opts.outDir, 'bench-report.json'), JSON.stringify(report, null, 2));
-    fs.writeFileSync(path.join(opts.outDir, 'bench-summary.md'), md);
-    console.log('\n' + md);
+    console.log(`[done] ${device.name}: ${bench.backend} | ${bench.fpsAvg} FPS (1% low ${bench.fps1Low}) | calls=${bench.drawCallsAvg} | tris=${bench.trianglesAvg} | heap=${bench.jsHeapMB}MB | err=${(bench.errors || []).length}`);
+    return {
+      device,
+      targetUrl,
+      sessionId,
+      passed,
+      elapsedSec: +((Date.now() - startedAt) / 1000).toFixed(1),
+      bench,
+    };
+  } catch (err) {
+    console.warn(`[fail] ${device.name}: ${err?.message || err}`);
+    return {
+      device,
+      targetUrl,
+      sessionId,
+      passed: false,
+      elapsedSec: +((Date.now() - startedAt) / 1000).toFixed(1),
+      error: err?.message || String(err),
+      httpStatus: err?.httpStatus || 0,
+    };
   } finally {
     if (sessionId) {
-      await wdReq('DELETE', `/session/${sessionId}`, undefined, key, secret).catch(() => {});
+      await wdReq('DELETE', `/session/${sessionId}`, undefined, key, secret, 15000).catch(() => {});
       await fetch(`${TB_API}/tests/${sessionId}`, {
         method: 'PUT',
         headers: {
@@ -326,8 +399,92 @@ async function main() {
         },
         body: JSON.stringify({ test: { success: passed } }),
       }).catch(() => {});
-      console.log(`Session ${sessionId} closed cleanly (passed=${passed}).`);
     }
+  }
+}
+
+async function main() {
+  const opts = parseArgs(process.argv.slice(2));
+  const key = process.env.TESTINGBOT_KEY || '';
+  const secret = process.env.TESTINGBOT_SECRET || '';
+
+  if (opts.list) {
+    const devices = await fetchDeviceCatalog(key, secret);
+    const unique = getUniqueAvailableFleet(devices, opts.platform);
+    const mobileTotal = devices.filter((d) => /android|ios/i.test(String(d.platform_name || d.platform || ''))).length;
+    console.log(`TestingBot real devices: ${unique.length} unique available (${mobileTotal} total in fleet)`);
+    for (const d of unique) {
+      console.log(`  [${d.platform_name} ${d.version}] ${d.name} (${d.model_number || '-'}) ${d.resolution || ''}`);
+    }
+    return;
+  }
+
+  if (!key || !secret) {
+    throw new Error('Missing TESTINGBOT_KEY or TESTINGBOT_SECRET environment variables.');
+  }
+
+  const catalog = await fetchDeviceCatalog(key, secret).catch(() => []);
+  fs.mkdirSync(opts.outDir, { recursive: true });
+
+  if (opts.allAvailable) {
+    const fleet = getUniqueAvailableFleet(catalog, opts.platform).slice(0, opts.maxDevices);
+    const targetUrl = buildTargetUrl(opts.url, opts.duration, opts.extraQuery);
+    console.log(`Launching full-fleet sweep across ${fleet.length} unique real devices (concurrency=${opts.concurrency}, duration=${opts.duration}s)...`);
+    if (opts.dryRun) {
+      for (const d of fleet) console.log(`  - ${d.name} (${d.platform_name} ${d.version})`);
+      return;
+    }
+
+    const results = new Array(fleet.length);
+    let nextIdx = 0;
+    let quotaStopped = false;
+
+    const worker = async () => {
+      while (!quotaStopped) {
+        const idx = nextIdx++;
+        if (idx >= fleet.length) break;
+        const dev = fleet[idx];
+        const prefix = `${String(idx + 1).padStart(2, '0')}-${slugify(dev.name)}`;
+        const r = await runOneDevice(dev, opts, key, secret, prefix);
+        results[idx] = r;
+        if (r.error && /minute|quota|credit|limit|upgrade|402|payment/i.test(r.error)) {
+          console.warn('[fleet] TestingBot quota limit reached — stopping remaining queue cleanly.');
+          quotaStopped = true;
+        }
+        // Persist incremental fleet summary after every completed device so partial results are never lost
+        const completed = results.filter(Boolean);
+        fs.writeFileSync(path.join(opts.outDir, 'bench-report.json'), JSON.stringify({ targetUrl, quotaStopped, count: completed.length, totalPlanned: fleet.length, results: completed }, null, 2));
+        fs.writeFileSync(path.join(opts.outDir, 'bench-summary.md'), formatFleetMarkdown(completed, targetUrl));
+      }
+    };
+
+    await Promise.all(Array.from({ length: Math.min(opts.concurrency, fleet.length) }, () => worker()));
+    const finalResults = results.filter(Boolean);
+    const md = formatFleetMarkdown(finalResults, targetUrl);
+    fs.writeFileSync(path.join(opts.outDir, 'bench-report.json'), JSON.stringify({ targetUrl, quotaStopped, count: finalResults.length, totalPlanned: fleet.length, results: finalResults }, null, 2));
+    fs.writeFileSync(path.join(opts.outDir, 'bench-summary.md'), md);
+    console.log('\n' + md);
+    return;
+  }
+
+  // Single-device mode
+  const device = pickRealDevice(catalog, opts);
+  const targetUrl = buildTargetUrl(opts.url, opts.duration, opts.extraQuery);
+  console.log(`Selected device: ${device.name} (${device.platform_name} ${device.version || 'auto'})`);
+  console.log(`Target URL: ${targetUrl}`);
+  if (opts.dryRun) {
+    console.log('Dry-run OK (no billable session started).');
+    return;
+  }
+
+  const res = await runOneDevice(device, opts, key, secret);
+  fs.writeFileSync(path.join(opts.outDir, 'bench-report.json'), JSON.stringify(res, null, 2));
+  if (res.bench) {
+    const md = formatSingleMarkdown(device, targetUrl, res.bench, res.sessionId);
+    fs.writeFileSync(path.join(opts.outDir, 'bench-summary.md'), md);
+    console.log('\n' + md);
+  } else {
+    throw new Error(res.error || 'Single-device benchmark failed');
   }
 }
 

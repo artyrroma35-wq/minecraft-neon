@@ -5,26 +5,39 @@ on:
   workflow_dispatch:
     inputs:
       profile:
-        description: "Device tier preset (auto-picks an available real device)"
+        description: "Device tier preset (or all-available for full unique fleet sweep)"
         type: choice
         default: budget-android
         options:
           - budget-android
           - mid-android
           - ios
+          - all-available
           - custom
       device_name:
-        description: "Optional device name or regex (e.g. Galaxy A14, Redmi, iPhone 13)"
+        description: "Optional device name or regex (e.g. Galaxy A12, Redmi Note 13, iPhone 13)"
         type: string
         default: ""
       platform_version:
         description: "Optional OS version (e.g. 13, 14, 17)"
         type: string
         default: ""
+      platform_filter:
+        description: "Optional platform filter for all-available (Android, iOS, or empty for both)"
+        type: string
+        default: ""
+      max_devices:
+        description: "Max unique devices for all-available sweep"
+        type: string
+        default: "32"
+      concurrency:
+        description: "Parallel real-device sessions for all-available (1-2 on free/OSS plan)"
+        type: string
+        default: "2"
       duration_sec:
         description: "Benchmark flight duration in seconds (5-60)"
         type: string
-        default: "15"
+        default: "10"
       target_url:
         description: "Live game URL to benchmark"
         type: string
@@ -44,7 +57,7 @@ permissions:
 jobs:
   benchmark:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 55
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -70,24 +83,31 @@ jobs:
           fi
 
           ARGS=(
-            --profile "${{ inputs.profile }}"
             --duration "${{ inputs.duration_sec }}"
             --url "${{ inputs.target_url }}"
             --out-dir bench-out
           )
-          if [ -n "${{ inputs.device_name }}" ]; then
-            ARGS+=(--device "${{ inputs.device_name }}")
-          fi
-          if [ -n "${{ inputs.platform_version }}" ]; then
-            ARGS+=(--version "${{ inputs.platform_version }}")
+          if [ "${{ inputs.profile }}" = "all-available" ]; then
+            ARGS+=(--all-available --max-devices "${{ inputs.max_devices }}" --concurrency "${{ inputs.concurrency }}")
+            if [ -n "${{ inputs.platform_filter }}" ]; then
+              ARGS+=(--platform "${{ inputs.platform_filter }}")
+            fi
+          else
+            ARGS+=(--profile "${{ inputs.profile }}")
+            if [ -n "${{ inputs.device_name }}" ]; then
+              ARGS+=(--device "${{ inputs.device_name }}")
+            fi
+            if [ -n "${{ inputs.platform_version }}" ]; then
+              ARGS+=(--version "${{ inputs.platform_version }}")
+            fi
+            if [ "${{ inputs.profile }}" = "ios" ]; then
+              ARGS+=(--platform iOS)
+            elif [ "${{ inputs.profile }}" != "custom" ]; then
+              ARGS+=(--platform Android)
+            fi
           fi
           if [ -n "${{ inputs.extra_query }}" ]; then
             ARGS+=(--extra-query "${{ inputs.extra_query }}")
-          fi
-          if [ "${{ inputs.profile }}" = "ios" ]; then
-            ARGS+=(--platform iOS)
-          elif [ "${{ inputs.profile }}" != "custom" ]; then
-            ARGS+=(--platform Android)
           fi
 
           node tools/testingbot-bench.mjs "${ARGS[@]}"
@@ -95,7 +115,7 @@ jobs:
             cat bench-out/bench-summary.md >> "$GITHUB_STEP_SUMMARY"
           fi
 
-      - name: Upload benchmark artifacts (JSON, Markdown, Screenshot)
+      - name: Upload benchmark artifacts (JSON, Markdown, Screenshots)
         if: always()
         uses: actions/upload-artifact@v4
         with:
