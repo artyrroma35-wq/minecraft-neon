@@ -1,85 +1,120 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 360" width="960" height="360" role="img" aria-labelledby="title desc">
-  <title id="title">Minecraft Neon Edition 1.1.0 Subsystem Coverage</title>
-  <desc id="desc">Implemented Minecraft sandbox coverage across 8 core domains in version 1.1.0.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 456" width="960" height="456" role="img" aria-labelledby="title desc">
+  <title id="title">Minecraft Neon Edition 1.1.0 Parity Estimate</title>
+  <desc id="desc">Estimated Minecraft Java 1.21.5 feature parity across all 12 core subsystems in version 1.1.0 (overall ~33%).</desc>
   <defs>
     <style>
       .sans { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
       .mono { font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
       .label { font-size: 12.5px; font-weight: 600; fill: #eceff2; }
-      .meta { font-size: 11px; fill: #8b949e; }
-      .pct { font-size: 12.5px; font-weight: 700; fill: #65cb74; }
-      .pct-blue { font-size: 12.5px; font-weight: 700; fill: #7bb4e6; }
+      .meta { font-size: 10.5px; fill: #8b949e; }
+      .pct-high { font-size: 12.5px; font-weight: 700; fill: #65cb74; }
+      .pct-mid { font-size: 12.5px; font-weight: 700; fill: #7bb4e6; }
+      .pct-low { font-size: 12.5px; font-weight: 700; fill: #e0a560; }
     </style>
   </defs>
 
-  <rect x="0.5" y="0.5" width="959" height="359" rx="6" fill="#131619" stroke="#2c3138" />
+  <rect x="0.5" y="0.5" width="959" height="455" rx="6" fill="#131619" stroke="#2c3138" />
 
-  <text x="28" y="34" class="sans" font-size="16" font-weight="700" fill="#eceff2">Minecraft Parity Coverage — v1.1.0</text>
-  <text x="28" y="53" class="mono" font-size="11" fill="#8b949e">8 core domains snapshot | full 12-subsystem matrix in ROADMAP.md</text>
-  <rect x="780" y="21" width="152" height="24" rx="4" fill="#18271c" stroke="#2f6638" />
-  <text x="856" y="37" text-anchor="middle" class="mono" font-size="10.5" font-weight="600" fill="#65cb74">OVERALL: ~97%</text>
+  <text x="28" y="34" class="sans" font-size="16" font-weight="700" fill="#eceff2">Minecraft Parity Estimate — v1.1.0</text>
+  <text x="28" y="53" class="mono" font-size="11" fill="#8b949e">12-subsystem estimate vs Minecraft Java 1.21.5 | unweighted mean across all 12 rows</text>
+  <rect x="780" y="21" width="152" height="24" rx="4" fill="#162230" stroke="#2c5278" />
+  <text x="856" y="37" text-anchor="middle" class="mono" font-size="10.5" font-weight="600" fill="#7bb4e6">OVERALL: ~33%</text>
   <line x1="28" y1="68" x2="932" y2="68" stroke="#24292f" />
 
   <text x="28" y="92" class="mono" font-size="10" fill="#8b949e">SUBSYSTEM</text>
-  <text x="296" y="92" class="mono" font-size="10" fill="#8b949e">COVERAGE</text>
-  <text x="870" y="92" class="mono" font-size="10" fill="#8b949e">NOTES</text>
+  <text x="272" y="92" class="mono" font-size="10" fill="#8b949e">EST. PARITY (VS JAVA 1.21.5)</text>
+  <text x="832" y="92" class="mono" font-size="10" fill="#8b949e">BASIS</text>
 
-  <line x1="801" y1="100" x2="801" y2="332" stroke="#30363d" stroke-dasharray="3 3" />
-  <text x="801" y="346" text-anchor="middle" class="mono" font-size="9.5" fill="#8b949e">99% target</text>
+  <line x1="397" y1="100" x2="397" y2="424" stroke="#24292f" stroke-dasharray="3 3" />
+  <text x="397" y="439" text-anchor="middle" class="mono" font-size="9.5" fill="#8b949e">25%</text>
+  <line x1="522" y1="100" x2="522" y2="424" stroke="#30363d" stroke-dasharray="3 3" />
+  <text x="522" y="439" text-anchor="middle" class="mono" font-size="9.5" fill="#8b949e">50%</text>
+  <line x1="647" y1="100" x2="647" y2="424" stroke="#24292f" stroke-dasharray="3 3" />
+  <text x="647" y="439" text-anchor="middle" class="mono" font-size="9.5" fill="#8b949e">75%</text>
+  <line x1="772" y1="100" x2="772" y2="424" stroke="#30363d" stroke-dasharray="3 3" />
+  <text x="772" y="439" text-anchor="middle" class="mono" font-size="9.5" fill="#8b949e">100%</text>
 
-  <!-- Row 1: WebGPU / WebGL2 & PWA (99%) -->
-  <text x="28" y="118" class="sans label">WebGPU / WebGL2 &amp; PWA</text>
-  <rect x="296" y="106" width="510" height="12" rx="2" fill="#21262c" />
-  <rect x="296" y="106" width="504.9" height="12" rx="2" fill="#3d9a4a" />
-  <text x="822" y="118" class="mono pct">99%</text>
-  <text x="870" y="118" class="mono meta">TSL + APK</text>
+  <!-- Row 1: Engine, Renderer & Platform (55%) -->
+  <text x="28" y="117" class="sans label">Engine, Renderer &amp; Platform</text>
+  <rect x="272" y="106" width="500" height="12" rx="2" fill="#21262c" />
+  <rect x="272" y="106" width="275" height="12" rx="2" fill="#3d9a4a" />
+  <text x="784" y="117" class="mono pct-high">55%</text>
+  <text x="832" y="117" class="mono meta">WebGPU + APK</text>
 
-  <!-- Row 2: Worldgen & 21 Biomes (98%) -->
-  <text x="28" y="147" class="sans label">Worldgen &amp; 21 Biomes</text>
-  <rect x="296" y="135" width="510" height="12" rx="2" fill="#21262c" />
-  <rect x="296" y="135" width="499.8" height="12" rx="2" fill="#3d9a4a" />
-  <text x="822" y="147" class="mono pct">98%</text>
-  <text x="870" y="147" class="mono meta">H=256</text>
+  <!-- Row 2: Multiplayer P2P & 3D Voice (40%) -->
+  <text x="28" y="144" class="sans label">Multiplayer P2P &amp; 3D Voice</text>
+  <rect x="272" y="133" width="500" height="12" rx="2" fill="#21262c" />
+  <rect x="272" y="133" width="200" height="12" rx="2" fill="#5a9bd4" />
+  <text x="784" y="144" class="mono pct-mid">40%</text>
+  <text x="832" y="144" class="mono meta">WebRTC 12p</text>
 
-  <!-- Row 3: Mobs, Bosses & AI (98%) -->
-  <text x="28" y="176" class="sans label">Mobs, Bosses &amp; AI</text>
-  <rect x="296" y="164" width="510" height="12" rx="2" fill="#21262c" />
-  <rect x="296" y="164" width="499.8" height="12" rx="2" fill="#3d9a4a" />
-  <text x="822" y="176" class="mono pct">98%</text>
-  <text x="870" y="176" class="mono meta">48 GLBs</text>
+  <!-- Row 3: Combat & Gear (40%) -->
+  <text x="28" y="171" class="sans label">Combat &amp; Gear</text>
+  <rect x="272" y="160" width="500" height="12" rx="2" fill="#21262c" />
+  <rect x="272" y="160" width="200" height="12" rx="2" fill="#5a9bd4" />
+  <text x="784" y="171" class="mono pct-mid">40%</text>
+  <text x="832" y="171" class="mono meta">Mace/Trident</text>
 
-  <!-- Row 4: Crafting & Stations (98%) -->
-  <text x="28" y="205" class="sans label">Crafting &amp; Stations</text>
-  <rect x="296" y="193" width="510" height="12" rx="2" fill="#21262c" />
-  <rect x="296" y="193" width="499.8" height="12" rx="2" fill="#3d9a4a" />
-  <text x="822" y="205" class="mono pct">98%</text>
-  <text x="870" y="205" class="mono meta">216 rec</text>
+  <!-- Row 4: Nether & Bartering (38%) -->
+  <text x="28" y="198" class="sans label">Nether &amp; Bartering</text>
+  <rect x="272" y="187" width="500" height="12" rx="2" fill="#21262c" />
+  <rect x="272" y="187" width="190" height="12" rx="2" fill="#5a9bd4" />
+  <text x="784" y="198" class="mono pct-mid">38%</text>
+  <text x="832" y="198" class="mono meta">5/5 biomes</text>
 
-  <!-- Row 5: Deep Caves & Oceans (97%) -->
-  <text x="28" y="234" class="sans label">Caves, Deep Dark &amp; Oceans</text>
-  <rect x="296" y="222" width="510" height="12" rx="2" fill="#21262c" />
-  <rect x="296" y="222" width="494.7" height="12" rx="2" fill="#4eb35d" />
-  <text x="822" y="234" class="mono pct">97%</text>
-  <text x="870" y="234" class="mono meta">Warden</text>
+  <!-- Row 5: The End & Endgame (36%) -->
+  <text x="28" y="225" class="sans label">The End &amp; Endgame</text>
+  <rect x="272" y="214" width="500" height="12" rx="2" fill="#21262c" />
+  <rect x="272" y="214" width="180" height="12" rx="2" fill="#5a9bd4" />
+  <text x="784" y="225" class="mono pct-mid">36%</text>
+  <text x="832" y="225" class="mono meta">51/122 adv</text>
 
-  <!-- Row 6: Redstone & Fluids (97%) -->
-  <text x="28" y="263" class="sans label">Redstone &amp; Cellular Fluids</text>
-  <rect x="296" y="251" width="510" height="12" rx="2" fill="#21262c" />
-  <rect x="296" y="251" width="494.7" height="12" rx="2" fill="#4eb35d" />
-  <text x="822" y="263" class="mono pct">97%</text>
-  <text x="870" y="263" class="mono meta">Hoppers</text>
+  <!-- Row 6: Oceans & Aquatic (35%) -->
+  <text x="28" y="252" class="sans label">Oceans &amp; Aquatic</text>
+  <rect x="272" y="241" width="500" height="12" rx="2" fill="#21262c" />
+  <rect x="272" y="241" width="175" height="12" rx="2" fill="#5a9bd4" />
+  <text x="784" y="252" class="mono pct-mid">35%</text>
+  <text x="832" y="252" class="mono meta">1/9 ocean bio</text>
 
-  <!-- Row 7: Multiplayer & 3D Voice (96%) -->
-  <text x="28" y="292" class="sans label">Multiplayer P2P &amp; 3D Voice</text>
-  <rect x="296" y="280" width="510" height="12" rx="2" fill="#21262c" />
-  <rect x="296" y="280" width="489.6" height="12" rx="2" fill="#7bb4e6" />
-  <text x="822" y="292" class="mono pct-blue">96%</text>
-  <text x="870" y="292" class="mono meta">WebRTC</text>
+  <!-- Row 7: Mobs, Bosses & AI (32%) -->
+  <text x="28" y="279" class="sans label">Mobs, Bosses &amp; AI</text>
+  <rect x="272" y="268" width="500" height="12" rx="2" fill="#21262c" />
+  <rect x="272" y="268" width="160" height="12" rx="2" fill="#5a9bd4" />
+  <text x="784" y="279" class="mono pct-mid">32%</text>
+  <text x="832" y="279" class="mono meta">47/85 species</text>
 
-  <!-- Row 8: Nether & End Endgame (95%) -->
-  <text x="28" y="321" class="sans label">Nether &amp; End Endgame</text>
-  <rect x="296" y="309" width="510" height="12" rx="2" fill="#21262c" />
-  <rect x="296" y="309" width="484.5" height="12" rx="2" fill="#7bb4e6" />
-  <text x="822" y="321" class="mono pct-blue">95%</text>
-  <text x="870" y="321" class="mono meta">52 Adv</text>
+  <!-- Row 8: Worldgen & Biomes (28%) -->
+  <text x="28" y="306" class="sans label">Worldgen &amp; Biomes</text>
+  <rect x="272" y="295" width="500" height="12" rx="2" fill="#21262c" />
+  <rect x="272" y="295" width="140" height="12" rx="2" fill="#d8964e" />
+  <text x="784" y="306" class="mono pct-low">28%</text>
+  <text x="832" y="306" class="mono meta">236/1070 blk</text>
+
+  <!-- Row 9: Deep Caves & Deep Dark (26%) -->
+  <text x="28" y="333" class="sans label">Deep Caves &amp; Deep Dark</text>
+  <rect x="272" y="322" width="500" height="12" rx="2" fill="#21262c" />
+  <rect x="272" y="322" width="130" height="12" rx="2" fill="#d8964e" />
+  <text x="784" y="333" class="mono pct-low">26%</text>
+  <text x="832" y="333" class="mono meta">4x4x4 caves</text>
+
+  <!-- Row 10: Structures & Loot (25%) -->
+  <text x="28" y="360" class="sans label">Structures &amp; Loot</text>
+  <rect x="272" y="349" width="500" height="12" rx="2" fill="#21262c" />
+  <rect x="272" y="349" width="125" height="12" rx="2" fill="#d8964e" />
+  <text x="784" y="360" class="mono pct-low">25%</text>
+  <text x="832" y="360" class="mono meta">19 prefabs</text>
+
+  <!-- Row 11: Crafting & Stations (25%) -->
+  <text x="28" y="387" class="sans label">Crafting &amp; Stations</text>
+  <rect x="272" y="376" width="500" height="12" rx="2" fill="#21262c" />
+  <rect x="272" y="376" width="125" height="12" rx="2" fill="#d8964e" />
+  <text x="784" y="387" class="mono pct-low">25%</text>
+  <text x="832" y="387" class="mono meta">216/1400 rec</text>
+
+  <!-- Row 12: Redstone & Fluids (20%) -->
+  <text x="28" y="414" class="sans label">Redstone &amp; Fluids</text>
+  <rect x="272" y="403" width="500" height="12" rx="2" fill="#21262c" />
+  <rect x="272" y="403" width="100" height="12" rx="2" fill="#d8964e" />
+  <text x="784" y="414" class="mono pct-low">20%</text>
+  <text x="832" y="414" class="mono meta">428 LOC wire</text>
 </svg>

@@ -230,102 +230,116 @@
     ],
     "heapUsedMB": 9
   },
+  "parityBaseline": "Minecraft Java 1.21.5",
+  "parityOverallPct": 33,
   "parityMatrix": [
     {
-      "id": "worldgen",
-      "domain": "Worldgen & Biomes",
-      "pct": 98,
+      "id": "engine",
+      "domain": "Engine, Renderer & Platform",
+      "pct": 55,
+      "note": "WebGPU + APK",
       "status": "Live",
-      "current": "21 biomes (16 Overworld incl. Mangrove Swamp & Ice Spikes + 5 Nether), CHUNK_HEIGHT=256, Uint16 blocks, 16x16x16 subchunks & off-thread world-worker.js",
-      "gap": "Custom datapack JSON biome overrides"
+      "current": "Three.js 0.178 WebGPURenderer + TSL shaders (WGSL + automatic WebGL2 fallback), BloomNode, 4+4 Workers, 16^3 subchunks (3.54 ms), 38 B/vert, 291/1024 PBR atlas, F5 camera, 4 presets + Adaptive DPR, .mcneon IO & signed offline Android APK",
+      "gap": "Real-time cascaded shadow maps, WebGPU compute meshing, resource-pack .zip loader, datapack engine, smooth biome tint blending & Anvil .mca world format"
     },
     {
-      "id": "caves",
-      "domain": "Deep Caves & Deep Dark",
-      "pct": 97,
+      "id": "multiplayer",
+      "domain": "Multiplayer P2P & 3D Voice",
+      "pct": 40,
+      "note": "WebRTC 12p",
       "status": "Live",
-      "current": "Deepslate stratigraphy, Lush & Dripstone Caves, Amethyst Geodes w/ bud growth, Mineshafts, Ancient City, Sculk & Warden",
-      "gap": "Noise-cave aquifer water pockets"
-    },
-    {
-      "id": "oceans",
-      "domain": "Oceans & Aquatic",
-      "pct": 97,
-      "status": "Live",
-      "current": "Waterlogged kelp/seagrass/coral, Bubble Columns, Conduits, Shipwreck, Ocean Monument, Drowned, Guardian, Dolphin, Turtle, Pufferfish & Fishing",
-      "gap": "Tropical fish color variants"
-    },
-    {
-      "id": "nether",
-      "domain": "Nether & Bartering",
-      "pct": 96,
-      "status": "Live",
-      "current": "5 biomes, Fortress, Bastion Remnant, Piglin bartering, Striders, Hoglins, Respawn Anchor & Netherite",
-      "gap": "Piglin brute bastion patrol AI"
-    },
-    {
-      "id": "end",
-      "domain": "The End & Endgame",
-      "pct": 95,
-      "status": "Live",
-      "current": "Ender Dragon, Outer End Cities, End Ship, Shulker Boxes, Elytra + Fireworks, Wither, Beacon & 52 Advancements",
-      "gap": "Chorus flower recursive growth"
-    },
-    {
-      "id": "mobs",
-      "domain": "Mobs, Bosses & AI",
-      "pct": 98,
-      "status": "Live",
-      "current": "48 rigged PBR GLB models (44 mobs incl. Witch, Ravager, Strider, Hoglin, Cat, Cave Spider, Turtle, Pufferfish, Wandering Trader, Llama, Phantom, Allay + player + 3 bosses)",
-      "gap": "Sniffer & Camel rigs"
-    },
-    {
-      "id": "redstone",
-      "domain": "Redstone & Fluids",
-      "pct": 97,
-      "status": "Live",
-      "current": "Wire decay, Copper Bulb, Observer, Comparator, Dispenser, Hopper transfer, Redstone Crafter auto-craft, pistons, rails & cellular fluids",
-      "gap": "Target block signal scaling"
-    },
-    {
-      "id": "crafting",
-      "domain": "Crafting & Stations",
-      "pct": 98,
-      "status": "Live",
-      "current": "215+ recipes, Villager 6-profession 5-tier trading, Enchanting (17), Anvil, Brewing, Smithing, Armor Trims, Campfire cooking, Jukebox, Note Block (16 instruments) & Beacon",
-      "gap": "Loom banner patterns"
+      "current": "Protocol v2, WebRTC P2P + RTDB relay (up to 12 players), Automatic Host Migration, opt-in 3D Proximity Voice (PannerNode), ?join=CODE + QR, Skin Studio sync, strict auth.uid Anonymous Auth & block/chest/furnace/mob/drop/TNT/time sync",
+      "gap": "Dedicated headless server, persistent always-on worlds, cross-dimension player separation, redstone/fluid/vehicle/projectile sync, TURN relay for symmetric carrier NATs & bans/whitelist"
     },
     {
       "id": "combat",
       "domain": "Combat & Gear",
-      "pct": 97,
+      "pct": 40,
+      "note": "Mace/Trident",
       "status": "Live",
-      "current": "Offhand dual-wield, Shields, Bows, Crossbow, Spectral Arrows, Wind Charge, Tridents, Mace, Totem, Falling Anvil/Dripstone, Fire Spread & Netherite",
-      "gap": "Sweeping Edge particle arc"
+      "current": "Offhand dual-wield, Shields, Bows, Crossbow, Spectral Arrows, Wind Charge, Tridents (4 enchants), Mace fall-smash, Totem, armor defense/toughness/KB resistance, Falling Anvil/Dripstone, Fire Spread, basic Potions & Netherite",
+      "gap": "1.9+ per-weapon attack-speed charge bar & Sweeping Edge, axe shield-disable, Mace/Crossbow enchantments (Density, Breach, Wind Burst, Multishot, Quick Charge, Piercing), splash/lingering potions, tipped arrows & shield banners"
+    },
+    {
+      "id": "nether",
+      "domain": "Nether & Bartering",
+      "pct": 38,
+      "note": "5/5 biomes",
+      "status": "Live",
+      "current": "All 5/5 Nether biomes, Fortress & Bastion Remnant prefabs, Piglin bartering, 7 Nether mob specs (Blaze, Ghast, Piglin/Brute, Wither Skeleton, Strider, Hoglin), Respawn Anchor & Ancient Debris/Netherite",
+      "gap": "Zombified Piglin, Magma Cube & Zoglin, 3D cavern Nether noise terrain, multi-piece Fortresses & 4 Bastion archetypes, Strider lava steering with Warped Fungus on a Stick & Nether wart farming depth"
+    },
+    {
+      "id": "end",
+      "domain": "The End & Endgame",
+      "pct": 36,
+      "note": "51/122 adv",
+      "status": "Live",
+      "current": "Ender Dragon fight, 1 End Gateway pair, Outer End Island + End City/Ship prefab, Shulkers & Shulker Boxes, Elytra + Fireworks, Wither, Beacon & 52 Advancements (51/52 wired vs ~122 vanilla)",
+      "gap": "20 outer End Gateways, Dragon perching/breath/respawn ritual, recursive Chorus Plant growth, procedural multi-tower Jigsaw End Cities, Enderman AI depth & ~70 remaining advancements"
+    },
+    {
+      "id": "oceans",
+      "domain": "Oceans & Aquatic",
+      "pct": 35,
+      "note": "1/9 ocean bio",
+      "status": "Live",
+      "current": "Underwater kelp/seagrass/coral plants, Bubble Columns, Conduit, Shipwreck & Ocean Monument prefabs, 8 aquatic mobs (Drowned, Guardian, Elder Guardian, Dolphin, Squid, Axolotl, Turtle, Pufferfish), Fishing, Trident & underwater sprint swim",
+      "gap": "8 missing ocean temperature biomes, Ocean Ruins, procedural coral reefs, Cod/Salmon/Tropical Fish entities, Glow Squid, general block waterlogging, 1-block crawl/swim hitbox & turtle egg hatching"
+    },
+    {
+      "id": "mobs",
+      "domain": "Mobs, Bosses & AI",
+      "pct": 32,
+      "note": "47/85 species",
+      "status": "Live",
+      "current": "48 rigged PBR GLB models (44 mob specs + 3 bosses: Warden, Wither, Ender Dragon — 47/~85 vanilla species + player), mountable Horses, Wolf/Cat taming, basic breeding & gaze-frozen Creaking",
+      "gap": "~38 missing vanilla species (Bee, Frog, Goat, Camel, Sniffer, Rabbit, Magma Cube, Zombified Piglin, Fish, etc.), A* pathfinding, Brain/Sensor AI, villager schedules/gossip/beds & baby/color/biome variants"
+    },
+    {
+      "id": "worldgen",
+      "domain": "Worldgen & Biomes",
+      "pct": 28,
+      "note": "236/1070 blk",
+      "status": "Live",
+      "current": "21/64 biomes (16 Overworld + 5 Nether), CHUNK_HEIGHT=256 (vs 384), SEA_LEVEL=96, 236/~1,070 blocks, Uint16Array storage, 16^3 subchunks & off-thread world-worker.js",
+      "gap": "6D multi-noise terrain/biome splines (continentalness/erosion/weirdness), 384-block Overworld (-64..320), 43 remaining biomes/sub-biomes, rivers/stony shores, ~830 missing blocks & datapack JSON worldgen"
+    },
+    {
+      "id": "caves",
+      "domain": "Deep Caves & Deep Dark",
+      "pct": 26,
+      "note": "4x4x4 caves",
+      "status": "Live",
+      "current": "Deepslate stratigraphy, Lush & Dripstone cave pockets, Amethyst Geodes with bud growth, Mineshaft & Ancient City prefabs, Sculk sensors/shriekers & Warden boss (500 HP)",
+      "gap": "3D cheese/spaghetti/noodle noise caverns, local water/lava aquifers, Sculk Catalyst XP spreading, sprawling Jigsaw Ancient Cities, Warden sniffing/digging & large ore veins"
     },
     {
       "id": "structures",
       "domain": "Structures & Loot",
-      "pct": 97,
+      "pct": 25,
+      "note": "19 prefabs",
       "status": "Live",
-      "current": "Mineshaft, Igloo (50% secret lab), Swamp Hut, Amethyst Geode, Trial Chambers, Outpost, Mansion, Villages, Temples, Stronghold, Fortress, Bastion, Ancient City, Monument & End City",
-      "gap": "Desert Well"
+      "current": "19 compact structure generators: Villages, Mineshaft, Igloo (50% lab), Swamp Hut, Amethyst Geode, Trial Chambers, Outpost, Mansion, Desert/Jungle Temples, Dungeon, Ruined Portal, Stronghold room, Fortress, Bastion, Ancient City, Shipwreck, Monument & End City",
+      "gap": "Procedural multi-room Jigsaw assembly, 5 biome-styled Villages, Trail & Ocean Ruins, Archaeology brushing, Desert Wells & full vanilla weighted loot tables"
     },
     {
-      "id": "multiplayer",
-      "domain": "Multiplayer 2.0 & Voice",
-      "pct": 96,
+      "id": "crafting",
+      "domain": "Crafting & Stations",
+      "pct": 25,
+      "note": "216/1400 rec",
       "status": "Live",
-      "current": "Protocol v2, WebRTC P2P + RTDB relay, Automatic Host Migration, opt-in 3D Proximity Voice Chat (PannerNode), ?join=CODE + QR code, Skin Studio sync & Anonymous Auth",
-      "gap": "Dedicated TURN relay for symmetric carrier NATs"
+      "current": "216/~1,400 recipes, Furnace, Chest, Crafting, Stonecutter, Enchanting (17/42), Anvil, Brewing, Smithing + Armor Trims (3/18), Campfire, Jukebox (6 discs), Note Block (16 instruments), Villager 6/13 professions & Beacon",
+      "gap": "~1,180 remaining recipes, 25 enchantments, Blast Furnace/Smoker 2x smelting & Composter/Fletching UIs, Grindstone, Loom/banners, Cartography, Crafter slot UI (husb_crafter) & searchable Recipe Book"
     },
     {
-      "id": "engine",
-      "domain": "WebGPU / WebGL2 & PWA",
-      "pct": 99,
+      "id": "redstone",
+      "domain": "Redstone & Fluids",
+      "pct": 20,
+      "note": "428 LOC wire",
       "status": "Live",
-      "current": "Three.js 0.178 WebGPURenderer + unified TSL shaders (WGSL + automatic WebGL2 fallback), BloomNode, Aurora & 3D Lightning, F5 camera, 4 presets + Adaptive DPR, .mcneon IO & signed offline Android APK",
-      "gap": "Native WGSL cascaded shadow maps & compute meshing"
+      "current": "428-LOC redstone & 253-LOC fluids: wire decay (15..1), Copper Bulb T-flip-flop, Observer, Comparator, Dispenser, Hopper transfer, Crafter, 12-block pistons, rails, Copper oxidation & cellular water/lava flow",
+      "gap": "Strong vs weak block power, quasi-connectivity & sub-tick update order, Slime/Honey piston flying machines, Dropper, Daylight/Tripwire/Target/Lectern/Calibrated Sculk sensors, minecart variants & general block waterlogging"
     }
   ],
   "roadmap": [
@@ -399,11 +413,11 @@
     },
     {
       "cmd": "npm run stats",
-      "desc": "Regenerate docs/project-stats.json from live source files"
+      "desc": "Regenerate docs/project-stats.json and docs/assets/parity-matrix.svg from source"
     },
     {
       "cmd": "npm run stats:check",
-      "desc": "Fail if docs/project-stats.json drifted from current codebase"
+      "desc": "Fail if docs/project-stats.json or parity-matrix.svg drifted from source"
     },
     {
       "cmd": "npm run bench:md",

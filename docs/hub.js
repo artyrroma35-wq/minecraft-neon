@@ -248,11 +248,16 @@ function renderModulesTable() {
 }
 
 function renderRoadmap(data) {
+  const paritySub = document.getElementById('parity-sub');
+  if (paritySub && data.parityBaseline && typeof data.parityOverallPct === 'number') {
+    paritySub.textContent = `Estimated v${data.project.version} feature coverage against ${data.parityBaseline} (~${data.parityOverallPct}% overall), alongside open gaps.`;
+  }
+
   const tbody = document.getElementById('parity-tbody');
   if (tbody) {
     tbody.innerHTML = '';
     for (const p of data.parityMatrix) {
-      const cls = p.pct >= 90 ? '' : p.pct >= 85 ? ' mid' : ' gap';
+      const cls = p.pct >= 50 ? '' : p.pct >= 30 ? ' mid' : ' gap';
       tbody.appendChild(
         el('tr', {}, [
           el('td', { textContent: p.domain }),

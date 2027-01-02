@@ -43,7 +43,7 @@ All voxel simulation, terrain generation, lighting, greedy meshing, and multipla
 
 ![Parity Matrix Progress](docs/assets/parity-matrix.svg)
 
-See [`ROADMAP.md`](ROADMAP.md) for the full 12-subsystem matrix and `1.2.0` work items.
+Estimated overall coverage is **~33%** against Vanilla Minecraft Java Edition `1.21.5` (from `55%` on the WebGPU/WebGL2 browser engine down to `20%` on Redstone & Fluids, grounded in verified counts: `236/1,070` blocks, `216/1,400` recipes, `21/64` biomes, `47/85` mob species). See [`ROADMAP.md`](ROADMAP.md) for the full 12-subsystem matrix, open gaps, and `1.2.0` work items.
 
 ## Recent Releases
 

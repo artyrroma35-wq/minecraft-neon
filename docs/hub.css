@@ -727,11 +727,13 @@ select {
 .parity-detail {
   color: var(--text-secondary);
   font-size: 0.83rem;
+  min-width: 220px;
 }
 
 .parity-gap {
   color: var(--text-muted);
   font-size: 0.82rem;
+  min-width: 200px;
 }
 
 .milestone-list {
@@ -1093,6 +1095,11 @@ select {
 }
 
 @media (max-width: 520px) {
+  .parity-table td:first-child {
+    white-space: normal;
+    min-width: 128px;
+  }
+
   .topbar-inner {
     flex-wrap: nowrap;
   }

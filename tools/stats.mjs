@@ -1,23 +1,26 @@
 #!/usr/bin/env node
 /**
  * Deterministic repository facts & Project Hub stats generator.
- * Produces docs/project-stats.json with zero volatile timestamps or commit SHAs
- * so `npm run stats:check` is 100% reproducible before and after commits.
+ * Produces docs/project-stats.json and docs/assets/parity-matrix.svg with zero
+ * volatile timestamps or commit SHAs so `npm run stats:check` is 100% reproducible
+ * before and after commits.
  *
  * Usage:
- *   node tools/stats.mjs           # Write docs/project-stats.json
- *   node tools/stats.mjs --check   # Verify docs/project-stats.json matches disk
+ *   node tools/stats.mjs           # Write docs/project-stats.json + parity-matrix.svg
+ *   node tools/stats.mjs --check   # Verify generated stats & SVG match disk
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BIOME, BLOCK, CHUNK_HEIGHT, CHUNK_SIZE, DIMENSION, ITEM, SEA_LEVEL } from '../js/constants.js';
+import { ADVANCEMENTS } from '../js/advancements.js';
 import { RECIPES } from '../js/crafting.js';
 import { ENCHANTS } from '../js/enchanting.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const JS_DIR = path.join(ROOT, 'js');
 const OUT_PATH = path.join(ROOT, 'docs', 'project-stats.json');
+const PARITY_SVG_PATH = path.join(ROOT, 'docs', 'assets', 'parity-matrix.svg');
 const CHECK = process.argv.includes('--check');
 
 const PURE_CORE_MODULES = new Set([
@@ -303,7 +306,7 @@ const stats = {
         return 1024;
       }
     })(),
-    advancements: 52,
+    advancements: ADVANCEMENTS.length,
     showcaseCount: media.length,
   },
   enums: {
@@ -350,19 +353,21 @@ const stats = {
     ],
     heapUsedMB: 9.0,
   },
+  parityBaseline: 'Minecraft Java 1.21.5',
+  parityOverallPct: 0,
   parityMatrix: [
-    { id: 'worldgen', domain: 'Worldgen & Biomes', pct: 98, status: 'Live', current: '21 biomes (16 Overworld incl. Mangrove Swamp & Ice Spikes + 5 Nether), CHUNK_HEIGHT=256, Uint16 blocks, 16x16x16 subchunks & off-thread world-worker.js', gap: 'Custom datapack JSON biome overrides' },
-    { id: 'caves', domain: 'Deep Caves & Deep Dark', pct: 97, status: 'Live', current: 'Deepslate stratigraphy, Lush & Dripstone Caves, Amethyst Geodes w/ bud growth, Mineshafts, Ancient City, Sculk & Warden', gap: 'Noise-cave aquifer water pockets' },
-    { id: 'oceans', domain: 'Oceans & Aquatic', pct: 97, status: 'Live', current: 'Waterlogged kelp/seagrass/coral, Bubble Columns, Conduits, Shipwreck, Ocean Monument, Drowned, Guardian, Dolphin, Turtle, Pufferfish & Fishing', gap: 'Tropical fish color variants' },
-    { id: 'nether', domain: 'Nether & Bartering', pct: 96, status: 'Live', current: '5 biomes, Fortress, Bastion Remnant, Piglin bartering, Striders, Hoglins, Respawn Anchor & Netherite', gap: 'Piglin brute bastion patrol AI' },
-    { id: 'end', domain: 'The End & Endgame', pct: 95, status: 'Live', current: 'Ender Dragon, Outer End Cities, End Ship, Shulker Boxes, Elytra + Fireworks, Wither, Beacon & 52 Advancements', gap: 'Chorus flower recursive growth' },
-    { id: 'mobs', domain: 'Mobs, Bosses & AI', pct: 98, status: 'Live', current: '48 rigged PBR GLB models (44 mobs incl. Witch, Ravager, Strider, Hoglin, Cat, Cave Spider, Turtle, Pufferfish, Wandering Trader, Llama, Phantom, Allay + player + 3 bosses)', gap: 'Sniffer & Camel rigs' },
-    { id: 'redstone', domain: 'Redstone & Fluids', pct: 97, status: 'Live', current: 'Wire decay, Copper Bulb, Observer, Comparator, Dispenser, Hopper transfer, Redstone Crafter auto-craft, pistons, rails & cellular fluids', gap: 'Target block signal scaling' },
-    { id: 'crafting', domain: 'Crafting & Stations', pct: 98, status: 'Live', current: '215+ recipes, Villager 6-profession 5-tier trading, Enchanting (17), Anvil, Brewing, Smithing, Armor Trims, Campfire cooking, Jukebox, Note Block (16 instruments) & Beacon', gap: 'Loom banner patterns' },
-    { id: 'combat', domain: 'Combat & Gear', pct: 97, status: 'Live', current: 'Offhand dual-wield, Shields, Bows, Crossbow, Spectral Arrows, Wind Charge, Tridents, Mace, Totem, Falling Anvil/Dripstone, Fire Spread & Netherite', gap: 'Sweeping Edge particle arc' },
-    { id: 'structures', domain: 'Structures & Loot', pct: 97, status: 'Live', current: 'Mineshaft, Igloo (50% secret lab), Swamp Hut, Amethyst Geode, Trial Chambers, Outpost, Mansion, Villages, Temples, Stronghold, Fortress, Bastion, Ancient City, Monument & End City', gap: 'Desert Well' },
-    { id: 'multiplayer', domain: 'Multiplayer 2.0 & Voice', pct: 96, status: 'Live', current: 'Protocol v2, WebRTC P2P + RTDB relay, Automatic Host Migration, opt-in 3D Proximity Voice Chat (PannerNode), ?join=CODE + QR code, Skin Studio sync & Anonymous Auth', gap: 'Dedicated TURN relay for symmetric carrier NATs' },
-    { id: 'engine', domain: 'WebGPU / WebGL2 & PWA', pct: 99, status: 'Live', current: 'Three.js 0.178 WebGPURenderer + unified TSL shaders (WGSL + automatic WebGL2 fallback), BloomNode, Aurora & 3D Lightning, F5 camera, 4 presets + Adaptive DPR, .mcneon IO & signed offline Android APK', gap: 'Native WGSL cascaded shadow maps & compute meshing' },
+    { id: 'engine', domain: 'Engine, Renderer & Platform', pct: 55, note: 'WebGPU + APK', status: 'Live', current: 'Three.js 0.178 WebGPURenderer + TSL shaders (WGSL + automatic WebGL2 fallback), BloomNode, 4+4 Workers, 16^3 subchunks (3.54 ms), 38 B/vert, 291/1024 PBR atlas, F5 camera, 4 presets + Adaptive DPR, .mcneon IO & signed offline Android APK', gap: 'Real-time cascaded shadow maps, WebGPU compute meshing, resource-pack .zip loader, datapack engine, smooth biome tint blending & Anvil .mca world format' },
+    { id: 'multiplayer', domain: 'Multiplayer P2P & 3D Voice', pct: 40, note: 'WebRTC 12p', status: 'Live', current: 'Protocol v2, WebRTC P2P + RTDB relay (up to 12 players), Automatic Host Migration, opt-in 3D Proximity Voice (PannerNode), ?join=CODE + QR, Skin Studio sync, strict auth.uid Anonymous Auth & block/chest/furnace/mob/drop/TNT/time sync', gap: 'Dedicated headless server, persistent always-on worlds, cross-dimension player separation, redstone/fluid/vehicle/projectile sync, TURN relay for symmetric carrier NATs & bans/whitelist' },
+    { id: 'combat', domain: 'Combat & Gear', pct: 40, note: 'Mace/Trident', status: 'Live', current: 'Offhand dual-wield, Shields, Bows, Crossbow, Spectral Arrows, Wind Charge, Tridents (4 enchants), Mace fall-smash, Totem, armor defense/toughness/KB resistance, Falling Anvil/Dripstone, Fire Spread, basic Potions & Netherite', gap: '1.9+ per-weapon attack-speed charge bar & Sweeping Edge, axe shield-disable, Mace/Crossbow enchantments (Density, Breach, Wind Burst, Multishot, Quick Charge, Piercing), splash/lingering potions, tipped arrows & shield banners' },
+    { id: 'nether', domain: 'Nether & Bartering', pct: 38, note: '5/5 biomes', status: 'Live', current: 'All 5/5 Nether biomes, Fortress & Bastion Remnant prefabs, Piglin bartering, 7 Nether mob specs (Blaze, Ghast, Piglin/Brute, Wither Skeleton, Strider, Hoglin), Respawn Anchor & Ancient Debris/Netherite', gap: 'Zombified Piglin, Magma Cube & Zoglin, 3D cavern Nether noise terrain, multi-piece Fortresses & 4 Bastion archetypes, Strider lava steering with Warped Fungus on a Stick & Nether wart farming depth' },
+    { id: 'end', domain: 'The End & Endgame', pct: 36, note: '51/122 adv', status: 'Live', current: 'Ender Dragon fight, 1 End Gateway pair, Outer End Island + End City/Ship prefab, Shulkers & Shulker Boxes, Elytra + Fireworks, Wither, Beacon & 52 Advancements (51/52 wired vs ~122 vanilla)', gap: '20 outer End Gateways, Dragon perching/breath/respawn ritual, recursive Chorus Plant growth, procedural multi-tower Jigsaw End Cities, Enderman AI depth & ~70 remaining advancements' },
+    { id: 'oceans', domain: 'Oceans & Aquatic', pct: 35, note: '1/9 ocean bio', status: 'Live', current: 'Underwater kelp/seagrass/coral plants, Bubble Columns, Conduit, Shipwreck & Ocean Monument prefabs, 8 aquatic mobs (Drowned, Guardian, Elder Guardian, Dolphin, Squid, Axolotl, Turtle, Pufferfish), Fishing, Trident & underwater sprint swim', gap: '8 missing ocean temperature biomes, Ocean Ruins, procedural coral reefs, Cod/Salmon/Tropical Fish entities, Glow Squid, general block waterlogging, 1-block crawl/swim hitbox & turtle egg hatching' },
+    { id: 'mobs', domain: 'Mobs, Bosses & AI', pct: 32, note: '47/85 species', status: 'Live', current: '48 rigged PBR GLB models (44 mob specs + 3 bosses: Warden, Wither, Ender Dragon — 47/~85 vanilla species + player), mountable Horses, Wolf/Cat taming, basic breeding & gaze-frozen Creaking', gap: '~38 missing vanilla species (Bee, Frog, Goat, Camel, Sniffer, Rabbit, Magma Cube, Zombified Piglin, Fish, etc.), A* pathfinding, Brain/Sensor AI, villager schedules/gossip/beds & baby/color/biome variants' },
+    { id: 'worldgen', domain: 'Worldgen & Biomes', pct: 28, note: '236/1070 blk', status: 'Live', current: '21/64 biomes (16 Overworld + 5 Nether), CHUNK_HEIGHT=256 (vs 384), SEA_LEVEL=96, 236/~1,070 blocks, Uint16Array storage, 16^3 subchunks & off-thread world-worker.js', gap: '6D multi-noise terrain/biome splines (continentalness/erosion/weirdness), 384-block Overworld (-64..320), 43 remaining biomes/sub-biomes, rivers/stony shores, ~830 missing blocks & datapack JSON worldgen' },
+    { id: 'caves', domain: 'Deep Caves & Deep Dark', pct: 26, note: '4x4x4 caves', status: 'Live', current: 'Deepslate stratigraphy, Lush & Dripstone cave pockets, Amethyst Geodes with bud growth, Mineshaft & Ancient City prefabs, Sculk sensors/shriekers & Warden boss (500 HP)', gap: '3D cheese/spaghetti/noodle noise caverns, local water/lava aquifers, Sculk Catalyst XP spreading, sprawling Jigsaw Ancient Cities, Warden sniffing/digging & large ore veins' },
+    { id: 'structures', domain: 'Structures & Loot', pct: 25, note: '19 prefabs', status: 'Live', current: '19 compact structure generators: Villages, Mineshaft, Igloo (50% lab), Swamp Hut, Amethyst Geode, Trial Chambers, Outpost, Mansion, Desert/Jungle Temples, Dungeon, Ruined Portal, Stronghold room, Fortress, Bastion, Ancient City, Shipwreck, Monument & End City', gap: 'Procedural multi-room Jigsaw assembly, 5 biome-styled Villages, Trail & Ocean Ruins, Archaeology brushing, Desert Wells & full vanilla weighted loot tables' },
+    { id: 'crafting', domain: 'Crafting & Stations', pct: 25, note: '216/1400 rec', status: 'Live', current: '216/~1,400 recipes, Furnace, Chest, Crafting, Stonecutter, Enchanting (17/42), Anvil, Brewing, Smithing + Armor Trims (3/18), Campfire, Jukebox (6 discs), Note Block (16 instruments), Villager 6/13 professions & Beacon', gap: '~1,180 remaining recipes, 25 enchantments, Blast Furnace/Smoker 2x smelting & Composter/Fletching UIs, Grindstone, Loom/banners, Cartography, Crafter slot UI (husb_crafter) & searchable Recipe Book' },
+    { id: 'redstone', domain: 'Redstone & Fluids', pct: 20, note: '428 LOC wire', status: 'Live', current: '428-LOC redstone & 253-LOC fluids: wire decay (15..1), Copper Bulb T-flip-flop, Observer, Comparator, Dispenser, Hopper transfer, Crafter, 12-block pistons, rails, Copper oxidation & cellular water/lava flow', gap: 'Strong vs weak block power, quasi-connectivity & sub-tick update order, Slime/Honey piston flying machines, Dropper, Daylight/Tripwire/Target/Lectern/Calibrated Sculk sensors, minecart variants & general block waterlogging' },
   ],
   roadmap: [
     {
@@ -400,8 +405,8 @@ const stats = {
     { cmd: 'npm run verify', desc: 'Run full local gate: doctor + deps + stats:check + audit' },
     { cmd: 'npm test', desc: 'Run core (29), multiplayer (9), GLB models (48), and texture/shader (9) unit suites (95 total)' },
     { cmd: 'npm run deps', desc: 'Audit ES module DAG, cycles, orphans, and 36/12 pure-JS boundary' },
-    { cmd: 'npm run stats', desc: 'Regenerate docs/project-stats.json from live source files' },
-    { cmd: 'npm run stats:check', desc: 'Fail if docs/project-stats.json drifted from current codebase' },
+    { cmd: 'npm run stats', desc: 'Regenerate docs/project-stats.json and docs/assets/parity-matrix.svg from source' },
+    { cmd: 'npm run stats:check', desc: 'Fail if docs/project-stats.json or parity-matrix.svg drifted from source' },
     { cmd: 'npm run bench:md', desc: 'Benchmark CHUNK_HEIGHT=256 gen, lighting & greedy meshing as Markdown' },
     { cmd: 'npm run audit:live', desc: 'Verify Firebase Hosting, GitHub Pages mirror & /docs/ Project Hub' },
     { cmd: 'npm run manifest', desc: 'Emit deterministic SHA-256 checksums for all deployable files' },
@@ -446,28 +451,142 @@ const stats = {
   modules,
 };
 
+stats.parityOverallPct = Math.round(
+  stats.parityMatrix.reduce((acc, p) => acc + p.pct, 0) / stats.parityMatrix.length
+);
+
+function escapeXml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function renderParityMatrixSvg(st) {
+  const rows = [...st.parityMatrix]
+    .map((p) => ({
+      label: p.domain,
+      pct: Math.max(0, Math.min(100, Math.round(p.pct))),
+      note: p.note || '',
+    }))
+    .sort((a, b) => b.pct - a.pct);
+
+  const trackX = 272;
+  const trackW = 500;
+  const rowStep = 27;
+  const firstTextY = 117;
+  const gridTopY = 100;
+  const gridBottomY = firstTextY + (rows.length - 1) * rowStep + 10;
+  const tickLabelY = gridBottomY + 15;
+  const svgHeight = tickLabelY + 17;
+
+  const overall = st.parityOverallPct;
+  const badgeStyle =
+    overall >= 50
+      ? { bg: '#18271c', stroke: '#2f6638', fg: '#65cb74' }
+      : overall >= 30
+        ? { bg: '#162230', stroke: '#2c5278', fg: '#7bb4e6' }
+        : { bg: '#2b2014', stroke: '#6e4c24', fg: '#e0a560' };
+
+  const rowBlocks = rows
+    .map((r, idx) => {
+      const yText = firstTextY + idx * rowStep;
+      const yBar = yText - 11;
+      const fillW = +((trackW * r.pct) / 100).toFixed(1);
+      const fillColor = r.pct >= 50 ? '#3d9a4a' : r.pct >= 30 ? '#5a9bd4' : '#d8964e';
+      const pctCls = r.pct >= 50 ? 'pct-high' : r.pct >= 30 ? 'pct-mid' : 'pct-low';
+      return [
+        `  <!-- Row ${idx + 1}: ${r.label} (${r.pct}%) -->`,
+        `  <text x="28" y="${yText}" class="sans label">${escapeXml(r.label)}</text>`,
+        `  <rect x="${trackX}" y="${yBar}" width="${trackW}" height="12" rx="2" fill="#21262c" />`,
+        `  <rect x="${trackX}" y="${yBar}" width="${fillW}" height="12" rx="2" fill="${fillColor}" />`,
+        `  <text x="784" y="${yText}" class="mono ${pctCls}">${r.pct}%</text>`,
+        `  <text x="832" y="${yText}" class="mono meta">${escapeXml(r.note)}</text>`,
+      ].join('\n');
+    })
+    .join('\n\n');
+
+  const ticks = [
+    { pct: 25, x: trackX + trackW * 0.25, stroke: '#24292f' },
+    { pct: 50, x: trackX + trackW * 0.5, stroke: '#30363d' },
+    { pct: 75, x: trackX + trackW * 0.75, stroke: '#24292f' },
+    { pct: 100, x: trackX + trackW, stroke: '#30363d' },
+  ];
+  const gridLines = ticks
+    .map(
+      (t) =>
+        `  <line x1="${t.x}" y1="${gridTopY}" x2="${t.x}" y2="${gridBottomY}" stroke="${t.stroke}" stroke-dasharray="3 3" />\n` +
+        `  <text x="${t.x}" y="${tickLabelY}" text-anchor="middle" class="mono" font-size="9.5" fill="#8b949e">${t.pct}%</text>`
+    )
+    .join('\n');
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 ${svgHeight}" width="960" height="${svgHeight}" role="img" aria-labelledby="title desc">
+  <title id="title">Minecraft Neon Edition ${escapeXml(st.project.version)} Parity Estimate</title>
+  <desc id="desc">Estimated Minecraft Java 1.21.5 feature parity across all ${rows.length} core subsystems in version ${escapeXml(st.project.version)} (overall ~${overall}%).</desc>
+  <defs>
+    <style>
+      .sans { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+      .mono { font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
+      .label { font-size: 12.5px; font-weight: 600; fill: #eceff2; }
+      .meta { font-size: 10.5px; fill: #8b949e; }
+      .pct-high { font-size: 12.5px; font-weight: 700; fill: #65cb74; }
+      .pct-mid { font-size: 12.5px; font-weight: 700; fill: #7bb4e6; }
+      .pct-low { font-size: 12.5px; font-weight: 700; fill: #e0a560; }
+    </style>
+  </defs>
+
+  <rect x="0.5" y="0.5" width="959" height="${svgHeight - 1}" rx="6" fill="#131619" stroke="#2c3138" />
+
+  <text x="28" y="34" class="sans" font-size="16" font-weight="700" fill="#eceff2">Minecraft Parity Estimate — v${escapeXml(st.project.version)}</text>
+  <text x="28" y="53" class="mono" font-size="11" fill="#8b949e">${rows.length}-subsystem estimate vs ${escapeXml(st.parityBaseline)} | unweighted mean across all ${rows.length} rows</text>
+  <rect x="780" y="21" width="152" height="24" rx="4" fill="${badgeStyle.bg}" stroke="${badgeStyle.stroke}" />
+  <text x="856" y="37" text-anchor="middle" class="mono" font-size="10.5" font-weight="600" fill="${badgeStyle.fg}">OVERALL: ~${overall}%</text>
+  <line x1="28" y1="68" x2="932" y2="68" stroke="#24292f" />
+
+  <text x="28" y="92" class="mono" font-size="10" fill="#8b949e">SUBSYSTEM</text>
+  <text x="${trackX}" y="92" class="mono" font-size="10" fill="#8b949e">EST. PARITY (VS JAVA 1.21.5)</text>
+  <text x="832" y="92" class="mono" font-size="10" fill="#8b949e">BASIS</text>
+
+${gridLines}
+
+${rowBlocks}
+</svg>
+`;
+}
+
 const jsonOutput = `${JSON.stringify(stats, null, 2)}\n`;
+const svgOutput = renderParityMatrixSvg(stats);
 
 if (CHECK) {
+  let checkFailed = false;
   if (!fs.existsSync(OUT_PATH)) {
     console.error(`[FAIL] Missing ${path.relative(ROOT, OUT_PATH)}. Run: npm run stats`);
-    process.exit(1);
-  }
-  const existing = fs.readFileSync(OUT_PATH, 'utf8');
-  if (existing !== jsonOutput) {
+    checkFailed = true;
+  } else if (fs.readFileSync(OUT_PATH, 'utf8') !== jsonOutput) {
     console.error(`[FAIL] ${path.relative(ROOT, OUT_PATH)} is out of sync with repo source. Run: npm run stats`);
-    process.exit(1);
+    checkFailed = true;
   }
+  if (!fs.existsSync(PARITY_SVG_PATH)) {
+    console.error(`[FAIL] Missing ${path.relative(ROOT, PARITY_SVG_PATH)}. Run: npm run stats`);
+    checkFailed = true;
+  } else if (fs.readFileSync(PARITY_SVG_PATH, 'utf8') !== svgOutput) {
+    console.error(`[FAIL] ${path.relative(ROOT, PARITY_SVG_PATH)} is out of sync with tools/stats.mjs. Run: npm run stats`);
+    checkFailed = true;
+  }
+  if (checkFailed) process.exit(1);
   console.log(
-    `[PASS] docs/project-stats.json in sync (${modules.length} modules, ${totalLoc} LOC, ${deployFiles.length} deployable files)`
+    `[PASS] docs/project-stats.json & parity-matrix.svg in sync (${modules.length} modules, ${totalLoc} LOC, ~${stats.parityOverallPct}% parity, ${deployFiles.length} deployable files)`
   );
   process.exit(0);
 }
 
 fs.mkdirSync(path.dirname(OUT_PATH), { recursive: true });
 fs.writeFileSync(OUT_PATH, jsonOutput, 'utf8');
+fs.mkdirSync(path.dirname(PARITY_SVG_PATH), { recursive: true });
+fs.writeFileSync(PARITY_SVG_PATH, svgOutput, 'utf8');
 console.log(
-  `Wrote ${path.relative(ROOT, OUT_PATH)} — ${modules.length} modules (${totalLoc} LOC), ` +
+  `Wrote ${path.relative(ROOT, OUT_PATH)} & ${path.relative(ROOT, PARITY_SVG_PATH)} — ${modules.length} modules (${totalLoc} LOC), ` +
     `${blockEntries.length} blocks, ${itemEntries.length} items, ${biomeList.length} biomes, ` +
-    `${deployFiles.length} deployable files (${(deployBytes / 1024).toFixed(1)} KB)`
+    `~${stats.parityOverallPct}% parity, ${deployFiles.length} deployable files (${(deployBytes / 1024).toFixed(1)} KB)`
 );
