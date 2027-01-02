@@ -380,7 +380,7 @@ export const BLOCK_DEFS = {
     hardness: 0.15, tool: 'none', minTier: 0, drop: BLOCK.SLIME_BLOCK, light: 0,
     flammable: false, gravity: false, interactive: false, textures: { all: 'slime_block' }, sound: 'grass',
   },
-  // v4.0 Farming
+  // Farming
   [BLOCK.WHEAT_0]: {
     name: 'Wheat Crops (Stage 0)', solid: false, transparent: true, liquid: false, cross: true,
     hardness: 0.05, tool: 'none', minTier: 0, drop: ITEM.WHEAT_SEEDS, light: 0,
@@ -423,7 +423,7 @@ export const BLOCK_DEFS = {
     flammable: false, gravity: false, interactive: false,
     textures: { top: 'farmland_wet', bottom: 'dirt', side: 'dirt' }, sound: 'dirt',
   },
-  // v4.0 Survival Stations & Dungeon
+  // Survival Stations & Dungeon
   [BLOCK.BED]: {
     name: 'Red Bed', solid: true, transparent: true, liquid: false, cross: false, model: 'bed', halfHeight: 0.56,
     hardness: 0.4, tool: 'none', minTier: 0, drop: BLOCK.BED, light: 0,
@@ -463,7 +463,7 @@ export const BLOCK_DEFS = {
     hardness: 4.5, tool: 'pickaxe', minTier: TOOL_TIER.WOOD, drop: null, xp: 15, light: 4, lightRGB: [10, 5, 2],
     flammable: false, gravity: false, interactive: false, textures: { all: 'spawner' }, sound: 'stone',
   },
-  // v4.0 Redstone & Rails
+  // Redstone & Rails
   [BLOCK.REDSTONE_WIRE]: {
     name: 'Redstone Dust', solid: false, transparent: true, liquid: false, cross: false, model: 'redstone_wire', redstone: true,
     hardness: 0.05, tool: 'none', minTier: 0, drop: ITEM.REDSTONE, light: 0,
@@ -537,7 +537,7 @@ export const BLOCK_DEFS = {
     hardness: 0.7, tool: 'pickaxe', minTier: 0, drop: BLOCK.POWERED_RAIL, light: 0,
     flammable: false, gravity: false, interactive: false, textures: { all: 'powered_rail' }, sound: 'stone',
   },
-  // v4.0 Nether, End & Desert Temple
+  // Nether, End & Desert Temple
   [BLOCK.NETHER_PORTAL]: {
     name: 'Nether Portal', solid: false, transparent: true, liquid: false, cross: false, model: 'portal',
     hardness: Infinity, tool: 'none', minTier: 99, drop: null, light: 11, lightRGB: [12, 3, 15],
@@ -617,7 +617,7 @@ export const BLOCK_DEFS = {
     flammable: false, gravity: false, interactive: false,
     textures: { top: 'sandstone_top', bottom: 'sandstone_top', side: 'chiseled_sandstone' }, sound: 'stone',
   },
-  // v5.0 Endgame & Vertical Progression Blocks
+  // Endgame & Vertical Progression Blocks
   [BLOCK.ANCIENT_DEBRIS]: {
     name: 'Ancient Debris', solid: true, transparent: false, liquid: false, cross: false, blastProof: true,
     hardness: 10.0, tool: 'pickaxe', minTier: TOOL_TIER.DIAMOND, drop: BLOCK.ANCIENT_DEBRIS, light: 0,
@@ -1046,7 +1046,7 @@ export const BLOCK_DEFS = {
     flammable: false, gravity: false, interactive: true,
     textures: { top: 'stonecutter_top', bottom: 'stone', side: 'stonecutter_side' }, sound: 'stone',
   },
-  // 1.0 Flagship Uint16 Block Definitions (IDs 400..440)
+  // Extended Uint16 block definitions (IDs 400..440)
   [BLOCK.MANGROVE_LOG]: {
     name: 'Mangrove Log', solid: true, transparent: false, liquid: false, cross: false,
     hardness: 2.0, tool: 'axe', minTier: 0, drop: BLOCK.MANGROVE_LOG, light: 0,
@@ -1316,7 +1316,7 @@ export const ITEM_DEFS = {
   [ITEM.GOLDEN_APPLE]: { name: 'Golden Apple', stack: MAX_STACK, food: 8, saturation: 12, heal: 6 },
   [ITEM.ENDER_PEARL]: { name: 'Ender Pearl', stack: 16, enderPearl: true },
   [ITEM.SLIME_BALL]: { name: 'Slime Ball', stack: MAX_STACK },
-  // v4.0 Items
+  // Items
   [ITEM.WHEAT_SEEDS]: { name: 'Wheat Seeds', stack: MAX_STACK },
   [ITEM.BONE_MEAL]: { name: 'Bone Meal', stack: MAX_STACK },
   [ITEM.MILK_BUCKET]: { name: 'Milk Bucket', stack: 1, drinkable: true, clearsEffects: true },
@@ -1349,7 +1349,7 @@ export const ITEM_DEFS = {
   [ITEM.POTION_NIGHT_VISION]: { name: 'Potion of Night Vision', stack: 1, drinkable: true, effect: { id: 'night_vision', duration: 150 } },
   [ITEM.OAK_BOAT]: { name: 'Oak Boat', stack: 1 },
   [ITEM.MINECART]: { name: 'Minecart', stack: 1 },
-  // v5.0 Endgame & Vertical Progression Items
+  // Endgame & Vertical Progression Items
   [ITEM.NETHERITE_SCRAP]: { name: 'Netherite Scrap', stack: MAX_STACK, fireproof: true },
   [ITEM.NETHERITE_INGOT]: { name: 'Netherite Ingot', stack: MAX_STACK, fireproof: true },
   [ITEM.NETHERITE_UPGRADE]: { name: 'Netherite Upgrade', stack: MAX_STACK },
@@ -1387,7 +1387,7 @@ export const ITEM_DEFS = {
   [ITEM.TRIM_SILENCE]: { name: 'Silence Armor Trim', stack: MAX_STACK, trimPattern: 'silence' },
   [ITEM.TRIM_BOLT]: { name: 'Bolt Armor Trim', stack: MAX_STACK, trimPattern: 'bolt' },
   [ITEM.TRIM_FLOW]: { name: 'Flow Armor Trim', stack: MAX_STACK, trimPattern: 'flow' },
-  // 1.0 Flagship Items (IDs 1000..1032)
+  // Extended items (IDs 1000..1032)
   [ITEM.AMETHYST_SHARD]: { name: 'Amethyst Shard', stack: MAX_STACK },
   [ITEM.NAUTILUS_SHELL]: { name: 'Nautilus Shell', stack: MAX_STACK },
   [ITEM.WOLF_ARMOR]: { name: 'Wolf Armor', stack: 1, maxDurability: 64 },

@@ -378,7 +378,7 @@ export const RECIPES = [
   },
   { id: 'diamond_unblock', shapeless: [BLOCK.DIAMOND_BLOCK], output: { id: ITEM.DIAMOND, count: 9 } },
 
-  // v3.0 Overworld Evolved recipes
+  // Overworld biome & decorative recipes
   {
     id: 'sea_lantern',
     pattern: [
@@ -498,7 +498,7 @@ export const RECIPES = [
     output: { id: ITEM.MACE, count: 1 },
   },
 
-  // v4.0 Complete Sandbox Recipes (Farming, Combat, Enchanting, Brewing, Redstone, Transport, Nether, End)
+  // Farming, Combat, Enchanting, Brewing, Redstone, Transport, Nether & End Recipes
   { id: 'wood_hoe', pattern: [[ANY_PLANKS, ANY_PLANKS], [null, ITEM.STICK], [null, ITEM.STICK]], output: { id: ITEM.WOOD_HOE, count: 1 } },
   { id: 'stone_hoe', pattern: [[BLOCK.COBBLESTONE, BLOCK.COBBLESTONE], [null, ITEM.STICK], [null, ITEM.STICK]], output: { id: ITEM.STONE_HOE, count: 1 } },
   { id: 'iron_hoe', pattern: [[ITEM.IRON_INGOT, ITEM.IRON_INGOT], [null, ITEM.STICK], [null, ITEM.STICK]], output: { id: ITEM.IRON_HOE, count: 1 } },
@@ -649,7 +649,7 @@ export const RECIPES = [
   { id: 'snow_block_craft', pattern: [[ITEM.SNOWBALL, ITEM.SNOWBALL], [ITEM.SNOWBALL, ITEM.SNOWBALL]], output: { id: BLOCK.SNOW_BLOCK, count: 1 } },
   { id: 'chiseled_sandstone', pattern: [[BLOCK.SANDSTONE], [BLOCK.SANDSTONE]], output: { id: BLOCK.CHISELED_SANDSTONE, count: 2 } },
 
-  // v5.0 Endgame & Vertical Progression Recipes
+  // Endgame & Vertical Progression Recipes
   {
     id: 'netherite_ingot',
     shapeless: [
@@ -988,7 +988,7 @@ export const RECIPES = [
     ],
     output: { id: BLOCK.STONECUTTER, count: 1 },
   },
-  // --- 1.0 Flagship Recipes (225+ total) ---
+  // Extended block & item recipes
   { id: 'mangrove_planks', shapeless: [BLOCK.MANGROVE_LOG], output: { id: BLOCK.MANGROVE_PLANKS, count: 4 } },
   { id: 'packed_mud', shapeless: [BLOCK.MUD, ITEM.WHEAT], output: { id: BLOCK.PACKED_MUD, count: 1 } },
   {

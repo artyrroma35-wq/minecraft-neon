@@ -3,15 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
-  <meta name="description" content="Minecraft Neon Edition 1.1.0 — WebGPU (with WebGL2 fallback) zero-build Minecraft 1.21.5+ voxel engine: Three.js 0.178 TSL shaders, H=256 subchunk world, 291-tile 32x32 PBR atlas, Bloom, 48 Blender PBR GLB models, 52 Advancements, Skin Studio, and P2P + 3D Voice multiplayer." />
-  <meta name="theme-color" content="#0d1b2a" />
+  <meta name="description" content="Minecraft Neon Edition 1.1.0 — browser 3D voxel engine (Three.js 0.178 WebGPU with WebGL2 fallback): H=256 subchunk worlds, 291-tile PBR atlas, 48 rigged GLB mobs, 52 advancements, and WebRTC multiplayer." />
+  <meta name="theme-color" content="#121417" />
+  <meta name="color-scheme" content="dark" />
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="Minecraft Neon Edition 1.1.0 — WebGPU Engine &amp; Living World" />
-  <meta property="og:description" content="Zero-build 3D WebGPU (WebGL2 fallback) voxel engine: Three.js 0.178 TSL shaders, H=256 world with 16x16x16 subchunks, 291-tile 32x32 PBR atlas, Selective Bloom, 48 Blender 5.2.5 PBR GLB models, 52 Advancements, 21 biomes, and P2P multiplayer with 3D Proximity Voice." />
+  <meta property="og:title" content="Minecraft Neon Edition 1.1.0" />
+  <meta property="og:description" content="Browser 3D voxel sandbox built on Three.js 0.178 WebGPU with WebGL2 fallback, H=256 worlds, 21 biomes, 48 rigged GLB models, and P2P multiplayer." />
   <meta property="og:image" content="https://minecraft-neon-2026.web.app/assets/og-cover.jpg" />
   <meta property="og:url" content="https://minecraft-neon-2026.web.app/" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Minecraft Neon Edition 1.1.0 — WebGPU Engine &amp; Living World" />
+  <meta name="twitter:title" content="Minecraft Neon Edition 1.1.0" />
   <meta name="twitter:image" content="https://minecraft-neon-2026.web.app/assets/og-cover.jpg" />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <script type="importmap">
@@ -39,26 +40,31 @@
 
   <!-- Title Screen -->
   <div id="title-screen">
-    <div class="logo-wrap">
-      <h1 class="sr-only">Minecraft Neon Edition 1.1.0</h1>
-      <img class="mc-logo-img" src="assets/logo.webp" alt="Minecraft Neon Edition 1.1.0" width="920" height="305" decoding="async" />
-      <div class="splash-text">1.1.0 • WebGPU + WebGL2 • H=256 • 16 Chunks • 48 PBR Models • 52 Advancements!</div>
-    </div>
-    <div class="title-menu">
-      <button id="btn-play-survival" class="mc-btn green" data-i18n="play_survival">Quick Play Survival</button>
-      <button id="btn-play-creative" class="mc-btn cyan" data-i18n="play_creative">Quick Play Creative</button>
-      <button id="btn-mp-open" class="mc-btn neon-btn" data-i18n="multiplayer_online">Multiplayer Online</button>
-      <button id="btn-worlds-open" class="mc-btn" data-i18n="singleplayer_worlds">Singleplayer Worlds</button>
-      <div class="title-row">
-        <button id="btn-title-skin" class="mc-btn sm" data-i18n="skin_studio">Skin Studio</button>
-        <button id="btn-gallery-open" class="mc-btn sm" data-i18n="art_gallery">Art Gallery</button>
-        <button id="btn-title-settings" class="mc-btn sm" data-i18n="settings">Settings</button>
+    <div class="title-center">
+      <div class="logo-wrap">
+        <h1 class="sr-only">Minecraft Neon Edition 1.1.0</h1>
+        <img class="mc-logo-img" src="assets/logo.webp" alt="Minecraft Neon Edition" width="920" height="224" decoding="async" fetchpriority="high" />
+        <div id="title-splash" class="splash-text">Now running on WebGPU!</div>
+      </div>
+      <div class="title-menu">
+        <button id="btn-play-survival" class="mc-btn green" data-i18n="play_survival">Play Survival</button>
+        <button id="btn-worlds-open" class="mc-btn" data-i18n="singleplayer_worlds">Worlds</button>
+        <button id="btn-play-creative" class="mc-btn" data-i18n="play_creative">Creative Mode</button>
+        <button id="btn-mp-open" class="mc-btn" data-i18n="multiplayer_online">Multiplayer</button>
+        <div class="title-row">
+          <button id="btn-title-skin" class="mc-btn sm" data-i18n="skin_studio">Skins</button>
+          <button id="btn-gallery-open" class="mc-btn sm" data-i18n="art_gallery">Gallery</button>
+          <button id="btn-title-settings" class="mc-btn sm" data-i18n="settings">Options</button>
+        </div>
       </div>
     </div>
-    <div class="controls-hint">
-      Desktop: WASD Move • Mouse Look • LMB Mine • RMB Place/Use • X/MMB Pick • E Inv • M Map • K Palette • Ctrl+Z Undo • F3 Debug<br />
-      Mobile: Left Joystick • Drag Screen to Look • On-Screen Buttons &amp; Tap Hotbar
-    </div>
+    <footer class="title-footer">
+      <span class="title-version">Minecraft Neon 1.1.0</span>
+      <div class="title-footer-links">
+        <button type="button" id="btn-title-controls" class="title-link-btn" data-i18n="controls">Controls</button>
+        <a href="docs/" class="title-link-btn" data-i18n="docs_link">Docs</a>
+      </div>
+    </footer>
   </div>
 
   <!-- In-Game HUD -->
@@ -109,7 +115,7 @@
     </div>
   </div>
 
-  <!-- Touch Controls (v1.0 Safe-Zone Layout) -->
+  <!-- Touch Controls -->
   <div id="touch-controls">
     <div class="touch-top">
       <button id="btn-f5" class="t-btn sm" title="Camera F5">F5</button>
@@ -138,25 +144,25 @@
   <div id="mp-modal" class="modal-backdrop hidden">
     <div class="mc-panel mp-panel">
       <div class="panel-head">
-        <h2>Multiplayer Online</h2>
-        <button id="btn-mp-back" class="mc-btn sm">Back</button>
+        <h2 data-i18n="mp_title">Multiplayer Online</h2>
+        <button id="btn-mp-back" class="mc-btn sm" data-i18n="back">Back</button>
       </div>
 
       <div class="mp-profile-bar">
         <div class="mp-name-wrap">
-          <label for="mp-nickname">Nickname</label>
-          <input id="mp-nickname" class="mc-input" type="text" maxlength="18" placeholder="Player" />
+          <label for="mp-nickname" data-i18n="mp_nickname">Nickname</label>
+          <input id="mp-nickname" class="mc-input" type="text" maxlength="18" placeholder="Player" data-i18n-placeholder="mp_player_placeholder" />
         </div>
         <div class="mp-skins-wrap">
-          <div class="mp-skins-label">Skin</div>
+          <div class="mp-skins-label" data-i18n="mp_skin">Skin</div>
           <div id="mp-skin-picker" class="mp-skin-picker"></div>
         </div>
       </div>
 
       <div class="mp-tabs">
-        <button class="mc-btn sm mp-tab active" data-mp-tab="servers">Servers</button>
-        <button class="mc-btn sm mp-tab" data-mp-tab="join">Join Code</button>
-        <button class="mc-btn sm mp-tab" data-mp-tab="host">Host Room</button>
+        <button class="mc-btn sm mp-tab active" data-mp-tab="servers" data-i18n="mp_tab_servers">Servers</button>
+        <button class="mc-btn sm mp-tab" data-mp-tab="join" data-i18n="mp_tab_join">Join Code</button>
+        <button class="mc-btn sm mp-tab" data-mp-tab="host" data-i18n="mp_tab_host">Host Room</button>
       </div>
 
       <div id="mp-status-bar" class="mp-status hidden"></div>
@@ -164,8 +170,8 @@
       <!-- Tab: Public Server Browser -->
       <div id="mp-tab-servers" class="mp-tab-body">
         <div class="mp-browser-bar">
-          <span style="font-size:12px;font-weight:800;">Live Public Servers</span>
-          <button id="btn-mp-refresh" class="mc-btn sm">Refresh</button>
+          <span style="font-size:12px;font-weight:800;" data-i18n="mp_live_servers">Live Public Servers</span>
+          <button id="btn-mp-refresh" class="mc-btn sm" data-i18n="mp_refresh">Refresh</button>
         </div>
         <div id="mp-server-list" class="world-list mp-server-list"></div>
       </div>
@@ -173,41 +179,41 @@
       <!-- Tab: Direct Join Code -->
       <div id="mp-tab-join" class="mp-tab-body hidden">
         <div class="create-form" style="grid-template-columns:1fr;">
-          <label>Room Code (6 chars)
+          <label><span data-i18n="mp_room_code">Room Code (6 chars)</span>
             <input id="mp-join-code" class="mc-input mp-code-input" type="text" maxlength="6" placeholder="AB12CD" />
           </label>
-          <label>Password (if required)
-            <input id="mp-join-pass" class="mc-input" type="password" maxlength="32" placeholder="Optional" />
+          <label><span data-i18n="mp_password_req">Password (if required)</span>
+            <input id="mp-join-pass" class="mc-input" type="password" maxlength="32" placeholder="Optional" data-i18n-placeholder="optional" />
           </label>
-          <button id="btn-mp-join" class="mc-btn green full">Join Server</button>
+          <button id="btn-mp-join" class="mc-btn green full" data-i18n="mp_join_server">Join Server</button>
         </div>
       </div>
 
       <!-- Tab: Host New Room -->
       <div id="mp-tab-host" class="mp-tab-body hidden">
         <div class="create-form">
-          <label>Server Name
-            <input id="mp-host-name" class="mc-input" type="text" maxlength="28" value="Neon Survival" />
+          <label><span data-i18n="mp_server_name">Server Name</span>
+            <input id="mp-host-name" class="mc-input" type="text" maxlength="28" value="Survival World" data-i18n-default="default_server_name" />
           </label>
-          <label>Seed (optional)
-            <input id="mp-host-seed" class="mc-input" type="text" placeholder="Random" />
+          <label><span data-i18n="seed_optional">Seed (optional)</span>
+            <input id="mp-host-seed" class="mc-input" type="text" placeholder="Random" data-i18n-placeholder="random" />
           </label>
-          <label>Mode
+          <label><span data-i18n="mode_label">Mode</span>
             <select id="mp-host-mode" class="mc-input">
-              <option value="survival">Survival</option>
-              <option value="creative">Creative</option>
+              <option value="survival" data-i18n="survival">Survival</option>
+              <option value="creative" data-i18n="creative">Creative</option>
             </select>
           </label>
-          <label>World Type
+          <label><span data-i18n="world_type_label">World Type</span>
             <select id="mp-host-type" class="mc-input">
-              <option value="default">Default (Multi-Biome)</option>
-              <option value="amplified">Amplified (Tall Peaks)</option>
-              <option value="islands">Neon Islands</option>
-              <option value="skyblock">Skyblock Island</option>
-              <option value="superflat">Superflat</option>
+              <option value="default" data-i18n="wt_default">Default (Multi-Biome)</option>
+              <option value="amplified" data-i18n="wt_amplified">Amplified (Tall Peaks)</option>
+              <option value="islands" data-i18n="wt_islands">Neon Islands</option>
+              <option value="skyblock" data-i18n="wt_skyblock">Skyblock Island</option>
+              <option value="superflat" data-i18n="wt_superflat">Superflat</option>
             </select>
           </label>
-          <label>Max Players
+          <label><span data-i18n="mp_max_players">Max Players</span>
             <select id="mp-host-max" class="mc-input">
               <option value="2">2</option>
               <option value="4">4</option>
@@ -216,12 +222,12 @@
               <option value="12">12</option>
             </select>
           </label>
-          <label>Password (optional)
-            <input id="mp-host-pass" class="mc-input" type="password" maxlength="32" placeholder="None" />
+          <label><span data-i18n="mp_password_opt">Password (optional)</span>
+            <input id="mp-host-pass" class="mc-input" type="password" maxlength="32" placeholder="None" data-i18n-placeholder="none" />
           </label>
-          <label class="mp-check"><input id="mp-host-public" type="checkbox" checked /> List in Public Browser</label>
-          <label class="mp-check"><input id="mp-host-pvp" type="checkbox" checked /> Enable PvP Combat</label>
-          <button id="btn-mp-host" class="mc-btn neon-btn full">Create &amp; Host Server</button>
+          <label class="mp-check"><input id="mp-host-public" type="checkbox" checked /> <span data-i18n="mp_list_public">List in Public Browser</span></label>
+          <label class="mp-check"><input id="mp-host-pvp" type="checkbox" checked /> <span data-i18n="mp_enable_pvp">Enable PvP Combat</span></label>
+          <button id="btn-mp-host" class="mc-btn green full" data-i18n="mp_create_host">Create &amp; Host Server</button>
         </div>
       </div>
     </div>
@@ -231,34 +237,34 @@
   <div id="worlds-modal" class="modal-backdrop hidden">
     <div class="mc-panel" style="width:min(480px,94vw)">
       <div class="panel-head">
-        <h2>Singleplayer Worlds</h2>
+        <h2 data-i18n="worlds_title">Singleplayer Worlds</h2>
         <div style="display:flex;gap:6px;">
-          <button id="btn-import-mcneon" class="mc-btn sm cyan">Import .mcneon</button>
-          <button id="btn-worlds-back" class="mc-btn sm">Back</button>
+          <button id="btn-import-mcneon" class="mc-btn sm cyan" data-i18n="import_world">Import .mcneon</button>
+          <button id="btn-worlds-back" class="mc-btn sm" data-i18n="back">Back</button>
         </div>
       </div>
       <input id="mcneon-file-input" type="file" accept=".mcneon,.json,.gz" class="hidden" />
       <div id="world-list" class="world-list"></div>
-      <h3 style="margin:6px 0;font-size:13px;">Create New World</h3>
+      <h3 style="margin:6px 0;font-size:13px;" data-i18n="create_new_world">Create New World</h3>
       <div class="create-form">
-        <label>Name <input id="new-world-name" class="mc-input" type="text" value="My Neon World" /></label>
-        <label>Seed (optional) <input id="new-world-seed" class="mc-input" type="text" placeholder="Random" /></label>
-        <label>Mode
+        <label><span data-i18n="world_name">Name</span> <input id="new-world-name" class="mc-input" type="text" value="New World" data-i18n-default="default_world_name" /></label>
+        <label><span data-i18n="seed_optional">Seed (optional)</span> <input id="new-world-seed" class="mc-input" type="text" placeholder="Random" data-i18n-placeholder="random" /></label>
+        <label><span data-i18n="mode_label">Mode</span>
           <select id="new-world-mode" class="mc-input">
-            <option value="survival">Survival</option>
-            <option value="creative">Creative</option>
+            <option value="survival" data-i18n="survival">Survival</option>
+            <option value="creative" data-i18n="creative">Creative</option>
           </select>
         </label>
-        <label>World Type
+        <label><span data-i18n="world_type_label">World Type</span>
           <select id="new-world-type" class="mc-input">
-            <option value="default">Default (Multi-Biome)</option>
-            <option value="amplified">Amplified (Tall Peaks)</option>
-            <option value="islands">Neon Islands</option>
-            <option value="skyblock">Skyblock Island</option>
-            <option value="superflat">Superflat</option>
+            <option value="default" data-i18n="wt_default">Default (Multi-Biome)</option>
+            <option value="amplified" data-i18n="wt_amplified">Amplified (Tall Peaks)</option>
+            <option value="islands" data-i18n="wt_islands">Neon Islands</option>
+            <option value="skyblock" data-i18n="wt_skyblock">Skyblock Island</option>
+            <option value="superflat" data-i18n="wt_superflat">Superflat</option>
           </select>
         </label>
-        <button id="btn-create-world" class="mc-btn green full">Create &amp; Play</button>
+        <button id="btn-create-world" class="mc-btn green full" data-i18n="create_and_play">Create &amp; Play</button>
       </div>
     </div>
   </div>
@@ -290,7 +296,7 @@
               <div style="font-size:11px;font-weight:800;margin-bottom:4px;">Crafting 2×2</div>
               <div id="inv-craft-2" class="slot-grid cols-2"></div>
             </div>
-            <div class="craft-arrow">➜</div>
+            <div class="craft-arrow" aria-hidden="true"><svg viewBox="0 0 24 16" width="24" height="16"><path d="M1 6h14V2l8 6-8 6v-4H1z" fill="currentColor"/></svg></div>
             <div id="inv-craft-2-out"></div>
           </div>
         </div>
@@ -314,7 +320,7 @@
         </div>
         <div class="inv-top">
           <div id="craft-3-grid" class="slot-grid cols-3"></div>
-          <div class="craft-arrow">➜</div>
+          <div class="craft-arrow" aria-hidden="true"><svg viewBox="0 0 24 16" width="24" height="16"><path d="M1 6h14V2l8 6-8 6v-4H1z" fill="currentColor"/></svg></div>
           <div id="craft-3-out"></div>
         </div>
       </div>
@@ -365,15 +371,15 @@
       <div class="panel-head"><h2 data-i18n="game_menu">Game Menu</h2></div>
       <div id="pause-mp-info" class="pause-mp-info hidden"></div>
       <button id="btn-resume" class="mc-btn green" data-i18n="back_to_game">Back to Game</button>
-      <button id="btn-open-online" class="mc-btn neon-btn" data-i18n="open_online">Open World to Online</button>
-      <button id="btn-copy-invite" class="mc-btn cyan hidden">Copy Invite Link</button>
-      <button id="btn-share-qr" class="mc-btn cyan hidden">Share QR Code</button>
-      <button id="btn-toggle-voice" class="mc-btn hidden">3D Voice Chat: OFF</button>
-      <button id="btn-toggle-pvp" class="mc-btn hidden">PvP: ON</button>
+      <button id="btn-open-online" class="mc-btn" data-i18n="open_online">Open to LAN / Online</button>
+      <button id="btn-copy-invite" class="mc-btn hidden" data-i18n="copy_invite_link">Copy Invite Link</button>
+      <button id="btn-share-qr" class="mc-btn hidden" data-i18n="share_qr_code">Share QR Code</button>
+      <button id="btn-toggle-voice" class="mc-btn hidden" data-i18n="voice_off">3D Proximity Voice: OFF</button>
+      <button id="btn-toggle-pvp" class="mc-btn hidden" data-i18n="pvp_on">PvP: ON</button>
       <button id="btn-pause-adv" class="mc-btn" data-i18n="advancements">Advancements</button>
       <button id="btn-pause-skin" class="mc-btn" data-i18n="skin_studio">Skin Studio</button>
       <button id="btn-save-world" class="mc-btn" data-i18n="save_world">Save World</button>
-      <button id="btn-toggle-mode" class="mc-btn cyan" data-i18n="toggle_mode">Toggle Survival / Creative</button>
+      <button id="btn-toggle-mode" class="mc-btn" data-i18n="toggle_mode">Toggle Survival / Creative</button>
       <button id="btn-pause-settings" class="mc-btn" data-i18n="settings">Settings</button>
       <button id="btn-quit-title" class="mc-btn red" data-i18n="save_quit">Save &amp; Quit to Title</button>
     </div>
@@ -390,17 +396,17 @@
         <div class="setting-row">
           <label for="set-gfx" data-i18n="graphics_preset">Graphics Preset</label>
           <select id="set-gfx">
-            <option value="potato">Potato (Fastest)</option>
-            <option value="balanced">Balanced (Fast)</option>
-            <option value="vibrant">Vibrant Visuals (PBR + Bloom)</option>
-            <option value="ultra">Ultra (Max DPR + High Bloom)</option>
+            <option value="potato" data-i18n="gfx_potato">Potato (Fastest)</option>
+            <option value="balanced" data-i18n="gfx_balanced">Balanced (Fast)</option>
+            <option value="vibrant" data-i18n="gfx_vibrant">Vibrant (PBR + Bloom)</option>
+            <option value="ultra" data-i18n="gfx_ultra">Ultra (Max DPR + High Bloom)</option>
           </select>
         </div>
         <div class="setting-row">
           <label for="set-renderer" data-i18n="renderer_backend">Renderer</label>
           <select id="set-renderer">
-            <option value="auto">Auto (WebGPU -&gt; WebGL2)</option>
-            <option value="webgl2">WebGL2 (Compatibility)</option>
+            <option value="auto" data-i18n="ren_auto">Auto (WebGPU -&gt; WebGL2)</option>
+            <option value="webgl2" data-i18n="ren_webgl2">WebGL2 (Compatibility)</option>
           </select>
         </div>
         <div class="setting-row">
@@ -448,9 +454,9 @@
         <div class="setting-row">
           <label for="set-touch" data-i18n="touch_controls">Touch Controls</label>
           <select id="set-touch">
-            <option value="auto">Auto</option>
-            <option value="on">Always On</option>
-            <option value="off">Off</option>
+            <option value="auto" data-i18n="touch_auto">Auto</option>
+            <option value="on" data-i18n="touch_on">Always On</option>
+            <option value="off" data-i18n="touch_off">Off</option>
           </select>
         </div>
         <div class="setting-row">
@@ -473,14 +479,14 @@
     </div>
   </div>
 
-  <!-- 1.0 Advancement Toast -->
+  <!-- Advancement Toast -->
   <div id="adv-toast" class="hidden">
     <div class="adv-kicker" data-i18n="adv_unlocked">Advancement Made!</div>
     <div id="adv-toast-title" class="adv-title"></div>
     <div id="adv-toast-desc" class="adv-desc"></div>
   </div>
 
-  <!-- 1.0 Advancements Tree Modal (52 Advancements / 5 Tabs) -->
+  <!-- Advancements Modal -->
   <div id="adv-modal" class="modal-backdrop hidden">
     <div class="mc-panel" style="width:min(640px,95vw);">
       <div class="panel-head">
@@ -492,38 +498,38 @@
     </div>
   </div>
 
-  <!-- 1.0 Skin Studio Modal -->
+  <!-- Skin Studio Modal -->
   <div id="skin-modal" class="modal-backdrop hidden">
     <div class="mc-panel" style="width:min(540px,95vw);">
       <div class="panel-head">
         <h2 data-i18n="skin_studio">Skin Studio</h2>
-        <button class="mc-btn sm" data-close-modal>Done</button>
+        <button class="mc-btn sm" data-close-modal data-i18n="done">Done</button>
       </div>
       <div id="skin-presets-grid" class="skin-grid"></div>
       <div class="skin-custom-row">
-        <label>Skin <input id="skin-col-skin" type="color" value="#cfa07a" /></label>
-        <label>Hair <input id="skin-col-hair" type="color" value="#4a301e" /></label>
-        <label>Shirt <input id="skin-col-shirt" type="color" value="#2ea8c4" /></label>
-        <label>Pants <input id="skin-col-pants" type="color" value="#3b4a8c" /></label>
-        <label>Neon <input id="skin-col-accent" type="color" value="#22d3ee" /></label>
-        <button id="btn-skin-save" class="mc-btn sm green">Save Skin</button>
+        <label><span data-i18n="skin_tone">Skin</span> <input id="skin-col-skin" type="color" value="#cfa07a" /></label>
+        <label><span data-i18n="skin_hair">Hair</span> <input id="skin-col-hair" type="color" value="#4a301e" /></label>
+        <label><span data-i18n="skin_shirt">Shirt</span> <input id="skin-col-shirt" type="color" value="#2ea8c4" /></label>
+        <label><span data-i18n="skin_pants">Pants</span> <input id="skin-col-pants" type="color" value="#3b4a8c" /></label>
+        <label><span data-i18n="skin_trim">Trim</span> <input id="skin-col-accent" type="color" value="#4e8fd6" /></label>
+        <button id="btn-skin-save" class="mc-btn sm green" data-i18n="save_skin">Save Skin</button>
       </div>
     </div>
   </div>
 
-  <!-- 1.0 Share Room QR Code Modal -->
+  <!-- Share Room QR Modal -->
   <div id="qr-modal" class="modal-backdrop hidden">
     <div class="mc-panel" style="width:min(340px,92vw);text-align:center;">
       <div class="panel-head">
-        <h2>Join Room QR</h2>
-        <button class="mc-btn sm" data-close-modal>Done</button>
+        <h2 data-i18n="qr_title">Join Room QR</h2>
+        <button class="mc-btn sm" data-close-modal data-i18n="done">Done</button>
       </div>
-      <div style="background:#ffffff;padding:12px;border-radius:10px;display:inline-block;margin:8px auto;">
+      <div style="background:#ffffff;padding:12px;border-radius:2px;display:inline-block;margin:8px auto;">
         <canvas id="qr-canvas" width="220" height="220" style="display:block;image-rendering:pixelated;"></canvas>
       </div>
       <div id="qr-code-label" style="font-size:15px;font-weight:900;letter-spacing:2px;margin:4px 0;"></div>
       <div id="qr-url-label" style="font-size:11px;word-break:break-all;opacity:0.85;margin-bottom:10px;"></div>
-      <button id="btn-qr-copy" class="mc-btn cyan full">Copy Invite Link</button>
+      <button id="btn-qr-copy" class="mc-btn cyan full" data-i18n="copy_invite_link">Copy Invite Link</button>
     </div>
   </div>
 
@@ -590,7 +596,7 @@
         <div id="anvil-left-slot"></div>
         <div class="craft-arrow">+</div>
         <div id="anvil-right-slot"></div>
-        <div class="craft-arrow">➜</div>
+        <div class="craft-arrow" aria-hidden="true"><svg viewBox="0 0 24 16" width="24" height="16"><path d="M1 6h14V2l8 6-8 6v-4H1z" fill="currentColor"/></svg></div>
         <div id="anvil-out-slot"></div>
       </div>
       <div id="anvil-cost" style="text-align:center;font-size:12px;font-weight:900;color:#1e6e18;margin-bottom:8px;"></div>
@@ -627,15 +633,17 @@
 
   <!-- End Victory Modal -->
   <div id="end-victory-modal" class="modal-backdrop hidden">
-    <div class="mc-panel" style="width:min(480px,94vw);text-align:center;background:#100c1e;color:#eef2ff;border-color:#c868ff;">
-      <h2 style="color:#e682ff;margin-top:0;">The End Is Free</h2>
-      <p style="font-size:13px;line-height:1.5;color:#cfd4e8;">
+    <div class="mc-panel end-victory-panel">
+      <h2 class="end-victory-title">The End Is Free</h2>
+      <p class="end-victory-copy">
         You defeated the Ender Dragon and claimed the Dragon Egg.<br />
         "And the universe said I love you, because you are love."
       </p>
-      <div id="end-victory-stats" style="font-size:13px;font-weight:800;color:#7ef2eb;margin:12px 0;"></div>
-      <button id="btn-end-return" class="mc-btn neon-btn">Return to Overworld</button>
-      <button id="btn-end-stay" class="mc-btn sm" style="margin-left:8px;">Keep Exploring</button>
+      <div id="end-victory-stats" class="end-victory-stats"></div>
+      <div class="end-victory-actions">
+        <button id="btn-end-return" class="mc-btn green">Return to Overworld</button>
+        <button id="btn-end-stay" class="mc-btn sm">Keep Exploring</button>
+      </div>
     </div>
   </div>
 
@@ -643,7 +651,7 @@
   <div id="smithing-modal" class="modal-backdrop hidden">
     <div class="mc-panel">
       <div class="panel-head">
-        <h2>Smithing Table — Upgrade Gear</h2>
+        <h2>Smithing Table</h2>
         <button class="mc-btn sm" data-close-modal>Done</button>
       </div>
       <div class="smithing-layout">
@@ -659,7 +667,7 @@
           <div class="smith-lbl">NETHERITE</div>
           <div id="smith-addition"></div>
         </div>
-        <div class="craft-arrow">➜</div>
+        <div class="craft-arrow" aria-hidden="true"><svg viewBox="0 0 24 16" width="24" height="16"><path d="M1 6h14V2l8 6-8 6v-4H1z" fill="currentColor"/></svg></div>
         <div class="smith-col">
           <div class="smith-lbl">RESULT</div>
           <div id="smith-out"></div>
@@ -708,51 +716,82 @@
     </div>
   </div>
 
-  <!-- Art Gallery Modal -->
+  <!-- Controls Reference Modal -->
+  <div id="controls-modal" class="modal-backdrop hidden">
+    <div class="mc-panel controls-panel">
+      <div class="panel-head">
+        <h2 data-i18n="controls">Controls</h2>
+        <button class="mc-btn sm" data-close-modal data-i18n="done">Done</button>
+      </div>
+      <div class="controls-grid">
+        <div>
+          <h3 class="controls-subhead" data-i18n="controls_desktop">Desktop</h3>
+          <dl class="keybind-list">
+            <div><dt>WASD / Space / Shift</dt><dd data-i18n="ctrl_move">Move, jump, sneak</dd></div>
+            <div><dt>LMB / RMB</dt><dd data-i18n="ctrl_mine_place">Mine / Place or use</dd></div>
+            <div><dt>E / F / Q</dt><dd data-i18n="ctrl_inv_offhand">Inventory, offhand, drop</dd></div>
+            <div><dt>X / MMB</dt><dd data-i18n="ctrl_pick_block">Pick block</dd></div>
+            <div><dt>M / K / T</dt><dd data-i18n="ctrl_map_palette">Map, palette, chat</dd></div>
+            <div><dt>F5 / F3 / F2</dt><dd data-i18n="ctrl_cam_debug">Camera, debug, screenshot</dd></div>
+            <div><dt>Ctrl+Z</dt><dd data-i18n="ctrl_undo">Undo builder action</dd></div>
+          </dl>
+        </div>
+        <div>
+          <h3 class="controls-subhead" data-i18n="controls_touch">Touch</h3>
+          <dl class="keybind-list">
+            <div><dt data-i18n="ctrl_stick">Left stick</dt><dd data-i18n="ctrl_walk_sprint">Walk and sprint</dd></div>
+            <div><dt data-i18n="ctrl_drag">Drag screen</dt><dd data-i18n="ctrl_look">Look around</dd></div>
+            <div><dt>MINE / USE</dt><dd data-i18n="ctrl_break_place">Break or place blocks</dd></div>
+            <div><dt data-i18n="ctrl_tap_hotbar">Tap hotbar</dt><dd data-i18n="ctrl_switch_slot">Switch slot or offhand</dd></div>
+            <div><dt data-i18n="ctrl_top_bar">Top bar</dt><dd data-i18n="ctrl_top_bar_desc">F5, advancements, map, menu</dd></div>
+          </dl>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Gallery Modal -->
   <div id="gallery-modal" class="modal-backdrop hidden">
     <div class="mc-panel gallery-panel">
       <div class="panel-head">
-        <h2>Art Gallery &amp; World Showcase</h2>
-        <button class="mc-btn sm" data-close-modal>Back</button>
+        <h2 data-i18n="art_gallery">Gallery</h2>
+        <button class="mc-btn sm" data-close-modal data-i18n="done">Done</button>
       </div>
       <div class="gallery-grid">
-        <figure class="gallery-card wide"><img src="assets/og-cover.jpg" alt="Minecraft Neon Edition 1.1.0 WebGPU &amp; Living World Key Art" loading="lazy" /><figcaption>1.1.0 — WebGPU Engine &amp; Living World Key Art</figcaption></figure>
-        <figure class="gallery-card wide"><img src="assets/gallery/amethyst_geode.webp" alt="Amethyst Geode Cavern" loading="lazy" /><figcaption>Amethyst Geode &amp; RGB Light</figcaption></figure>
-        <figure class="gallery-card wide"><img src="assets/gallery/underwater_optics.webp" alt="Underwater Optics" loading="lazy" /><figcaption>Snell's Window &amp; Sea Lanterns</figcaption></figure>
-        <figure class="gallery-card wide"><img src="assets/gallery/pale_garden.webp" alt="Pale Garden Biome" loading="lazy" /><figcaption>Pale Garden Twilight</figcaption></figure>
-        <figure class="gallery-card wide"><img src="assets/gallery/multiplayer_coop.webp" alt="Co-op Multiplayer" loading="lazy" /><figcaption>Co-op P2P Multiplayer</figcaption></figure>
-        <figure class="gallery-card"><img src="assets/gallery/enderman.webp" alt="Enderman" loading="lazy" /><figcaption>Enderman</figcaption></figure>
-        <figure class="gallery-card"><img src="assets/gallery/iron_golem.webp" alt="Iron Golem" loading="lazy" /><figcaption>Iron Golem</figcaption></figure>
-        <figure class="gallery-card"><img src="assets/gallery/slime.webp" alt="Slime" loading="lazy" /><figcaption>Slime</figcaption></figure>
-        <figure class="gallery-card"><img src="assets/gallery/villager.webp" alt="Villager" loading="lazy" /><figcaption>Villager Trader</figcaption></figure>
-        <figure class="gallery-card"><img src="assets/gallery/wolf_fox.webp" alt="Wolf and Fox" loading="lazy" /><figcaption>Wolf &amp; Fox</figcaption></figure>
-        <figure class="gallery-card"><img src="assets/icons/icon-512.png" alt="Neon Cube Icon" loading="lazy" /><figcaption>App Icon — Neon Cube</figcaption></figure>
-        <figure class="gallery-card"><img src="assets/icons/icon-mace-192.png" alt="Heavy Mace Icon" loading="lazy" /><figcaption>Alt Icon — Heavy Mace</figcaption></figure>
+        <figure class="gallery-card"><img src="assets/og-cover.jpg" alt="Voxel diorama with rigged GLB mobs" width="1200" height="675" loading="lazy" /><figcaption data-i18n="gal_diorama">Overworld Mob Diorama</figcaption></figure>
+        <figure class="gallery-card"><img src="assets/gallery/horizon_16chunks.webp" alt="16-chunk H=256 voxel horizon" width="1280" height="720" loading="lazy" /><figcaption data-i18n="gal_horizon">16-Chunk Horizon (H=256)</figcaption></figure>
+        <figure class="gallery-card"><img src="assets/gallery/mobs_12_rigged.webp" alt="12 rigged PBR mob models rendered in Blender" width="1600" height="900" loading="lazy" /><figcaption data-i18n="gal_mobs12">Rigged PBR Mob Lineup</figcaption></figure>
+        <figure class="gallery-card"><img src="assets/gallery/f5_thirdperson.webp" alt="Third-person camera with player rig" width="1280" height="720" loading="lazy" /><figcaption data-i18n="gal_f5">F5 Third-Person Camera</figcaption></figure>
+        <figure class="gallery-card"><img src="assets/gallery/tricky_trials.webp" alt="Copper blocks, redstone and Tricky Trials mobs" width="1280" height="720" loading="lazy" /><figcaption data-i18n="gal_trials">Tricky Trials &amp; Copper</figcaption></figure>
+        <figure class="gallery-card"><img src="assets/gallery/mobs_overworld.webp" alt="Overworld mob rigs in-engine" width="1280" height="720" loading="lazy" /><figcaption data-i18n="gal_overworld">Overworld Mobs</figcaption></figure>
+        <figure class="gallery-card"><img src="assets/gallery/mobs_nether_warden.webp" alt="Nether, ocean and Warden boss rigs" width="1280" height="720" loading="lazy" /><figcaption data-i18n="gal_nether_bosses">Nether, Ocean &amp; Warden</figcaption></figure>
+        <figure class="gallery-card"><img src="assets/gallery/nether_biomes.webp" alt="Nether portal and biomes" width="960" height="540" loading="lazy" /><figcaption data-i18n="gal_nether">Nether Biomes &amp; Portal</figcaption></figure>
+        <figure class="gallery-card"><img src="assets/gallery/end_dragon.webp" alt="The End pillars and Ender Dragon" width="960" height="540" loading="lazy" /><figcaption data-i18n="gal_end">The End &amp; Ender Dragon</figcaption></figure>
       </div>
     </div>
   </div>
 
   <!-- Gallery Lightbox -->
   <div id="gallery-lightbox" class="modal-backdrop hidden">
-    <img id="gallery-lightbox-img" alt="" />
+    <img id="gallery-lightbox-img" width="1200" height="675" alt="" />
     <div id="gallery-lightbox-cap"></div>
   </div>
 
   <!-- Death Screen -->
   <div id="death-screen" class="modal-backdrop hidden">
-    <h1>You Died!</h1>
+    <h1 data-i18n="you_died">You Died!</h1>
     <div id="death-score" style="font-size:18px;font-weight:700;"></div>
-    <button id="btn-respawn" class="mc-btn green" style="min-width:220px;">Respawn</button>
-    <button id="btn-death-title" class="mc-btn" style="min-width:220px;">Title Screen</button>
+    <button id="btn-respawn" class="mc-btn green" style="min-width:220px;" data-i18n="respawn">Respawn</button>
+    <button id="btn-death-title" class="mc-btn" style="min-width:220px;" data-i18n="title_screen">Title Screen</button>
   </div>
 
-  <!-- WebGL Context Lost Recovery Modal -->
+  <!-- Graphics Context Lost Modal -->
   <div id="webgl-lost-modal" class="modal-backdrop hidden" role="alertdialog" aria-modal="true" aria-labelledby="webgl-lost-title" style="z-index:100;">
     <div class="mc-panel" style="width:min(380px,92vw);display:flex;flex-direction:column;gap:10px;text-align:center;">
-      <div class="panel-head" style="justify-content:center;"><h2 id="webgl-lost-title">WebGL Context Lost</h2></div>
-      <p style="margin:0;font-size:14px;line-height:1.45;">Graphics memory was reset by the browser (for example after backgrounding the tab). Rendering is paused to protect your world.</p>
-      <p id="webgl-lost-status" style="margin:0;font-size:12px;color:#444;">Waiting for GPU context restore…</p>
-      <button id="btn-webgl-reload" class="mc-btn green">Reload Game</button>
+      <div class="panel-head" style="justify-content:center;"><h2 id="webgl-lost-title" data-i18n="gfx_lost_title">Graphics Context Lost</h2></div>
+      <p style="margin:0;font-size:14px;line-height:1.45;" data-i18n="gfx_lost_body">Graphics memory was reset by the browser (for example after backgrounding the tab). Rendering is paused to protect your world.</p>
+      <p id="webgl-lost-status" style="margin:0;font-size:12px;color:#444;" data-i18n="gfx_lost_status">Waiting for GPU context restore…</p>
+      <button id="btn-webgl-reload" class="mc-btn green" data-i18n="reload_game">Reload Game</button>
     </div>
   </div>
 

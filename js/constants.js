@@ -7,7 +7,7 @@ export const MAX_LIGHT = 15;
 export const MAX_BLOCK_ID = 1023;
 export const ATLAS_GRID = 32;
 export const WORLD_SCHEMA_VERSION = 2;
-export const LEGACY_Y_OFFSET = 38; // 96 - 58 for seamless v0.5.x -> v1.0 save migration
+export const LEGACY_Y_OFFSET = 38; // 96 - 58 for v0.5.x -> v1.0 save migration
 
 export const GRAVITY = 28.0;
 export const JUMP_VELOCITY = 9.2;
@@ -175,7 +175,7 @@ export const BLOCK = Object.freeze({
   DRAGON_EGG: 112,
   WOOL_ORANGE: 113,
   CHISELED_SANDSTONE: 114,
-  // v5.0 Endgame & Progression
+  // Endgame & Progression
   ANCIENT_DEBRIS: 115,
   NETHERITE_BLOCK: 116,
   EMERALD_BLOCK: 117,
@@ -259,7 +259,7 @@ export const BLOCK = Object.freeze({
   DISPENSER: 193,
   HOPPER: 194,
   STONECUTTER: 195,
-  // 1.0 Flagship Uint16 Block Expansion (IDs 400..999 preserve 100% compatibility with ITEM 200..372)
+  // Extended Uint16 blocks (IDs 400..999 keep ITEM 200..372 range disjoint)
   MANGROVE_LOG: 400,
   MANGROVE_LEAVES: 401,
   MANGROVE_PLANKS: 402,
@@ -380,7 +380,7 @@ export const ITEM = Object.freeze({
   DIAMOND_LEGGINGS: 292,
   DIAMOND_BOOTS: 293,
 
-  // v4.0 Farming, Combat, Enchanting, Brewing & Transport
+  // Farming, Combat, Enchanting, Brewing & Transport
   WHEAT_SEEDS: 294,
   BONE_MEAL: 295,
   MILK_BUCKET: 296,
@@ -413,7 +413,7 @@ export const ITEM = Object.freeze({
   POTION_NIGHT_VISION: 323,
   OAK_BOAT: 324,
   MINECART: 325,
-  // v5.0 Endgame & Vertical Progression
+  // Endgame & Vertical Progression
   NETHERITE_SCRAP: 326,
   NETHERITE_INGOT: 327,
   NETHERITE_UPGRADE: 328,
@@ -463,7 +463,7 @@ export const ITEM = Object.freeze({
   TRIM_SILENCE: 370,
   TRIM_BOLT: 371,
   TRIM_FLOW: 372,
-  // 1.0 Flagship Item Expansion (IDs 1000..1999)
+  // Extended items (IDs 1000..1999)
   AMETHYST_SHARD: 1000,
   NAUTILUS_SHELL: 1001,
   WOLF_ARMOR: 1002,
@@ -552,7 +552,7 @@ export const BIOME_TO_IDX = Object.freeze(
 );
 
 export const BIOME_COLORS = Object.freeze({
-  // Calibrated to official Minecraft 1.21.5-1.21.6 / Vibrant Visuals grass, foliage & water colormaps
+  // Calibrated to Minecraft 1.21.5-1.21.6 grass, foliage & water colormaps
   [BIOME.PLAINS]: { grass: [0.51, 0.69, 0.30], foliage: [0.43, 0.64, 0.23], water: [0.24, 0.46, 0.89] },
   [BIOME.FOREST]: { grass: [0.47, 0.71, 0.29], foliage: [0.35, 0.62, 0.20], water: [0.23, 0.45, 0.86] },
   [BIOME.BIRCH_FOREST]: { grass: [0.53, 0.72, 0.35], foliage: [0.45, 0.66, 0.27], water: [0.24, 0.47, 0.87] },

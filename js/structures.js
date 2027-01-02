@@ -721,9 +721,7 @@ export function placeJungleTemple(world, chunk, wx0, wz0, groundY, rng) {
   return true;
 }
 
-// ===========================================================================
-// 0.5 pre-release: Trial Chamber (1.21), Pillager Outpost & Woodland Mansion
-// ===========================================================================
+// Trial Chamber, Pillager Outpost & Woodland Mansion
 
 export function placeTrialChamber(world, chunk, wx0, wz0, rng) {
   const baseY = 24;
@@ -862,7 +860,7 @@ export function placeWoodlandMansion(world, chunk, wx0, wz0, groundY, rng) {
 }
 
 /**
- * 1.0 Flagship Underground Abandoned Mineshaft (wooden supports, rails, cobwebs, chest, cave spider spawner).
+ * Underground Abandoned Mineshaft (wooden supports, rails, cobwebs, chest, cave spider spawner).
  */
 export function placeMineshaft(world, chunk, wx0, wz0, baseY, rng) {
   const y0 = Math.max(46, Math.min(82, baseY));
@@ -906,7 +904,7 @@ export function placeMineshaft(world, chunk, wx0, wz0, baseY, rng) {
 }
 
 /**
- * 1.0 Flagship Snowy Igloo (snow dome + bed/furnace/table + 50% secret ladder basement with villager cure kit).
+ * Snowy Igloo (snow dome + bed/furnace/table + 50% secret ladder basement with villager cure kit).
  */
 export function placeIgloo(world, chunk, wx0, wz0, groundY, rng) {
   if (groundY < SEA_LEVEL + 1 || groundY > CHUNK_HEIGHT - 24) return false;
@@ -963,7 +961,7 @@ export function placeIgloo(world, chunk, wx0, wz0, groundY, rng) {
 }
 
 /**
- * 1.0 Flagship Swamp Hut (stilts, spruce cabin, cauldron, crafting table, Witch + black Cat).
+ * Swamp Hut (stilts, spruce cabin, cauldron, crafting table, Witch + black Cat).
  */
 export function placeSwampHut(world, chunk, wx0, wz0, groundY, rng) {
   const y0 = Math.max(SEA_LEVEL + 2, groundY + 2);

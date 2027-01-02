@@ -87,8 +87,8 @@ function looksLikeDimPayload(obj) {
 }
 
 /**
- * Seamlessly migrates v0.5.x saves (schemaVersion < 2, H=128, SEA_LEVEL=58)
- * to v1.0.x (schemaVersion = 2, H=256, SEA_LEVEL=96) by offsetting Overworld Y by +38.
+ * Migrates legacy H=128 saves (schemaVersion < 2, SEA_LEVEL=58) to H=256
+ * (schemaVersion = 2, SEA_LEVEL=96) by offsetting Overworld Y coordinates by +38.
  * Supports real runtime layout (`player.pos.y`, `worldData.dimensions.overworld`,
  * `worldData.current`, flat v3 `worldData`, `spawnPoint.y`, `trialSpawners`) as well as
  * legacy shorthand (`player.y`, `world`, `dimensions.overworld`, `dimension`, `spawn.y`).
@@ -394,7 +394,7 @@ export async function loadWorld(id) {
     return migrated;
   }
 
-  // Self-heal worlds that were prematurely stamped schemaVersion=2 by v1.0.0's broken migrator
+  // Repair saves stamped schemaVersion=2 before migrationApplied tracking existed
   if (raw.schemaVersion === WORLD_SCHEMA_VERSION && !raw.migrationApplied) {
     const backupId = `backup_${id}_v05`;
     const backup = await readRawWorld(backupId);

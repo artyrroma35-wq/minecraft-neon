@@ -1,6 +1,6 @@
 /**
  * Pure Villager Professions, Trading Leveling, Wandering Trader & Pillager Raids (ZERO `three` import).
- * 1.0 Flagship Living Economy & Village Defense System.
+ * Villager Professions, Trading Economy & Village Raid Manager.
  */
 import { BLOCK, ITEM } from './constants.js';
 

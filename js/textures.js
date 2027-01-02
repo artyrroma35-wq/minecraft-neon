@@ -1424,7 +1424,7 @@ function drawTile(s, ox, oy, name) {
       s.px(7, 3, 255, 255, 218, 255, 1.0, 30, 255, 0, 255);
       break;
     }
-    // v4.0 Farming, Stations, Redstone, Rails, Nether & End Tiles
+    // Farming, Stations, Redstone, Rails, Nether & End Tiles
     case 'wheat_0': case 'wheat_1': case 'wheat_2': case 'wheat_3': {
       const stage = Number(name.split('_')[1]);
       s.begin(ox, oy, 0.5, 220, 195);
@@ -1732,7 +1732,7 @@ function drawTile(s, ox, oy, name) {
       }
       break;
     }
-    // v5.0 Endgame Block Textures
+    // Endgame Block Textures
     case 'ancient_debris_top': {
       for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
         const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5));
@@ -2468,7 +2468,7 @@ function renderItemPixels16(id) {
       rect(5, 4, 6, 8, '#66be48'); rect(4, 5, 8, 6, '#7ce058'); rect(6, 5, 2, 2, '#c8ffa8');
       addOutline('#264c1a');
       break;
-    // v4.0 Items
+    // Items
     case ITEM.WHEAT_SEEDS:
       set(4, 10, '#6aa832'); set(6, 9, '#88c842'); set(9, 10, '#6aa832'); set(11, 8, '#9cd856');
       set(5, 6, '#88c842'); set(8, 7, '#589426'); set(10, 11, '#589426');
@@ -2575,7 +2575,7 @@ function renderItemPixels16(id) {
       rect(2, 6, 12, 6, '#848a94'); rect(3, 7, 10, 4, '#4e545e'); rect(2, 6, 12, 1, '#cfd5de');
       addOutline('#26282e');
       break;
-    // v5.0 Endgame Item Sprites
+    // Endgame Item Sprites
     case ITEM.NETHERITE_SCRAP:
       rect(3, 5, 10, 6, '#6e4e44'); rect(4, 4, 8, 8, '#8a6254'); rect(5, 6, 5, 2, '#b08270'); rect(4, 9, 6, 2, '#4a322c');
       addOutline('#2c1c18');

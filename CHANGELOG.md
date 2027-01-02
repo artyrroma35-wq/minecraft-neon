@@ -1,11 +1,12 @@
 # Changelog
 
 All notable changes to **Minecraft Neon Edition** are documented in this file.
-Versioning tracks the real development stages: **Alpha (`0.0.1`–`0.0.5`)** -> **Beta (`0.1.0`–`0.2.5`)** -> **Pre-Release (`0.3`–`0.5.2 pre-release`)** -> **Flagship Release (`1.0.0`–`1.0.3`)** -> **WebGPU Era (`1.1.0+`)**.
+Versioning tracks development stages: **Alpha (`0.0.1`–`0.0.5`)** -> **Beta (`0.1.0`–`0.2.5`)** -> **Pre-Release (`0.3`–`0.5.2 pre-release`)** -> **v1.0 (`1.0.0`–`1.0.3`)** -> **WebGPU (`1.1.0+`)**.
 
-## [Unreleased] — 2027-01-02 — Active Development Resumed
+## [Unreleased]
 
-- **Hiatus Lifted:** Resumed active development on top of **`v1.1.0`** (`924875d`); removed the temporary `1.1.0.1` hiatus banners and farewell document (preserved in Git history at commit `8982a62`) and restored active `v1.1.0` / `1.2.0` roadmap tracking across README, ROADMAP, Architecture, Citation, and Project Hub.
+- **Game UI & Visual Polish (`index.html`, `css/style.css`, `js/ui.js`, `js/i18n.js`, `assets/logo.webp`, `assets/gallery/`):** Replaced neon glow halos, dingbat arrows, and pill-styled HUD overlays with grounded stone-beveled Minecraft UI controls, rebuilt `assets/logo.webp` without the glowing cyan-purple outline or stale `1.0` badge, replaced legacy concept renders in `assets/gallery/` with real in-engine and Blender captures, added rotating short splash texts, localized Worlds, Multiplayer, Skins, Gallery, Death, QR, Settings, Pause MP, and Graphics Context Lost modals (including dynamic status strings and default inputs) in EN/RU, moved desktop/mobile controls into a localized modal dialog, fixed landscape phone title-screen and inventory-grid scaling (`max-height: 520px`), added `100dvh` canvas sizing, `:focus-visible` outlines, and `prefers-reduced-motion` support. Bumped `sw.js` caches to `mc-neon-shell-v35` / `mc-neon-media-v14` and rebuilt the offline Android APK with matching stone-charcoal splash styling.
+- **Technical Reference & Docs Sync (`docs/`, `README.md`, `README.ru.md`, `ROADMAP.md`, `CONTRIBUTING.md`, `tools/stats.mjs`):** Redesigned `docs/` with a compact spec bar, structured parity and benchmark tables, removed the duplicate legacy gallery section from `README.md` and `docs/`, updated v1.1.0 SVG pipeline/parity diagrams, fixed mobile APK button icon, removed obsolete internal audit drafts, and synchronized all documentation to the 48-module `H=256` WebGPU codebase.
 
 ## [1.1.0] — 2026-12-29 — Full WebGPU Engine (WebGL2 Fallback) & Startup Crash Hotfix
 
@@ -54,24 +55,24 @@ Versioning tracks the real development stages: **Alpha (`0.0.1`–`0.0.5`)** -> 
 - **`.mcneon` `seed=0` & Strict-Auth Teardown (`js/storage.js`, `js/net.js`):**
   - Fixed falsy `!world.seed` validation in `importWorldFromMcNeon()` so numeric `seed=0` imports cleanly (while `null`, `undefined`, `NaN`, and `''` still reject).
   - Updated host `leave()` in `js/net.js` to delete child nodes (`mp/public`, `members`, `sig`, `relay`, `state`) before removing `meta` so `database.rules.strict-auth.json` allows clean room teardown.
-- **Tests (`tests/core.test.mjs`):** Added comprehensive `1.0.1` integration suite covering real `0.5.2 -> 1.0.1` migration via `DimensionManager`, idempotency, Nether active-dim preservation, flat v3 layout, `seed=0` `.mcneon` round-trip, `TrialSpawnerManager` cooldown round-trip, and `AdvancementTracker` persistence + trigger coverage check (`93/93` total tests).
+- **Tests (`tests/core.test.mjs`):** Added `1.0.1` integration tests covering real `0.5.2 -> 1.0.1` migration via `DimensionManager`, idempotency, Nether active-dim preservation, flat v3 layout, `seed=0` `.mcneon` round-trip, `TrialSpawnerManager` cooldown round-trip, and `AdvancementTracker` persistence + trigger coverage check (`93/93` total tests).
 
-## [1.0.0] — 2026-12-29 — Flagship Release: Engine 2.0 (H=256), Vibrant Visuals 2.0, 48 PBR Models & Multiplayer 2.0
+## [1.0.0] — 2026-12-29 — H=256 World Engine, 48 PBR Models & Multiplayer v2
 
-- **Phase 1 — Engine 2.0, `CHUNK_HEIGHT = 256` & `32×32` PBR Atlas (`js/constants.js`, `js/blocks.js`, `js/world.js`, `js/mesher-core.js`, `js/world-worker.js`, `js/distant-horizons.js`, `js/storage.js`):**
+- **World Engine, `CHUNK_HEIGHT = 256` & `32×32` PBR Atlas (`js/constants.js`, `js/blocks.js`, `js/world.js`, `js/mesher-core.js`, `js/world-worker.js`, `js/distant-horizons.js`, `js/storage.js`):**
   - Expanded world height to `CHUNK_HEIGHT = 256` (`SEA_LEVEL = 96`), migrated chunks to `Uint16Array` blocks (`236` blocks, max ID `440`; `175` items, max ID `1032`; `21` biomes incl. **Mangrove Swamp** & **Ice Spikes**).
   - Implemented `16×16×16` vertical subchunk incremental remeshing (`dirtySubchunks` 16-bit bitmask -> `3.54 ms` per subchunk vs `30.5 ms` full H=256 chunk) and zero-Three.js off-thread chunk generation (`js/world-worker.js`).
   - Upgraded PBR texture atlas to `32×32` (`512×512`, `291/1024` tiles used, `733` free, `?v=18`), unlocked **16-chunk real circular render distance without Distant Horizons LOD** (default `16`, slider `4–20`, LOD OFF by default; `4+4` zero-copy workers with bit-exact `simplex-noise@4.0.3`, skipAlloc `Chunk`, single-pass neighbor meshing gate, deduped Map GPU upload queue, `O(1)` distance-culled shadow passes, `matrixAutoUpdate = false`, far-fragment PBR/noise skip, dynamic `camera.far` & horizon fog), added automatic `v0.5.x -> v1.0` save migration (`Y + 38` with `backup_<id>_v05`), and gzip `.mcneon` world export/import.
-- **Phase 2 — Vibrant Visuals 2.0 & F5 Camera (`js/postfx.js`, `js/mesher.js`, `js/sky.js`, `js/controls.js`, `js/main.js`):**
+- **Rendering, Post-Processing & F5 Camera (`js/postfx.js`, `js/mesher.js`, `js/sky.js`, `js/controls.js`, `js/main.js`):**
   - Added 2-Cascade texel-snapped Sun/Moon Shadow Maps (`ShadowCascadeSystem`), WebGL2 `DepthTexture` 8-tap SSAO, half-res Kawase Selective Emissive Bloom, 12-tap depth-occluded Volumetric God Rays, Spyglass mask, 4 presets (`potato / balanced / vibrant / ultra`), and 60 FPS EMA `AdaptiveDPR`.
-  - Upgraded chunk shaders with 4-step tangent-space Parallax Occlusion Mapping (POM `< 18m`), Water Vibrant 2.0 analytical cloud reflections & coastal shoreline foam, Aurora Borealis night curtains, jagged 3D Lightning Bolts, F5 3rd-person camera (`player.glb` + voxel raycast collision), `F2` Photo Mode PNG capture, and full `shadows/postfx` recreation on `webglcontextrestored`.
-- **Phase 3 — 12 New Blender 5.2.5 LTS PBR GLBs (`48` Total) & Living World 1.21.5+ (`js/villagers-raids.js`, `js/world-physics.js`, `js/interactive-blocks.js`, `js/advancements.js`, `js/worldedit.js`, `tools/models_v10.py`):**
+  - Upgraded chunk shaders with 4-step tangent-space Parallax Occlusion Mapping (POM `< 18m`), analytical cloud reflections & coastal shoreline foam on water, Aurora Borealis night curtains, jagged 3D Lightning Bolts, F5 3rd-person camera (`player.glb` + voxel raycast collision), `F2` Photo Mode PNG capture, and full `shadows/postfx` recreation on `webglcontextrestored`.
+- **12 New Blender 5.2.5 LTS PBR GLBs (`48` Total) & Gameplay Systems (`js/villagers-raids.js`, `js/world-physics.js`, `js/interactive-blocks.js`, `js/advancements.js`, `js/worldedit.js`, `tools/models_v10.py`):**
   - Built & audited 12 new PBR GLB models live in Blender 5.2.5 LTS Vulkan Cycles + Intel OIDN 2.5.1 + Adreno 2× CAS + RIFE v4.6 60 FPS turnaround (`witch`, `ravager`, `strider`, `hoglin`, `cat`, `cave_spider`, `turtle`, `pufferfish`, `wandering_trader`, `llama`, `phantom`, `allay` -> `48/48` GLB models PASS, `0` procedural stubs).
   - Added 6-profession 5-tier Villagers, Wandering Trader, 3–5 wave Village Raids with Ravager, Falling Anvil/Dripstone physics, Concrete Powder hydration, Dripstone Cauldron filling, dynamic Fire Spread, Signs + Glow Ink, Item Frames (8-rot Comparator), Armor Stands, Books/Lecterns, Jukebox (6 discs), Note Blocks (25 pitches × 16 instruments), Campfire 4-slot cooking, Conduit, Respawn Anchor, Redstone Crafter, Fishing, Mineshafts, Igloos (50% secret lab), Swamp Huts, Amethyst Geodes, `216` crafting recipes, **52 Advancements** across 5 tabs, and Creative **WorldEdit** (`//pos1..//undo`).
-- **Phase 4 — Mobile UX 2.0, RU/EN i18n, Skin Studio & 3D Audio 2.0 (`js/i18n.js`, `js/skin-studio.js`, `js/audio.js`, `css/style.css`):**
-  - Permanently fixed mobile HUD overlap (chat moved to top-left safe zone, joystick & action buttons raised above hotbar), added HUD scale/opacity/left-handed settings, mobile `F5`/`ADV`/`CAM` quick buttons, RU/EN localization, Skin Studio, 3D HRTF `PannerNode` audio, 16-instrument Note Block synth, 3D thunder, and 6 procedural music discs.
-- **Phase 5 & 6 — Multiplayer 2.0, Isolated GitHub Pages CI & Flagship Release (`js/net-protocol.js`, `js/net.js`, `database.rules.strict-auth.json`, `.github/workflows/pages.yml`, `sw.js`):**
-  - Protocol `v2`, deterministic **Automatic Host Migration** (`electNextHost`), opt-in **WebRTC 3D Proximity Voice Chat** (`PannerNode`, `Permissions-Policy: microphone=(self)`), `?join=CODE` + built-in scannable QR code generator (`generateQrMatrix`), custom Skin Studio multiplayer sync, Firebase Anonymous Auth (with safe compat fallback + `database.rules.strict-auth.json` + `npm run deploy:strict-rules`), `sw.js` (`mc-neon-shell-v25`, `mc-neon-media-v12`), isolated GitHub Pages CI workflow (`.github/workflows/pages.yml`), new `1.0` flagship logo (`assets/logo.webp`), and **`92/92` automated tests PASS**.
+- **Mobile HUD, RU/EN i18n, Skin Studio & Spatial Audio (`js/i18n.js`, `js/skin-studio.js`, `js/audio.js`, `css/style.css`):**
+  - Fixed mobile HUD overlap (chat moved to top-left safe zone, joystick & action buttons raised above hotbar), added HUD scale/opacity/left-handed settings, mobile `F5`/`ADV`/`CAM` quick buttons, RU/EN localization, Skin Studio, 3D HRTF `PannerNode` audio, 16-instrument Note Block synth, 3D thunder, and 6 procedural music discs.
+- **Multiplayer v2, GitHub Pages CI & v1.0 Release (`js/net-protocol.js`, `js/net.js`, `database.rules.strict-auth.json`, `.github/workflows/pages.yml`, `sw.js`):**
+  - Protocol `v2`, deterministic **Automatic Host Migration** (`electNextHost`), opt-in **WebRTC 3D Proximity Voice Chat** (`PannerNode`, `Permissions-Policy: microphone=(self)`), `?join=CODE` + built-in scannable QR code generator (`generateQrMatrix`), custom Skin Studio multiplayer sync, Firebase Anonymous Auth (with safe compat fallback + `database.rules.strict-auth.json` + `npm run deploy:strict-rules`), `sw.js` (`mc-neon-shell-v25`, `mc-neon-media-v12`), isolated GitHub Pages CI workflow (`.github/workflows/pages.yml`), new `1.0` logo (`assets/logo.webp`), and **`92/92` automated tests PASS**.
 
 ## [0.5.2 pre-release] — 2026-12-28 — Real Mechanics Completion, Full WebGL Restore, CSP & Integration Tests
 
@@ -115,16 +116,16 @@ Versioning tracks the real development stages: **Alpha (`0.0.1`–`0.0.5`)** -> 
   - Upgraded all `15` classic models (`pig`, `cow`, `sheep`, `chicken`, `zombie`, `skeleton`, `creeper`, `spider`, `wolf`, `villager`, `enderman`, `slime`, `fox`, `iron_golem`, `player`) and converted all `12` previously procedural mobs (`blaze`, `ghast`, `piglin`, `piglin_brute`, `wither_skeleton`, `shulker`, `axolotl`, `drowned`, `squid`, `dolphin`, `guardian`, `elder_guardian`) plus all `3` bosses (`ender_dragon`, `wither`, `warden`) into binary `.glb` rigs (`30` models, `463.2 KB` total).
   - Wired all `30` `.glb` rigs into `js/mob-assets.js` (`BOSS_MODEL_TYPES`, `instantiateBossRig()`, `LidPivot`, `Trident`, `Rod0..7`, `Tentacle0..8`) and `js/boss.js` (GLB hit-flash & Warden emissive soul heartbeat), expanded `tests/models.test.mjs` to `30/30 PASS` (`68/68` total tests), captured live WebGL2 showcase images (`docs/media/mobs-overworld-30.webp`, `mobs-nether-bosses-30.webp`, refreshed `ancient-city-warden.webp`), and bumped `sw.js` to `mc-neon-shell-v18` / `mc-neon-media-v8`.
 - **207-Tile Minecraft 1.21.5–1.21.6+ PBR Texture Atlas:**
-  - Added deterministic generator `tools/build_texture_atlas.py` producing `atlas_albedo.png` (`53.0 KB`), opaque `atlas_normal.png` (`97.7 KB`, `A=255`), `atlas_height.png` (`36.9 KB`), `atlas_pbr.png` (`29.6 KB`), and `atlas_manifest.json` (`15.8 KB`) calibrated directly from 50 official Minecraft 1.21.4–1.21.6+ / Vibrant Visuals gameplay screenshots.
+  - Added deterministic generator `tools/build_texture_atlas.py` producing `atlas_albedo.png` (`53.0 KB`), opaque `atlas_normal.png` (`97.7 KB`, `A=255`), `atlas_height.png` (`36.9 KB`), `atlas_pbr.png` (`29.6 KB`), and `atlas_manifest.json` (`15.8 KB`) tuned against Minecraft 1.21.5+ reference palettes.
   - Replaced legacy 3-file `blockOverrides` with atomic master-atlas loading (`js/textures.js`, `?v=16`), wired `heightTexture` (`js/main.js`, including `webglcontextrestored`), and added per-texel crisp pixel-edge bevel + tangent-space directional sun self-shadowing clamped strictly to `[tileMin, tileMax]` (`js/mesher.js`).
   - Fixed non-greedy `grass_side_overlay` UV projection (`js/mesher.js`), solid `nether_wart_block` mapping (`js/blocks.js`), `stone` horizontal stripes, water polka-dot grid, lava ACES white-out, `nether_portal` bullseyes, softened `cobblestone`/`dirt`/`planks`/`oak_log_side` contrast, ghostly pale Nether `ghast` shading (`js/mob-assets.js`), and calibrated `BIOME_COLORS` (`js/constants.js`).
 - **Synchronized Branding, Media, Tests & PWA:**
   - Updated `0.4 PRE-RELEASE` emblem (`assets/logo.webp`), hero key art (`assets/og-cover.jpg`), desktop & mobile title backgrounds (`assets/title-bg*.webp`), `docs/media/` live PBR captures (incl. `pbr-showcase.webp`), SVG diagrams, Project Hub, README, ROADMAP, SECURITY, CITATION, and `sw.js` (`mc-neon-shell-v17` / `mc-neon-media-v7`).
   - Added automated atlas integrity suite `tests/textures.test.mjs` (`7/7 PASS`, wired into `package.json` & `tools/audit.mjs`).
 
-## [0.3.5 pre-release] — 2026-12-25 — EGM Audit Hardening & Release Sync
+## [0.3.5 pre-release] — 2026-12-25 — Engine Audit Hardening & Release Sync
 
-- **Critical Engine & Rendering Fixes (`34/34` EGM Goldfish Audit):**
+- **Critical Engine & Rendering Fixes (Full Engine & Security Audit):**
   - Fixed `ReferenceError` on every mob kill (`js/entities.js`), `mob.isGlb` hot-swap bug, immortal 0-HP burning/daylight mobs, and exported `MOB_SPECS`.
   - Restored `Efficiency I–V` mining speed (`js/main.js`), visible `PISTON`/`STICKY_PISTON` full cubes (`js/blocks.js`), `redstone_wire` texture lookup (`js/mesher-core.js`), Gold armor/tool palette (`js/textures.js`), and rain-vs-snow elevation (`SEA_LEVEL + 26` in `js/sky.js`).
   - Disabled dark slate-like `stone.png`, `iron_ore.png`, and `sandstone_side.png` overrides so surface stone, iron ore, and sandstone use clean procedural Minecraft-style tiles.
@@ -141,7 +142,7 @@ Versioning tracks the real development stages: **Alpha (`0.0.1`–`0.0.5`)** -> 
   - Added pinned CDN offline cache (`mc-neon-cdn-v1`), `event.waitUntil()` SWR, `{ ignoreSearch: true }` on `/`, and bumped `SHELL_CACHE` to `mc-neon-shell-v13` (`sw.js`).
   - Escaped `innerHTML` XSS sinks, gated MP client cheat slash commands, preserved metadata on modal close/right-click/shift-click, added shulker right-click `filterFn`, fixed `#hud` stacking context, and raised `#webgl-lost-modal` to `z-index: 100`.
 - **Tooling, CI, Tests & Docs:**
-  - Fixed `tools/stats.mjs` `MOB_SPECS` parsing with `>0` assertion, removed dead `registerHooks` stub in `tests/core.test.mjs` for Node `20` compatibility, added EGM regression test suite (`23/23`), added Node `20`/`22` matrix in `.github/workflows/ci.yml`, and updated `SECURITY.md`, `docs/DEVELOPMENT.md`, `docs/ARCHITECTURE.md`, `docs/COMMANDS.md`, and `ROADMAP.md`.
+  - Fixed `tools/stats.mjs` `MOB_SPECS` parsing with `>0` assertion, removed dead `registerHooks` stub in `tests/core.test.mjs` for Node `20` compatibility, added regression test suite (`23/23`), added Node `20`/`22` matrix in `.github/workflows/ci.yml`, and updated `SECURITY.md`, `docs/DEVELOPMENT.md`, `docs/ARCHITECTURE.md`, `docs/COMMANDS.md`, and `ROADMAP.md`.
 
 ## [0.3 pre-release] — 2026-12-25 — Living World 1.18–1.21
 
@@ -201,7 +202,7 @@ Versioning tracks the real development stages: **Alpha (`0.0.1`–`0.0.5`)** -> 
 - Added `js/mob-assets.js` loader and `tests/models.test.mjs` (`17` files touched, `+2,529` / `-442` lines).
 
 ## [Alpha 0.0.3] — 2026-12-24 — PBR Textures & Visual Overhaul (`d02f158`)
-- Ultra-upgraded procedural block textures (`js/textures.js`, `+2,040` lines), added PBR normal/roughness fragment shader (`js/mesher.js`), upgraded sky dome & water (`js/sky.js`), 3D held items, and mob skins.
+- Expanded procedural block textures (`js/textures.js`, `+2,040` lines), added PBR normal/roughness fragment shader (`js/mesher.js`), upgraded sky dome & water (`js/sky.js`), 3D held items, and mob skins.
 
 ## [Alpha 0.0.2] — 2026-12-24 — Dual-Transport P2P Multiplayer (`aede1c8`)
 - Added real host-authoritative multiplayer (`16` files, `+3,888` lines): **WebRTC P2P DataChannels** primary + **Firebase RTDB relay** fallback (`js/net.js`, `js/net-protocol.js`, `js/remote-players.js`, `database.rules.json`).

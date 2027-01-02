@@ -49,7 +49,7 @@ export {
 
 /**
  * Unified WebGPU (WGSL) + WebGL2 (GLSL 3.00) TSL Chunk Materials.
- * Preserves full Vibrant Visuals 2.0 PBR pipeline, grass overlays, RGB light,
+ * PBR chunk pipeline with grass overlays, RGB light,
  * held-torch dynamic light, foliage wind sway, water Fresnel/Beer-Lambert/foam,
  * lava glow, torch flicker, underwater caustics, horizon fog, and ACES tone mapping.
  */

@@ -1083,12 +1083,12 @@ export class World {
       if (rng() < 0.05) {
         this._placeAmethystGeode(chunk, 8, 38 + Math.floor(rng() * 32), 8, rng);
       }
-      // 1.0 Flagship Underground Abandoned Mineshaft
+      // Underground Abandoned Mineshaft
       if (rng() < 0.045) {
         placeMineshaft(this, chunk, wx0, wz0, 52 + Math.floor(rng() * 26), rng);
       }
 
-      // v4.0 + 0.3 + 0.5 pre-release Procedural Overworld Structures
+      // Procedural Overworld Structures
       const centerH0 = heights[7 * CHUNK_SIZE + 7];
       if (cx === 6 && cz === -5) {
         placeStrongholdPortalRoom(this, chunk, wx0, wz0);

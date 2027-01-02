@@ -28,6 +28,19 @@ import { ADVANCEMENTS, ADVANCEMENT_TABS } from './advancements.js';
 import { applyDomI18n, detectLanguage, getLanguage, setLanguage, t } from './i18n.js';
 import { SKIN_PRESETS as STUDIO_SKINS, loadSavedSkin, saveSkin } from './skin-studio.js';
 
+const TITLE_SPLASHES = [
+  'Now running on WebGPU!',
+  'Chunks all the way down!',
+  'Zero npm dependencies!',
+  'Watch out for the Warden!',
+  '16x16x16 subchunks!',
+  'Also try Terraria!',
+  'Do not dig straight down!',
+  '38 bytes per vertex!',
+  'Mind the Creaking!',
+  'Bring a water bucket!',
+];
+
 export class UIManager {
   constructor(app) {
     this.app = app;
@@ -67,9 +80,17 @@ export class UIManager {
 
     this._cacheEls();
     this._bindEvents();
+    this._pickTitleSplash();
     this.renderSkinPicker();
     this.applyTouchVisibility();
     this.renderCreativeCatalog();
+  }
+
+  _pickTitleSplash() {
+    const el = document.getElementById('title-splash');
+    if (!el) return;
+    const idx = Math.floor(Math.random() * TITLE_SPLASHES.length);
+    el.textContent = TITLE_SPLASHES[idx];
   }
 
   _cacheEls() {
@@ -250,7 +271,7 @@ export class UIManager {
     });
     document.getElementById('btn-mp-host')?.addEventListener('click', async () => {
       this._syncProfileFromUI();
-      const name = document.getElementById('mp-host-name')?.value?.trim() || 'Neon Server';
+      const name = document.getElementById('mp-host-name')?.value?.trim() || t('default_server_name');
       const seedRaw = document.getElementById('mp-host-seed')?.value?.trim();
       const seed = seedRaw ? seedRaw : Math.floor(Math.random() * 999999);
       const mode = document.getElementById('mp-host-mode')?.value || 'survival';
@@ -290,6 +311,14 @@ export class UIManager {
       this.app.sound.unlock();
       this.app.sound.playClick();
       this.openSkinStudio();
+    });
+    document.getElementById('btn-title-controls')?.addEventListener('click', () => {
+      this.app.sound.unlock();
+      this.app.sound.playClick();
+      this.openModal('controls');
+    });
+    document.getElementById('controls-modal')?.addEventListener('click', (e) => {
+      if (e.target === e.currentTarget) this.closeAllModals(false);
     });
     document.getElementById('btn-pause-adv')?.addEventListener('click', () => this.openAdvancements());
     document.getElementById('btn-pause-skin')?.addEventListener('click', () => this.openSkinStudio());
@@ -344,7 +373,7 @@ export class UIManager {
     // Worlds modal
     document.getElementById('btn-worlds-back')?.addEventListener('click', () => this.closeAllModals());
     document.getElementById('btn-create-world')?.addEventListener('click', () => {
-      const name = document.getElementById('new-world-name')?.value?.trim() || 'New World';
+      const name = document.getElementById('new-world-name')?.value?.trim() || t('default_world_name');
       const seedRaw = document.getElementById('new-world-seed')?.value?.trim();
       const seed = seedRaw ? seedRaw : Math.floor(Math.random() * 999999);
       const mode = document.getElementById('new-world-mode')?.value || 'survival';
@@ -406,7 +435,8 @@ export class UIManager {
         this.app.saveSettings();
       });
     };
-    bindRange('set-render-dist', 'val-render-dist', 'renderDistance', (v) => `${v} chunks`, () => {
+    const formatRenderDist = (v) => t('chunks_unit', { count: v });
+    bindRange('set-render-dist', 'val-render-dist', 'renderDistance', formatRenderDist, () => {
       this.app._syncCameraFar?.();
     });
     bindRange('set-fov', 'val-fov', 'fov', (v) => `${v}°`, (v) => {
@@ -465,7 +495,7 @@ export class UIManager {
       });
     }
 
-    // 1.0 Flagship Settings: Graphics Preset, RU/EN Language, Touch HUD Scale/Opacity/Left-Handed
+    // Settings: Graphics Preset, Renderer, RU/EN Language, Touch HUD Scale/Opacity/Left-Handed
     const gfxSel = document.getElementById('set-gfx');
     if (gfxSel) {
       gfxSel.value = this.app.settings.graphicsPreset || 'vibrant';
@@ -490,7 +520,7 @@ export class UIManager {
       };
       const syncRenNote = () => {
         const active = (this.app.rendererBackend || 'initializing').toUpperCase();
-        ensureRenNote(`Active backend: ${active}`);
+        ensureRenNote(t('ren_active_note', { backend: active }));
       };
       this._syncRendererNote = syncRenNote;
       syncRenNote();
@@ -498,20 +528,27 @@ export class UIManager {
         this.app.settings.rendererPref = renSel.value;
         this.app.saveSettings();
         const active = (this.app.rendererBackend || 'initializing').toUpperCase();
-        const msg = `Active: ${active} • "${renSel.value}" applies after reload`;
+        const msg = t('ren_reload_note', { backend: active, pref: renSel.value });
         this.addChat(msg, 'sys');
         ensureRenNote(msg);
       });
     }
+    const syncLocalizedSettings = () => {
+      const rdOut = document.getElementById('val-render-dist');
+      if (rdOut) rdOut.textContent = formatRenderDist(this.app.settings.renderDistance);
+      this._syncRendererNote?.();
+    };
     const langSel = document.getElementById('set-lang');
     detectLanguage(this.app.settings.language || 'auto');
     applyDomI18n();
+    syncLocalizedSettings();
     if (langSel) {
       langSel.value = this.app.settings.language || 'auto';
       langSel.addEventListener('change', () => {
         this.app.settings.language = langSel.value;
         setLanguage(langSel.value);
         applyDomI18n();
+        syncLocalizedSettings();
         this.app.saveSettings();
       });
     }
@@ -571,7 +608,7 @@ export class UIManager {
       this.renderMapModal();
     });
     document.getElementById('btn-map-pin')?.addEventListener('click', () => {
-      this.app.worldMap.addWaypoint(`Home ${this.app.worldMap.waypoints.length + 1}`, this.app.player.pos.x, this.app.player.pos.z, '#4be6df');
+      this.app.worldMap.addWaypoint(`Home ${this.app.worldMap.waypoints.length + 1}`, this.app.player.pos.x, this.app.player.pos.z, '#5eb355');
       this.renderMapModal();
     });
     document.getElementById('btn-map-clear')?.addEventListener('click', () => {
@@ -745,9 +782,11 @@ export class UIManager {
     if (grid) {
       grid.innerHTML = '';
       for (const p of STUDIO_SKINS) {
+        const label = t(`skin_preset_${p.id}`);
+        const displayName = label === `skin_preset_${p.id}` ? p.name : label;
         const card = document.createElement('div');
         card.className = `skin-card${cur.id === p.id ? ' active' : ''}`;
-        card.innerHTML = `<div>${this._escape(p.name)}</div>
+        card.innerHTML = `<div>${this._escape(displayName)}</div>
           <div class="skin-swatch-row">
             <span class="skin-swatch" style="background:${p.skin}"></span>
             <span class="skin-swatch" style="background:${p.shirt}"></span>
@@ -758,7 +797,7 @@ export class UIManager {
           saveSkin(p);
           this._syncSkinInputs(p);
           this.openSkinStudio();
-          this.addChat(`Skin selected: ${p.name}`, 'sys');
+          this.addChat(`Skin selected: ${displayName}`, 'sys');
         });
         grid.appendChild(card);
       }
@@ -785,7 +824,7 @@ export class UIManager {
       hair: getVal('skin-col-hair', '#4a301e'),
       shirt: getVal('skin-col-shirt', '#2ea8c4'),
       pants: getVal('skin-col-pants', '#3b4a8c'),
-      accent: getVal('skin-col-accent', '#22d3ee'),
+      accent: getVal('skin-col-accent', '#4e8fd6'),
     });
     this.app.mp?.setProfile(this.app.mp.playerName, saved.id, saved);
     this.addChat(`Custom skin saved (${saved.shirt} / ${saved.accent})!`, 'sys');
@@ -825,6 +864,7 @@ export class UIManager {
 
   showTitle() {
     this.closeAllModals(false);
+    this._pickTitleSplash();
     this.els.titleScreen.classList.remove('hidden');
     this.els.hud.classList.add('hidden');
     this.app.controls.setEnabled(false);
@@ -842,7 +882,7 @@ export class UIManager {
 
   async openWorldsModal() {
     const reqId = (this._worldsReqId = (this._worldsReqId || 0) + 1);
-    this.els.worldList.innerHTML = '<div class="empty-msg">Loading worlds...</div>';
+    this.els.worldList.innerHTML = `<div class="empty-msg">${this._escape(t('worlds_loading'))}</div>`;
     this.openModal('worlds');
     let worlds = [];
     let loadErr = null;
@@ -854,28 +894,31 @@ export class UIManager {
     if (this._worldsReqId !== reqId || this.activeModal !== 'worlds') return;
     this.els.worldList.innerHTML = '';
     if (loadErr) {
-      this.els.worldList.innerHTML = `<div class="empty-msg">Storage unavailable: ${this._escape(loadErr?.message || String(loadErr))}. Create a new world below.</div>`;
+      this.els.worldList.innerHTML = `<div class="empty-msg">${this._escape(t('worlds_storage_err', { msg: loadErr?.message || String(loadErr) }))}</div>`;
     } else if (worlds.length === 0) {
-      this.els.worldList.innerHTML = '<div class="empty-msg">No saved worlds yet. Create one below.</div>';
+      this.els.worldList.innerHTML = `<div class="empty-msg">${this._escape(t('worlds_empty'))}</div>`;
     } else {
       for (const w of worlds) {
         const row = document.createElement('div');
         row.className = 'world-row';
         const info = document.createElement('div');
         info.className = 'world-info';
-        info.innerHTML = `<strong>${this._escape(w.name)}</strong><span>${this._escape(w.mode)} • ${this._escape(w.worldType)} • Seed: ${this._escape(String(w.seed))}</span>`;
+        const modeLabel = t(w.mode);
+        const typeKey = `wt_${w.worldType}`;
+        const typeLabel = t(typeKey) === typeKey ? w.worldType : t(typeKey);
+        info.innerHTML = `<strong>${this._escape(w.name)}</strong><span>${this._escape(modeLabel)} • ${this._escape(typeLabel)} • ${this._escape(t('world_seed'))}: ${this._escape(String(w.seed))}</span>`;
         const actions = document.createElement('div');
         actions.className = 'world-actions';
         const playBtn = document.createElement('button');
         playBtn.className = 'mc-btn sm green';
-        playBtn.textContent = 'Play';
+        playBtn.textContent = t('world_play');
         playBtn.onclick = () => {
           this.app.sound.unlock();
           this.app.loadAndStartWorld(w.id);
         };
         const expBtn = document.createElement('button');
         expBtn.className = 'mc-btn sm cyan';
-        expBtn.textContent = 'Export';
+        expBtn.textContent = t('world_export');
         expBtn.onclick = async () => {
           try {
             const full = await loadWorld(w.id);
@@ -892,7 +935,7 @@ export class UIManager {
         };
         const delBtn = document.createElement('button');
         delBtn.className = 'mc-btn sm red';
-        delBtn.textContent = 'Del';
+        delBtn.textContent = t('world_del');
         delBtn.onclick = async () => {
           await deleteWorld(w.id);
           this.openWorldsModal();
@@ -916,7 +959,7 @@ export class UIManager {
       case 'settings': this._syncRendererNote?.(); this.els.settingsModal.classList.remove('hidden'); break;
       case 'pause': this._syncPauseMpUI(); this.els.pauseModal.classList.remove('hidden'); break;
       case 'death':
-        this.els.deathScore.textContent = `Score: ${this.app.player.xp} XP • Level ${this.app.player.level}`;
+        this.els.deathScore.textContent = t('death_score', { xp: this.app.player.xp, level: this.app.player.level });
         this.els.deathScreen.classList.remove('hidden');
         break;
       case 'inventory': {
@@ -981,12 +1024,15 @@ export class UIManager {
         break;
       case 'end_victory':
         if (this.els.endVictoryStats) {
-          this.els.endVictoryStats.textContent = `Level ${this.app.player.level} • ${this.app.player.xp} XP • Dragon Egg Unlocked`;
+          this.els.endVictoryStats.textContent = `Level ${this.app.player.level} | ${this.app.player.xp} XP | Dragon Egg Unlocked`;
         }
         this.els.endVictoryModal?.classList.remove('hidden');
         break;
       case 'gallery':
         this.els.galleryModal?.classList.remove('hidden');
+        break;
+      case 'controls':
+        document.getElementById('controls-modal')?.classList.remove('hidden');
         break;
       case 'palette':
         this.els.paletteModal.classList.remove('hidden');
@@ -1023,6 +1069,7 @@ export class UIManager {
     document.getElementById('adv-modal')?.classList.add('hidden');
     document.getElementById('skin-modal')?.classList.add('hidden');
     document.getElementById('qr-modal')?.classList.add('hidden');
+    document.getElementById('controls-modal')?.classList.add('hidden');
   }
 
   invalidateIcons() {
@@ -1184,7 +1231,7 @@ export class UIManager {
         ];
         for (const [id, cnt, dur] of items) this.app.inventory.addItem(id, cnt, dur ?? null);
         this.lastHotbarHash = '';
-        this.addChat('Granted Minecraft Neon 1.0 Flagship Kit!', 'sys');
+        this.addChat('Granted v1.0 kit.', 'sys');
         break;
       }
       case 'preset': {
@@ -1375,7 +1422,7 @@ export class UIManager {
         const found = locateFeature(this.app.world, q, this.app.player.pos.x, this.app.player.pos.z);
         if (found) {
           const dist = Math.round(Math.hypot(found.x - this.app.player.pos.x, found.z - this.app.player.pos.z));
-          this.app.worldMap.addWaypoint(found.label, found.x, found.z, '#5ef2eb');
+          this.app.worldMap.addWaypoint(found.label, found.x, found.z, '#6aa9d8');
           this.addChat(`${found.label} is at (${found.x}, ${found.y}, ${found.z}) — ${dist}m away. Waypoint pinned!`, 'sys');
         } else {
           this.addChat(`Could not locate "${q}". Try: stronghold, ancient_city, monument, shipwreck, jungle_temple, bastion, fortress, village, cherry_grove, badlands, jungle, savanna, crimson_forest, warped_forest, soul_sand_valley, basalt_deltas, lush_caves, dripstone_caves.`, 'err');
@@ -1409,7 +1456,7 @@ export class UIManager {
       }
       case 'waypoint': {
         const name = args.join(' ') || `Pin ${this.app.worldMap.waypoints.length + 1}`;
-        this.app.worldMap.addWaypoint(name, this.app.player.pos.x, this.app.player.pos.z, '#4be6df');
+        this.app.worldMap.addWaypoint(name, this.app.player.pos.x, this.app.player.pos.z, '#5eb355');
         this.addChat(`Pinned waypoint "${name}".`, 'sys');
         break;
       }
@@ -2522,7 +2569,7 @@ export class UIManager {
         for (const k in effObj) {
           const t = effObj[k];
           if (t <= 0) continue;
-          const meta = EFFECT_LABELS[k] || { label: k, color: '#4be6df' };
+          const meta = EFFECT_LABELS[k] || { label: k, color: '#9ecbff' };
           const p = document.createElement('div');
           p.className = 'effect-pill';
           p.style.borderLeftColor = meta.color;
@@ -2773,7 +2820,7 @@ export class UIManager {
   }
 
   async _runMpAction(fn) {
-    this.setMpStatus('Connecting...', false);
+    this.setMpStatus(t('mp_connecting'), false);
     try {
       await fn();
       this.setMpStatus('', false);
@@ -2788,9 +2835,10 @@ export class UIManager {
     this.setMpStatus('', false);
     this.openModal('mp');
     if (prefillCode) {
-      if (this.els.mpJoinCode) this.els.mpJoinCode.value = normalizeRoomCode(prefillCode);
+      const code = normalizeRoomCode(prefillCode);
+      if (this.els.mpJoinCode) this.els.mpJoinCode.value = code;
       this.switchMpTab('join');
-      this.setMpStatus(`Invite link ready for room ${normalizeRoomCode(prefillCode)}. Enter nickname & click Join Server!`, false);
+      this.setMpStatus(t('mp_invite_ready', { code }), false);
     } else {
       this.switchMpTab('servers');
     }
@@ -2798,23 +2846,26 @@ export class UIManager {
 
   async refreshServerList() {
     if (!this.els.mpServerList) return;
-    this.els.mpServerList.innerHTML = '<div class="empty-msg">Loading live servers...</div>';
+    this.els.mpServerList.innerHTML = `<div class="empty-msg">${this._escape(t('mp_loading_servers'))}</div>`;
     try {
       const rooms = await this.app.mp.listPublicRooms();
       this.els.mpServerList.innerHTML = '';
       if (rooms.length === 0) {
-        this.els.mpServerList.innerHTML = '<div class="empty-msg">No public rooms online yet. Click "Host Room" to start one!</div>';
+        this.els.mpServerList.innerHTML = `<div class="empty-msg">${this._escape(t('mp_no_rooms'))}</div>`;
         return;
       }
       for (const r of rooms) {
         const row = document.createElement('div');
         row.className = 'world-row';
-        const lock = r.hasPassword ? '<span class="mp-badge lock">LOCK</span>' : '';
+        const lock = r.hasPassword ? `<span class="mp-badge lock">${this._escape(t('mp_badge_lock'))}</span>` : '';
         const pvp = r.pvp ? '<span class="mp-badge">PvP</span>' : '';
-        row.innerHTML = `<div class="world-info"><strong>${this._escape(r.name)} ${lock}${pvp}</strong><span>#${this._escape(r.code)} • ${this._escape(r.hostName)} • ${Number(r.players) || 0}/${Number(r.maxPlayers) || 0} • ${this._escape(r.mode)} • ${this._escape(r.worldType)}</span></div>`;
+        const modeLabel = t(r.mode);
+        const typeKey = `wt_${r.worldType}`;
+        const typeLabel = t(typeKey) === typeKey ? r.worldType : t(typeKey);
+        row.innerHTML = `<div class="world-info"><strong>${this._escape(r.name)} ${lock}${pvp}</strong><span>#${this._escape(r.code)} • ${this._escape(r.hostName)} • ${Number(r.players) || 0}/${Number(r.maxPlayers) || 0} • ${this._escape(modeLabel)} • ${this._escape(typeLabel)}</span></div>`;
         const btn = document.createElement('button');
         btn.className = 'mc-btn sm green';
-        btn.textContent = r.players >= r.maxPlayers ? 'Full' : 'Join';
+        btn.textContent = r.players >= r.maxPlayers ? t('mp_full') : t('mp_join');
         btn.disabled = r.players >= r.maxPlayers;
         btn.addEventListener('click', () => {
           this._syncProfileFromUI();
@@ -2822,7 +2873,7 @@ export class UIManager {
             if (this.els.mpJoinCode) this.els.mpJoinCode.value = r.code;
             this.switchMpTab('join');
             this.els.mpJoinPass?.focus();
-            this.setMpStatus(`Room ${r.code} requires a password.`, false);
+            this.setMpStatus(t('mp_pass_required', { code: r.code }), false);
             return;
           }
           this._runMpAction(() => this.app.joinOnlineRoom(r.code, ''));
@@ -2831,7 +2882,7 @@ export class UIManager {
         this.els.mpServerList.append(row);
       }
     } catch (err) {
-      this.els.mpServerList.innerHTML = `<div class="empty-msg">Failed to fetch servers: ${this._escape(err?.message || err)}</div>`;
+      this.els.mpServerList.innerHTML = `<div class="empty-msg">${this._escape(t('mp_fetch_failed', { msg: err?.message || err }))}</div>`;
     }
   }
 
@@ -2843,7 +2894,7 @@ export class UIManager {
     this.els.btnShareQr?.classList.toggle('hidden', !active);
     this.els.btnToggleVoice?.classList.toggle('hidden', !active);
     if (this.els.btnToggleVoice && active) {
-      this.els.btnToggleVoice.textContent = `3D Voice Chat: ${this.app.mp.voiceEnabled ? 'ON' : 'OFF'}`;
+      this.els.btnToggleVoice.textContent = t(this.app.mp.voiceEnabled ? 'voice_on' : 'voice_off');
     }
     this.els.btnTogglePvp?.classList.toggle('hidden', !isHost);
     this.els.btnSaveWorld?.classList.toggle('hidden', this.app.mp.isClient());
@@ -2851,16 +2902,17 @@ export class UIManager {
     if (this.els.pauseMpInfo) {
       this.els.pauseMpInfo.classList.toggle('hidden', !active);
       if (active) {
-        this.els.pauseMpInfo.innerHTML = `${isHost ? 'HOSTING' : 'CONNECTED'} • Room Code: <strong>${this._escape(this.app.mp.roomCode)}</strong><br/>Players: ${this.app.mp.getPlayerCount()}/${this.app.mp.roomMeta?.maxPlayers || 8} • Transport: ${this.app.mp.getSelfTransport().toUpperCase()}`;
+        const stateLabel = isHost ? t('mp_hosting') : t('mp_connected');
+        this.els.pauseMpInfo.innerHTML = `${this._escape(stateLabel)} • ${this._escape(t('mp_room_code_short'))}: <strong>${this._escape(this.app.mp.roomCode)}</strong><br/>${this._escape(t('mp_players_short'))}: ${this.app.mp.getPlayerCount()}/${this.app.mp.roomMeta?.maxPlayers || 8} • ${this._escape(t('mp_transport_short'))}: ${this.app.mp.getSelfTransport().toUpperCase()}`;
       }
     }
     if (this.els.btnTogglePvp && isHost) {
-      this.els.btnTogglePvp.textContent = `PvP: ${this.app.mp.roomMeta?.pvp ? 'ON' : 'OFF'}`;
+      this.els.btnTogglePvp.textContent = t(this.app.mp.roomMeta?.pvp ? 'pvp_on' : 'pvp_off');
     }
     if (this.els.btnQuitTitle) {
       this.els.btnQuitTitle.textContent = isHost
-        ? (getLanguage() === 'ru' ? 'Сохранить, закрыть сервер и выйти' : 'Save, Close Server & Quit')
-        : (this.app.mp.isClient() ? (getLanguage() === 'ru' ? 'Отключиться' : 'Disconnect') : t('save_quit'));
+        ? t('mp_save_close_quit')
+        : (this.app.mp.isClient() ? t('mp_disconnect') : t('save_quit'));
     }
   }
 
@@ -2909,7 +2961,7 @@ export class UIManager {
         : `<span class="mp-badge ${tr === 'p2p' ? 'p2p' : 'relay'}">${tr.toUpperCase()}</span>`;
       const pingTxt = r.isHost && isMe ? '0ms' : `${isMe ? this.app.mp.localPing : (r.ping || 0)}ms`;
       row.innerHTML = `<img src="${this._escape(renderSkinPreviewDataUrl(r.skin))}" alt="" />
-        <div class="plist-name">${r.isHost ? '<span class="plist-host">★</span>' : ''}${this._escape(r.name)}${isMe ? ' (you)' : ''} ${trBadge}</div>
+        <div class="plist-name">${this._escape(r.name)}${isMe ? ' (you)' : ''} ${trBadge}</div>
         <span style="font-size:11px;color:#ff8484;">${Math.ceil(r.health ?? 20)}HP</span>
         <span class="plist-ping">${this._escape(pingTxt)}</span>`;
       if (isHost && !isMe) {

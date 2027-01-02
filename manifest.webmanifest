@@ -1,11 +1,11 @@
 {
   "name": "Minecraft Neon Edition 1.1.0",
   "short_name": "MC Neon",
-  "description": "Flagship 3D WebGPU (WebGL2 fallback) Minecraft 1.21.5+ voxel engine: H=256 subchunk world, TSL Vibrant Visuals 2.0, 48 Blender PBR GLB models, 52 Advancements, 21 biomes, and P2P + 3D Voice multiplayer.",
+  "description": "Browser 3D WebGPU (WebGL2 fallback) voxel engine and survival sandbox: H=256 subchunk worlds, TSL shaders, 48 rigged GLB models, 52 advancements, 21 biomes, and WebRTC P2P multiplayer.",
   "start_url": "./",
   "display": "fullscreen",
-  "background_color": "#0d1b2a",
-  "theme_color": "#0d1b2a",
+  "background_color": "#121417",
+  "theme_color": "#121417",
   "orientation": "any",
   "icons": [
     {

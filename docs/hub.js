@@ -37,13 +37,6 @@ function formatKB(bytes) {
   return `${(bytes / 1024).toFixed(1)} KB`;
 }
 
-function prettyAssetName(file) {
-  return file
-    .replace(/\.(webp|png|jpg|glb|mp3)$/i, '')
-    .replace(/[_-]+/g, ' ')
-    .replace(/\b\w/g, (m) => m.toUpperCase());
-}
-
 function layerBadge(layer) {
   if (layer === 'pure-core') return el('span', { className: 'badge badge-core', textContent: 'pure-core' });
   if (layer === 'pure-shell') return el('span', { className: 'badge badge-shell', textContent: 'pure-shell' });
@@ -56,7 +49,7 @@ function initTheme() {
   const syncMeta = () => {
     const isLight = document.documentElement.getAttribute('data-theme') === 'light';
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', isLight ? '#f6f8fa' : '#0e1116');
+    if (meta) meta.setAttribute('content', isLight ? '#f4f3ef' : '#111315');
   };
   syncMeta();
   btn.addEventListener('click', () => {
@@ -107,26 +100,25 @@ function initTabs() {
   activateTab(initial || 'architecture', false);
 }
 
-function renderKPIs(data) {
+function renderSpecs(data) {
   const c = data.counts;
-  const brandMeta = document.getElementById('brand-version');
-  if (brandMeta) brandMeta.textContent = `${data.project.displayVersion} · Project Hub`;
+  const brandVer = document.getElementById('brand-version');
+  if (brandVer) brandVer.textContent = `v${data.project.version}`;
 
   const strip = document.getElementById('kpi-strip');
   if (!strip) return;
   strip.innerHTML = '';
   const items = [
-    ['Modules', String(c.jsModules), `${c.pureJsModules} pure / ${c.threeModules} Three.js`],
-    ['Source LOC', c.totalLoc.toLocaleString('en-US'), `${data.project.npmDependencies} npm dependencies`],
-    ['Content', String(c.blocksExclAir), `blocks · ${c.biomes} biomes`],
-    ['Deploy Size', `${c.deployableKB.toLocaleString('en-US')} KB`, `${c.deployableFiles} static files`],
+    ['Modules', String(c.jsModules), `(${c.pureJsModules} pure / ${c.threeModules} Three.js)`],
+    ['Source', `${c.totalLoc.toLocaleString('en-US')} LOC`, `(${data.project.npmDependencies} npm deps)`],
+    ['World', `${c.blocksExclAir} blocks`, `(${c.biomes} biomes, H=${c.chunkHeight})`],
+    ['Footprint', `${c.deployableKB.toLocaleString('en-US')} KB`, `(${c.deployableFiles} runtime files)`],
   ];
   for (const [label, val, sub] of items) {
     strip.appendChild(
-      el('div', { className: 'kpi' }, [
-        el('span', { className: 'kpi-label', textContent: label }),
-        el('span', { className: 'kpi-val tabular', textContent: val }),
-        el('span', { className: 'kpi-sub', textContent: sub }),
+      el('div', { className: 'spec-item' }, [
+        el('dt', { textContent: label }),
+        el('dd', { className: 'tabular' }, [val, el('span', { className: 'spec-sub', textContent: sub })]),
       ])
     );
   }
@@ -140,7 +132,7 @@ function renderInspector(mod) {
     box.appendChild(
       el('div', {
         className: 'inspector-empty',
-        textContent: 'Select a module from the table to inspect its responsibility, direct imports, and reverse dependents.',
+        textContent: 'Select a module row to inspect its role, imports, and reverse dependents.',
       })
     );
     return;
@@ -256,41 +248,45 @@ function renderModulesTable() {
 }
 
 function renderRoadmap(data) {
-  const grid = document.getElementById('parity-grid');
-  if (grid) {
-    grid.innerHTML = '';
+  const tbody = document.getElementById('parity-tbody');
+  if (tbody) {
+    tbody.innerHTML = '';
     for (const p of data.parityMatrix) {
       const cls = p.pct >= 90 ? '' : p.pct >= 85 ? ' mid' : ' gap';
-      grid.appendChild(
-        el('article', { className: 'parity-card' }, [
-          el('div', { className: 'parity-head' }, [
-            el('span', { className: 'parity-title', textContent: p.domain }),
-            el('span', { className: 'parity-pct', textContent: `${p.pct}%` }),
+      tbody.appendChild(
+        el('tr', {}, [
+          el('td', { textContent: p.domain }),
+          el('td', {}, [
+            el('div', { className: 'parity-meter' }, [
+              el('div', { className: 'bar-track', role: 'progressbar', 'aria-valuenow': p.pct, 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-label': `${p.domain} parity` }, [
+                el('div', { className: `bar-fill${cls}`, style: `width:${p.pct}%` }),
+              ]),
+              el('span', { className: 'parity-pct', textContent: `${p.pct}%` }),
+            ]),
           ]),
-          el('div', { className: 'bar-track', role: 'progressbar', 'aria-valuenow': p.pct, 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-label': `${p.domain} parity` }, [
-            el('div', { className: `bar-fill${cls}`, style: `width:${p.pct}%` }),
-          ]),
-          el('p', { className: 'parity-note', textContent: p.current }),
-          el('p', { className: 'parity-gap', textContent: `Remaining: ${p.gap}` }),
+          el('td', { className: 'parity-detail', textContent: p.current }),
+          el('td', { className: 'parity-gap', textContent: p.gap }),
         ])
       );
     }
   }
 
-  const msGrid = document.getElementById('milestone-grid');
-  if (msGrid) {
-    msGrid.innerHTML = '';
+  const msList = document.getElementById('milestone-grid');
+  if (msList) {
+    msList.innerHTML = '';
     for (const m of data.roadmap) {
       const badgeCls = m.status === 'current' ? 'badge badge-core' : m.status === 'planned' ? 'badge badge-shell' : 'badge badge-three';
-      msGrid.appendChild(
-        el('article', { className: 'ms-card' }, [
-          el('div', { className: 'ms-head' }, [
+      msList.appendChild(
+        el('article', { className: 'ms-row' }, [
+          el('div', { className: 'ms-meta' }, [
             el('span', { className: 'ms-ver', textContent: m.version }),
             el('span', { className: badgeCls, textContent: m.status }),
           ]),
-          el('h3', { textContent: m.title }),
-          el('p', { textContent: m.summary }),
-          el('ul', {}, m.items.map((item) => el('li', { textContent: item }))),
+          el('div', { className: 'ms-body' }, [
+            el('h3', { textContent: m.title }),
+            el('p', { textContent: m.summary }),
+            el('ul', {}, m.items.map((item) => el('li', { textContent: item }))),
+          ]),
         ])
       );
     }
@@ -301,27 +297,28 @@ function renderBenchmarks(data) {
   const b = data.benchmarks;
   const meta = document.getElementById('bench-meta');
   if (meta) {
-    meta.textContent = `Measured on ${b.hardware}, seed ${b.seed}, CHUNK_HEIGHT = ${b.chunkHeight}. Reproduce via npm run bench:md.`;
+    meta.textContent = `Measured on ${b.hardware}, seed ${b.seed}, CHUNK_HEIGHT = ${b.chunkHeight}. Run locally with npm run bench:md.`;
   }
 
-  const cards = document.getElementById('bench-cards');
-  if (cards) {
-    cards.innerHTML = '';
+  const tbody = document.getElementById('bench-tbody');
+  if (tbody) {
+    tbody.innerHTML = '';
     const metrics = [
-      ['Overworld Gen (49)', `${b.overworld.genPerChunkMs} ms`, `${b.overworld.gen49TotalMs} ms total`],
-      ['Overworld Light (25)', `${b.overworld.lightPerChunkMs} ms`, `${b.overworld.light25TotalMs} ms total`],
-      ['Overworld Mesh (25)', `${b.overworld.meshPerChunkMs} ms`, `${b.overworld.opaqueTris25.toLocaleString('en-US')} opaque tris`],
-      ['Nether Gen (25)', `${b.nether.genPerChunkMs} ms`, `${b.nether.gen25TotalMs} ms total`],
-      ['Nether Mesh (9)', `${b.nether.meshPerChunkMs} ms`, `${b.nether.tris9.toLocaleString('en-US')} tris (-${b.nether.triReductionPct}%)`],
-      ['Vertex Stride', `${b.overworld.bytesPerVert} B/v`, `down from ${b.overworld.baselineBytesPerVert} B/v`],
-      ['Node Heap Used', `${b.heapUsedMB} MB`, 'post-benchmark RSS heap'],
+      ['Overworld generation (49 chunks)', `${b.overworld.genPerChunkMs} ms/chunk`, `${b.overworld.gen49TotalMs} ms total`],
+      ['Overworld lighting (25 chunks)', `${b.overworld.lightPerChunkMs} ms/chunk`, `${b.overworld.light25TotalMs} ms total`],
+      ['Overworld full-chunk mesh (25 chunks)', `${b.overworld.meshPerChunkMs} ms/chunk`, `${b.overworld.opaqueTris25.toLocaleString('en-US')} opaque tris`],
+      ['Incremental 16x16x16 subchunk remesh', `${b.overworld.subchunkRemeshMs} ms`, 'Dirty-subchunk bitmask slice'],
+      ['Nether generation (25 chunks)', `${b.nether.genPerChunkMs} ms/chunk`, `${b.nether.gen25TotalMs} ms total`],
+      ['Nether greedy mesh (9 chunks)', `${b.nether.meshPerChunkMs} ms/chunk`, `${b.nether.tris9.toLocaleString('en-US')} tris (-${b.nether.triReductionPct}%)`],
+      ['Opaque vertex stride', `${b.overworld.bytesPerVert} B/vert`, `Down from ${b.overworld.baselineBytesPerVert} B/vert unpacked`],
+      ['Node heap used', `${b.heapUsedMB} MB`, 'Post-benchmark RSS heap'],
     ];
-    for (const [label, val, sub] of metrics) {
-      cards.appendChild(
-        el('div', { className: 'bench-card' }, [
-          el('div', { className: 'kpi-label', textContent: label }),
-          el('div', { className: 'kpi-val tabular', textContent: val }),
-          el('div', { className: 'kpi-sub', textContent: sub }),
+    for (const [label, val, detail] of metrics) {
+      tbody.appendChild(
+        el('tr', {}, [
+          el('td', { textContent: label }),
+          el('td', { className: 'num', textContent: val }),
+          el('td', { className: 'parity-detail', textContent: detail }),
         ])
       );
     }
@@ -337,7 +334,7 @@ function renderBenchmarks(data) {
         el('div', { className: 'ratio-row' }, [
           el('div', { className: 'ratio-head' }, [
             el('span', { textContent: r.label }),
-            el('span', { className: 'ratio-nums', textContent: `${r.before.toLocaleString('en-US')} → ${r.after.toLocaleString('en-US')} (-${drop}%)` }),
+            el('span', { className: 'ratio-nums', textContent: `${r.before.toLocaleString('en-US')} -> ${r.after.toLocaleString('en-US')} (-${drop}%)` }),
           ]),
           el('div', { className: 'ratio-bars' }, [
             el('div', { className: 'ratio-bar-line' }, [
@@ -390,30 +387,6 @@ function renderShowcase(data) {
             el('span', { className: 'shot-meta' }, [
               el('span', { className: 'shot-title', textContent: s.title }),
               el('span', { className: 'shot-caption', textContent: s.caption }),
-            ]),
-          ]
-        )
-      );
-    }
-  }
-
-  const galGrid = document.getElementById('gallery-grid');
-  if (galGrid) {
-    galGrid.innerHTML = '';
-    for (const g of data.assets.gallery) {
-      const idx = lightboxItems.length;
-      const src = `../assets/gallery/${g.name}`;
-      const title = prettyAssetName(g.name);
-      lightboxItems.push({ src, title, caption: `assets/gallery/${g.name} (${formatKB(g.bytes)})` });
-      galGrid.appendChild(
-        el(
-          'button',
-          { type: 'button', className: 'shot-card', onClick: () => openLightbox(idx) },
-          [
-            el('img', { src, width: '640', height: '360', loading: 'lazy', alt: title }),
-            el('span', { className: 'shot-meta' }, [
-              el('span', { className: 'shot-title', textContent: title }),
-              el('span', { className: 'shot-caption', textContent: formatKB(g.bytes) }),
             ]),
           ]
         )
@@ -542,7 +515,6 @@ function initControls() {
   document.getElementById('cmd-search')?.addEventListener('input', renderCommands);
   document.getElementById('retry-load')?.addEventListener('click', loadStats);
 
-  // Keyboard "/" focuses search inside active tab
   document.addEventListener('keydown', (e) => {
     const tag = (document.activeElement?.tagName || '').toLowerCase();
     if (e.key === '/' && tag !== 'input' && tag !== 'textarea' && !document.getElementById('lightbox')?.open) {
@@ -560,7 +532,6 @@ function initControls() {
     }
   });
 
-  // Lightbox controls & backdrop click
   const dlg = document.getElementById('lightbox');
   document.getElementById('lb-prev')?.addEventListener('click', () => openLightbox(lightboxIndex - 1));
   document.getElementById('lb-next')?.addEventListener('click', () => openLightbox(lightboxIndex + 1));
@@ -577,7 +548,7 @@ async function loadStats() {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     statsData = await res.json();
     if (errBox) errBox.hidden = true;
-    renderKPIs(statsData);
+    renderSpecs(statsData);
     renderModulesTable();
     selectModuleByName('mesher-core.js');
     renderRoadmap(statsData);

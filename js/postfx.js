@@ -1,5 +1,5 @@
 /**
- * Vibrant Visuals 2.0 Graphics Presets, Adaptive DPR & WebGPU/WebGL2 TSL Post-Processing.
+ * Graphics presets, adaptive DPR, and WebGPU/WebGL2 TSL post-processing.
  * Runs natively on WebGPU (WGSL) with automatic WebGL2 (GLSL 3.00) fallback via Three.js TSL.
  */
 import * as THREE from 'three';
@@ -52,7 +52,7 @@ export const GRAPHICS_PRESETS = Object.freeze({
   },
   vibrant: {
     id: 'vibrant',
-    label: 'Vibrant Visuals (PBR + Bloom)',
+    label: 'Vibrant (PBR + Bloom)',
     shadows: false,
     nearSize: 0,
     farSize: 0,

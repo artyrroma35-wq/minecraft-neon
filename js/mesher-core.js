@@ -1026,7 +1026,7 @@ function meshFromVolumeArrays(cx, cz, volH, blocks, meta, power, light, rgbArr, 
           if (nyb >= 0 && nyb < volH) {
             npi = pIdx(lx + 1 + dfx, nyb, lz + 1 + dfz);
             neighbor = blocks[npi];
-            // Ultra-fast early reject: ~90% of underground cube faces border solid opaque blocks
+            // Early reject: ~90% of underground cube faces border solid opaque blocks
             if (neighbor !== 0 && TRANSPARENT_LUT[neighbor] === 0) continue;
           }
           if (!shouldRenderFace(id, neighbor)) continue;

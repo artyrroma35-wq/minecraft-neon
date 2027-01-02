@@ -1283,7 +1283,7 @@ class MinecraftNeonApp {
     try {
       const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
       const merged = { ...defaults, ...saved };
-      // One-time v1.0 upgrade: disable legacy Distant Horizons LOD & upgrade legacy 4-chunk cap to 16 chunks
+      // One-time settings migration (v2): default to 16-chunk direct rendering without LOD
       if ((saved.settingsVersion || 0) < 2) {
         merged.settingsVersion = 2;
         if (!saved.renderDistance || saved.renderDistance <= 8) merged.renderDistance = 16;
@@ -2459,7 +2459,7 @@ class MinecraftNeonApp {
     // 0. Continuous hold items (Spyglass, Bow, Trident, Shield, Drinkable/Food) handled in _loop
     if (sel?.id === ITEM.SPYGLASS || sel?.id === ITEM.BOW || sel?.id === ITEM.TRIDENT || sel?.id === ITEM.SHIELD) return;
 
-    // 0.05 Buried Treasure Map, Recovery Compass & 1.0 Flagship Interactive Items/Blocks
+    // Buried Treasure Map, Recovery Compass & interactive blocks/items
     if (sel?.id === ITEM.FISHING_ROD && this._handleUseV10(sel, 0, 0, 0, null)) return;
     if (this.targetHit?.hit && this._handleUseV10(sel, this.targetHit.x, this.targetHit.y, this.targetHit.z, this.targetHit.blockId)) return;
     if (sel?.id === ITEM.TREASURE_MAP) {
@@ -3537,7 +3537,7 @@ class MinecraftNeonApp {
 
     // World ticks (furnaces, gravity sand/gravel, fluids)
     this.world.tick(dt);
-    // 1.0 Flagship ticks: Campfires, Fishing, Village Raids & Insomnia Phantom spawn
+    // World ticks: Campfires, Fishing, Village Raids & Insomnia Phantom spawn
     const cookedCf = this.interactive.tickCampfires(dt);
     for (const c of cookedCf) this.drops.spawn(c.id, c.count, c.x, c.y, c.z);
     if (this.fishing.active) {

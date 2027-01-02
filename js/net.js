@@ -516,7 +516,7 @@ export class MultiplayerManager {
     const { db, api } = this;
     const code = this.roomCode;
 
-    // Watch host disconnect -> trigger v1.0 Automatic Host Migration before falling back to disconnect
+    // Watch host disconnect and run host migration before falling back to disconnect
     const hostMemRef = api.ref(db, `mp/rooms/${code}/members/${this.hostId}`);
     this.unsubs.push(
       api.onValue(hostMemRef, (snap) => {

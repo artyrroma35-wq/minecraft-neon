@@ -35,7 +35,7 @@ export const MOB_MODEL_TYPES = [
   'evoker',
   'horse',
   'creaking',
-  // 1.0 Flagship 12 New PBR GLB Models (48 Total)
+  // Additional overworld, nether, and ocean rigs
   'witch',
   'ravager',
   'strider',

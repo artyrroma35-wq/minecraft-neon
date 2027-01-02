@@ -1,7 +1,7 @@
 {
   "name": "minecraft-neon-edition",
   "version": "1.1.0",
-  "description": "Zero-build 3D WebGPU (WebGL2 fallback) Minecraft v1.21.5+ voxel engine & survival sandbox (H=256, TSL Vibrant Visuals 2.0, 48 Blender PBR GLB models, 52 Advancements, 3D Voice & P2P multiplayer, PWA).",
+  "description": "Zero-build 3D WebGPU (WebGL2 fallback) voxel engine and survival sandbox (H=256, TSL PBR shaders, 48 rigged GLB models, 52 Advancements, 3D Voice & P2P multiplayer, PWA).",
   "type": "module",
   "license": "MIT",
   "homepage": "https://minecraft-neon-2026.web.app",

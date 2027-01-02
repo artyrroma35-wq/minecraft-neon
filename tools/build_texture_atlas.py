@@ -2079,7 +2079,7 @@ def generate_tile(name):
             t.rect(2, 5, 12, 9, hex_rgb("#6c6c72"), elev=0.64)
             t.rect(4, 7, 8, 5, hex_rgb("#4a4a50"), elev=0.45)
 
-    # --- 1.0 Flagship 32x32 PBR Tiles ---
+    # --- 1.0 32x32 PBR Tiles ---
     elif name == "mangrove_log_side":
         paint_stone(t, 400, [hex_rgb("#4a382c"), hex_rgb("#584234"), hex_rgb("#664e3e")], rough=228)
         for x in range(16):

@@ -219,7 +219,7 @@ export class SkySystem {
     this.stars = new THREE.Points(starGeom, this.starMat);
     this.group.add(this.stars);
 
-    // Multi-layered Vibrant Visuals style drifting clouds (top bright, underside cool-shaded)
+    // Multi-layered drifting clouds (top bright, underside cool-shaded)
     this.cloudGroup = new THREE.Group();
     const cloudMat = new THREE.MeshLambertMaterial({
       color: 0xffffff,
@@ -438,7 +438,7 @@ export class SkySystem {
     }
     this.cloudMesh.instanceMatrix.needsUpdate = true;
 
-    // Vibrant Visuals palette interpolation in TRUE LINEAR space (matched to ACES + sRGB^1/2.2!)
+    // Sky palette interpolation in linear space (matched to ACES tone mapping)
     const nightZenith = [0.008, 0.015, 0.052];
     const nightHorizon = [0.022, 0.036, 0.095];
     const dawnZenith = [0.050, 0.082, 0.24];

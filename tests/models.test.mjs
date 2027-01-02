@@ -154,7 +154,7 @@ const EXPECTED = {
     pivots: ['Torso', 'HeadPivot', 'ArmLPivot', 'ArmRPivot', 'LegLPivot', 'LegRPivot'],
     minH: 2.55, maxH: 3.10, images: 2, requireEmissive: true,
   },
-  // 1.0 Flagship 12 New PBR GLB Models (48 Total)
+  // 1.0 12 New PBR GLB Models (48 Total)
   witch: {
     pivots: ['Body', 'HeadPivot', 'ArmLPivot', 'ArmRPivot', 'LegLPivot', 'LegRPivot'],
     minH: 2.15, maxH: 2.95, images: 2, requireEmissive: true,

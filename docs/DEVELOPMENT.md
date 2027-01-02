@@ -32,7 +32,7 @@ Editor intelligence is preconfigured without `node_modules`:
 
 1. **Preserve the pure-JS boundary:** Keep all `36` pure-JS modules (`24` core + `12` shell/audio/worker) completely free of `from 'three'` imports. Run `npm run deps` after adding imports.
 2. **Avoid circular dependencies:** `tools/deps.mjs` enforces a strict acyclic graph (`0` cycles across `48` modules).
-3. **Bump cache versions when modifying app-shell code:** When shipping player-facing edits to `index.html`, `css/style.css`, `js/*.js`, or `manifest.webmanifest`, bump `SHELL_CACHE` in `sw.js`.
+3. **Bump cache versions when modifying app-shell code:** When shipping player-facing edits to `index.html`, `css/style.css`, `js/*.js`, or `manifest.webmanifest`, bump `SHELL_CACHE` in `sw.js` (currently `mc-neon-shell-v35`).
 4. **Never commit `archives-vault/` or secrets:** Ignored by `.gitignore` and `firebase.json`. Note that `tools/audit.mjs` skips `archives-vault/` during secret scanning — keep it strictly local.
 
 ## 4. Extension Recipes
@@ -51,7 +51,7 @@ Editor intelligence is preconfigured without `node_modules`:
 4. Register the biome name in `locateFeature()` inside `js/living-world.js`.
 
 ### Adding a New Mob
-1. Generate a binary glTF 2.0 `.glb` rig via Blender 5.2.5 LTS (`tools/build_models_blender.py` + `tools/models_overworld.py` / `tools/models_extended.py`), add it to `MOB_MODEL_TYPES` in `js/mob-assets.js`, and validate with `npm run test:models`.
+1. Generate a binary glTF 2.0 `.glb` rig via Blender (`tools/build_models_blender.py` + `tools/models_overworld.py` / `tools/models_extended.py` / `tools/models_v05.py` / `tools/models_v10.py`), add it to `MOB_MODEL_TYPES` in `js/mob-assets.js`, and validate with `npm run test:models`.
 2. Add AI/health/spawn specs to `MOB_SPECS` in `js/entities.js`.
 3. Register the mob in `/summon` inside `js/ui.js` and `spawnMob()` inside `js/main.js`.
 

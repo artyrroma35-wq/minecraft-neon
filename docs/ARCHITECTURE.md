@@ -1,6 +1,6 @@
 # Architecture Overview
 
-Minecraft Neon Edition uses a **zero-build ES module architecture**: browsers load native ESM scripts directly with an `importmap` pinned to CDN packages (`three@0.178.0` WebGPU/TSL with WebGL2 fallback, `simplex-noise@4.0.3`, plus Firebase Web SDK `11.1.0`), while all voxel simulation, world generation, lighting, greedy meshing, and protocol logic live in **pure JavaScript modules** with zero `three` imports.
+Minecraft Neon Edition uses a **zero-build ES module architecture**: browsers load native ESM scripts directly with an `importmap` pinned to CDN packages (`three@0.178.0` WebGPU/TSL with WebGL2 fallback, `simplex-noise@4.0.3`, plus Firebase Web SDK `11.1.0`), while voxel simulation, world generation, lighting, greedy meshing, and protocol logic live in pure JavaScript modules with zero `three` imports.
 
 ## System Dataflow
 
@@ -8,7 +8,7 @@ Minecraft Neon Edition uses a **zero-build ES module architecture**: browsers lo
 flowchart LR
   subgraph Shell["Client Shell & PWA"]
     HTML["index.html + css/style.css"]
-    SW["sw.js (mc-neon-shell-v31 / media-v12 / cdn-v1)"]
+    SW["sw.js (mc-neon-shell-v35 / media-v14 / cdn-v1)"]
     IDB["IndexedDB (MinecraftNeonDB)"]
   end
 
@@ -16,7 +16,7 @@ flowchart LR
     MAIN["js/main.js"]
     UI["js/ui.js + js/controls.js"]
     THREE_R["Three.js 0.178 WebGPURenderer (WebGL2 fallback)"]
-    MESH_M["js/mesher.js + js/sky.js + js/distant-horizons.js"]
+    MESH_M["js/mesher.js + js/sky.js + js/postfx.js + js/distant-horizons.js"]
     ENT["js/entities.js + js/boss.js + js/mob-assets.js"]
   end
 
@@ -27,8 +27,9 @@ flowchart LR
     CORE_M["mesher-core.js"]
   end
 
-  subgraph Workers["Off-Thread Worker Pool (up to 2)"]
-    WRK["js/mesh-worker.js"]
+  subgraph Workers["Off-Thread Worker Pools (4 Gen + 4 Mesh)"]
+    WWRK["js/world-worker.js"]
+    MWRK["js/mesh-worker.js"]
   end
 
   subgraph Net["P2P Multiplayer"]
@@ -41,11 +42,12 @@ flowchart LR
   SW -.caches.-> HTML
   MAIN --> UI
   MAIN <--> IDB
-  MAIN --> GEN
+  MAIN --> WWRK
+  WWRK --> GEN
   GEN --> SIM
   SIM --> CORE_M
-  CORE_M -->|"mesh {vol, version, epoch, smoothAO}"| WRK
-  WRK -->|"Zero-copy Float32/Uint8/Uint32"| MESH_M
+  CORE_M -->|"mesh {vol, version, epoch, smoothAO}"| MWRK
+  MWRK -->|"Zero-copy Float32/Uint32"| MESH_M
   MESH_M --> THREE_R
   ENT --> THREE_R
   MAIN <--> NET
@@ -58,86 +60,96 @@ flowchart LR
 
 Of the **48 ES modules** in `js/`:
 - **36 pure-JS modules** have zero `from 'three'` imports (`24` core modules are strictly gated by `npm run doctor` and `npm run audit`, and all `36` + zero cycles are enforced by `npm run deps`).
-- **12 Three.js modules** handle `WebGPURenderer` (with WebGL2 fallback) TSL node materials, `THREE.PostProcessing` + `BloomNode` (`postfx.js`), skies, articulated `.glb` rigs, particles, projectiles, and remote avatars.
+- **12 Three.js modules** handle `WebGPURenderer` (with WebGL2 fallback) TSL node materials, `THREE.PostProcessing` + `BloomNode` (`postfx.js`), skies, rigged `.glb` models, particles, projectiles, and remote avatars.
 
-Interactive explorer: [Project Hub — Architecture Tab](https://artyrroma35-wq.github.io/minecraft-neon/docs/?tab=architecture). Vector pipeline diagram: [`assets/engine-pipeline.svg`](assets/engine-pipeline.svg).
+Interactive explorer: [Technical Reference — Architecture Tab](https://artyrroma35-wq.github.io/minecraft-neon/docs/?tab=architecture). Vector pipeline diagram: [`assets/engine-pipeline.svg`](assets/engine-pipeline.svg).
 
 This separation guarantees that `tests/*.test.mjs`, `tools/bench.mjs`, `js/mesh-worker.js`, and `js/world-worker.js` execute cleanly without DOM or GPU dependencies.
 
-## Complete 38-Module Inventory
+## Complete 48-Module Inventory (`v1.1.0`)
 
-### Pure-JS Core & Simulation (Enforced Gate: 16 modules)
-
-| Module | Lines | Responsibility |
-| --- | ---: | --- |
-| `js/constants.js` | 488 | `CHUNK_HEIGHT` (`128`), `SEA_LEVEL` (`58`), `BLOCK`, `ITEM`, `BIOME`, `DIMENSION`, `STATUS_EFFECT`, color tables |
-| `js/blocks.js` | 1,359 | Block/item definitions, `Uint8Array(256)` LUTs (`WATERLOGGED_LUT`, `IS_LEAF_LUT`, `LIGHT_LUT`, `TRANSPARENT_LUT`), smelting/fuel |
-| `js/noise.js` | 400 | Seeded Simplex/fallback noise, `sampleColumn` 16,384-slot cache, `4×4×4` `fillChunkCaveMask()`, cave & Nether biome queries |
-| `js/world.js` | 1,738 | Chunk storage (`packChunkKey`), Overworld/Nether/End terrain gen, Deepslate, caves, trees, coral/kelp, sponge, save snapshots |
-| `js/lighting.js` | 338 | Packed 1-`Int32` BFS skylight/blocklight/RGB light (`Q_CAP = 98304`), neighbor border seeding & relight |
-| `js/mesher-core.js` | 1,311 | Zero-GC padded `18×H×18` scratch volume, Pass A custom models, Pass B lossless 2D greedy meshing (`38 B/vert`) |
-| `js/living-world.js` | 314 | 0.3.5 pre-release helpers: gold armor check, Piglin bartering table, silent/sculk vibration rules, Trident damage, treasure maps, `locateFeature()` |
-| `js/endgame.js` | 135 | Beta 0.2.5 helpers: Netherite smithing upgrades, Beacon pyramid tier calculation, Shulker box item helpers |
-| `js/fluids.js` | 253 | Cellular water/lava flow, drop-seeking BFS, infinite water sources, waterlogged protection, stone/obsidian reactions |
-| `js/redstone.js` | 346 | Wire `15..1` decay, levers, buttons, plates, NOT torches, repeaters, lamps, doors, TNT ignition, pistons, powered rails |
-| `js/structures.js` | 718 | Villages, Desert/Jungle Temples, Dungeons, Ruined Portals, Stronghold, Nether Fortress, Bastion, Ancient City, Shipwreck, Monument, End City |
-| `js/dimensions.js` | 159 | Nether/End portal validation, frame building, cross-dimension transfer helpers |
-| `js/crafting.js` | 1,028 | `163` shaped/shapeless recipes and 2×2 / 3×3 grid matcher |
-| `js/enchanting.js` | 240 | `17` enchantments (incl. Trident), bookshelf scaling, anvil merge/rename, brewing recipes |
-| `js/inventory.js` | 306 | 36-slot inventory, armor, dedicated offhand slot, Elytra/gold-armor checks, shulker serialization |
-| `js/net-protocol.js` | 343 | Binary/JSON multiplayer message schemas, validation, state quantization |
-
-### Pure-JS Shell, Audio, Input, Persistence & Workers (11 modules)
+### Pure-JS Core & Simulation (Enforced Gate: 24 modules)
 
 | Module | Lines | Responsibility |
 | --- | ---: | --- |
-| `js/audio.js` | 557 | 44 MIT MP3 samples + procedural SFX (`playSculkShriek`, `playWardenHeartbeat`, `playSonicBoom`, `playTridentThrow`, `playBarter`) + 14-ray reverb |
-| `js/builder.js` | 95 | `/fill`, `/sphere`, `/pyramid`, and undo stack (`Ctrl+Z`) |
-| `js/controls.js` | 377 | Desktop pointer lock / keyboard / mouse bindings and mobile touch joystick & action buttons |
-| `js/firebase-config.js` | 16 | Public Firebase Web SDK config for RTDB signaling and room discovery |
-| `js/hud-icons.js` | 52 | Pixel-art SVG icon builders (hearts, absorption, poison, hunger, armor, air, status labels) |
-| `js/mesh-worker.js` | 47 | Web Worker entrypoint wrapping `buildChunkMeshDataFromVolume()` with Transferable output |
-| `js/net.js` | 1,315 | Dual-transport WebRTC P2P + Firebase RTDB multiplayer session host/client & delta sync |
-| `js/physics.js` | 540 | Swept AABB collisions, gravity, water swimming/air, `Dolphin's Grace`, `Mining Fatigue`, Dripstone fall dmg, Elytra glide |
-| `js/storage.js` | 118 | `IndexedDB` (`MinecraftNeonDB`, store `worlds`) CRUD + multi-dimension save compatibility |
-| `js/ui.js` | 2,391 | Modals, inventory/crafting/furnace/enchant/anvil/brewing/smithing/beacon UI, chat commands, dirty-checked HUD |
-| `js/worldmap.js` | 195 | Top-down world map renderer (`M`), biome palette, and waypoint persistence |
+| `js/advancements.js` | 125 | 52 survival/adventure advancements across 5 tabs with XP & toasts |
+| `js/blocks.js` | 1,752 | Block/item definitions (236+ blocks, 175+ items), `Uint8Array(1024)` LUTs, gravity/flammable tables, smelting & fuel |
+| `js/constants.js` | 620 | Engine dimensions (`CHUNK_HEIGHT=256`, `SUBCHUNK=16`, `SEA_LEVEL=96`, `ATLAS_GRID=32`), `BLOCK`/`ITEM`/`BIOME`/`DIMENSION` enums |
+| `js/crafting.js` | 1,434 | Shaped/shapeless crafting recipe registry (216 recipes) and 2×2 / 3×3 grid matcher |
+| `js/dimensions.js` | 171 | Nether/End portal validation, frame building & cross-dimension transfer helpers |
+| `js/enchanting.js` | 242 | 17 enchantments (incl. Trident), bookshelf scaling, anvil merge/rename & brewing recipes |
+| `js/endgame.js` | 136 | Netherite smithing upgrades, Beacon pyramid tiers & Shulker box serialization helpers |
+| `js/fluids.js` | 254 | Cellular water/lava flow, drop-seeking BFS, infinite water sources & waterlogged protection |
+| `js/i18n.js` | 430 | Russian / English live localization with auto-detection and DOM `data-i18n` binding |
+| `js/interactive-blocks.js` | 408 | Signs + Glow Ink, Item Frames, Armor Stands, Books/Lecterns, Jukebox, Note Blocks, Campfire, Conduit, Respawn Anchor, Crafter & Fishing |
+| `js/inventory.js` | 309 | 36-slot inventory, armor, offhand slot, Elytra/gold-armor checks & shulker payloads |
+| `js/lighting.js` | 397 | Packed 1-`Int32` BFS skylight, blocklight & RGB light propagation scaled for `H=256` (`Q_CAP=65536`) |
+| `js/living-world.js` | 332 | Gold armor check, Piglin bartering, sculk vibration rules, Trident damage, treasure maps & `locateFeature()` |
+| `js/mesher-core.js` | 1,340 | Zero-GC `Uint16Array` `18×256×18` scratch volume, Pass A models & Pass B 2D greedy meshing (`38 B/vert`) + `16³` subchunk slice |
+| `js/net-protocol.js` | 625 | Protocol `v2` schemas, `?join=CODE` URL parser, pure-JS QR matrix encoder, Host Migration election & rate limiting |
+| `js/noise.js` | 403 | Seeded Simplex/fallback noise, 16,384-slot column cache, `4×4×4` cave mask & 21-biome samplers |
+| `js/redstone.js` | 429 | Wire decay (`15..1`), Copper Bulb T-flip-flop, Observer, Comparator, Dispenser, Hopper, Crafter, pistons & rails |
+| `js/skin-studio.js` | 71 | 8 preset skins + custom hex palette editor with compact multiplayer serialization |
+| `js/structures.js` | 1,007 | Villages, Mineshafts, Igloos, Swamp Huts, Amethyst Geodes, Trial Chambers, Outpost, Mansion, Temples, Stronghold, Fortress, Bastion, Ancient City, Monument & End City |
+| `js/trails-trials.js` | 871 | Copper 4-stage oxidation/waxing, Trial Spawner combat waves, Vault loot tables, Armor Trims & Creaking Heart |
+| `js/villagers-raids.js` | 284 | 6 Villager job professions, 5-tier trading, Wandering Trader offers & 3–5 wave Village Raids with Ravager |
+| `js/world-physics.js` | 147 | Falling Anvil/Dripstone damage, Concrete Powder hydration, Dripstone Cauldron filling & dynamic Fire Spread |
+| `js/world.js` | 1,990 | `Uint16Array` `H=256` chunk storage, 16-bit `dirtySubchunks` mask, Overworld/Nether/End gen, Amethyst growth & snapshots |
+| `js/worldedit.js` | 211 | Creative WorldEdit suite (`//pos1..//undo`) |
 
-### Three.js WebGL2 Renderer & Scene Modules (11 modules)
+### Pure-JS Shell, Audio, Input, Persistence & Workers (12 modules)
 
 | Module | Lines | Responsibility |
 | --- | ---: | --- |
-| `js/main.js` | 2,888 | Application loop, renderer init, worker pool scheduler, chunk streaming, vibration router, `window.__MC_GAME__` QA hooks |
-| `js/mesher.js` | 418 | Builds chunk meshes, uploads `BufferGeometry`, custom chunk shader with per-texel pixel-edge bevel & directional sun self-shadowing |
-| `js/textures.js` | 3,195 | `256`-tile PBR atlas (`207/256` used), atomic master-atlas loader (`albedo`/`normal`/`height`/`pbr`), item sprites |
-| `js/entities.js` | 1,346 | Mob AI/spawning (`32` `.glb` mobs incl. Breeze, Creaking gaze-freeze, Horse, Illagers), item drops, `InstancedMesh` particles (`240 -> 1` draw call) |
-| `js/mob-assets.js` | 599 | Preloads & instantiates all `36` Blender 5.2.5 LTS PBR `.glb` rigs (`32` mobs + `3` bosses + `player`) with baked Normal + Metallic-Roughness maps |
-| `js/boss.js` | 838 | `EndBossManager`, `WitherBossManager`, and `WardenBossManager` (`.glb` boss rigs, vibration/anger, Darkness, Sonic Boom), Beacon sky beams |
-| `js/projectiles.js` | 493 | Arrows, snowballs, eggs, ender pearls, eyes of ender, fireballs, Wither skulls, Shulker bullets, Tridents, TNT, falling blocks |
-| `js/sky.js` | 536 | Day/night dome, Nether biome-tinted fog/sky, End sky, rain/snow particles, `InstancedMesh` clouds (`42 -> 1` draw call) |
-| `js/distant-horizons.js` | 203 | Low-detail Overworld terrain LOD rings beyond active chunk radius |
-| `js/remote-players.js` | 668 | Interpolated multiplayer avatars (`player.glb`), skin selection, held item visuals, nametags |
-| `js/vehicles.js` | 176 | Oak Boats and Minecarts on powered/standard rails |
+| `js/audio.js` | 706 | 44 MIT MP3 samples + 3D HRTF `PannerNode` spatializer, 16-instrument Note Block, 3D thunder & 6 procedural music discs |
+| `js/builder.js` | 97 | World builder tools (`/fill`, `/sphere`, `/pyramid`) and undo stack (`Ctrl+Z`) |
+| `js/controls.js` | 402 | Desktop pointer lock, F5 3rd-person camera, F2 photo mode, keyboard/mouse bindings & mobile touch HUD |
+| `js/firebase-config.js` | 17 | Public Firebase Web SDK config for RTDB signaling, Anonymous Auth & room discovery |
+| `js/hud-icons.js` | 53 | Pixel-art SVG icon builders (hearts, absorption, poison, hunger, armor, air) |
+| `js/mesh-worker.js` | 64 | Off-thread Web Worker wrapping `buildChunkMeshDataFromVolume()` & incremental `16³` subchunk meshing |
+| `js/net.js` | 1,700 | WebRTC P2P DataChannels + RTDB relay, Automatic Host Migration, opt-in 3D Proximity Voice Chat & Firebase Anonymous Auth |
+| `js/physics.js` | 579 | Swept AABB collisions, gravity, swimming, bubble columns, Dolphin Grace, Dripstone fall dmg & Elytra glide |
+| `js/storage.js` | 429 | `IndexedDB` (`MinecraftNeonDB`) cached connection, `v0.5.x->v1.0` `Y+38` migration & gzip `.mcneon` export/import |
+| `js/ui.js` | 3,011 | Modals, Advancements, Skin Studio, QR Share, Controls dialog, HUD settings, `.mcneon` IO & slash/WorldEdit commands |
+| `js/world-worker.js` | 123 | Off-thread Web Worker for zero-Three.js `H=256` chunk terrain generation & RGB skylight propagation |
+| `js/worldmap.js` | 196 | Top-down world map renderer (`M`), 21-biome palette & persistent waypoints |
+
+### Three.js WebGPU / WebGL2 Renderer & Scene Modules (12 modules)
+
+| Module | Lines | Responsibility |
+| --- | ---: | --- |
+| `js/boss.js` | 842 | `EnderDragon`, `WitherBossManager`, `WardenBossManager` (vibration/anger, Darkness, Sonic Boom) & Beacon sky beams |
+| `js/distant-horizons.js` | 218 | Optional Distant Horizons LOD rings up to 32 chunks across 21 biomes (TSL node material) |
+| `js/entities.js` | 1,431 | Mob AI/spawning across 44 mob specs + 3 bosses (`48` rigged PBR `.glb` models), item drops & `InstancedMesh` particles |
+| `js/main.js` | 3,992 | App loop, `WebGPURenderer` (WebGL2 fallback) boot, worker pools, chunk streaming & GPU device-lost recovery |
+| `js/mesher.js` | 417 | Volume packing, worker dispatch, TSL node material chunk shaders, height micro-shadows & water shading |
+| `js/mob-assets.js` | 643 | Binary glTF 2.0 (`.glb`) loader & articulated rig system for all 48 PBR models |
+| `js/postfx.js` | 324 | `THREE.PostProcessing` + TSL `BloomNode`, 4 presets (`potato`/`balanced`/`vibrant`/`ultra`), screen overlays & Adaptive DPR |
+| `js/projectiles.js` | 528 | Arrows, snowballs, eggs, pearls, eyes, fireballs, Wither skulls, Shulker bullets, Tridents, Wind Charges & TNT |
+| `js/remote-players.js` | 669 | Interpolated multiplayer avatars (`player.glb`), Skin Studio palettes, held items & nametags |
+| `js/sky.js` | 620 | TSL day/night dome, Aurora Borealis curtains, 3D jagged lightning bolts, Nether/End skies & `InstancedMesh` clouds |
+| `js/textures.js` | 3,382 | `32×32` (`1024`-slot, `291` used) `512×512` PBR atlas (`albedo`, `normal`, `height`, `pbr`) & item icons |
+| `js/vehicles.js` | 192 | Oak Boats, Minecarts, and rideable Saddled Horses with jump charge |
 
 ## Known Trade-Offs & Limits (`v1.1.0`)
 
 | Area | Current Design | Rationale / Next Step |
 | --- | --- | --- |
-| Block IDs & Atlas | `Uint16Array` (`236/1024` IDs) & `32×32` (`512×512`) PBR atlas (`291/1024` used, `733` free) | Room for hundreds of future blocks & resource packs while keeping chunk RAM lean |
-| WebGPU / TSL Pipeline | `THREE.WebGPURenderer` (`three@0.178.0`) with automatic WebGL2 fallback, height micro-shadows, smooth AO & `BloomNode` | Identical zero-crash TSL shader graph across WGSL WebGPU and WebGL2 fallback (replaces legacy WebGL2 `overrideMaterial` shadow cascades) |
-| RTDB Auth Rules | **Strict `auth.uid`-bound rules active** (`firebase.json` -> `database.rules.strict-auth.json`) with Firebase Anonymous Auth | Blocks unauthenticated access, spoofed `from`, foreign `relay`/`sig` reads, and foreign `meta`/`state` tampering (`14/14` verified live) |
-| Offline PWA | `mc-neon-shell-v31` + `mc-neon-media-v12` + `mc-neon-cdn-v1` | Pinned CDN libs (`three@0.178.0`, `simplex-noise`, `firebasejs`) cached on first visit; zero build step |
-| Worldgen & Meshing | Off-thread `world-worker.js` (`H=256` gen) + `mesh-worker.js` (`16×16×16` subchunks, `3.54 ms`) | Smooth frame pacing on Android ARM64 without blocking the render loop |
+| Block IDs & Atlas | `Uint16Array` (`236/1024` IDs) & `32×32` (`512×512`) PBR atlas (`291/1024` used, `733` free) | Headroom for new blocks & resource packs while keeping chunk RAM lean |
+| WebGPU / TSL Pipeline | `THREE.WebGPURenderer` (`three@0.178.0`) with automatic WebGL2 fallback, height micro-shadows, smooth AO & `BloomNode` | Single TSL shader graph runs on both WGSL WebGPU and WebGL2 fallback (replaces legacy WebGL2 `overrideMaterial` shadow cascades) |
+| RTDB Auth Rules | Strict `auth.uid`-bound rules active (`firebase.json` -> `database.rules.strict-auth.json`) with Firebase Anonymous Auth | Blocks unauthenticated access, spoofed `from`, foreign `relay`/`sig` reads, and foreign `meta`/`state` tampering |
+| Offline PWA | `mc-neon-shell-v35` + `mc-neon-media-v14` + `mc-neon-cdn-v1` | Pinned CDN libs (`three@0.178.0`, `simplex-noise`, `firebasejs`) cached on first visit |
+| Worldgen & Meshing | Off-thread `world-worker.js` (`H=256` gen) + `mesh-worker.js` (`16×16×16` subchunks, `3.54 ms`) | Smooth frame pacing on mobile ARM64 without stalling the render loop |
 
 ## Web Worker Transferable Lifecycle
 
-1. Main thread (`js/mesher.js`) packs a chunk + 1-block neighbor border (`18×volH×18`) into typed arrays (`blocks`, `meta`, `power`, `light`, `lightRGB`, `biomeIdx`).
-2. Up to **2 workers** (`js/mesh-worker.js`) run `buildChunkMeshDataFromVolume()` off the main thread using **zero-copy Transferables** and a compact **38 B/vert** opaque vertex layout.
-3. Each request carries `{ cx, cz, version, dimEpoch }`. On arrival, `js/main.js` drops stale results if the chunk was edited or the player changed dimensions before meshing completed.
-4. Returned typed arrays are attached directly to `THREE.BufferGeometry` attributes with zero extra clones.
+1. `js/world-worker.js` (up to 4 threads) generates `H=256` terrain and initial skylight off the main thread.
+2. Main thread (`js/mesher.js`) packs a chunk + 1-block neighbor border (`18×volH×18`) into typed arrays (`blocks`, `meta`, `power`, `light`, `lightRGB`, `biomeIdx`).
+3. Up to 4 `js/mesh-worker.js` workers run `buildChunkMeshDataFromVolume()` or incremental `16³` subchunk slices using zero-copy Transferables and a compact `38 B/vert` opaque vertex layout.
+4. Each request carries `{ cx, cz, version, dimEpoch }`. On arrival, `js/main.js` drops stale results if the chunk was edited or the player changed dimensions before meshing completed.
 
 ## Dual-Cache PWA & Persistence
 
-- **`mc-neon-shell-v31`** (`sw.js`): network-first strategy for `/`, `.html`, `.js`, `.css`, `.json`, `.glb`, `.webmanifest` so new releases land immediately while preserving offline launch.
-- **`mc-neon-media-v12`** (`sw.js`): cache-first with silent background refresh for `.mp3`, `.png`, `.webp`, `.jpg` (evicts older `mc-neon-media-*` caches on activate).
-- **Save Storage (`js/storage.js`)**: `IndexedDB` database `MinecraftNeonDB`, object store `worlds` keyed by `id`. Stores multi-dimension block edits (`overworld`, `nether`, `end`), player inventory/offhand/armor, beacons, shulker contents, and waypoints while remaining backwards-compatible with earlier save snapshots.
+- **`mc-neon-shell-v35`** (`sw.js`): network-first strategy for `/`, `.html`, `.js`, `.css`, `.json`, `.glb`, `.webmanifest` so updates land immediately while preserving offline launch.
+- **`mc-neon-media-v14`** (`sw.js`): cache-first with background refresh for `.mp3`, `.png`, `.webp`, `.jpg`.
+- **Save Storage (`js/storage.js`)**: `IndexedDB` database `MinecraftNeonDB`, object store `worlds` keyed by `id`, plus gzip `.mcneon` export/import and `v0.5.x` -> `v1.0` `Y+38` auto-migration.

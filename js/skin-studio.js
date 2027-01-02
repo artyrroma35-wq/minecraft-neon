@@ -1,6 +1,6 @@
 /**
  * Pure Skin Studio Presets & Custom Palette Store (ZERO `three` import).
- * Supports 8 flagship presets + custom color overrides + multiplayer compact serialization.
+ * Supports 8 preset skins, custom color overrides, and compact multiplayer serialization.
  */
 export const SKIN_PRESETS = Object.freeze([
   { id: 'steve', name: 'Classic Steve', skin: '#cfa07a', hair: '#4a301e', shirt: '#2ea8c4', pants: '#3b4a8c', accent: '#22d3ee' },

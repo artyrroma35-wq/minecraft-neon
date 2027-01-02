@@ -738,27 +738,27 @@ test('0.3 pre-release Living World: Height 256, Deepslate, Biomes, Structures, W
   }
 });
 
-test('EGM Regression Guards: metadata, pistons, redstone_wire, Elytra, treasure non-dupe, physics substep', () => {
-  // splitSlot preserves stack metadata (G-B8)
+test('Engine Regression Guards: metadata, pistons, redstone_wire, Elytra, treasure non-dupe, physics substep', () => {
+  // splitSlot preserves stack metadata
   const inv = new Inventory();
   inv.slots[0] = { id: BLOCK.STONE, count: 4, customName: 'Relic' };
   const half = inv.splitSlot(inv.slots, 0);
   assert.equal(half.count, 2);
   assert.equal(half.customName, 'Relic');
 
-  // damageArmor never destroys Elytra (G-M)
+  // damageArmor never destroys Elytra
   inv.armor.chestplate = { id: ITEM.ELYTRA, count: 1, durability: 1 };
   inv.damageArmor(5);
   assert.equal(inv.armor.chestplate?.durability, 1);
 
-  // computeAnvilResult preserves shulkerItems (G-B9)
+  // computeAnvilResult preserves shulkerItems
   const shulker = { id: BLOCK.SHULKER_BOX, count: 1, shulkerItems: [{ id: ITEM.DIAMOND, count: 3 }] };
   const anvilOut = computeAnvilResult(shulker, null, 'Vault');
   assert.equal(anvilOut.output.shulkerItems?.[0]?.id, ITEM.DIAMOND);
   assert.equal(anvilOut.output.shulkerItems?.[0]?.count, 3);
   assert.notEqual(anvilOut.output.shulkerItems, shulker.shulkerItems);
 
-  // PISTON / STICKY_PISTON render vertices (G-B11) & redstone_wire requests 'redstone_wire' (G-B12)
+  // PISTON / STICKY_PISTON render vertices & redstone_wire requests 'redstone_wire'
   const w = new World({ seed: 99, worldType: 'superflat' });
   w.ensureChunk(0, 0);
   w.setBlock(4, 5, 4, BLOCK.PISTON, true);
@@ -780,7 +780,7 @@ test('EGM Regression Guards: metadata, pistons, redstone_wire, Elytra, treasure 
   ensureBuriedTreasureChest(w, 12, 12);
   assert.equal(w.chests.get(key)[0], null, 'Looted buried treasure chest must not respawn loot');
 
-  // Physics substepping stops high-speed fall tunneling through a 1-block suspended platform (G-B10)
+  // Physics substepping stops high-speed fall tunneling through a 1-block suspended platform
   w.setBlock(8, 20, 8, BLOCK.STONE, true);
   const p = { pos: { x: 8.5, y: 22.0, z: 8.5 }, vel: { x: 0, y: -42, z: 0 }, onGround: false, mode: 'survival', yaw: 0, pitch: 0 };
   stepPlayerPhysics(p, {}, w, 0.08);
@@ -1114,7 +1114,7 @@ test('1.0 Phase 3 Living World: Villagers/Raids, World Physics, Interactive Bloc
 
   // 4) Interactive blocks: Signs, Item Frame signal, Armor Stand, Jukebox, Note Block, Campfire, Crafter, Conduit, Respawn Anchor & Fishing
   const ibm = new InteractiveBlockManager();
-  ibm.setSignText(1, 5, 1, ['Neon 1.0', 'Flagship']);
+  ibm.setSignText(1, 5, 1, ['Neon 1.0', 'Overworld']);
   assert.equal(ibm.glowSign(1, 5, 1).glowing, true);
   const fr1 = ibm.interactItemFrame(1, 6, 1, { id: ITEM.DIAMOND, count: 1 });
   assert.equal(fr1.signal, 1);

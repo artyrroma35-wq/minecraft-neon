@@ -136,7 +136,7 @@ export const MOB_SPECS = {
     hostile: true, isCreaking: true, hp: 40, speed: 3.8, dmg: 7, width: 0.78, height: 2.75, shadowScale: 1.24,
     drops: [{ id: BLOCK.PALE_OAK_LOG, min: 2, max: 4 }], xp: 12,
   },
-  // 1.0 Flagship 12 New Mobs (48 PBR GLBs Total)
+  // Additional overworld, nether, and ocean mobs
   witch: {
     hostile: true, isRaider: true, isWitch: true, hp: 26, speed: 2.3, dmg: 5, width: 0.65, height: 2.15, shadowScale: 1.18,
     drops: [{ id: ITEM.REDSTONE, min: 1, max: 3 }, { id: ITEM.GLOWSTONE_DUST, min: 1, max: 2 }, { id: ITEM.POTION_HEALING, min: 0, max: 1 }], xp: 8,

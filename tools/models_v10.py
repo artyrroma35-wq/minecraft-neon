@@ -1,5 +1,5 @@
 """
-12 New Minecraft 1.21.5+ v1.0 Flagship Models built via Blender 5.2.5 LTS (PBR Normal + MR + Emissive):
+12 New Minecraft 1.21.5+ v1.0 Models built via Blender 5.2.5 LTS (PBR Normal + MR + Emissive):
   witch, ravager, strider, hoglin, cat, cave_spider, turtle, pufferfish,
   wandering_trader, llama, phantom, allay
 """

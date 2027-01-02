@@ -21,9 +21,9 @@
     "pureCoreModules": 24,
     "pureShellModules": 12,
     "threeModules": 12,
-    "totalLoc": 34302,
-    "deployableFiles": 180,
-    "deployableKB": 4563.9,
+    "totalLoc": 34621,
+    "deployableFiles": 179,
+    "deployableKB": 4866.6,
     "chunkSize": 16,
     "chunkHeight": 256,
     "seaLevel": 96,
@@ -45,8 +45,7 @@
     "atlasSlotsUsed": 291,
     "atlasSlotsTotal": 1024,
     "advancements": 52,
-    "showcaseCount": 15,
-    "galleryCount": 9
+    "showcaseCount": 15
   },
   "enums": {
     "dimensions": [
@@ -277,7 +276,7 @@
       "domain": "Mobs, Bosses & AI",
       "pct": 98,
       "status": "Live",
-      "current": "48 Blender 5.2.5 LTS PBR GLB rigs (44 mobs incl. Witch, Ravager, Strider, Hoglin, Cat, Cave Spider, Turtle, Pufferfish, Wandering Trader, Llama, Phantom, Allay + player + 3 bosses)",
+      "current": "48 rigged PBR GLB models (44 mobs incl. Witch, Ravager, Strider, Hoglin, Cat, Cave Spider, Turtle, Pufferfish, Wandering Trader, Llama, Phantom, Allay + player + 3 bosses)",
       "gap": "Sniffer & Camel rigs"
     },
     {
@@ -332,37 +331,37 @@
   "roadmap": [
     {
       "version": "1.1.0",
-      "title": "Full WebGPU Engine (WebGL2 Fallback) & Android APK",
+      "title": "WebGPU Engine (WebGL2 Fallback) & Android APK",
       "status": "current",
-      "summary": "Migrated the full renderer to Three.js 0.178 WebGPURenderer + TSL with automatic WebGL2 fallback, live-verified Vulkan WebGPU on Adreno 829, fixed 1.0.3 startup crash, and shipped signed offline Android APK (4.3 MB).",
+      "summary": "Migrated the renderer to Three.js 0.178 WebGPURenderer + TSL with automatic WebGL2 fallback, fixed 1.0.3 startup crash, and built the signed offline Android APK (4.6 MB).",
       "items": [
         "Ported mesher.js, sky.js, distant-horizons.js & postfx.js to unified TSL Node Materials",
         "Safe WebGPU -> WebGL2 canvas swap fallback, onDeviceLost recovery & Settings backend readout",
-        "Live-verified native WEBGPU backend on vivo I2508 (Adreno 829) + offline APK v1.1.0"
+        "Verified native WebGPU on Adreno 829 and updated offline Android APK v1.1.0"
       ]
     },
     {
       "version": "1.2.0",
       "title": "WebGPU Shadows, Resource Packs & Crafter UI",
       "status": "planned",
-      "summary": "Next-phase expansion: WGSL cascaded shadow maps, community resource-pack zip loader, Crafter slot UI (52/52 advancements), and dedicated TURN relay support.",
+      "summary": "Planned work: WGSL cascaded shadow maps, resource-pack zip loader, Crafter slot UI (52/52 advancements), and dedicated TURN relay support.",
       "items": [
         "Native WGSL cascaded shadow maps & WebGPU compute meshing",
-        "Community resource-pack .zip loader (JSON manifest + PNG atlas overrides)",
+        "Resource-pack .zip loader (JSON manifest + PNG atlas overrides)",
         "Crafter slot UI (husb_crafter -> 52/52) & Loom banner patterns",
-        "Dedicated TURN relay option for restrictive mobile carrier NATs"
+        "Dedicated TURN relay option for symmetric mobile carrier NATs"
       ]
     },
     {
       "version": "1.0.0–1.0.3",
-      "title": "Flagship Release — H=256, 48 PBR Models, Strict Auth & Mobile Polish",
+      "title": "v1.0 Release — H=256, 48 PBR Models, Strict Auth & Mobile Polish",
       "status": "done",
-      "summary": "Delivered H=256 Uint16 world with 16^3 subchunks, 16-chunk zero-LOD horizon, 48 Blender 5.2.5 PBR GLBs, 52 Advancements, 3D Voice, live strict Firebase RTDB auth (14/14 PASS), standalone APK & 10 real-device bugfixes.",
+      "summary": "Shipped H=256 Uint16 worlds with 16^3 subchunks, 16-chunk horizon, 48 rigged PBR GLB models, 52 Advancements, 3D Voice, strict Firebase RTDB auth rules, standalone APK & gameplay bugfixes.",
       "items": [
-        "H=256 world, 16^3 subchunks (3.54 ms remesh), v0.5->v1.0 auto-migration & .mcneon gzip IO",
-        "48 Blender 5.2.5 LTS PBR GLBs (+12 new mobs verified in Vulkan Cycles+OIDN+2x CAS)",
+        "H=256 world, 16^3 subchunks (3.54 ms remesh), v0.5->v1.0 save migration & .mcneon gzip IO",
+        "48 rigged PBR GLB models (+12 new mobs across Overworld, Nether & Ocean)",
         "Villagers, 5-wave Raids, Fishing, Signs, Jukebox, Note Blocks, WorldEdit & 52 Advancements",
-        "Mobile safe-zone UX, RU/EN i18n, Skin Studio, 3D Voice, Host Migration & live strict-auth RTDB"
+        "Safe-zone touch HUD, RU/EN i18n, Skin Studio, 3D Voice, Host Migration & strict-auth RTDB"
       ]
     },
     {
@@ -427,12 +426,12 @@
     {
       "cmd": "/v10kit",
       "group": "Kit",
-      "desc": "Grant 1.0 Flagship kit (Conduit, Respawn Anchor, Crafter, Fishing Rod, Jukebox, Music Discs, Note Block, Signs, Item Frames, Armor Stand, Amethyst)"
+      "desc": "Grant v1.0 testing kit (Conduit, Respawn Anchor, Crafter, Fishing Rod, Jukebox, Music Discs, Note Block, Signs, Item Frames, Armor Stand, Amethyst)"
     },
     {
       "cmd": "/preset <potato|balanced|vibrant|ultra>",
       "group": "Graphics",
-      "desc": "Switch Vibrant Visuals 2.0 graphics preset live (CSM shadows, SSAO, Bloom, God Rays, POM)"
+      "desc": "Switch graphics preset live (DPR scaling, Bloom intensity & PBR relief)"
     },
     {
       "cmd": "//pos1 | //pos2 | //set | //replace | //walls | //sphere | //copy | //paste | //undo",
@@ -888,104 +887,66 @@
         "bytes": 3273
       }
     ],
-    "gallery": [
-      {
-        "name": "amethyst_geode.webp",
-        "bytes": 40256
-      },
-      {
-        "name": "enderman.webp",
-        "bytes": 37428
-      },
-      {
-        "name": "iron_golem.webp",
-        "bytes": 50246
-      },
-      {
-        "name": "multiplayer_coop.webp",
-        "bytes": 71038
-      },
-      {
-        "name": "pale_garden.webp",
-        "bytes": 58046
-      },
-      {
-        "name": "slime.webp",
-        "bytes": 36208
-      },
-      {
-        "name": "underwater_optics.webp",
-        "bytes": 34530
-      },
-      {
-        "name": "villager.webp",
-        "bytes": 41168
-      },
-      {
-        "name": "wolf_fox.webp",
-        "bytes": 52458
-      }
-    ],
     "showcase": [
       {
         "file": "v10-vibrant-16chunks.webp",
-        "title": "v1.0 — 16-Chunk Real Voxel Horizon (Zero LOD, Vibrant Visuals 2.0)",
-        "caption": "Live WebGL2 H=256 vista at 16-chunk circular render distance without Distant Horizons LOD: Badlands mesa, Ice Spikes, two Shipwrecks, Jungle & Savanna blending cleanly into atmospheric fog.",
+        "title": "16-Chunk Voxel Horizon (H=256)",
+        "caption": "In-engine H=256 render at 16-chunk circular render distance without LOD: Badlands mesa, Ice Spikes, Shipwrecks, Jungle & Savanna.",
         "width": 1280,
         "height": 720
       },
       {
         "file": "v10-12mobs-cycles-ultra.webp",
-        "title": "v1.0 — 12 New Blender 5.2.5 LTS Vulkan Cycles PBR Mobs",
-        "caption": "Live Vulkan Cycles + Intel OIDN 2.5.1 + Adreno 2x CAS render of all 12 new v1.0 GLB rigs: Ravager, Witch, Wandering Trader, Llama, Strider, Hoglin, Phantom, Cat, Cave Spider, Turtle, Pufferfish & Allay (48 total).",
+        "title": "Rigged PBR Mob Lineup (48 GLBs)",
+        "caption": "Offline Blender render of 12 rigged GLB models: Ravager, Witch, Wandering Trader, Llama, Strider, Hoglin, Phantom, Cat, Cave Spider, Turtle, Pufferfish & Allay (48 total).",
         "width": 1600,
         "height": 900
       },
       {
         "file": "v10-f5-thirdperson.webp",
-        "title": "v1.0 — F5 Third-Person Camera & player.glb",
-        "caption": "Live WebGL2 F5 3rd-person view with animated player.glb rig and voxel raycast camera collision.",
+        "title": "F5 Third-Person Camera (player.glb)",
+        "caption": "Third-person view with animated player.glb rig and voxel raycast camera collision.",
         "width": 1280,
         "height": 720
       },
       {
         "file": "v10-mobile-hud.webp",
-        "title": "v1.0 — Mobile UX 2.0 Safe-Zone HUD (390x844)",
-        "caption": "Zero-overlap portrait touch HUD with top-left chat safe zone, F5/ADV/CAM quick buttons, and sweeping 16-chunk horizon.",
+        "title": "Mobile Touch HUD (390x844)",
+        "caption": "Portrait touch layout with top-left chat safe zone, quick action buttons, and 16-chunk horizon.",
         "width": 390,
         "height": 844
       },
       {
         "file": "v05-tricky-trials.webp",
-        "title": "Tricky Trials, Copper Age & Redstone+",
-        "caption": "Live WebGL2 showcase: Horse, Breeze, Pillager, Vindicator, Evoker & Creaking in front of 4-stage Copper, Bulbs, Grate, Vault, Trial Spawner, Observer, Dispenser, Hopper & Stonecutter.",
+        "title": "Tricky Trials, Copper & Redstone",
+        "caption": "Horse, Breeze, Pillager, Vindicator, Evoker & Creaking with 4-stage Copper, Bulbs, Grate, Vault, Trial Spawner, Observer, Dispenser, Hopper & Stonecutter.",
         "width": 1280,
         "height": 720
       },
       {
         "file": "mobs-overworld-30.webp",
-        "title": "Overworld Blender 5.2.5 LTS PBR Mobs",
-        "caption": "Live WebGL2 lineup of pixel-accurate Blender GLB rigs: Pig, Cow, Sheep, translucent Slime, Iron Golem, Fox & Wolf.",
+        "title": "Overworld PBR Mob Lineup",
+        "caption": "In-engine lineup of rigged GLB models: Pig, Cow, Sheep, translucent Slime, Iron Golem, Fox & Wolf.",
         "width": 1280,
         "height": 720
       },
       {
         "file": "mobs-nether-bosses-30.webp",
-        "title": "Nether, Ocean & Warden Boss GLB Lineup",
-        "caption": "Piglin, Piglin Brute, Blaze, Drowned, Guardian, Shulker & glowing-heart Warden rendered live as Blender GLB rigs.",
+        "title": "Nether, Ocean & Warden Lineup",
+        "caption": "Piglin, Piglin Brute, Blaze, Drowned, Guardian, Shulker & Warden rendered as rigged GLB models.",
         "width": 1280,
         "height": 720
       },
       {
         "file": "pbr-showcase.webp",
-        "title": "291-Tile 32x32 1.21.5+ PBR Material Showcase",
-        "caption": "Deterministic 512x512 albedo, opaque normal, height & PBR atlas with 4-step Parallax Occlusion Mapping and per-texel bevel.",
+        "title": "291-Tile 32x32 PBR Atlas",
+        "caption": "512x512 albedo, normal, height & roughness/emissive atlas with height micro-shadows and per-texel bevel.",
         "width": 1280,
         "height": 720
       },
       {
         "file": "nether-biomes.webp",
-        "title": "5 Nether Biomes & Piglins",
+        "title": "Nether Biomes & Piglins",
         "caption": "Crimson/Warped forests, Soul Sand Valley, Basalt Deltas, Bastion, Striders, Hoglins & bartering.",
         "width": 1280,
         "height": 720
@@ -993,7 +954,7 @@
       {
         "file": "end-dragon.webp",
         "title": "The End & Ender Dragon",
-        "caption": "Outer End Islands, obsidian pillars, crystals, and Ender Dragon boss encounter.",
+        "caption": "Outer End Islands, obsidian pillars, crystals, and Ender Dragon boss fight.",
         "width": 1280,
         "height": 720
       }
@@ -1229,7 +1190,7 @@
         "mob-assets.js",
         "trails-trials.js"
       ],
-      "description": "Mob AI/spawning across 44 mob specs + 3 bosses (48 Blender 5.2.5 PBR GLB rigs), item drops & InstancedMesh particles",
+      "description": "Mob AI/spawning across 44 mob specs + 3 bosses (48 rigged PBR GLB models), item drops & InstancedMesh particles",
       "dependents": [
         "main.js"
       ]
@@ -1272,7 +1233,7 @@
     },
     {
       "file": "i18n.js",
-      "loc": 161,
+      "loc": 430,
       "layer": "pure-core",
       "usesThree": false,
       "imports": [],
@@ -1381,7 +1342,7 @@
         "worldedit.js",
         "worldmap.js"
       ],
-      "description": "App loop, WebGL2 renderer init, world-worker + mesh-worker pools, Vibrant Visuals 2.0 & full context-loss recovery",
+      "description": "App loop, WebGPURenderer (WebGL2 fallback) boot, world-worker + mesh-worker pools & GPU device-lost recovery",
       "dependents": []
     },
     {
@@ -1419,7 +1380,7 @@
         "constants.js",
         "mesher-core.js"
       ],
-      "description": "Volume packing, Web Worker dispatch, 2-Cascade Shadow Maps, 4-step Parallax Occlusion Mapping & Water Vibrant 2.0",
+      "description": "Volume packing, Web Worker dispatch, TSL Node Material chunk shaders, height micro-shadows & water shading",
       "dependents": [
         "main.js"
       ]
@@ -1430,7 +1391,7 @@
       "layer": "three-renderer",
       "usesThree": true,
       "imports": [],
-      "description": "Binary glTF 2.0 (.glb) loader & articulated rig system for all 48 Blender 5.2.5 LTS PBR models",
+      "description": "Binary glTF 2.0 (.glb) loader & articulated rig system for all 48 PBR models",
       "dependents": [
         "boss.js",
         "entities.js",
@@ -1501,7 +1462,7 @@
       "layer": "three-renderer",
       "usesThree": true,
       "imports": [],
-      "description": "Vibrant Visuals 2.0: 4 graphics presets (potato/balanced/vibrant/ultra), 2-Cascade CSM, WebGL2 Depth SSAO, Kawase Emissive Bloom, Volumetric God Rays & Adaptive DPR",
+      "description": "THREE.PostProcessing + TSL BloomNode, 4 graphics presets (potato/balanced/vibrant/ultra), vignette/underwater/spyglass overlays & Adaptive DPR",
       "dependents": [
         "main.js"
       ]
@@ -1560,7 +1521,7 @@
       "layer": "pure-core",
       "usesThree": false,
       "imports": [],
-      "description": "8 flagship skins + custom hex palette studio with compact multiplayer serialization",
+      "description": "8 preset skins + custom hex palette editor with compact multiplayer serialization",
       "dependents": [
         "ui.js"
       ]
@@ -1594,7 +1555,7 @@
     },
     {
       "file": "structures.js",
-      "loc": 1007,
+      "loc": 1005,
       "layer": "pure-core",
       "usesThree": false,
       "imports": [
@@ -1640,7 +1601,7 @@
     },
     {
       "file": "ui.js",
-      "loc": 2959,
+      "loc": 3011,
       "layer": "pure-shell",
       "usesThree": false,
       "imports": [
