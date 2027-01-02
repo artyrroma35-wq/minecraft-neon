@@ -5,7 +5,7 @@
     "packageName": "minecraft-neon-edition",
     "version": "1.1.0",
     "displayVersion": "1.1",
-    "releaseTitle": "1.1.0.1 — Project On Hiatus (WebGPU Engine 1.1.0)",
+    "releaseTitle": "1.1.0 — Full WebGPU Engine (WebGL2 Fallback)",
     "license": "MIT",
     "repository": "https://github.com/artyrroma35-wq/minecraft-neon",
     "liveDemo": "https://minecraft-neon-2026.web.app",
@@ -331,25 +331,26 @@
   ],
   "roadmap": [
     {
-      "version": "1.1.0.1",
-      "title": "Project On Hiatus — Farewell Documentation & Final Snapshot",
-      "status": "current",
-      "summary": "Active development paused cleanly on top of the verified v1.1.0 WebGPU release. Live web hosting, GitHub Pages, Project Hub, and signed offline Android APK remain online under MIT.",
-      "items": [
-        "Published bilingual FAREWELL.md chronicle (Alpha 0.0.1 -> v1.1.0 -> 1.1.0.1)",
-        "Synced README, ROADMAP, CHANGELOG, ARCHITECTURE, CITATION & Project Hub",
-        "95/95 automated tests & 16/16 repository audit checks verified"
-      ]
-    },
-    {
       "version": "1.1.0",
       "title": "Full WebGPU Engine (WebGL2 Fallback) & Android APK",
-      "status": "done",
+      "status": "current",
       "summary": "Migrated the full renderer to Three.js 0.178 WebGPURenderer + TSL with automatic WebGL2 fallback, live-verified Vulkan WebGPU on Adreno 829, fixed 1.0.3 startup crash, and shipped signed offline Android APK (4.3 MB).",
       "items": [
         "Ported mesher.js, sky.js, distant-horizons.js & postfx.js to unified TSL Node Materials",
         "Safe WebGPU -> WebGL2 canvas swap fallback, onDeviceLost recovery & Settings backend readout",
         "Live-verified native WEBGPU backend on vivo I2508 (Adreno 829) + offline APK v1.1.0"
+      ]
+    },
+    {
+      "version": "1.2.0",
+      "title": "WebGPU Shadows, Resource Packs & Crafter UI",
+      "status": "planned",
+      "summary": "Next-phase expansion: WGSL cascaded shadow maps, community resource-pack zip loader, Crafter slot UI (52/52 advancements), and dedicated TURN relay support.",
+      "items": [
+        "Native WGSL cascaded shadow maps & WebGPU compute meshing",
+        "Community resource-pack .zip loader (JSON manifest + PNG atlas overrides)",
+        "Crafter slot UI (husb_crafter -> 52/52) & Loom banner patterns",
+        "Dedicated TURN relay option for restrictive mobile carrier NATs"
       ]
     },
     {

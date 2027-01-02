@@ -4,14 +4,10 @@
 
 <img src="assets/logo.webp" alt="Minecraft Neon Edition 1.1.0" width="460" />
 
-# Minecraft Neon Edition 1.1.0.1 — Пауза проекта (WebGPU 1.1.0)
-
-> [!NOTE]
-> **Статус проекта: Пауза разработки (`1.1.0.1`, 2026-12-29).** Активная разработка приостановлена на стабильном и проверенном релизе **`v1.1.0`** (WebGPU + WebGL2 fallback). Веб-версия, зеркало GitHub Pages, интерактивный Project Hub и подписанный офлайн-APK остаются в сети под лицензией MIT. Подробное прощание и хроника пути: **[`FAREWELL.md`](FAREWELL.md)**.
+# Minecraft Neon Edition 1.1.0 — Полный движок WebGPU
 
 **Браузерный 3D воксельный движок и песочница выживания на WebGPU (с WebGL2 fallback) без сборки (`0` npm-зависимостей): Three.js 0.178 TSL, H=256 и субчанки 16³, PBR-атлас + Bloom, 48 PBR-моделей Blender, 52 достижения, 3D Voice P2P мультиплеер и dual-cache PWA.**
 
-[![Статус: Пауза](https://img.shields.io/badge/Статус-Пауза_(1.1.0.1)-f59e0b?style=flat-square)](FAREWELL.md)
 [![CI](https://github.com/artyrroma35-wq/minecraft-neon/actions/workflows/ci.yml/badge.svg)](https://github.com/artyrroma35-wq/minecraft-neon/actions/workflows/ci.yml)
 [![GitHub Pages](https://github.com/artyrroma35-wq/minecraft-neon/actions/workflows/pages.yml/badge.svg)](https://artyrroma35-wq.github.io/minecraft-neon/)
 [![Project Hub](https://img.shields.io/badge/Project_Hub-Интерактивный_хаб-14b8a6?style=flat-square)](https://artyrroma35-wq.github.io/minecraft-neon/docs/)
@@ -22,7 +18,7 @@
 [![Android APK](https://img.shields.io/badge/Android_APK-1.1.0_(4.3_MB)-3ddc84?style=flat-square&logo=android&logoColor=000)](https://github.com/artyrroma35-wq/minecraft-neon/releases/download/v1.1.0/Minecraft-Neon-1.1.0.apk)
 [![Engine](https://img.shields.io/badge/Three.js-0.178.0_WebGPU_/_WebGL2-049ef4?style=flat-square&logo=three.js&logoColor=fff)](#архитектура)
 
-[Прощание и хроника (`1.1.0.1`)](FAREWELL.md) · [Играть онлайн](https://minecraft-neon-2026.web.app) · [Скачать Android APK](https://github.com/artyrroma35-wq/minecraft-neon/releases/download/v1.1.0/Minecraft-Neon-1.1.0.apk) · [Интерактивный Project Hub](https://artyrroma35-wq.github.io/minecraft-neon/docs/) · [Зеркало GitHub Pages](https://artyrroma35-wq.github.io/minecraft-neon/) · [Дорожная карта](ROADMAP.md) · [Скриншоты](#витрина-10) · [Архитектура](#архитектура) · [Бенчмарки](docs/BENCHMARKS.md)
+[Играть онлайн](https://minecraft-neon-2026.web.app) · [Скачать Android APK](https://github.com/artyrroma35-wq/minecraft-neon/releases/download/v1.1.0/Minecraft-Neon-1.1.0.apk) · [Интерактивный Project Hub](https://artyrroma35-wq.github.io/minecraft-neon/docs/) · [Зеркало GitHub Pages](https://artyrroma35-wq.github.io/minecraft-neon/) · [Дорожная карта](ROADMAP.md) · [Скриншоты](#витрина-10) · [Архитектура](#архитектура) · [Бенчмарки](docs/BENCHMARKS.md)
 
 <br />
 
@@ -129,7 +125,6 @@ npm run manifest      # SHA-256 манифест всех деплой-файл�
 
 | Файл / ссылка | Описание |
 | --- | --- |
-| [`FAREWELL.md`](FAREWELL.md) | Прощальное письмо `1.1.0.1`, полная хроника `Alpha 0.0.1 -> 1.1.0` и финальный срез проекта |
 | [Интерактивный Project Hub](https://artyrroma35-wq.github.io/minecraft-neon/docs/) | Обозреватель 48 модулей, матрица паритета, бенчмарки, галерея и команды |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Архитектура движка (WebGPU/WebGL2), 48 модулей, Workers, PWA и IndexedDB |
 | [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) | Настройка IDE (`jsconfig.json`, `types/`), рецепты добавления блоков, биомов и мобов |
@@ -137,7 +132,7 @@ npm run manifest      # SHA-256 манифест всех деплой-файл�
 | [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) | Воспроизводимые замеры `CHUNK_HEIGHT = 128` и разбор оптимизаций |
 | [`docs/DEPLOY.md`](docs/DEPLOY.md) | Локальный сервер, Firebase Hosting/RTDB, GitHub Pages, GitHub Actions CI |
 | [`ROADMAP.md`](ROADMAP.md) | Матрица паритета (12 подсистем) и вехи `0.3.0 / 0.4.0 / 0.5.0 / 1.0.0` |
-| [`CHANGELOG.md`](CHANGELOG.md) | История версий от `Alpha 0.0.1` до `1.1.0.1` (пауза проекта) |
+| [`CHANGELOG.md`](CHANGELOG.md) | История версий от `Alpha 0.0.1` до `1.1.0` |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Правила контрибьюта и чеклист перед PR |
 | [`.github/SUPPORT.md`](.github/SUPPORT.md) | Решение проблем с WebGL2, кэшем PWA, звуком и мультиплеером |
 | [`SECURITY.md`](SECURITY.md) | Политика безопасности и проверка секретов |
@@ -146,6 +141,6 @@ npm run manifest      # SHA-256 манифест всех деплой-файл�
 
 ## Благодарности и лицензии
 
-- **Рендеринг:** [Three.js](https://threejs.org/) `0.170.0` (MIT) через нативный ES `importmap`.
+- **Рендеринг:** [Three.js](https://threejs.org/) `0.178.0` WebGPU/TSL + WebGL2 fallback (MIT) через нативный ES `importmap`.
 - **Шум:** [simplex-noise](https://www.npmjs.com/package/simplex-noise) `4.0.3` (MIT).
 - **Аудио:** `44` MP3-клипа под лицензией MIT (`993.0 KB`) в `assets/audio/` — подробнее в [`assets/audio/LICENSE-MIT.txt`](assets/audio/LICENSE-MIT.txt).

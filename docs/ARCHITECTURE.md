@@ -2,9 +2,6 @@
 
 Minecraft Neon Edition uses a **zero-build ES module architecture**: browsers load native ESM scripts directly with an `importmap` pinned to CDN packages (`three@0.178.0` WebGPU/TSL with WebGL2 fallback, `simplex-noise@4.0.3`, plus Firebase Web SDK `11.1.0`), while all voxel simulation, world generation, lighting, greedy meshing, and protocol logic live in **pure JavaScript modules** with zero `three` imports.
 
-> [!NOTE]
-> **Project Status (`1.1.0.1`):** Active development is paused on top of **`v1.1.0`**. See [`../FAREWELL.md`](../FAREWELL.md).
-
 ## System Dataflow
 
 ```mermaid
@@ -122,7 +119,7 @@ This separation guarantees that `tests/*.test.mjs`, `tools/bench.mjs`, `js/mesh-
 | `js/remote-players.js` | 668 | Interpolated multiplayer avatars (`player.glb`), skin selection, held item visuals, nametags |
 | `js/vehicles.js` | 176 | Oak Boats and Minecarts on powered/standard rails |
 
-## Known Trade-Offs & Limits (`v1.1.0` / `1.1.0.1`)
+## Known Trade-Offs & Limits (`v1.1.0`)
 
 | Area | Current Design | Rationale / Next Step |
 | --- | --- | --- |

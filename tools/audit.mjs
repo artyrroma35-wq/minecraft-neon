@@ -186,7 +186,6 @@ const SKIP_ROOT_FILES = new Set([
   'database.rules.strict-auth.json',
   'README.md',
   'README.ru.md',
-  'FAREWELL.md',
   'ROADMAP.md',
   'CITATION.cff',
   'jsconfig.json',
@@ -288,7 +287,6 @@ record(
 const mdFiles = [
   'README.md',
   'README.ru.md',
-  'FAREWELL.md',
   'ROADMAP.md',
   'CHANGELOG.md',
   'CONTRIBUTING.md',

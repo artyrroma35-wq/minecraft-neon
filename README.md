@@ -4,14 +4,10 @@
 
 <img src="assets/logo.webp" alt="Minecraft Neon Edition 1.1.0" width="460" />
 
-# Minecraft Neon Edition 1.1.0.1 — Project On Hiatus (WebGPU Engine 1.1.0)
-
-> [!NOTE]
-> **Project Status: On Hiatus (`1.1.0.1`, 2026-12-29).** Active development is paused on top of the verified **`v1.1.0`** WebGPU release. The live web deployment, GitHub Pages mirror, interactive Project Hub, and signed offline Android APK remain online and open under the MIT License. Read the full chronicle in **[`FAREWELL.md`](FAREWELL.md)**.
+# Minecraft Neon Edition 1.1.0 — Full WebGPU Engine
 
 **Zero-build 3D WebGPU (WebGL2 fallback) voxel engine & survival sandbox powered by Three.js 0.178 TSL, H=256 16×16×16 subchunks, PBR atlas + Bloom, 48 Blender PBR GLB models, 52 Advancements, 3D Voice P2P multiplayer, and dual-cache PWA.**
 
-[![Status: On Hiatus](https://img.shields.io/badge/Status-On_Hiatus_(1.1.0.1)-f59e0b?style=flat-square)](FAREWELL.md)
 [![CI](https://github.com/artyrroma35-wq/minecraft-neon/actions/workflows/ci.yml/badge.svg)](https://github.com/artyrroma35-wq/minecraft-neon/actions/workflows/ci.yml)
 [![GitHub Pages](https://github.com/artyrroma35-wq/minecraft-neon/actions/workflows/pages.yml/badge.svg)](https://artyrroma35-wq.github.io/minecraft-neon/)
 [![Project Hub](https://img.shields.io/badge/Project_Hub-Interactive_Docs-14b8a6?style=flat-square)](https://artyrroma35-wq.github.io/minecraft-neon/docs/)
@@ -22,7 +18,7 @@
 [![Android APK](https://img.shields.io/badge/Android_APK-1.1.0_(4.3_MB)-3ddc84?style=flat-square&logo=android&logoColor=000)](https://github.com/artyrroma35-wq/minecraft-neon/releases/download/v1.1.0/Minecraft-Neon-1.1.0.apk)
 [![Engine](https://img.shields.io/badge/Three.js-0.178.0_WebGPU_/_WebGL2-049ef4?style=flat-square&logo=three.js&logoColor=fff)](#architecture)
 
-[Farewell & Chronicle (`1.1.0.1`)](FAREWELL.md) · [Play Live](https://minecraft-neon-2026.web.app) · [Download Android APK](https://github.com/artyrroma35-wq/minecraft-neon/releases/download/v1.1.0/Minecraft-Neon-1.1.0.apk) · [Interactive Project Hub](https://artyrroma35-wq.github.io/minecraft-neon/docs/) · [GitHub Pages Mirror](https://artyrroma35-wq.github.io/minecraft-neon/) · [Roadmap](ROADMAP.md) · [Showcase](#10-flagship-showcase) · [Architecture](#architecture) · [Benchmarks](docs/BENCHMARKS.md) · [Dev Guide](docs/DEVELOPMENT.md)
+[Play Live](https://minecraft-neon-2026.web.app) · [Download Android APK](https://github.com/artyrroma35-wq/minecraft-neon/releases/download/v1.1.0/Minecraft-Neon-1.1.0.apk) · [Interactive Project Hub](https://artyrroma35-wq.github.io/minecraft-neon/docs/) · [GitHub Pages Mirror](https://artyrroma35-wq.github.io/minecraft-neon/) · [Roadmap](ROADMAP.md) · [Showcase](#10-flagship-showcase) · [Architecture](#architecture) · [Benchmarks](docs/BENCHMARKS.md) · [Dev Guide](docs/DEVELOPMENT.md)
 
 <br />
 
@@ -171,7 +167,6 @@ Editor support works without `node_modules` via [`jsconfig.json`](jsconfig.json)
 
 | Document | Contents |
 | --- | --- |
-| [`FAREWELL.md`](FAREWELL.md) | `1.1.0.1` Project Hiatus notice, full `Alpha 0.0.1 -> 1.1.0` chronicle & final verified snapshot |
 | [Interactive Project Hub](https://artyrroma35-wq.github.io/minecraft-neon/docs/) | Searchable 48-module explorer, parity matrix, benchmark charts, lightbox gallery & CLI copy buttons |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | System overview, 48-module architecture, WebGPU/WebGL2 pipeline, Workers, PWA & IndexedDB |
 | [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) | Local workspace setup, IDE config, and recipes to add blocks, biomes, mobs & commands |
@@ -179,7 +174,7 @@ Editor support works without `node_modules` via [`jsconfig.json`](jsconfig.json)
 | [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) | Reproducible 0.3 pre-release `CHUNK_HEIGHT = 128` benchmarks & optimization breakdown |
 | [`docs/DEPLOY.md`](docs/DEPLOY.md) | Local dev server, Firebase Hosting/RTDB, GitHub Pages, GitHub Actions CI, releases |
 | [`ROADMAP.md`](ROADMAP.md) | 12-subsystem 99% parity matrix and `0.3.0 / 0.4.0 / 0.5.0 / 1.0.0` milestones |
-| [`CHANGELOG.md`](CHANGELOG.md) | Versioned release history (`Alpha 0.0.1` through `1.1.0.1`) |
+| [`CHANGELOG.md`](CHANGELOG.md) | Versioned release history (`Alpha 0.0.1` through `1.1.0`) |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Contribution workflow, pure-JS boundary rules, pre-PR checklist |
 | [`.github/SUPPORT.md`](.github/SUPPORT.md) | Troubleshooting WebGL2, PWA caches, mobile audio, and multiplayer |
 | [`SECURITY.md`](SECURITY.md) | Vulnerability reporting, Firebase RTDB security model, secret scanning |
