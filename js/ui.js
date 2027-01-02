@@ -500,6 +500,7 @@ export class UIManager {
       aoToggle.checked = this.app.settings.smoothAO;
       aoToggle.addEventListener('change', () => {
         this.app.settings.smoothAO = aoToggle.checked;
+        this.app.settings.userEditedAo = true;
         this.app.markAllChunksDirty();
         this.app.saveSettings();
       });
@@ -3102,6 +3103,8 @@ export class UIManager {
     if (rdVal) rdVal.textContent = t('chunks_unit', { count: this.app.settings.renderDistance });
     const gfxEl = document.getElementById('set-gfx');
     if (gfxEl) gfxEl.value = this.app.settings.graphicsPreset || 'balanced';
+    const aoEl = document.getElementById('set-ao');
+    if (aoEl) aoEl.checked = Boolean(this.app.settings.smoothAO);
   }
 
   showBenchmarkReport(res) {

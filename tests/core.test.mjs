@@ -1408,48 +1408,60 @@ await (async () => {
   passed++;
 })();
 
-test('Hardware tier auto-profile (Redmi Note 12, Mali-G52, Flagship, Desktop) & off-thread GPU vertex packing', () => {
-  // 1. Redmi Note 12 (Snapdragon 685 / Adreno 610 / 4-6GB RAM / WebGL2)
+test('Hardware tier auto-profile (Redmi Note 12/13, Mali-G52, Valhall, Xclipse 960, Flagship, Desktop) & off-thread GPU vertex packing', () => {
+  // 1. Redmi Note 12 / 13 (Snapdragon 685 / Adreno 610 / WebGPU adreno-6xx)
   const redmi = detectHardwareProfile({
     isMobileUA: true,
     isCoarsePointer: true,
     deviceMemory: 4,
     hardwareConcurrency: 8,
-    gpuRenderer: 'ANGLE (Qualcomm, Adreno (TM) 610, OpenGL ES 3.2)',
-    backend: 'webgl2',
+    gpuRenderer: 'qualcomm adreno-6xx',
+    backend: 'webgpu',
   });
   assert.equal(redmi.id, 'low');
   assert.equal(redmi.graphicsPreset, 'balanced');
-  assert.equal(redmi.renderDistance, 6);
+  assert.equal(redmi.renderDistance, 5);
+  assert.equal(redmi.smoothAO, false);
   assert.equal(redmi.unloadPadding, 1);
   assert.ok(redmi.worldWorkers <= 1 && redmi.meshWorkers <= 2, 'Budget phone must cap worker pool to avoid RAM bloat');
 
-  // 2. Budget Galaxy A14 / MediaTek (Mali-G52)
+  // 2. Budget Galaxy A14 / Moto g87 (Mali-G52 & WebGPU arm valhall)
   const mali = detectHardwareProfile({
     isMobileUA: true,
     isCoarsePointer: true,
     deviceMemory: 6,
     hardwareConcurrency: 8,
-    gpuRenderer: 'Mali-G52 MC2',
-    backend: 'webgl2',
+    gpuRenderer: 'arm valhall',
+    backend: 'webgpu',
   });
   assert.equal(mali.id, 'low');
-  assert.equal(mali.renderDistance, 6);
+  assert.equal(mali.renderDistance, 5);
 
-  // 3. Flagship Android (Adreno 829 WebGPU)
+  // 3. Flagship Galaxy S26 on WebGL2 (Samsung Xclipse 960) must NOT be demoted to low
+  const s26 = detectHardwareProfile({
+    isMobileUA: true,
+    isCoarsePointer: true,
+    deviceMemory: 8,
+    hardwareConcurrency: 8,
+    gpuRenderer: 'ANGLE (Samsung, Samsung Xclipse 960 on Vulkan)',
+    backend: 'webgl2',
+  });
+  assert.equal(s26.id, 'high');
+
+  // 4. Flagship Android (Adreno 829 / adreno-8xx WebGPU)
   const flagship = detectHardwareProfile({
     isMobileUA: true,
     isCoarsePointer: true,
     deviceMemory: 8,
     hardwareConcurrency: 8,
-    gpuRenderer: 'Qualcomm Adreno (TM) 829',
+    gpuRenderer: 'qualcomm adreno-8xx',
     backend: 'webgpu',
   });
   assert.equal(flagship.id, 'high');
   assert.equal(flagship.graphicsPreset, 'vibrant');
   assert.equal(flagship.renderDistance, 12);
 
-  // 4. Desktop discrete GPU
+  // 5. Desktop discrete GPU
   const desktop = detectHardwareProfile({
     isMobileUA: false,
     isCoarsePointer: false,
@@ -1461,17 +1473,22 @@ test('Hardware tier auto-profile (Redmi Note 12, Mali-G52, Flagship, Desktop) & 
   assert.equal(desktop.id, 'ultra');
   assert.equal(desktop.renderDistance, 16);
 
-  // 5. Explicit tier override (?tier=low)
+  // 6. Explicit tier override (?tier=low)
   const forced = detectHardwareProfile({ tierOverride: 'low', deviceMemory: 32, hardwareConcurrency: 16 });
   assert.equal(forced.id, 'low');
   assert.equal(Object.keys(HARDWARE_TIERS).length, 4);
 
-  // 6. Off-thread GPU vertex packing + bounding sphere accuracy
+  // 7. Off-thread GPU vertex packing + bounding sphere + surface cave-culling (yStart=58)
   const w = new World({ seed: 1337, worldType: 'default' });
   w.ensureChunk(0, 0);
   const tileUV = () => ({ u0: 0, v0: 0, u1: 0.03125, v1: 0.03125, idx: 1 });
   const raw = buildChunkMeshData(w, 0, 0, tileUV, { smoothAO: true });
   assert.ok(raw.opaque && raw.opaque.idx.length > 0, 'Expected opaque geometry in chunk 0,0');
+  const volSurf = packChunkVolume(w, 0, 0, 58);
+  assert.equal(volSurf.yStart, 58);
+  const surfRes = buildChunkMeshDataFromVolume(volSurf, { stone: { u0: 0, v0: 0, u1: 0.03125, v1: 0.03125, idx: 1 } }, { smoothAO: false });
+  assert.ok((surfRes.opaque?.idx?.length || 0) < raw.opaque.idx.length, 'Surface cave-culling + flat greedy mode must significantly reduce triangles');
+
   const packed = packAccForGPU(raw.opaque);
   assert.equal(packed.gpuPacked, true);
   const vCount = raw.opaque.pos.length / 3;

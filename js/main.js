@@ -863,6 +863,9 @@ class MinecraftNeonApp {
       this.settings.renderDistance = refined.renderDistance;
       this._syncCameraFar();
     }
+    if (!this.settings.userEditedAo && prevTier !== refined.id && typeof refined.smoothAO === 'boolean') {
+      this.settings.smoothAO = refined.smoothAO;
+    }
     if (this.ui?.syncSettingsDisplay) this.ui.syncSettingsDisplay();
   }
 
@@ -1367,13 +1370,13 @@ class MinecraftNeonApp {
   _loadSettings() {
     const prof = this.hardwareProfile || detectHardwareProfile({});
     const defaults = {
-      settingsVersion: 3,
+      settingsVersion: 4,
       renderDistance: prof.renderDistance,
       fov: 74,
       sensitivity: 1.0,
       volume: 0.6,
       touchMode: 'auto',
-      smoothAO: true,
+      smoothAO: prof.smoothAO !== false,
       distantHorizons: false,
       musicEnabled: true,
       rgbLighting: true,
@@ -1389,23 +1392,25 @@ class MinecraftNeonApp {
       keepInventory: true,
       userEditedGfx: false,
       userEditedRd: false,
+      userEditedAo: false,
     };
     let merged = { ...defaults };
     try {
       const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
       merged = { ...defaults, ...saved };
-      // One-time settings migration (v3): align unedited profiles to hardware-aware mobile/desktop tier
-      if ((saved.settingsVersion || 0) < 3) {
-        merged.settingsVersion = 3;
+      // Settings migration (v4): align unedited profiles to real-hardware mobile/desktop tier (RD, GFX, Smooth AO)
+      if ((saved.settingsVersion || 0) < 4) {
+        merged.settingsVersion = 4;
         if (!saved.userEditedRd) merged.renderDistance = prof.renderDistance;
         if (!saved.userEditedGfx) merged.graphicsPreset = prof.graphicsPreset;
+        if (!saved.userEditedAo) merged.smoothAO = prof.smoothAO !== false;
         merged.distantHorizons = false;
         try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(merged)); } catch {}
       }
     } catch {
       merged = { ...defaults };
     }
-    // Non-persistent URL overrides for deterministic testing (?rd=6&gfx=balanced)
+    // Non-persistent URL overrides for deterministic testing (?rd=5&gfx=balanced)
     const urlRd = Number(this._urlParams?.get('rd'));
     if (Number.isFinite(urlRd) && urlRd >= 3 && urlRd <= 20) merged.renderDistance = urlRd | 0;
     const urlGfx = this._urlParams?.get('gfx');
@@ -1545,6 +1550,15 @@ class MinecraftNeonApp {
     const key = chunkKey(msg.cx, msg.cz);
     this._inFlightWorldGen.delete(key);
     if (msg.epoch !== this._dimEpoch || !this.world) return;
+    // Discard stale out-of-range worker results if player moved fast before worker finished
+    if (this.running && this.player?.pos) {
+      const pcx = chunkCoord(this.player.pos.x);
+      const pcz = chunkCoord(this.player.pos.z);
+      const maxR = Math.max(3, this.settings.renderDistance | 0) + (this.hardwareProfile?.unloadPadding ?? 1);
+      const dx = msg.cx - pcx;
+      const dz = msg.cz - pcz;
+      if (dx * dx + dz * dz > maxR * maxR + 2) return;
+    }
     this.world.ingestWorkerChunk(msg);
     if (!this.running && this._meshWorkers.length > 0) {
       this._dispatchChunkToWorker(msg.cx, msg.cz);
@@ -1771,13 +1785,13 @@ class MinecraftNeonApp {
       this._perfStats.meshCount++;
       this._perfStats.meshMsTotal += msg.meshMs;
     }
-    const { cx, cz, version, epoch, opaque, trans } = msg;
+    const { cx, cz, version, epoch, yStart = 0, opaque, trans } = msg;
     const key = chunkKey(cx, cz);
     this._inFlightMeshes.delete(key);
     if (epoch !== this._dimEpoch) return;
     const chunk = this.world.getChunk(cx, cz);
     if (!chunk || chunk.meshVersion !== version) return;
-    this._pendingMeshUploads.set(key, { key, cx, cz, version, epoch, data: { opaque, trans } });
+    this._pendingMeshUploads.set(key, { key, cx, cz, version, epoch, yStart, data: { opaque, trans } });
     this._workerCompleted++;
   }
 
@@ -1791,10 +1805,22 @@ class MinecraftNeonApp {
       const chunk = this.world?.getChunk(item.cx, item.cz);
       if (!chunk || chunk.meshVersion !== item.version) continue;
       this._applyChunkMeshData(item.key, item.data, item.cx, item.cz);
+      chunk._meshedYStart = item.yStart || 0;
       chunk.dirty = false;
       uploaded++;
       if (uploaded >= maxCount || (uploaded >= 3 && performance.now() - t0 >= budgetMs)) break;
     }
+  }
+
+  _getChunkMeshYStart(cx, cz) {
+    if (!this.world || this.world.dimension !== DIMENSION.OVERWORLD) return 0;
+    if (this.world.worldType === 'superflat' || this.world.worldType === 'skyblock') return 0;
+    if (!this.running) return 58; // Title vista is purely above-ground (~3.5x faster cold boot)
+    if (!this.player?.pos || this.player.pos.y <= 74) return 0;
+    const dx = cx - chunkCoord(this.player.pos.x);
+    const dz = cz - chunkCoord(this.player.pos.z);
+    const cullD2 = this.hardwareProfile?.caveCullDist2 ?? 5;
+    return (dx * dx + dz * dz) > cullD2 ? 58 : 0;
   }
 
   _applyChunkMeshData(key, data, cx = 0, cz = 0) {
@@ -1814,7 +1840,8 @@ class MinecraftNeonApp {
     if (!chunk || !this._meshWorkers.length) return false;
     const key = chunkKey(cx, cz);
     if (this._inFlightMeshes.has(key)) return false;
-    const vol = packChunkVolume(this.world, cx, cz);
+    const yStart = this._getChunkMeshYStart(cx, cz);
+    const vol = packChunkVolume(this.world, cx, cz, yStart);
     if (!vol) return false;
     const worker = this._meshWorkers[this._workerRR++ % this._meshWorkers.length];
     this._inFlightMeshes.add(key);
@@ -1956,14 +1983,19 @@ class MinecraftNeonApp {
       if (old.opaqueMesh) { this.scene.remove(old.opaqueMesh); old.opaqueMesh.geometry.dispose(); }
       if (old.transparentMesh) { this.scene.remove(old.transparentMesh); old.transparentMesh.geometry.dispose(); }
     }
+    const yStart = this._getChunkMeshYStart(cx, cz);
     const built = buildChunkMeshes(this.world, cx, cz, this.atlas.tileUV, this.chunkMats, {
       smoothAO: this.settings.smoothAO,
+      yStart,
     });
     if (built.opaqueMesh) this.scene.add(built.opaqueMesh);
     if (built.transparentMesh) this.scene.add(built.transparentMesh);
     this.chunkMeshes.set(key, built);
     const chunk = this.world.getChunk(cx, cz);
-    if (chunk) chunk.dirty = false;
+    if (chunk) {
+      chunk._meshedYStart = yStart;
+      chunk.dirty = false;
+    }
   }
 
   startQuickWorld(mode = 'survival') {
@@ -3503,14 +3535,19 @@ class MinecraftNeonApp {
       const dirty = [];
       const list = this.world._chunkList || this.world.chunks.values();
       for (const chunk of list) {
+        const dx = chunk.cx - pcx;
+        const dz = chunk.cz - pcz;
+        const d2 = dx * dx + dz * dz;
+        if (d2 > r2) continue;
+        // Seamless cave reveal: if player moved closer or descended below Y=74, upgrade surface-culled chunks to full H=0..256
+        if (!chunk.dirty && chunk._meshedYStart > 0 && this._getChunkMeshYStart(chunk.cx, chunk.cz) === 0) {
+          chunk.dirty = true;
+        }
         if (!chunk.dirty) continue;
         if (hasWorkers) {
           const ckey = chunkKey(chunk.cx, chunk.cz);
           if (this._inFlightMeshes.has(ckey) || this._pendingMeshUploads.has(ckey)) continue;
         }
-        const dx = chunk.cx - pcx;
-        const dz = chunk.cz - pcz;
-        const d2 = dx * dx + dz * dz;
         if (d2 <= r2) {
           // Single-pass meshing gate: wait for in-radius cardinal neighbors on outer chunks so each chunk meshes ONCE (3.5x faster 16-chunk streaming!)
           if (d2 > 5) {
@@ -4372,6 +4409,8 @@ class MinecraftNeonApp {
     }
     const lowHp = this.player.mode === 'survival' && this.player.health <= 6 ? (1 - this.player.health / 6) : 0;
     const showHand = !zooming && this.cameraMode === 0;
+    const callsBefore = this.renderer.info?.render?.calls ?? 0;
+    const trisBefore = this.renderer.info?.render?.triangles ?? 0;
     const compositedHand = this.postfx.renderScene(this.scene, this.camera, {
       sunDir: this.sky.sunDir,
       sunColor: this.sky.sunColor,
@@ -4386,8 +4425,10 @@ class MinecraftNeonApp {
       handCam: this.handCam,
       showHand,
     });
-    this._lastSceneCalls = this.renderer.info?.render?.calls ?? 0;
-    this._lastSceneTris = this.renderer.info?.render?.triangles ?? 0;
+    const callsAfter = this.renderer.info?.render?.calls ?? 0;
+    const trisAfter = this.renderer.info?.render?.triangles ?? 0;
+    this._lastSceneCalls = callsAfter >= callsBefore ? (callsAfter - callsBefore) : callsAfter;
+    this._lastSceneTris = trisAfter >= trisBefore ? (trisAfter - trisBefore) : trisAfter;
     if (showHand && !compositedHand) {
       this.renderer.autoClear = false;
       this.renderer.clearDepth();

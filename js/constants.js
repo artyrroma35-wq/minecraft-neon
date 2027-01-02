@@ -675,18 +675,20 @@ export const HARDWARE_TIERS = Object.freeze({
     id: 'low',
     label: 'Budget Mobile',
     graphicsPreset: 'balanced',
-    renderDistance: 6,
+    renderDistance: 5,
     unloadPadding: 1,
     worldWorkers: 1,
     meshWorkers: 2,
-    maxGenDispatched: 4,
-    maxUploadBudgetMs: 2.5,
-    maxUploadsPerFrame: 4,
-    maxMobs: 14,
+    maxGenDispatched: 3,
+    maxUploadBudgetMs: 2.0,
+    maxUploadsPerFrame: 3,
+    maxMobs: 12,
     minDpr: 0.65,
     maxDpr: 1.0,
     titleRing: 1,
     shaderDetail: 0,
+    smoothAO: false,
+    caveCullDist2: 2,
   }),
   mid: Object.freeze({
     id: 'mid',
@@ -704,6 +706,8 @@ export const HARDWARE_TIERS = Object.freeze({
     maxDpr: 1.25,
     titleRing: 1,
     shaderDetail: 0,
+    smoothAO: true,
+    caveCullDist2: 5,
   }),
   high: Object.freeze({
     id: 'high',
@@ -721,6 +725,8 @@ export const HARDWARE_TIERS = Object.freeze({
     maxDpr: 1.6,
     titleRing: 2,
     shaderDetail: 1,
+    smoothAO: true,
+    caveCullDist2: 5,
   }),
   ultra: Object.freeze({
     id: 'ultra',
@@ -738,16 +744,18 @@ export const HARDWARE_TIERS = Object.freeze({
     maxDpr: 1.75,
     titleRing: 2,
     shaderDetail: 1,
+    smoothAO: true,
+    caveCullDist2: 8,
   }),
 });
 
-const LOW_GPU_RE = /\b(adreno\s*\(tm\)\s*[345]\d\d|adreno\s*\(tm\)\s*6(0[0-9]|1[0-9]|2[0-9])|adreno\s*[345]\d\d|adreno\s*6(0[0-9]|1[0-9]|2[0-9])|mali-g(31|51|52|57|68|71|72|76)|mali-t\d+|powervr|swiftshader|llvmpipe|softpipe|angle.*microsoft basic)\b/i;
-const FLAGSHIP_MOBILE_GPU_RE = /\b(adreno\s*\(tm\)\s*(7[345]\d|8\d\d)|adreno\s*(7[345]\d|8\d\d)|immortalis-g\d+|mali-g7[12]5|mali-g720|xclipse\s*9[45]\d|apple\s*(a1[6-9]|m[1-5]))\b/i;
+const LOW_GPU_RE = /\b(adreno[\s-]*(\(tm\)\s*)?[345]\d\d|adreno[\s-]*(\(tm\)\s*)?6(0[0-9]|1[0-9]|2[0-9]|xx)|adreno-6xx|adreno-5xx|mali-g(31|51|52|57|68|71|72|76)|mali-t\d+|arm\s+valhall|mali-valhall|powervr\s*(ge|sgx|rogue)|swiftshader|llvmpipe|softpipe|angle.*microsoft basic)\b/i;
+const FLAGSHIP_MOBILE_GPU_RE = /\b(adreno[\s-]*(\(tm\)\s*)?(7[345x]\w|8\w\w)|adreno-7xx|adreno-8xx|immortalis-g\d+|arm\s+gen-5|mali-g7[12]5|mali-g720|xclipse\s*9[456]\d|img-tec\s*d-series|apple\s*(a1[6-9]|m[1-5]))\b/i;
 const DESKTOP_GPU_RE = /\b(nvidia|geforce|rtx|gtx|radeon\s*rx|amd\s*radeon|intel.*(arc|iris|uhd)|apple\s*m[1-5])\b/i;
 
 /**
  * Pure deterministic hardware tier classifier for budget Android, mid/flagship mobile, and desktop.
- * Keeps zero browser/Three.js dependencies so unit tests and CI matrices can validate every device profile.
+ * Recognizes both WebGL UNMASKED_RENDERER strings and WebGPU adapterInfo architectures (adreno-6xx, arm valhall, arm gen-5, xclipse 960).
  */
 export function detectHardwareProfile(env = {}) {
   const override = typeof env.tierOverride === 'string' ? env.tierOverride.toLowerCase() : '';
@@ -771,7 +779,7 @@ export function detectHardwareProfile(env = {}) {
     if (FLAGSHIP_MOBILE_GPU_RE.test(gpu) && mem >= 6) {
       tierId = 'high';
       reason = 'flagship_mobile_gpu';
-    } else if (mem <= 4 || cores <= 4 || backend === 'webgl2') {
+    } else if (mem <= 4 || cores <= 4 || (backend === 'webgl2' && !FLAGSHIP_MOBILE_GPU_RE.test(gpu))) {
       tierId = 'low';
       reason = mem <= 4 ? 'mobile_low_ram' : (backend === 'webgl2' ? 'mobile_webgl2' : 'mobile_low_cores');
     } else if (mem <= 8) {

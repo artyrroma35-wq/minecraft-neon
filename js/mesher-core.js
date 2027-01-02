@@ -421,7 +421,7 @@ function fillVolumeFromWorld(world, cx, cz, outBlocks, outMeta, outPower, outLig
 /**
  * Pack a 3x3 padded chunk volume into standalone Transferable TypedArrays for Web Workers.
  */
-export function packChunkVolume(world, cx, cz) {
+export function packChunkVolume(world, cx, cz, yStart = 0) {
   const center = world.getChunk(cx, cz);
   if (!center) return null;
   let maxY = center.maxNonAirY || 0;
@@ -432,6 +432,7 @@ export function packChunkVolume(world, cx, cz) {
     }
   }
   const volH = Math.min(CHUNK_HEIGHT, maxY + 2);
+  const startY = Math.max(0, Math.min(volH, yStart | 0));
   const vLen = volH * SLICE_STRIDE;
   const blocks = new Uint16Array(vLen);
   const meta = new Uint8Array(vLen);
@@ -439,8 +440,8 @@ export function packChunkVolume(world, cx, cz) {
   const light = new Uint8Array(vLen);
   const lightRGB = new Uint8Array(vLen * 3);
   const biomeIdx = new Uint8Array(SLICE_STRIDE);
-  fillVolumeFromWorld(world, cx, cz, blocks, meta, power, light, lightRGB, biomeIdx);
-  return { cx, cz, volH, blocks, meta, power, light, lightRGB, biomeIdx };
+  fillVolumeFromWorld(world, cx, cz, blocks, meta, power, light, lightRGB, biomeIdx, startY, volH);
+  return { cx, cz, volH, yStart: startY, blocks, meta, power, light, lightRGB, biomeIdx };
 }
 
 function precomputeBlendedBiomes(biomeIdx) {
@@ -1322,7 +1323,7 @@ export function buildSubchunkMeshData(world, cx, cz, subY, tileUV, { smoothAO = 
   return buildChunkMeshData(world, cx, cz, tileUV, { smoothAO, yStart, yEnd: yStart + SUBCHUNK_HEIGHT });
 }
 
-export function buildChunkMeshDataFromVolume(vol, tileUVTable, { smoothAO = true, yStart = 0, yEnd = vol.volH } = {}) {
+export function buildChunkMeshDataFromVolume(vol, tileUVTable, { smoothAO = true, yStart = vol.yStart || 0, yEnd = vol.volH } = {}) {
   const cell = 1 / ATLAS_GRID;
   const fallback = { u0: 0, v0: 0, u1: cell, v1: cell, idx: 0 };
   const tileUVFn = (name) => tileUVTable[name] || fallback;

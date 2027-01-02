@@ -37,9 +37,10 @@ self.onmessage = (ev) => {
     const t0 = performance.now();
     const { vol, version, epoch, smoothAO, subY } = msg;
     const isSub = Number.isInteger(subY) && subY >= 0;
+    const yStart = vol.yStart || 0;
     const res = isSub
       ? buildSubchunkMeshDataFromVolume(vol, subY, tileUVTable, { smoothAO })
-      : buildChunkMeshDataFromVolume(vol, tileUVTable, { smoothAO });
+      : buildChunkMeshDataFromVolume(vol, tileUVTable, { smoothAO, yStart });
     const opaque = packAccForGPU(res.opaque);
     const trans = packAccForGPU(res.trans);
     const transfers = [];
@@ -51,6 +52,7 @@ self.onmessage = (ev) => {
         cx: vol.cx,
         cz: vol.cz,
         subY: isSub ? subY : -1,
+        yStart,
         version,
         epoch,
         meshMs: performance.now() - t0,

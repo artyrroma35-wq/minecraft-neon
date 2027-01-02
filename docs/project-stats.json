@@ -21,9 +21,9 @@
     "pureCoreModules": 24,
     "pureShellModules": 12,
     "threeModules": 12,
-    "totalLoc": 36168,
+    "totalLoc": 36223,
     "deployableFiles": 179,
-    "deployableKB": 4942.9,
+    "deployableKB": 4945.8,
     "chunkSize": 16,
     "chunkHeight": 256,
     "seaLevel": 96,
@@ -1064,7 +1064,7 @@
     },
     {
       "file": "constants.js",
-      "loc": 807,
+      "loc": 815,
       "layer": "pure-core",
       "usesThree": false,
       "imports": [],
@@ -1320,7 +1320,7 @@
     },
     {
       "file": "main.js",
-      "loc": 4442,
+      "loc": 4483,
       "layer": "three-renderer",
       "usesThree": true,
       "imports": [
@@ -1366,7 +1366,7 @@
     },
     {
       "file": "mesh-worker.js",
-      "loc": 64,
+      "loc": 66,
       "layer": "pure-shell",
       "usesThree": false,
       "imports": [
@@ -1377,7 +1377,7 @@
     },
     {
       "file": "mesher-core.js",
-      "loc": 1432,
+      "loc": 1433,
       "layer": "pure-core",
       "usesThree": false,
       "imports": [
@@ -1620,7 +1620,7 @@
     },
     {
       "file": "ui.js",
-      "loc": 3139,
+      "loc": 3142,
       "layer": "pure-shell",
       "usesThree": false,
       "imports": [

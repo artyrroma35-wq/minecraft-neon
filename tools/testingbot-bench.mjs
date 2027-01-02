@@ -311,7 +311,7 @@ async function runOneDevice(device, opts, key, secret, screenshotPrefix = '') {
 
   try {
     console.log(`[start] ${device.name} (${platformName} ${device.version || 'auto'})`);
-    const created = await wdReq('POST', '/session', capabilities, key, secret, 75000);
+    const created = await wdReq('POST', '/session', capabilities, key, secret, 150000);
     sessionId = created.value?.sessionId || created.sessionId;
     if (!sessionId) throw new Error('TestingBot did not return a sessionId');
 

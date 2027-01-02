@@ -14,8 +14,8 @@ A zero-build 3D voxel engine and survival sandbox written in native ES modules o
 
 | Metric | Value |
 | --- | --- |
-| Runtime & bundle | Native ESM, `0` npm dependencies, `179` runtime files (`4,942.9 KB`) |
-| Codebase | `48` modules (`36,168` LOC): `36` pure-JS / `12` Three.js, `0` cycles |
+| Runtime & bundle | Native ESM, `0` npm dependencies, `179` runtime files (`4,945.8 KB`) |
+| Codebase | `48` modules (`36,223` LOC): `36` pure-JS / `12` Three.js, `0` cycles |
 | World & dimensions | `CHUNK_HEIGHT = 256`, `SEA_LEVEL = 96`, `16×16×16` subchunks, `Uint16Array` blocks, `3` dimensions (`overworld`, `nether`, `end`) |
 | Textures & PBR | `291/1024`-slot `32×32` (`512×512`) atlas (`albedo`, `normal`, `height`, `pbr`) + TSL height micro-shadows and `BloomNode` |
 | Gameplay content | `236` blocks (excl. `AIR`), `199` items (incl. `24` Spawn Eggs), `21` biomes, `216` recipes, `17` enchantments, `52` advancements |
