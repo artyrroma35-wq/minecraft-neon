@@ -1,5 +1,5 @@
 import { BIOME_LABELS, BLOCK, DAY_TICKS, DIMENSION, ITEM, NAME_TO_ID } from './constants.js';
-import { getAllPlaceableAndItems, getArmorInfo, getDef, getMaxStack } from './blocks.js';
+import { getAllPlaceableAndItems, getArmorInfo, getCreativeCategory, getDef, getMaxStack } from './blocks.js';
 import { craftFromInventory, getCraftableRecipes, matchRecipe } from './crafting.js';
 import { deleteWorld, exportWorldToMcNeon, importWorldFromMcNeon, listWorlds, loadWorld, saveWorld } from './storage.js';
 import { SKIN_PRESETS, buildInviteUrl, generateQrMatrix, normalizeRoomCode } from './net-protocol.js';
@@ -25,7 +25,7 @@ import {
 } from './trails-trials.js';
 import { locateFeature } from './living-world.js';
 import { ADVANCEMENTS, ADVANCEMENT_TABS } from './advancements.js';
-import { applyDomI18n, detectLanguage, getLanguage, setLanguage, t } from './i18n.js';
+import { applyDomI18n, detectLanguage, getLanguage, getLocalizedBiomeName, getLocalizedItemName, getLocalizedMobName, setLanguage, t } from './i18n.js';
 import { SKIN_PRESETS as STUDIO_SKINS, loadSavedSkin, saveSkin } from './skin-studio.js';
 
 const TITLE_SPLASHES = [
@@ -70,6 +70,7 @@ export class UIManager {
     this.chatOpen = false;
     this.playerListVisible = false;
     this.creativeFilter = '';
+    this.creativeCategory = 'all';
     this.debugVisible = false;
     this.lastHotbarHash = '';
     this.lastStatsHash = '';
@@ -109,6 +110,8 @@ export class UIManager {
       xpFill: document.getElementById('xp-fill'),
       xpLevel: document.getElementById('xp-level'),
       itemToast: document.getElementById('item-toast'),
+      tutorialToast: document.getElementById('tutorial-toast'),
+      tutorialToastText: document.getElementById('tutorial-toast-text'),
       mineBarWrap: document.getElementById('mine-bar-wrap'),
       mineBarFill: document.getElementById('mine-bar-fill'),
       damageFlash: document.getElementById('damage-flash'),
@@ -378,8 +381,24 @@ export class UIManager {
       const seed = seedRaw ? seedRaw : Math.floor(Math.random() * 999999);
       const mode = document.getElementById('new-world-mode')?.value || 'survival';
       const worldType = document.getElementById('new-world-type')?.value || 'default';
+      const keepInventory = document.getElementById('new-world-keep-inv')?.checked ?? true;
+      const bonusChest = document.getElementById('new-world-bonus-chest')?.checked ?? true;
       this.app.sound.unlock();
-      this.app.createAndStartWorld({ name, seed, mode, worldType });
+      this.app.createAndStartWorld({ name, seed, mode, worldType, keepInventory, bonusChest });
+    });
+
+    // Creative category tabs
+    document.querySelectorAll('.creative-tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.creativeCategory = btn.dataset.creativeCat || 'all';
+        document.querySelectorAll('.creative-tab').forEach((b) => b.classList.toggle('active', b === btn));
+        this.renderCreativeCatalog();
+      });
+    });
+
+    // Starter guide dismiss button
+    document.getElementById('btn-tut-dismiss')?.addEventListener('click', () => {
+      this.dismissTutorial();
     });
 
     // Modal close buttons
@@ -455,6 +474,23 @@ export class UIManager {
       touchSel.addEventListener('change', () => {
         this.app.settings.touchMode = touchSel.value;
         this.applyTouchVisibility();
+        this.app.saveSettings();
+      });
+    }
+    const autoJumpToggle = document.getElementById('set-auto-jump');
+    if (autoJumpToggle) {
+      autoJumpToggle.checked = this.app.settings.autoJump !== false;
+      autoJumpToggle.addEventListener('change', () => {
+        this.app.settings.autoJump = autoJumpToggle.checked;
+        this.app.saveSettings();
+      });
+    }
+    const keepInvToggle = document.getElementById('set-keep-inv');
+    if (keepInvToggle) {
+      keepInvToggle.checked = this.app.settings.keepInventory !== false;
+      keepInvToggle.addEventListener('change', () => {
+        this.app.settings.keepInventory = keepInvToggle.checked;
+        if (this.app.worldMeta) this.app.worldMeta.keepInventory = keepInvToggle.checked;
         this.app.saveSettings();
       });
     }
@@ -1671,7 +1707,8 @@ export class UIManager {
     el.className = `slot ${extraClass}${isEnch ? ' enchanted' : ''}`;
     if (stack && stack.id) {
       const def = getDef(stack.id);
-      el.title = formatEnchantTooltip(stack) || (def ? def.name : '');
+      const locName = def ? getLocalizedItemName(stack.id, def.name) : '';
+      el.title = formatEnchantTooltip(stack) || locName;
       const img = document.createElement('img');
       img.src = this.app.atlas.getItemIcon(stack.id);
       img.alt = def?.name || '';
@@ -1815,18 +1852,20 @@ export class UIManager {
     container.innerHTML = '';
     const craftable = getCraftableRecipes(this.app.inventory, gridSize);
     if (craftable.length === 0) {
-      container.innerHTML = '<div class="empty-msg sm">Gather resources to unlock recipes.</div>';
+      container.innerHTML = `<div class="empty-msg sm">${this._escape(t('recipes_empty'))}</div>`;
       return;
     }
     for (const r of craftable) {
       const def = getDef(r.output.id);
+      const locName = def ? getLocalizedItemName(r.output.id, def.name) : '';
       const item = document.createElement('button');
       item.className = 'recipe-chip';
-      item.title = `Craft ${def?.name || ''}`;
-      item.innerHTML = `<img src="${this.app.atlas.getItemIcon(r.output.id)}" alt="" /><span>${this._escape(def?.name || '')}${r.output.count > 1 ? ` ×${r.output.count}` : ''}</span>`;
+      item.title = locName;
+      item.innerHTML = `<img src="${this.app.atlas.getItemIcon(r.output.id)}" alt="" /><span>${this._escape(locName)}${r.output.count > 1 ? ` ×${r.output.count}` : ''}</span>`;
       item.addEventListener('click', () => {
         if (craftFromInventory(r, this.app.inventory, gridSize)) {
           this.app.sound.playClick();
+          this.app._advanceTutorial?.('craft');
           this.app._checkPassiveAdvancements?.();
           this.lastHotbarHash = '';
           rerender();
@@ -1919,17 +1958,48 @@ export class UIManager {
     if (!this.els.creativeCatalog) return;
     this.els.creativeCatalog.innerHTML = '';
     const ids = getAllPlaceableAndItems();
+    const cat = this.creativeCategory || 'all';
+    const isCoarse = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)')?.matches;
     for (const id of ids) {
       const def = getDef(id);
       if (!def) continue;
-      if (this.creativeFilter && !def.name.toLowerCase().includes(this.creativeFilter)) continue;
+      if (cat !== 'all' && getCreativeCategory(id) !== cat) continue;
+      const locName = getLocalizedItemName(id, def.name);
+      if (this.creativeFilter) {
+        const hay = `${def.name} ${locName}`.toLowerCase();
+        if (!hay.includes(this.creativeFilter)) continue;
+      }
       const el = this._makeSlotEl({ id, count: 1 }, () => {
         const count = getMaxStack(id);
+        if (isCoarse && !this.cursorItem) {
+          this.app.inventory.addItem(id, count, def.maxDurability ?? null);
+          this.lastHotbarHash = '';
+          this.renderInventoryModal();
+          this.showItemToast(locName);
+          this.app.sound.playPickup();
+          return;
+        }
         this.setCursorItem({ id, count, ...(def.maxDurability != null ? { durability: def.maxDurability } : {}) });
         this.app.sound.playClick();
       });
       this.els.creativeCatalog.append(el);
     }
+  }
+
+  updateTutorialToast(stepKey = null) {
+    if (!this.els.tutorialToast || !this.els.tutorialToastText) return;
+    if (!stepKey) {
+      this.els.tutorialToast.classList.add('hidden');
+      return;
+    }
+    this.els.tutorialToastText.textContent = t(stepKey);
+    this.els.tutorialToast.classList.remove('hidden');
+  }
+
+  dismissTutorial() {
+    try { localStorage.setItem('mc_neon_tut_done', '1'); } catch {}
+    if (this.app) this.app.tutorialStep = 4;
+    this.updateTutorialToast(null);
   }
 
   renderCraftingModal() {
@@ -2516,24 +2586,26 @@ export class UIManager {
         this.els.bossBar.classList.toggle('warden-boss', showWarden);
         this.els.bossBar.classList.toggle('wither-boss', showWither);
         if (showWarden) {
-          const bHash = `WD|${wds.hp}|${wds.anger}`;
+          const bHash = `WD|${wds.hp}|${wds.anger}|${getLanguage()}`;
           if (bHash !== this.lastBossHash) {
             this.lastBossHash = bHash;
-            this.els.bossBarTitle.textContent = `Warden • ${wds.hp}/${wds.maxHp} HP • Anger ${wds.anger}`;
+            this.els.bossBarTitle.textContent = `${t('boss_warden')} | ${wds.hp}/${wds.maxHp} HP | ${t('boss_anger', { n: wds.anger })}`;
             this.els.bossBarFill.style.width = `${Math.max(0, Math.round((wds.hp / wds.maxHp) * 100))}%`;
           }
         } else if (showWither) {
-          const bHash = `W|${ws.hp}|${ws.phase}|${ws.charging}`;
+          const bHash = `W|${ws.hp}|${ws.phase}|${ws.charging}|${getLanguage()}`;
           if (bHash !== this.lastBossHash) {
             this.lastBossHash = bHash;
-            this.els.bossBarTitle.textContent = `Wither • ${ws.hp}/${ws.maxHp} HP${ws.charging ? ' • CHARGING' : (ws.phase === 2 ? ' • ARMORED' : '')}`;
+            const state = ws.charging ? ` | ${t('boss_charging')}` : (ws.phase === 2 ? ` | ${t('boss_armored')}` : '');
+            this.els.bossBarTitle.textContent = `${t('boss_wither')} | ${ws.hp}/${ws.maxHp} HP${state}`;
             this.els.bossBarFill.style.width = `${Math.max(0, Math.round((ws.hp / ws.maxHp) * 100))}%`;
           }
         } else {
-          const bHash = `D|${bs.hp}|${bs.crystalsAlive}`;
+          const bHash = `D|${bs.hp}|${bs.crystalsAlive}|${getLanguage()}`;
           if (bHash !== this.lastBossHash) {
             this.lastBossHash = bHash;
-            this.els.bossBarTitle.textContent = `Ender Dragon • ${bs.hp}/${bs.maxHp} HP${bs.crystalsAlive > 0 ? ` • ${bs.crystalsAlive} Crystals` : ''}`;
+            const cr = bs.crystalsAlive > 0 ? ` | ${t('boss_crystals', { n: bs.crystalsAlive })}` : '';
+            this.els.bossBarTitle.textContent = `${t('boss_dragon')} | ${bs.hp}/${bs.maxHp} HP${cr}`;
             this.els.bossBarFill.style.width = `${Math.max(0, Math.round((bs.hp / bs.maxHp) * 100))}%`;
           }
         }
@@ -2730,10 +2802,10 @@ export class UIManager {
     let wHtml = '';
     if (this.app.targetedMob) {
       const tm = this.app.targetedMob;
-      wHtml = `${this._escape(tm.type.replace('_', ' '))}<span>${Math.ceil(tm.hp)}/${tm.spec.hp} HP</span>`;
+      wHtml = `${this._escape(getLocalizedMobName(tm.type))}<span>${Math.ceil(tm.hp)}/${tm.spec.hp} HP</span>`;
     } else if (this.app.targetHit?.hit) {
       const def = getDef(this.app.targetHit.blockId);
-      if (def) wHtml = `${this._escape(def.name)}${def.tool && def.tool !== 'none' ? `<span>${def.tool}</span>` : ''}`;
+      if (def) wHtml = `${this._escape(getLocalizedItemName(this.app.targetHit.blockId, def.name))}${def.tool && def.tool !== 'none' ? `<span>${def.tool}</span>` : ''}`;
     }
     if (this.els.wailaPill && wHtml !== this.lastWailaHash) {
       this.lastWailaHash = wHtml;

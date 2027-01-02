@@ -702,4 +702,100 @@ export class SoundEngine {
       this._discTimer = null;
     }
   }
+
+  playCrit() {
+    if (!this.ctx || this.muted) return;
+    this._tone('triangle', 540, 210, 0.11, 0.24);
+    this._tone('sine', 960, 1280, 0.08, 0.16);
+  }
+
+  playMobSound(mobType, kind = 'idle', x = null, y = null, z = null) {
+    if (!this.ctx || this.muted) return;
+    const t = this.ctx.currentTime;
+    const pitchJitter = 0.92 + Math.random() * 0.16;
+    const hurtShift = kind === 'hurt' ? 1.24 : kind === 'death' ? 0.72 : 1.0;
+    const pm = pitchJitter * hurtShift;
+    const vol = kind === 'idle' ? 0.13 : 0.22;
+
+    const voice = (type, f0, f1, dur, gain = vol) => {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(Math.max(40, f0 * pm), t);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(35, f1 * pm), t + dur);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(gain, t + Math.min(0.02, dur * 0.25));
+      g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      osc.connect(g);
+      this._connectSpatial(g, x, y, z, 22);
+      osc.start(t);
+      osc.stop(t + dur + 0.02);
+    };
+
+    switch (mobType) {
+      case 'pig':
+        voice('sawtooth', 180, 125, 0.15, vol * 0.75);
+        break;
+      case 'cow':
+        voice('sawtooth', 120, 88, 0.42, vol * 0.72);
+        break;
+      case 'sheep':
+        voice('triangle', 310, 260, 0.34, vol * 0.8);
+        break;
+      case 'chicken':
+        voice('triangle', 680, 480, 0.11, vol * 0.7);
+        break;
+      case 'wolf':
+        voice('sawtooth', 340, 210, 0.14, vol * 0.85);
+        break;
+      case 'cat':
+        voice('sine', 760, 520, 0.26, vol * 0.75);
+        break;
+      case 'horse':
+        voice('sawtooth', 260, 175, 0.28, vol * 0.7);
+        break;
+      case 'villager':
+      case 'wandering_trader':
+        voice('triangle', 235, 195, 0.22, vol * 0.85);
+        break;
+      case 'zombie':
+      case 'drowned':
+        voice('sawtooth', 135, 82, 0.36, vol * 0.8);
+        break;
+      case 'skeleton':
+      case 'wither_skeleton':
+        voice('square', 920, 420, 0.08, vol * 0.55);
+        break;
+      case 'creeper':
+        if (this.noiseBuffer) {
+          const src = this.ctx.createBufferSource();
+          src.buffer = this.noiseBuffer;
+          const filt = this.ctx.createBiquadFilter();
+          filt.type = 'highpass';
+          filt.frequency.value = 1800;
+          const g = this.ctx.createGain();
+          g.gain.setValueAtTime(vol * 1.1, t);
+          g.gain.exponentialRampToValueAtTime(0.001, t + 0.26);
+          src.connect(filt);
+          filt.connect(g);
+          this._connectSpatial(g, x, y, z, 22);
+          src.start(t);
+          src.stop(t + 0.27);
+        }
+        break;
+      case 'enderman':
+        voice('sine', 420, 180, 0.32, vol * 0.8);
+        break;
+      case 'slime':
+        voice('sine', 240, 420, 0.12, vol * 0.7);
+        break;
+      case 'blaze':
+      case 'ghast':
+        voice('triangle', 520, 290, 0.34, vol * 0.75);
+        break;
+      default:
+        voice('triangle', 280, 190, 0.16, vol * 0.65);
+        break;
+    }
+  }
 }

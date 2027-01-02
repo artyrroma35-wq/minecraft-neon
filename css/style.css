@@ -826,6 +826,72 @@ select:focus-visible,
   border: 2px solid #555;
 }
 
+.creative-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 8px;
+}
+
+.creative-tab {
+  flex: 1 1 auto;
+  min-width: 60px;
+  padding: 5px 8px;
+  min-height: 32px;
+  font-size: 12px;
+}
+
+.creative-tab.active {
+  background-color: var(--mc-accent);
+  box-shadow: inset 2px 2px 0 var(--mc-accent-hi), inset -2px -2px 0 var(--mc-accent-lo);
+}
+
+#tutorial-toast {
+  position: fixed;
+  top: max(54px, calc(env(safe-area-inset-top) + 46px));
+  right: max(12px, env(safe-area-inset-right));
+  width: min(260px, 76vw);
+  padding: 8px 10px;
+  background: var(--hud-bg-strong);
+  border: 2px solid #2b2f36;
+  box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.14), 0 4px 12px rgba(0, 0, 0, 0.55);
+  color: #f4f5f6;
+  z-index: 26;
+  pointer-events: auto;
+}
+
+.tut-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 3px;
+}
+
+.tut-kicker {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #7ee372;
+}
+
+.tut-close {
+  background: none;
+  border: 0;
+  color: #b7bec7;
+  font-size: 16px;
+  line-height: 1;
+  padding: 0 3px;
+  cursor: pointer;
+}
+
+.tut-text {
+  font-size: 12px;
+  line-height: 1.35;
+  color: #eceef0;
+}
+
 /* Furnace */
 .furnace-layout {
   display: flex;

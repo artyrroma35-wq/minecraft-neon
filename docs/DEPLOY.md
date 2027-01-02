@@ -22,7 +22,7 @@ npm test            # core (29), multiplayer (9), models (48), textures (9) = 95
 npm run bench:md    # Markdown benchmark table for CHUNK_HEIGHT=256
 ```
 
-When changing app-shell files (`index.html`, `css/style.css`, `js/*.js`, `manifest.webmanifest`) for a release, bump `SHELL_CACHE` in `sw.js` (currently `mc-neon-shell-v35`; `MEDIA_CACHE` is `mc-neon-media-v14`) so returning PWA clients evict older caches.
+When changing app-shell files (`index.html`, `css/style.css`, `js/*.js`, `manifest.webmanifest`) for a release, bump `SHELL_CACHE` in `sw.js` (currently `mc-neon-shell-v36`; `MEDIA_CACHE` is `mc-neon-media-v14`) so returning PWA clients evict older caches.
 
 ## 3. Firebase Hosting & RTDB Rules
 

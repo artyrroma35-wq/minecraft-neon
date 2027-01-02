@@ -8,7 +8,7 @@ Minecraft Neon Edition uses a **zero-build ES module architecture**: browsers lo
 flowchart LR
   subgraph Shell["Client Shell & PWA"]
     HTML["index.html + css/style.css"]
-    SW["sw.js (mc-neon-shell-v35 / media-v14 / cdn-v1)"]
+    SW["sw.js (mc-neon-shell-v36 / media-v14 / cdn-v1)"]
     IDB["IndexedDB (MinecraftNeonDB)"]
   end
 
@@ -138,7 +138,7 @@ This separation guarantees that `tests/*.test.mjs`, `tools/bench.mjs`, `js/mesh-
 | Block IDs & Atlas | `Uint16Array` (`236/1024` IDs) & `32×32` (`512×512`) PBR atlas (`291/1024` used, `733` free) | Headroom for new blocks & resource packs while keeping chunk RAM lean |
 | WebGPU / TSL Pipeline | `THREE.WebGPURenderer` (`three@0.178.0`) with automatic WebGL2 fallback, height micro-shadows, smooth AO & `BloomNode` | Single TSL shader graph runs on both WGSL WebGPU and WebGL2 fallback (replaces legacy WebGL2 `overrideMaterial` shadow cascades) |
 | RTDB Auth Rules | Strict `auth.uid`-bound rules active (`firebase.json` -> `database.rules.strict-auth.json`) with Firebase Anonymous Auth | Blocks unauthenticated access, spoofed `from`, foreign `relay`/`sig` reads, and foreign `meta`/`state` tampering |
-| Offline PWA | `mc-neon-shell-v35` + `mc-neon-media-v14` + `mc-neon-cdn-v1` | Pinned CDN libs (`three@0.178.0`, `simplex-noise`, `firebasejs`) cached on first visit |
+| Offline PWA | `mc-neon-shell-v36` + `mc-neon-media-v14` + `mc-neon-cdn-v1` | Pinned CDN libs (`three@0.178.0`, `simplex-noise`, `firebasejs`) cached on first visit |
 | Worldgen & Meshing | Off-thread `world-worker.js` (`H=256` gen) + `mesh-worker.js` (`16×16×16` subchunks, `3.54 ms`) | Smooth frame pacing on mobile ARM64 without stalling the render loop |
 
 ## Web Worker Transferable Lifecycle
@@ -150,6 +150,6 @@ This separation guarantees that `tests/*.test.mjs`, `tools/bench.mjs`, `js/mesh-
 
 ## Dual-Cache PWA & Persistence
 
-- **`mc-neon-shell-v35`** (`sw.js`): network-first strategy for `/`, `.html`, `.js`, `.css`, `.json`, `.glb`, `.webmanifest` so updates land immediately while preserving offline launch.
+- **`mc-neon-shell-v36`** (`sw.js`): network-first strategy for `/`, `.html`, `.js`, `.css`, `.json`, `.glb`, `.webmanifest` so updates land immediately while preserving offline launch.
 - **`mc-neon-media-v14`** (`sw.js`): cache-first with background refresh for `.mp3`, `.png`, `.webp`, `.jpg`.
 - **Save Storage (`js/storage.js`)**: `IndexedDB` database `MinecraftNeonDB`, object store `worlds` keyed by `id`, plus gzip `.mcneon` export/import and `v0.5.x` -> `v1.0` `Y+38` auto-migration.

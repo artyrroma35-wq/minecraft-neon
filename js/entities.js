@@ -590,6 +590,7 @@ export class MobManager {
     let bestDist = maxDist;
     const tmp = new THREE.Vector3();
     for (const m of this.mobs) {
+      if (m.dying || m.hp <= 0) continue;
       tmp.set(m.pos.x, m.pos.y + m.spec.height * 0.55, m.pos.z).sub(origin);
       const proj = tmp.dot(dir);
       if (proj < 0 || proj > bestDist) continue;
@@ -604,7 +605,7 @@ export class MobManager {
   }
 
   damageMob(mob, amount, knockDir = null, lootingLvl = 0) {
-    if (!mob || mob.hp <= 0) return;
+    if (!mob || mob.dying || mob.hp <= 0) return;
     if (mob.spec.isCreaking && this.callbacks.onCheckCreakingHeart) {
       const heartCheck = this.callbacks.onCheckCreakingHeart(mob);
       if (heartCheck?.protected) {
@@ -641,21 +642,35 @@ export class MobManager {
       mob.yaw = Math.atan2(-knockDir.x, -knockDir.z);
     }
     this.callbacks.onSound?.('attack');
+    this.callbacks.onMobSound?.(mob.type, mob.hp <= 0 ? 'death' : 'hurt', mob.pos.x, mob.pos.y + mob.spec.height * 0.5, mob.pos.z);
     if (mob.hp <= 0) {
-      for (const d of mob.spec.drops) {
-        const cnt = d.min + Math.floor(Math.random() * (d.max - d.min + 1));
-        if (cnt > 0) this.callbacks.onDrop?.(d.id, cnt, mob.pos.x, mob.pos.y + 0.4, mob.pos.z);
-      }
-      if (mob.spec.isWitherSkeleton && Math.random() < 0.28 + lootingLvl * 0.10) {
-        this.callbacks.onDrop?.(BLOCK.WITHER_SKULL, 1, mob.pos.x, mob.pos.y + 0.5, mob.pos.z);
-      }
-      if (mob.spec.isDrowned && mob.hasTrident && Math.random() < 0.42 + lootingLvl * 0.10) {
-        this.callbacks.onDrop?.(ITEM.TRIDENT, 1, mob.pos.x, mob.pos.y + 0.5, mob.pos.z);
-      }
-      if (this.callbacks.onXPOrb) this.callbacks.onXPOrb(mob.pos.x, mob.pos.y + 0.5, mob.pos.z, mob.spec.xp);
-      else this.callbacks.onXP?.(mob.spec.xp);
-      this._removeMob(mob);
+      // Classic Minecraft red-tinted 90-degree fall death animation before smoke puff + drops
+      mob.hp = 0;
+      mob.dying = true;
+      mob.deathTimer = 0.45;
+      mob.hitFlash = 0.45;
+      mob.lootingLvl = lootingLvl;
+      mob.vel.x *= 0.45;
+      mob.vel.z *= 0.45;
     }
+  }
+
+  _finishMobDeath(mob) {
+    const lootingLvl = mob.lootingLvl || 0;
+    this.callbacks.onParticle?.('smoke', mob.pos.x, mob.pos.y + mob.spec.height * 0.5, mob.pos.z, 12);
+    for (const d of mob.spec.drops) {
+      const cnt = d.min + Math.floor(Math.random() * (d.max - d.min + 1));
+      if (cnt > 0) this.callbacks.onDrop?.(d.id, cnt, mob.pos.x, mob.pos.y + 0.4, mob.pos.z);
+    }
+    if (mob.spec.isWitherSkeleton && Math.random() < 0.28 + lootingLvl * 0.10) {
+      this.callbacks.onDrop?.(BLOCK.WITHER_SKULL, 1, mob.pos.x, mob.pos.y + 0.5, mob.pos.z);
+    }
+    if (mob.spec.isDrowned && mob.hasTrident && Math.random() < 0.42 + lootingLvl * 0.10) {
+      this.callbacks.onDrop?.(ITEM.TRIDENT, 1, mob.pos.x, mob.pos.y + 0.5, mob.pos.z);
+    }
+    if (this.callbacks.onXPOrb) this.callbacks.onXPOrb(mob.pos.x, mob.pos.y + 0.5, mob.pos.z, mob.spec.xp);
+    else this.callbacks.onXP?.(mob.spec.xp);
+    this._removeMob(mob);
   }
 
   _teleportEnderman(mob) {
@@ -761,10 +776,31 @@ export class MobManager {
     // 2. Step each mob
     for (let i = this.mobs.length - 1; i >= 0; i--) {
       const m = this.mobs[i];
+
+      if (m.dying) {
+        m.deathTimer -= dt;
+        const progress = Math.min(1, 1 - Math.max(0, m.deathTimer) / 0.45);
+        m.group.rotation.z = progress * (Math.PI * 0.48);
+        m.group.position.set(m.pos.x, m.pos.y + Math.sin(progress * Math.PI) * 0.15, m.pos.z);
+        applyEmissiveState(m, 0xb01818, 0.95);
+        m._emissiveActive = true;
+        if (m.deathTimer <= 0) this._finishMobDeath(m);
+        continue;
+      }
+
       const dxp = player.pos.x - m.pos.x;
       const dzp = player.pos.z - m.pos.z;
       const dyp = player.pos.y - m.pos.y;
       const dist = Math.hypot(dxp, dzp);
+
+      // Occasional living ambient mob vocal cue when nearby
+      m.ambientTimer = (m.ambientTimer ?? (4 + Math.random() * 10)) - dt;
+      if (m.ambientTimer <= 0) {
+        m.ambientTimer = 7 + Math.random() * 14;
+        if (dist < 14) {
+          this.callbacks.onMobSound?.(m.type, 'idle', m.pos.x, m.pos.y + m.spec.height * 0.6, m.pos.z);
+        }
+      }
 
       // Despawn very distant mobs
       if (dist > 64) {

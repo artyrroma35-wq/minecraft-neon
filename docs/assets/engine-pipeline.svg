@@ -44,7 +44,7 @@
   <rect x="28" y="114" width="194" height="84" rx="5" fill="#181c20" stroke="#30363d" />
   <text x="42" y="135" class="label">Browser Shell &amp; PWA</text>
   <text x="42" y="156" class="node-title">index.html + sw.js</text>
-  <text x="42" y="174" class="node-sub">shell-v35 / media-v14</text>
+  <text x="42" y="174" class="node-sub">shell-v36 / media-v14</text>
   <text x="42" y="189" class="mono" font-size="10" fill="#8b949e">three@0.178.0 importmap</text>
 
   <!-- Node 2: IndexedDB -->

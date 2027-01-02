@@ -1,4 +1,4 @@
-import { BLOCK, ITEM, MAX_BLOCK_ID, MAX_STACK, TOOL_TIER } from './constants.js';
+import { BLOCK, ITEM, MAX_BLOCK_ID, MAX_STACK, SPAWN_EGG_SPECS, TOOL_TIER } from './constants.js';
 
 export const BLOCK_DEFS = {
   [BLOCK.AIR]: {
@@ -1461,6 +1461,11 @@ ITEM_DEFS[ITEM.GOLD_CHESTPLATE] = { name: 'Golden Chestplate', stack: 1, armorSl
 ITEM_DEFS[ITEM.GOLD_LEGGINGS] = { name: 'Golden Leggings', stack: 1, armorSlot: 'leggings', defense: 3, maxDurability: 105, isGoldArmor: true };
 ITEM_DEFS[ITEM.GOLD_BOOTS] = { name: 'Golden Boots', stack: 1, armorSlot: 'boots', defense: 1, maxDurability: 91, isGoldArmor: true };
 
+for (const [eggIdStr, spec] of Object.entries(SPAWN_EGG_SPECS)) {
+  const eggId = Number(eggIdStr);
+  ITEM_DEFS[eggId] = { name: spec.name, stack: 64, spawnEgg: spec.mob };
+}
+
 export const SMELT_RECIPES = {
   [BLOCK.IRON_ORE]: { output: ITEM.IRON_INGOT, count: 1, xp: 0.7 },
   [BLOCK.GOLD_ORE]: { output: ITEM.GOLD_INGOT, count: 1, xp: 1.0 },
@@ -1748,4 +1753,43 @@ export function getAllPlaceableAndItems() {
     .map(Number)
     .sort((a, b) => a - b);
   return [...blocks, ...items];
+}
+
+export function isSpawnEgg(id) {
+  return Boolean(SPAWN_EGG_SPECS[id]);
+}
+
+export function getSpawnEggMobType(id) {
+  return SPAWN_EGG_SPECS[id]?.mob || null;
+}
+
+const REDSTONE_IDS = new Set([
+  BLOCK.REDSTONE_WIRE, BLOCK.REDSTONE_TORCH, BLOCK.REDSTONE_LAMP, BLOCK.REDSTONE_LAMP_LIT,
+  BLOCK.REDSTONE_BLOCK, BLOCK.LEVER, BLOCK.STONE_BUTTON, BLOCK.PRESSURE_PLATE,
+  BLOCK.PISTON, BLOCK.STICKY_PISTON, BLOCK.OBSERVER, BLOCK.COMPARATOR, BLOCK.DISPENSER,
+  BLOCK.HOPPER, BLOCK.CRAFTER, BLOCK.COPPER_BULB, BLOCK.COPPER_BULB_LIT, BLOCK.TNT,
+  BLOCK.RAIL, BLOCK.POWERED_RAIL, BLOCK.NOTE_BLOCK, BLOCK.SCULK_SENSOR, BLOCK.OAK_DOOR_CLOSED,
+  ITEM.REDSTONE, ITEM.MINECART, ITEM.CHEST_MINECART, ITEM.TNT_MINECART,
+]);
+
+export function getCreativeCategory(id) {
+  if (SPAWN_EGG_SPECS[id]) return 'eggs';
+  if (REDSTONE_IDS.has(id)) return 'redstone';
+  const def = getDef(id);
+  if (!def) return 'blocks';
+  if (
+    def.toolType || def.armorSlot || def.weaponDmg || def.isBow || def.isCrossbow ||
+    def.isShield || def.isTrident || def.isMace || id === ITEM.ARROW || id === ITEM.SPECTRAL_ARROW ||
+    id === ITEM.FLINT_AND_STEEL || id === ITEM.FISHING_ROD || id === ITEM.SHEARS ||
+    id === ITEM.SPYGLASS || id === ITEM.WIND_CHARGE || id === ITEM.TOTEM_OF_UNDYING ||
+    id === ITEM.ELYTRA || id === ITEM.FIREWORK_ROCKET || id === ITEM.WOLF_ARMOR
+  ) return 'combat';
+  if (
+    def.food || def.potion || def.cross || def.isLeaf || def.sapling || def.underwaterPlant ||
+    id === ITEM.BONE || id === ITEM.BONE_MEAL || id === ITEM.WHEAT || id === ITEM.WHEAT_SEEDS ||
+    id === ITEM.EGG || id === ITEM.SADDLE || id === ITEM.LEAD || id === ITEM.NAME_TAG ||
+    id === ITEM.CARROT_ON_STICK || id === ITEM.WARPED_FUNGUS_ON_STICK ||
+    id === ITEM.BUCKET_EMPTY || id === ITEM.BUCKET_WATER || id === ITEM.BUCKET_LAVA
+  ) return 'nature';
+  return isBlock(id) ? 'blocks' : 'nature';
 }

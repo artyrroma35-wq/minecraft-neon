@@ -1329,4 +1329,83 @@ await (async () => {
   passed++;
 })();
 
+// 30. Spawn Eggs (24), Creative Categories, Bedrock Auto-Jump & RU Item/Mob Localization
+await (async () => {
+  const { SPAWN_EGG_SPECS } = await import('../js/constants.js');
+  const { isSpawnEgg, getSpawnEggMobType, getCreativeCategory, ITEM_DEFS } = await import('../js/blocks.js');
+  const { setLanguage, getLocalizedItemName, getLocalizedMobName } = await import('../js/i18n.js');
+
+  const eggIds = Object.keys(SPAWN_EGG_SPECS).map(Number);
+  assert.equal(eggIds.length, 24, `Expected 24 spawn eggs, got ${eggIds.length}`);
+  for (const eid of eggIds) {
+    assert.equal(isSpawnEgg(eid), true);
+    assert.ok(getSpawnEggMobType(eid), `Spawn egg ${eid} must map to a mob type`);
+    assert.ok(ITEM_DEFS[eid], `ITEM_DEFS must include spawn egg ${eid}`);
+    assert.equal(getCreativeCategory(eid), 'eggs');
+  }
+  assert.equal(getCreativeCategory(BLOCK.STONE), 'blocks');
+  assert.equal(getCreativeCategory(ITEM.DIAMOND_SWORD), 'combat');
+  assert.equal(getCreativeCategory(BLOCK.REDSTONE_LAMP), 'redstone');
+  assert.equal(getCreativeCategory(ITEM.APPLE), 'nature');
+
+  // Auto-Jump test: flat ground y=10 with a 1-block solid step at x=2, y=10
+  const flatWorld = {
+    getBlock(x, y, z) {
+      if (y < 10) return BLOCK.STONE;
+      if (x === 2 && y === 10 && z === 0) return BLOCK.STONE;
+      return BLOCK.AIR;
+    },
+  };
+  const makePlayer = () => ({
+    pos: { x: 1.55, y: 10, z: 0.5 },
+    vel: { x: 4.5, y: 0, z: 0 },
+    yaw: -Math.PI / 2,
+    pitch: 0,
+    onGround: true,
+    flying: false,
+    mode: 'survival',
+    hunger: 20,
+    inWater: false,
+    inLava: false,
+  });
+
+  const pAuto = makePlayer();
+  const evAuto = stepPlayerPhysics(pAuto, { forward: 1, strafe: 0, jump: false, sneak: false, sprint: false, autoJump: true }, flatWorld, 0.05);
+  assert.equal(evAuto.autoJumped, true, 'Auto-jump must trigger against a 1-block solid step with clear headroom');
+  assert.ok(pAuto.vel.y > 6, 'Auto-jump must impart upward jump velocity');
+
+  const pNoAuto = makePlayer();
+  const evNoAuto = stepPlayerPhysics(pNoAuto, { forward: 1, strafe: 0, jump: false, sneak: false, sprint: false, autoJump: false }, flatWorld, 0.05);
+  assert.ok(!evNoAuto.autoJumped, 'Auto-jump must NOT trigger when disabled');
+
+  const pSneak = makePlayer();
+  const evSneak = stepPlayerPhysics(pSneak, { forward: 1, strafe: 0, jump: false, sneak: true, sprint: false, autoJump: true }, flatWorld, 0.05);
+  assert.ok(!evSneak.autoJumped, 'Auto-jump must NOT trigger while sneaking');
+
+  // Blocked ceiling test: solid block at x=2, y=12 prevents auto-jump
+  const lowCeilWorld = {
+    getBlock(x, y, z) {
+      if (y < 10) return BLOCK.STONE;
+      if (x === 2 && (y === 10 || y === 12) && z === 0) return BLOCK.STONE;
+      return BLOCK.AIR;
+    },
+  };
+  const pCeil = makePlayer();
+  const evCeil = stepPlayerPhysics(pCeil, { forward: 1, strafe: 0, jump: false, sneak: false, sprint: false, autoJump: true }, lowCeilWorld, 0.05);
+  assert.ok(!evCeil.autoJumped, 'Auto-jump must NOT trigger when headroom above step is blocked');
+
+  // RU & EN localization checks
+  setLanguage('ru');
+  assert.equal(getLocalizedItemName(ITEM.DIAMOND_SWORD, 'Diamond Sword'), 'Алмазный меч');
+  assert.equal(getLocalizedItemName(BLOCK.CRAFTING_TABLE, 'Crafting Table'), 'Верстак');
+  assert.equal(getLocalizedItemName(ITEM.SPAWN_EGG_CREEPER, 'Creeper Spawn Egg'), 'Яйцо призыва крипера');
+  assert.equal(getLocalizedMobName('creeper'), 'Крипер');
+  assert.equal(getLocalizedMobName('ender_dragon'), 'Дракон Края');
+  setLanguage('en');
+  assert.equal(getLocalizedItemName(ITEM.DIAMOND_SWORD, 'Diamond Sword'), 'Diamond Sword');
+
+  console.log('  PASS: Spawn Eggs (24), Creative Categories, Bedrock Auto-Jump & RU Item/Mob Localization');
+  passed++;
+})();
+
 console.log(`ALL_TESTS_PASSED: ${passed}/${passed}`);

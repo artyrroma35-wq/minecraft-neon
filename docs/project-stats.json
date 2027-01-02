@@ -21,17 +21,17 @@
     "pureCoreModules": 24,
     "pureShellModules": 12,
     "threeModules": 12,
-    "totalLoc": 34621,
+    "totalLoc": 35421,
     "deployableFiles": 179,
-    "deployableKB": 4866.7,
+    "deployableKB": 4912.8,
     "chunkSize": 16,
     "chunkHeight": 256,
     "seaLevel": 96,
     "dimensions": 3,
     "blocksExclAir": 236,
     "maxBlockId": 440,
-    "items": 175,
-    "maxItemId": 1032,
+    "items": 199,
+    "maxItemId": 1123,
     "biomes": 21,
     "recipes": 216,
     "enchantments": 17,
@@ -405,7 +405,7 @@
     },
     {
       "cmd": "npm test",
-      "desc": "Run core (29), multiplayer (9), GLB models (48), and texture/shader (9) unit suites (95 total)"
+      "desc": "Run core (30), multiplayer (9), GLB models (48), and texture/shader (9) unit suites (96 total)"
     },
     {
       "cmd": "npm run deps",
@@ -989,7 +989,7 @@
     },
     {
       "file": "audio.js",
-      "loc": 706,
+      "loc": 802,
       "layer": "pure-shell",
       "usesThree": false,
       "imports": [
@@ -1003,7 +1003,7 @@
     },
     {
       "file": "blocks.js",
-      "loc": 1752,
+      "loc": 1796,
       "layer": "pure-core",
       "usesThree": false,
       "imports": [
@@ -1064,7 +1064,7 @@
     },
     {
       "file": "constants.js",
-      "loc": 620,
+      "loc": 672,
       "layer": "pure-core",
       "usesThree": false,
       "imports": [],
@@ -1081,6 +1081,7 @@
         "endgame.js",
         "entities.js",
         "fluids.js",
+        "i18n.js",
         "interactive-blocks.js",
         "inventory.js",
         "lighting.js",
@@ -1110,7 +1111,7 @@
     },
     {
       "file": "controls.js",
-      "loc": 402,
+      "loc": 450,
       "layer": "pure-shell",
       "usesThree": false,
       "imports": [],
@@ -1194,7 +1195,7 @@
     },
     {
       "file": "entities.js",
-      "loc": 1431,
+      "loc": 1467,
       "layer": "three-renderer",
       "usesThree": true,
       "imports": [
@@ -1247,12 +1248,15 @@
     },
     {
       "file": "i18n.js",
-      "loc": 430,
+      "loc": 691,
       "layer": "pure-core",
       "usesThree": false,
-      "imports": [],
+      "imports": [
+        "constants.js"
+      ],
       "description": "Russian / English live localization engine with auto-detection and DOM data-i18n binding",
       "dependents": [
+        "main.js",
         "ui.js"
       ]
     },
@@ -1316,7 +1320,7 @@
     },
     {
       "file": "main.js",
-      "loc": 3992,
+      "loc": 4129,
       "layer": "three-renderer",
       "usesThree": true,
       "imports": [
@@ -1332,6 +1336,7 @@
         "enchanting.js",
         "endgame.js",
         "entities.js",
+        "i18n.js",
         "interactive-blocks.js",
         "inventory.js",
         "living-world.js",
@@ -1458,7 +1463,7 @@
     },
     {
       "file": "physics.js",
-      "loc": 579,
+      "loc": 609,
       "layer": "pure-shell",
       "usesThree": false,
       "imports": [
@@ -1582,7 +1587,7 @@
     },
     {
       "file": "textures.js",
-      "loc": 3382,
+      "loc": 3406,
       "layer": "three-renderer",
       "usesThree": true,
       "imports": [
@@ -1615,7 +1620,7 @@
     },
     {
       "file": "ui.js",
-      "loc": 3011,
+      "loc": 3083,
       "layer": "pure-shell",
       "usesThree": false,
       "imports": [

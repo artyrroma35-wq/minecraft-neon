@@ -16,9 +16,11 @@ import {
   getDef,
   getFoodInfo,
   getLightRGB,
+  getSpawnEggMobType,
   isBlock,
   isInteractive,
 } from './blocks.js';
+import { getLocalizedItemName, getLocalizedMobName, t } from './i18n.js';
 import { Inventory } from './inventory.js';
 import { World, chunkCoord, chunkKey } from './world.js';
 import {
@@ -436,14 +438,14 @@ class MinecraftNeonApp {
         this.inventory.setSelectedSlot(slot);
         this.camPolish.equipDip = 0.22;
         const s = this.inventory.getSelected();
-        this.ui.showItemToast(s ? getDef(s.id)?.name : '');
+        this.ui.showItemToast(s ? getLocalizedItemName(s.id, getDef(s.id)?.name || '') : '');
       },
       onHotbarScroll: (delta) => {
         const next = (this.inventory.selectedSlot + delta + 9) % 9;
         this.inventory.setSelectedSlot(next);
         this.camPolish.equipDip = 0.22;
         const s = this.inventory.getSelected();
-        this.ui.showItemToast(s ? getDef(s.id)?.name : '');
+        this.ui.showItemToast(s ? getLocalizedItemName(s.id, getDef(s.id)?.name || '') : '');
       },
       onDoubleJump: () => {
         if (this.player.mode === 'creative') {
@@ -779,6 +781,7 @@ class MinecraftNeonApp {
         if (s === 'attack') this.sound.playAttack();
         else if (s === 'hiss') this.sound.playHiss();
       },
+      onMobSound: (mobType, kind, x, y, z) => this.sound.playMobSound(mobType, kind, x, y, z),
       onTeleportBurst: (x, y, z) => {
         this.particles.burst(x, y, z, 0xb842ff, 14, 4.0);
         this.sound.playPortal();
@@ -1279,6 +1282,8 @@ class MinecraftNeonApp {
       hudOpacity: 0.85,
       touchStyle: 'joystick',
       leftHanded: false,
+      autoJump: true,
+      keepInventory: true,
     };
     try {
       const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
@@ -1835,12 +1840,96 @@ class MinecraftNeonApp {
       seed,
       mode,
       worldType: 'default',
+      keepInventory: this.settings.keepInventory !== false,
+      bonusChest: mode === 'survival',
     });
   }
 
-  createAndStartWorld({ id = null, name = 'New World', seed = 1337, mode = 'survival', worldType = 'default' }) {
+  _placeBonusChestNearSpawn() {
+    if (this.world.dimension !== DIMENSION.OVERWORLD) return;
+    const baseX = Math.floor(this.player.pos.x);
+    const baseZ = Math.floor(this.player.pos.z);
+    for (const [ox, oz] of [[2, 1], [-2, 1], [1, 2], [-1, -2], [3, 0]]) {
+      const cx = baseX + ox;
+      const cz = baseZ + oz;
+      const cy = this.world.getSurfaceY(cx, cz);
+      if (cy > 4 && cy < CHUNK_HEIGHT - 4 && this.world.getBlock(cx, cy, cz) === BLOCK.AIR) {
+        this.world.setBlock(cx, cy, cz, BLOCK.CHEST, true);
+        const chest = this.world.getOrCreateChest(cx, cy, cz);
+        const goodies = [
+          { id: BLOCK.OAK_PLANKS, count: 16 },
+          { id: ITEM.STONE_PICKAXE, count: 1, durability: 131 },
+          { id: ITEM.STONE_AXE, count: 1, durability: 131 },
+          { id: ITEM.APPLE, count: 6 },
+          { id: ITEM.BREAD, count: 4 },
+          { id: BLOCK.TORCH, count: 12 },
+          { id: BLOCK.OAK_SAPLING, count: 4 },
+          { id: BLOCK.BED, count: 1 },
+        ];
+        goodies.forEach((g, idx) => { chest[idx] = g; });
+        for (const [tx, tz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const ty = this.world.getSurfaceY(cx + tx, cz + tz);
+          if (Math.abs(ty - cy) <= 1 && this.world.getBlock(cx + tx, ty, cz + tz) === BLOCK.AIR) {
+            this.world.setBlock(cx + tx, ty, cz + tz, BLOCK.TORCH, true);
+          }
+        }
+        this.ui?.addChat(t('chat_bonus_chest'), 'sys');
+        return;
+      }
+    }
+  }
+
+  _spawnWelcomingAnimals() {
+    if (this.world.dimension !== DIMENSION.OVERWORLD || this.mp.isClient()) return;
+    const bx = Math.floor(this.player.pos.x);
+    const bz = Math.floor(this.player.pos.z);
+    const palette = ['sheep', 'cow', 'pig', 'chicken', 'wolf'];
+    for (let i = 0; i < palette.length; i++) {
+      const ang = (i / palette.length) * Math.PI * 2 + 0.4;
+      const dist = 8 + (i % 3) * 4;
+      const mx = Math.floor(bx + Math.cos(ang) * dist);
+      const mz = Math.floor(bz + Math.sin(ang) * dist);
+      const my = this.world.getSurfaceY(mx, mz);
+      if (my > 4 && my < CHUNK_HEIGHT - 4) {
+        this.mobs.spawnMob(palette[i], mx + 0.5, my, mz + 0.5);
+      }
+    }
+  }
+
+  _initStarterTutorial(mode) {
+    let done = false;
+    try { done = localStorage.getItem('mc_neon_tut_done') === '1'; } catch {}
+    if (mode !== 'survival' || done) {
+      this.tutorialStep = 4;
+      this.ui?.updateTutorialToast(null);
+      return;
+    }
+    this.tutorialStep = 0;
+    this.tutorialMoveDist = 0;
+    this.ui?.updateTutorialToast('tut_step_move');
+  }
+
+  _advanceTutorial(action) {
+    if (this.tutorialStep >= 4) return;
+    if (action === 'move' && this.tutorialStep === 0) {
+      this.tutorialStep = 1;
+      this.ui?.updateTutorialToast('tut_step_break');
+    } else if (action === 'break' && this.tutorialStep === 1) {
+      this.tutorialStep = 2;
+      this.ui?.updateTutorialToast('tut_step_craft');
+    } else if (action === 'craft' && this.tutorialStep === 2) {
+      this.tutorialStep = 3;
+      this.ui?.updateTutorialToast('tut_step_place');
+    } else if (action === 'place' && this.tutorialStep === 3) {
+      this.tutorialStep = 4;
+      try { localStorage.setItem('mc_neon_tut_done', '1'); } catch {}
+      this.ui?.updateTutorialToast(null);
+    }
+  }
+
+  createAndStartWorld({ id = null, name = 'New World', seed = 1337, mode = 'survival', worldType = 'default', keepInventory = true, bonusChest = false }) {
     const worldId = id || `world-${Date.now()}`;
-    this.worldMeta = { id: worldId, name, seed, mode, worldType };
+    this.worldMeta = { id: worldId, name, seed, mode, worldType, keepInventory: Boolean(keepInventory) };
     this._resetSceneForWorld(seed, worldType, mode);
 
     // Starter kit so player immediately has tactile gameplay options
@@ -1850,10 +1939,10 @@ class MinecraftNeonApp {
       this.inventory.addItem(BLOCK.COBBLESTONE, 64);
       this.inventory.addItem(BLOCK.GLASS, 64);
       this.inventory.addItem(BLOCK.TNT, 64);
-      this.inventory.addItem(BLOCK.TORCH, 64);
-      this.inventory.addItem(BLOCK.GLOWSTONE, 64);
+      this.inventory.addItem(ITEM.SPAWN_EGG_CREEPER, 64);
+      this.inventory.addItem(ITEM.SPAWN_EGG_WOLF, 64);
       this.inventory.addItem(BLOCK.DIAMOND_BLOCK, 64);
-      this.inventory.addItem(ITEM.DIAMOND_PICKAXE, 1);
+      this.inventory.addItem(ITEM.DIAMOND_SWORD, 1);
       this.inventory.addItem(ITEM.FLINT_AND_STEEL, 1);
     } else {
       this.inventory.addItem(ITEM.WOOD_PICKAXE, 1);
@@ -1864,9 +1953,13 @@ class MinecraftNeonApp {
       this.inventory.addItem(BLOCK.CRAFTING_TABLE, 1);
     }
 
+    if (bonusChest && mode === 'survival') this._placeBonusChestNearSpawn();
+    this._spawnWelcomingAnimals();
+
     this.running = true;
     this.ui.showHUD();
-    this.ui.addChat(`Loaded "${name}" (Seed: ${seed}, Mode: ${mode}). Press E for inventory, /help for commands.`, 'sys');
+    this.ui.addChat(t('chat_world_loaded', { name, seed, mode: t(mode) }), 'sys');
+    this._initStarterTutorial(mode);
     this.saveCurrentWorld();
   }
 
@@ -1879,6 +1972,7 @@ class MinecraftNeonApp {
       seed: data.seed,
       mode: data.mode || 'survival',
       worldType: data.worldType || 'default',
+      keepInventory: data.keepInventory !== undefined ? Boolean(data.keepInventory) : (this.settings.keepInventory !== false),
     };
     this._resetSceneForWorld(data.seed, data.worldType || 'default', data.mode || 'survival');
     this.dimensions.importAll(data.worldData);
@@ -2007,6 +2101,7 @@ class MinecraftNeonApp {
       seed: this.worldMeta.seed,
       mode: this.player.mode,
       worldType: this.worldMeta.worldType,
+      keepInventory: this.worldMeta.keepInventory !== false,
       player: {
         pos: { ...this.player.pos },
         yaw: this.player.yaw,
@@ -2160,6 +2255,19 @@ class MinecraftNeonApp {
         else this.mp.sendDeath();
       }
       this.lastDeathPos = { x: Math.round(this.player.pos.x), y: Math.round(this.player.pos.y), z: Math.round(this.player.pos.z), dim: this.world.dimension };
+      const keepInv = this.worldMeta?.keepInventory ?? (this.settings.keepInventory !== false);
+      if (keepInv) {
+        this.ui.addChat(t('chat_keep_inv_saved'), 'sys');
+      } else if (this.player.mode === 'survival') {
+        for (let i = 0; i < this.inventory.slots.length; i++) {
+          const st = this.inventory.slots[i];
+          if (st) {
+            this.drops.spawn(st.id, st.count, this.player.pos.x + (Math.random() - 0.5) * 1.4, this.player.pos.y + 0.6, this.player.pos.z + (Math.random() - 0.5) * 1.4, null, false, st);
+            this.inventory.slots[i] = null;
+          }
+        }
+        this.ui.lastHotbarHash = '';
+      }
       this.ui.openModal('death');
     }
   }
@@ -2339,7 +2447,7 @@ class MinecraftNeonApp {
     if (this.player.mode === 'creative') {
       this.inventory.slots[this.inventory.selectedSlot] = { id: bid, count: 64 };
       this.ui.lastHotbarHash = '';
-      this.ui.showItemToast(getDef(bid)?.name || '');
+      this.ui.showItemToast(getLocalizedItemName(bid, getDef(bid)?.name || ''));
       this.sound.playClick();
       return;
     }
@@ -2427,7 +2535,10 @@ class MinecraftNeonApp {
     const mob = this.mobs.raycastHitMob(origin, dir, 4.2);
     if (mob) {
       if (sel?.id === ITEM.TRIDENT) dmg = getTridentDamage(sel.enchants, AQUATIC_MOBS.has(mob.type), false);
-      if (isCrit) this.particles.emit('crit', mob.pos.x, mob.pos.y + mob.spec.height, mob.pos.z, 8);
+      if (isCrit) {
+        this.particles.emit('crit', mob.pos.x, mob.pos.y + mob.spec.height, mob.pos.z, 12);
+        this.sound.playCrit();
+      }
       if (sel?.enchants?.fire_aspect > 0) mob.fireTimer = 3.5 * sel.enchants.fire_aspect;
       const kb = 1 + (sel?.enchants?.knockback || 0) * 0.7;
       if (maceSmash) {
@@ -2742,6 +2853,25 @@ class MinecraftNeonApp {
       const px = x + nx;
       const py = y + ny;
       const pz = z + nz;
+
+      // Spawn Eggs (24 classic mobs + Warden)
+      const eggMob = sel ? getSpawnEggMobType(sel.id) : null;
+      if (eggMob) {
+        if (eggMob === 'warden' && this.warden) {
+          this.warden.spawn(px + 0.5, py, pz + 0.5);
+          this.particles.emit('smoke', px + 0.5, py + 1.0, pz + 0.5, 14);
+          this.sound.playWardenHeartbeat();
+        } else {
+          this.mobs.spawnMob(eggMob, px + 0.5, py, pz + 0.5);
+          this.particles.emit('smoke', px + 0.5, py + 0.6, pz + 0.5, 8);
+          this.sound.playMobSound(eggMob, 'idle', px + 0.5, py + 0.6, pz + 0.5);
+        }
+        if (this.player.mode === 'survival') this.inventory.consumeSelected(1);
+        this.ui.lastHotbarHash = '';
+        this.ui.addChat(t('chat_spawned_mob', { mob: getLocalizedMobName(eggMob) }), 'sys');
+        this._advanceTutorial('place');
+        return;
+      }
 
       // Vehicles placement
       if (sel?.id === ITEM.OAK_BOAT) {
@@ -3092,6 +3222,7 @@ class MinecraftNeonApp {
                 else this.inventory.consumeSelected(1);
               }
               this.emitVibration(px + 0.5, py + 0.5, pz + 0.5, 22, true);
+              this._advanceTutorial('place');
             }
           }
         }
@@ -3366,7 +3497,12 @@ class MinecraftNeonApp {
       }
       this.vehicles.update(dt, this.player, input);
     } else {
-      const physEv = stepPlayerPhysics(this.player, input, this.world, dt);
+      const physInput = { ...input, autoJump: this.settings.autoJump !== false };
+      const physEv = stepPlayerPhysics(this.player, physInput, this.world, dt);
+      if (this.tutorialStep === 0 && (Math.abs(input.forward) > 0.1 || Math.abs(input.strafe) > 0.1)) {
+        this.tutorialMoveDist = (this.tutorialMoveDist || 0) + dt;
+        if (this.tutorialMoveDist > 1.2) this._advanceTutorial('move');
+      }
       if (physEv.fallDamage > 0) this.damagePlayer(physEv.fallDamage);
       if (physEv.lavaDamage > 0) this.damagePlayer(physEv.lavaDamage);
       if (physEv.magmaDamage > 0) this.damagePlayer(physEv.magmaDamage);
@@ -3709,6 +3845,7 @@ class MinecraftNeonApp {
 
         if (this.miningProgress >= 1.0) {
           const def = getDef(blockId);
+          this._advanceTutorial('break');
           this.particles.burst(x + 0.5, y + 0.5, z + 0.5, this.particles.blockColor(blockId), 12, 3.6);
           this.sound.playBreak(def?.sound || 'stone');
           let shulkerExtra = null;

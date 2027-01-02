@@ -10,7 +10,9 @@ export class GameControls {
 
     // Touch state
     this.touchMove = { active: false, id: null, startX: 0, startY: 0, x: 0, y: 0 };
-    this.touchLook = { active: false, id: null, lastX: 0, lastY: 0 };
+    this.touchLook = { active: false, id: null, startX: 0, startY: 0, lastX: 0, lastY: 0, startTime: 0, moved: false };
+    this.touchCanvasMine = false;
+    this._touchHoldTimer = null;
     this.touchButtons = { jump: false, sneak: false, mine: false, use: false };
     this.mouseDownLeft = false;
     this.mouseDownRight = false;
@@ -58,7 +60,14 @@ export class GameControls {
 
     this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
-    // Look drag on game canvas
+    // Look drag + direct Bedrock-style tap (use/place) & hold (mine) on game canvas
+    const clearHoldTimer = () => {
+      if (this._touchHoldTimer) {
+        clearTimeout(this._touchHoldTimer);
+        this._touchHoldTimer = null;
+      }
+    };
+
     this.canvas.addEventListener('touchstart', (e) => {
       if (!this.enabled) return;
       this.cb.onUserGesture?.();
@@ -66,8 +75,20 @@ export class GameControls {
         if (!this.touchLook.active) {
           this.touchLook.active = true;
           this.touchLook.id = t.identifier;
+          this.touchLook.startX = t.clientX;
+          this.touchLook.startY = t.clientY;
           this.touchLook.lastX = t.clientX;
           this.touchLook.lastY = t.clientY;
+          this.touchLook.startTime = performance.now();
+          this.touchLook.moved = false;
+          clearHoldTimer();
+          this._touchHoldTimer = setTimeout(() => {
+            this._touchHoldTimer = null;
+            if (this.enabled && this.touchLook.active && !this.touchLook.moved) {
+              this.touchCanvasMine = true;
+              this.cb.onAttackOrMineStart?.();
+            }
+          }, 260);
         }
       }
     }, { passive: true });
@@ -80,6 +101,10 @@ export class GameControls {
           const dy = t.clientY - this.touchLook.lastY;
           this.touchLook.lastX = t.clientX;
           this.touchLook.lastY = t.clientY;
+          if (!this.touchLook.moved && Math.hypot(t.clientX - this.touchLook.startX, t.clientY - this.touchLook.startY) >= 12) {
+            this.touchLook.moved = true;
+            clearHoldTimer();
+          }
           this.cb.onLook?.(dx * this.sensitivity * 2.1, dy * this.sensitivity * 2.1);
           break;
         }
@@ -88,11 +113,28 @@ export class GameControls {
 
     const endLook = (e) => {
       for (const t of e.changedTouches) {
-        if (t.identifier === this.touchLook.id) this.touchLook.active = false;
+        if (t.identifier === this.touchLook.id) {
+          clearHoldTimer();
+          const elapsed = performance.now() - this.touchLook.startTime;
+          const wasQuickTap = !this.touchLook.moved && !this.touchCanvasMine && elapsed < 250;
+          this.touchLook.active = false;
+          this.touchCanvasMine = false;
+          if (this.enabled && wasQuickTap) {
+            this.cb.onUse?.();
+          }
+        }
       }
     };
     this.canvas.addEventListener('touchend', endLook);
-    this.canvas.addEventListener('touchcancel', endLook);
+    this.canvas.addEventListener('touchcancel', (e) => {
+      clearHoldTimer();
+      for (const t of e.changedTouches) {
+        if (t.identifier === this.touchLook.id) {
+          this.touchLook.active = false;
+          this.touchCanvasMine = false;
+        }
+      }
+    });
   }
 
   _bindDesktop() {
@@ -368,7 +410,13 @@ export class GameControls {
       this.touchButtons.mine = false;
       this.touchButtons.jump = false;
       this.touchButtons.use = false;
+      this.touchCanvasMine = false;
+      if (this._touchHoldTimer) {
+        clearTimeout(this._touchHoldTimer);
+        this._touchHoldTimer = null;
+      }
       this.dragLooking = false;
+      this.touchLook.active = false;
       this.touchMove.active = false;
       this.touchMove.x = 0;
       this.touchMove.y = 0;
@@ -394,7 +442,7 @@ export class GameControls {
       jump: this.keys.has('Space') || this.touchButtons.jump,
       sneak: this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.touchButtons.sneak,
       sprint: this.keys.has('ControlLeft') || this.keys.has('ControlRight') || (this.touchMove.active && this.touchMove.y < -0.82),
-      mine: this.mouseDownLeft || this.touchButtons.mine,
+      mine: this.mouseDownLeft || this.touchButtons.mine || this.touchCanvasMine,
       use: this.mouseDownRight || this.touchButtons.use,
     };
   }

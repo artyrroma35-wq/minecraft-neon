@@ -14,14 +14,14 @@ A zero-build 3D voxel engine and survival sandbox written in native ES modules o
 
 | Metric | Value |
 | --- | --- |
-| Runtime & bundle | Native ESM, `0` npm dependencies, `179` runtime files (`4,866.6 KB`) |
-| Codebase | `48` modules (`34,621` LOC): `36` pure-JS / `12` Three.js, `0` cycles |
+| Runtime & bundle | Native ESM, `0` npm dependencies, `179` runtime files (`4,912.8 KB`) |
+| Codebase | `48` modules (`35,421` LOC): `36` pure-JS / `12` Three.js, `0` cycles |
 | World & dimensions | `CHUNK_HEIGHT = 256`, `SEA_LEVEL = 96`, `16×16×16` subchunks, `Uint16Array` blocks, `3` dimensions (`overworld`, `nether`, `end`) |
 | Textures & PBR | `291/1024`-slot `32×32` (`512×512`) atlas (`albedo`, `normal`, `height`, `pbr`) + TSL height micro-shadows and `BloomNode` |
-| Gameplay content | `236` blocks (excl. `AIR`), `175` items, `21` biomes, `216` recipes, `17` enchantments, `52` advancements |
-| Models & audio | `48` rigged PBR `.glb` models (`917.6 KB`, `44` mobs + `player` + `Warden`, `Wither`, `Ender Dragon`), `44` MIT audio clips (`993.0 KB`) |
+| Gameplay content | `236` blocks (excl. `AIR`), `199` items (incl. `24` Spawn Eggs), `21` biomes, `216` recipes, `17` enchantments, `52` advancements |
+| Models & audio | `48` rigged PBR `.glb` models (`917.6 KB`, `44` mobs + `player` + `Warden`, `Wither`, `Ender Dragon`), `44` MIT audio clips (`993.0 KB`) + mob vocal synth |
 | CPU baseline (ARM64) | `~9.1 ms/chunk` H=256 worker gen, `~1.19 ms/chunk` BFS light, `~3.54 ms` incremental `16³` subchunk remesh, `38 B/vert` |
-| Verification | `npm run verify`: `doctor` + `deps` + `stats:check` + `audit` (`95/95` tests: `29` core, `9` multiplayer, `48` models, `9` textures/shaders) |
+| Verification | `npm run verify`: `doctor` + `deps` + `stats:check` + `audit` (`96/96` tests: `30` core, `9` multiplayer, `48` models, `9` textures/shaders) |
 
 ## Screenshots
 
@@ -79,7 +79,7 @@ Requires **Node.js `>= 20.0.0`** (no `npm install` needed):
 ```bash
 npm run dev           # Serve game (http://127.0.0.1:8080/) and docs (/docs/)
 npm run verify        # Run doctor + deps + stats:check + audit
-npm test              # Run all 95 unit and asset tests
+npm test              # Run all 96 unit and asset tests
 npm run deps          # Check ES module DAG, cycles, and 36/12 boundary
 npm run stats         # Regenerate docs/project-stats.json
 npm run bench:md      # Run CHUNK_HEIGHT=256 CPU and meshing benchmark

@@ -87,6 +87,13 @@
     <div id="mine-bar-wrap" class="hidden"><div id="mine-bar-fill"></div></div>
     <div id="charge-bar-wrap" class="hidden"><div id="charge-bar-fill"></div></div>
     <div id="debug-overlay" class="hidden"></div>
+    <div id="tutorial-toast" class="hidden" role="status" aria-live="polite">
+      <div class="tut-head">
+        <span class="tut-kicker" data-i18n="tut_kicker">SURVIVAL GUIDE</span>
+        <button type="button" id="btn-tut-dismiss" class="tut-close" aria-label="Dismiss">&times;</button>
+      </div>
+      <div id="tutorial-toast-text" class="tut-text"></div>
+    </div>
     <button id="mp-hud-badge" class="hidden" title="Show player list (TAB)"></button>
     <div id="player-list-overlay" class="hidden"></div>
     <div id="chat-log"></div>
@@ -264,6 +271,8 @@
             <option value="superflat" data-i18n="wt_superflat">Superflat</option>
           </select>
         </label>
+        <label class="mp-check"><input id="new-world-keep-inv" type="checkbox" checked /> <span data-i18n="keep_inventory">Keep Inventory on Death</span></label>
+        <label class="mp-check"><input id="new-world-bonus-chest" type="checkbox" checked /> <span data-i18n="bonus_chest">Starter Bonus Chest</span></label>
         <button id="btn-create-world" class="mc-btn green full" data-i18n="create_and_play">Create &amp; Play</button>
       </div>
     </div>
@@ -274,26 +283,34 @@
     <div class="mc-panel">
       <div class="panel-head">
         <h2 data-i18n="inventory">Inventory</h2>
-        <button class="mc-btn sm" data-close-modal>Done</button>
+        <button class="mc-btn sm" data-close-modal data-i18n="done">Done</button>
       </div>
       <div id="creative-panel" class="hidden">
-        <input id="creative-search" type="text" placeholder="Search creative items & blocks..." />
+        <div id="creative-tabs" class="creative-tabs" role="tablist">
+          <button type="button" class="mc-btn sm creative-tab active" data-creative-cat="all" data-i18n="cat_all">All</button>
+          <button type="button" class="mc-btn sm creative-tab" data-creative-cat="blocks" data-i18n="cat_blocks">Blocks</button>
+          <button type="button" class="mc-btn sm creative-tab" data-creative-cat="combat" data-i18n="cat_combat">Combat</button>
+          <button type="button" class="mc-btn sm creative-tab" data-creative-cat="nature" data-i18n="cat_nature">Nature</button>
+          <button type="button" class="mc-btn sm creative-tab" data-creative-cat="redstone" data-i18n="cat_redstone">Redstone</button>
+          <button type="button" class="mc-btn sm creative-tab" data-creative-cat="eggs" data-i18n="cat_eggs">Mobs</button>
+        </div>
+        <input id="creative-search" type="text" placeholder="Search blocks, tools, spawn eggs…" data-i18n-placeholder="creative_search_ph" />
         <div id="creative-catalog" class="creative-grid"></div>
       </div>
       <div id="survival-panel" class="inv-layout">
         <div class="recipe-book">
-          <div class="recipe-book-title">Recipe Book (tap to craft)</div>
+          <div class="recipe-book-title" data-i18n="recipe_book_tap">Recipe Book (tap to craft)</div>
           <div id="inv-recipe-book"></div>
         </div>
         <div>
           <div class="inv-top">
             <div id="inv-armor-slots" class="slot-grid cols-1"></div>
             <div>
-              <div style="font-size:10px;font-weight:800;margin-bottom:4px;text-align:center;">OFF (F)</div>
+              <div style="font-size:10px;font-weight:800;margin-bottom:4px;text-align:center;" data-i18n="offhand_short">OFF (F)</div>
               <div id="inv-offhand-slot" class="slot-grid cols-1"></div>
             </div>
             <div>
-              <div style="font-size:11px;font-weight:800;margin-bottom:4px;">Crafting 2×2</div>
+              <div style="font-size:11px;font-weight:800;margin-bottom:4px;" data-i18n="crafting_2x2">Crafting 2×2</div>
               <div id="inv-craft-2" class="slot-grid cols-2"></div>
             </div>
             <div class="craft-arrow" aria-hidden="true"><svg viewBox="0 0 24 16" width="24" height="16"><path d="M1 6h14V2l8 6-8 6v-4H1z" fill="currentColor"/></svg></div>
@@ -310,12 +327,12 @@
   <div id="crafting-modal" class="modal-backdrop hidden">
     <div class="mc-panel">
       <div class="panel-head">
-        <h2>Crafting Table</h2>
-        <button class="mc-btn sm" data-close-modal>Done</button>
+        <h2 data-i18n="crafting_table">Crafting Table</h2>
+        <button class="mc-btn sm" data-close-modal data-i18n="done">Done</button>
       </div>
       <div class="inv-layout" style="margin-bottom:10px;">
         <div class="recipe-book">
-          <div class="recipe-book-title">Recipe Book (3×3)</div>
+          <div class="recipe-book-title" data-i18n="recipe_book_3x3">Recipe Book (3×3)</div>
           <div id="craft-3-recipes"></div>
         </div>
         <div class="inv-top">
@@ -332,20 +349,20 @@
   <div id="furnace-modal" class="modal-backdrop hidden">
     <div class="mc-panel">
       <div class="panel-head">
-        <h2>Furnace</h2>
-        <button class="mc-btn sm" data-close-modal>Done</button>
+        <h2 data-i18n="furnace">Furnace</h2>
+        <button class="mc-btn sm" data-close-modal data-i18n="done">Done</button>
       </div>
       <div class="furnace-layout">
         <div class="furnace-col">
-          <div style="font-size:10px;font-weight:800;">INPUT</div>
+          <div style="font-size:10px;font-weight:800;" data-i18n="label_input">INPUT</div>
           <div id="furnace-in"></div>
           <div class="flame-box"><div id="furnace-flame"></div></div>
           <div id="furnace-fuel"></div>
-          <div style="font-size:10px;font-weight:800;">FUEL</div>
+          <div style="font-size:10px;font-weight:800;" data-i18n="label_fuel">FUEL</div>
         </div>
         <div class="arrow-box"><div id="furnace-arrow"></div></div>
         <div class="furnace-col">
-          <div style="font-size:10px;font-weight:800;">OUTPUT</div>
+          <div style="font-size:10px;font-weight:800;" data-i18n="label_output">OUTPUT</div>
           <div id="furnace-out"></div>
         </div>
       </div>
@@ -358,7 +375,7 @@
     <div class="mc-panel">
       <div class="panel-head">
         <h2 data-i18n="chest">Chest</h2>
-        <button class="mc-btn sm" data-close-modal>Done</button>
+        <button class="mc-btn sm" data-close-modal data-i18n="done">Done</button>
       </div>
       <div id="chest-grid" class="slot-grid cols-9" style="margin-bottom:12px;"></div>
       <div id="chest-inv"></div>
@@ -460,6 +477,14 @@
           </select>
         </div>
         <div class="setting-row">
+          <label for="set-auto-jump" data-i18n="auto_jump">Auto-Jump (Mobile)</label>
+          <input id="set-auto-jump" type="checkbox" checked />
+        </div>
+        <div class="setting-row">
+          <label for="set-keep-inv" data-i18n="keep_inventory">Keep Inventory on Death</label>
+          <input id="set-keep-inv" type="checkbox" checked />
+        </div>
+        <div class="setting-row">
           <label for="set-ao" data-i18n="smooth_ao">Smooth Ambient Occlusion</label>
           <input id="set-ao" type="checkbox" checked />
         </div>
@@ -557,8 +582,8 @@
   <div id="trade-modal" class="modal-backdrop hidden">
     <div class="mc-panel" style="width:min(400px,94vw);">
       <div class="panel-head">
-        <h2>Villager Trader</h2>
-        <button class="mc-btn sm" data-close-modal>Done</button>
+        <h2 data-i18n="villager_trader">Villager Trader</h2>
+        <button class="mc-btn sm" data-close-modal data-i18n="done">Done</button>
       </div>
       <div id="trade-list" class="trade-list"></div>
     </div>
@@ -568,14 +593,14 @@
   <div id="enchant-modal" class="modal-backdrop hidden">
     <div class="mc-panel" style="width:min(460px,95vw);">
       <div class="panel-head">
-        <h2>Enchanting Table <span id="enchant-books" class="mp-badge">0/15 Books</span></h2>
-        <button class="mc-btn sm" data-close-modal>Done</button>
+        <h2><span data-i18n="enchanting_table">Enchanting Table</span> <span id="enchant-books" class="mp-badge">0/15</span></h2>
+        <button class="mc-btn sm" data-close-modal data-i18n="done">Done</button>
       </div>
       <div class="enchant-layout">
         <div class="enchant-slots">
-          <div style="font-size:10px;font-weight:800;">ITEM</div>
+          <div style="font-size:10px;font-weight:800;" data-i18n="label_item">ITEM</div>
           <div id="enchant-item-slot"></div>
-          <div style="font-size:10px;font-weight:800;">LAPIS</div>
+          <div style="font-size:10px;font-weight:800;" data-i18n="label_lapis">LAPIS</div>
           <div id="enchant-lapis-slot"></div>
         </div>
         <div id="enchant-offers" class="enchant-offers"></div>
@@ -588,10 +613,10 @@
   <div id="anvil-modal" class="modal-backdrop hidden">
     <div class="mc-panel" style="width:min(460px,95vw);">
       <div class="panel-head">
-        <h2>Repair &amp; Name</h2>
-        <button class="mc-btn sm" data-close-modal>Done</button>
+        <h2 data-i18n="repair_name">Repair &amp; Name</h2>
+        <button class="mc-btn sm" data-close-modal data-i18n="done">Done</button>
       </div>
-      <input id="anvil-rename" class="mc-input" type="text" maxlength="28" placeholder="Rename item..." />
+      <input id="anvil-rename" class="mc-input" type="text" maxlength="28" placeholder="Rename item…" data-i18n-placeholder="rename_ph" />
       <div class="furnace-layout" style="gap:14px;">
         <div id="anvil-left-slot"></div>
         <div class="craft-arrow">+</div>
@@ -608,16 +633,16 @@
   <div id="brewing-modal" class="modal-backdrop hidden">
     <div class="mc-panel" style="width:min(460px,95vw);">
       <div class="panel-head">
-        <h2>Brewing Stand <span id="brew-fuel-charges" class="mp-badge">0/20</span></h2>
-        <button class="mc-btn sm" data-close-modal>Done</button>
+        <h2><span data-i18n="brewing_stand">Brewing Stand</span> <span id="brew-fuel-charges" class="mp-badge">0/20</span></h2>
+        <button class="mc-btn sm" data-close-modal data-i18n="done">Done</button>
       </div>
       <div class="brew-layout">
         <div class="furnace-col">
-          <div style="font-size:10px;font-weight:800;">FUEL</div>
+          <div style="font-size:10px;font-weight:800;" data-i18n="label_fuel">FUEL</div>
           <div id="brew-fuel-slot"></div>
         </div>
         <div class="furnace-col">
-          <div style="font-size:10px;font-weight:800;">INGREDIENT</div>
+          <div style="font-size:10px;font-weight:800;" data-i18n="label_ingredient">INGREDIENT</div>
           <div id="brew-ing-slot"></div>
           <div class="arrow-box"><div id="brew-progress-fill"></div></div>
           <div class="brew-bottles">
@@ -634,15 +659,14 @@
   <!-- End Victory Modal -->
   <div id="end-victory-modal" class="modal-backdrop hidden">
     <div class="mc-panel end-victory-panel">
-      <h2 class="end-victory-title">The End Is Free</h2>
-      <p class="end-victory-copy">
-        You defeated the Ender Dragon and claimed the Dragon Egg.<br />
-        "And the universe said I love you, because you are love."
+      <h2 class="end-victory-title" data-i18n="end_victory_title">The End Is Free</h2>
+      <p class="end-victory-copy" data-i18n="end_victory_copy">
+        You defeated the Ender Dragon and claimed the Dragon Egg.
       </p>
       <div id="end-victory-stats" class="end-victory-stats"></div>
       <div class="end-victory-actions">
-        <button id="btn-end-return" class="mc-btn green">Return to Overworld</button>
-        <button id="btn-end-stay" class="mc-btn sm">Keep Exploring</button>
+        <button id="btn-end-return" class="mc-btn green" data-i18n="end_return">Return to Overworld</button>
+        <button id="btn-end-stay" class="mc-btn sm" data-i18n="end_stay">Keep Exploring</button>
       </div>
     </div>
   </div>
@@ -651,29 +675,29 @@
   <div id="smithing-modal" class="modal-backdrop hidden">
     <div class="mc-panel">
       <div class="panel-head">
-        <h2>Smithing Table</h2>
-        <button class="mc-btn sm" data-close-modal>Done</button>
+        <h2 data-i18n="smithing_table">Smithing Table</h2>
+        <button class="mc-btn sm" data-close-modal data-i18n="done">Done</button>
       </div>
       <div class="smithing-layout">
         <div class="smith-col">
-          <div class="smith-lbl">TEMPLATE</div>
+          <div class="smith-lbl" data-i18n="label_template">TEMPLATE</div>
           <div id="smith-template"></div>
         </div>
         <div class="smith-col">
-          <div class="smith-lbl">DIAMOND GEAR</div>
+          <div class="smith-lbl" data-i18n="label_diamond_gear">DIAMOND GEAR</div>
           <div id="smith-base"></div>
         </div>
         <div class="smith-col">
-          <div class="smith-lbl">NETHERITE</div>
+          <div class="smith-lbl" data-i18n="label_netherite">NETHERITE</div>
           <div id="smith-addition"></div>
         </div>
         <div class="craft-arrow" aria-hidden="true"><svg viewBox="0 0 24 16" width="24" height="16"><path d="M1 6h14V2l8 6-8 6v-4H1z" fill="currentColor"/></svg></div>
         <div class="smith-col">
-          <div class="smith-lbl">RESULT</div>
+          <div class="smith-lbl" data-i18n="label_result">RESULT</div>
           <div id="smith-out"></div>
         </div>
       </div>
-      <div style="font-size:11px;color:#333;text-align:center;margin:8px 0;">
+      <div style="font-size:11px;color:#333;text-align:center;margin:8px 0;" data-i18n="smithing_hint">
         Place Netherite Upgrade + Diamond Tool/Armor + Netherite Ingot. Preserves enchants &amp; name.
       </div>
       <div id="smith-inv"></div>
@@ -684,8 +708,8 @@
   <div id="beacon-modal" class="modal-backdrop hidden">
     <div class="mc-panel" style="width:min(440px,95vw);">
       <div class="panel-head">
-        <h2>Beacon</h2>
-        <button class="mc-btn sm" data-close-modal>Done</button>
+        <h2 data-i18n="beacon">Beacon</h2>
+        <button class="mc-btn sm" data-close-modal data-i18n="done">Done</button>
       </div>
       <div id="beacon-tier-info" class="mp-status" style="margin-bottom:8px;">Pyramid Level 0</div>
       <div class="beacon-powers" id="beacon-powers"></div>
@@ -695,10 +719,10 @@
       </div>
       <div class="furnace-layout" style="margin:10px 0;">
         <div class="furnace-col">
-          <div class="smith-lbl">PAYMENT (Iron/Gold/Diamond/Emerald/Netherite)</div>
+          <div class="smith-lbl" data-i18n="beacon_payment">PAYMENT (Iron/Gold/Diamond/Emerald/Netherite)</div>
           <div id="beacon-pay-slot"></div>
         </div>
-        <button id="btn-beacon-activate" class="mc-btn green">Activate</button>
+        <button id="btn-beacon-activate" class="mc-btn green" data-i18n="beacon_activate">Activate</button>
       </div>
       <div id="beacon-inv"></div>
     </div>
@@ -708,10 +732,10 @@
   <div id="palette-modal" class="modal-backdrop hidden">
     <div class="mc-panel" style="width:min(420px,94vw);">
       <div class="panel-head">
-        <h2>Command Palette (K)</h2>
-        <button class="mc-btn sm" data-close-modal>Done</button>
+        <h2 data-i18n="command_palette">Command Palette (K)</h2>
+        <button class="mc-btn sm" data-close-modal data-i18n="done">Done</button>
       </div>
-      <input id="palette-search" class="mc-input" type="text" placeholder="Search actions, mobs, presets, tools..." autocomplete="off" />
+      <input id="palette-search" class="mc-input" type="text" placeholder="Search actions, mobs, presets, tools…" data-i18n-placeholder="palette_ph" autocomplete="off" />
       <div id="palette-list" class="palette-list"></div>
     </div>
   </div>

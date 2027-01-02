@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ATLAS_GRID as CONST_ATLAS_GRID, BLOCK, ITEM } from './constants.js';
+import { ATLAS_GRID as CONST_ATLAS_GRID, BLOCK, ITEM, SPAWN_EGG_SPECS } from './constants.js';
 import { BLOCK_DEFS, ITEM_DEFS, isBlock } from './blocks.js';
 
 const TILE_SIZE = 16;
@@ -2882,9 +2882,33 @@ function renderItemPixels16(id) {
     case ITEM.CARROT:
       rect(4, 9, 4, 4, '#f07820'); rect(6, 6, 4, 4, '#f48a2c'); rect(9, 3, 3, 4, '#3ca038'); addOutline('#5e2e10');
       break;
-    default:
-      rect(4, 4, 8, 8, '#ff00ff');
+    default: {
+      const egg = SPAWN_EGG_SPECS[id];
+      if (egg) {
+        // Classic Minecraft 16x16 oval Spawn Egg with base shade and contrasting spots
+        const rows = [
+          [6, 4], [5, 6], [4, 8], [4, 8], [3, 10], [3, 10],
+          [3, 10], [3, 10], [3, 10], [4, 8], [4, 8], [5, 6],
+        ];
+        for (let i = 0; i < rows.length; i++) {
+          rect(rows[i][0], 2 + i, rows[i][1], 1, egg.base);
+        }
+        // Subtle top-left highlight & bottom shade
+        set(6, 3, '#ffffff');
+        set(5, 4, '#ffffff');
+        // Iconic speckles
+        rect(6, 5, 2, 2, egg.spot);
+        rect(9, 7, 2, 2, egg.spot);
+        rect(5, 9, 2, 2, egg.spot);
+        set(10, 4, egg.spot);
+        set(8, 11, egg.spot);
+        set(4, 7, egg.spot);
+        addOutline('#1d1d21');
+      } else {
+        rect(4, 4, 8, 8, '#ff00ff');
+      }
       break;
+    }
   }
   return grid;
 }

@@ -448,6 +448,21 @@ export function stepPlayerPhysics(player, input, world, dt) {
       player.pos.y += 0.5;
       events.steppedUp = 0.5;
     } else {
+      if (
+        input.autoJump &&
+        player.onGround &&
+        !isSneaking &&
+        !player.flying &&
+        !player.inWater &&
+        !player.inLava &&
+        !collidesAt(world, nextX, player.pos.y + 1.05, player.pos.z) &&
+        !collidesAt(world, player.pos.x, player.pos.y + 1.05, player.pos.z)
+      ) {
+        player.vel.y = JUMP_VELOCITY * jumpMult;
+        player.onGround = false;
+        events.jumped = true;
+        events.autoJumped = true;
+      }
       if (wasGliding && Math.abs(player.vel.x) > 14 && player.mode === 'survival') {
         events.kineticDamage = Math.max(events.kineticDamage, Math.floor((Math.abs(player.vel.x) - 12) * 0.65));
       }
@@ -480,6 +495,21 @@ export function stepPlayerPhysics(player, input, world, dt) {
       player.pos.y += 0.5;
       events.steppedUp = Math.max(events.steppedUp, 0.5);
     } else {
+      if (
+        input.autoJump &&
+        player.onGround &&
+        !isSneaking &&
+        !player.flying &&
+        !player.inWater &&
+        !player.inLava &&
+        !collidesAt(world, player.pos.x, player.pos.y + 1.05, nextZ) &&
+        !collidesAt(world, player.pos.x, player.pos.y + 1.05, player.pos.z)
+      ) {
+        player.vel.y = JUMP_VELOCITY * jumpMult;
+        player.onGround = false;
+        events.jumped = true;
+        events.autoJumped = true;
+      }
       if (wasGliding && Math.abs(player.vel.z) > 14 && player.mode === 'survival') {
         events.kineticDamage = Math.max(events.kineticDamage, Math.floor((Math.abs(player.vel.z) - 12) * 0.65));
       }

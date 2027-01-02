@@ -403,7 +403,7 @@ const stats = {
     { cmd: 'npm run mc -- status', desc: 'Compact engineering dashboard: version, Git state, 36/12 module split, deploy size' },
     { cmd: 'npm run dev', desc: 'Start zero-dependency dev server (Game at /, Project Hub at /docs/)' },
     { cmd: 'npm run verify', desc: 'Run full local gate: doctor + deps + stats:check + audit' },
-    { cmd: 'npm test', desc: 'Run core (29), multiplayer (9), GLB models (48), and texture/shader (9) unit suites (95 total)' },
+    { cmd: 'npm test', desc: 'Run core (30), multiplayer (9), GLB models (48), and texture/shader (9) unit suites (96 total)' },
     { cmd: 'npm run deps', desc: 'Audit ES module DAG, cycles, orphans, and 36/12 pure-JS boundary' },
     { cmd: 'npm run stats', desc: 'Regenerate docs/project-stats.json and docs/assets/parity-matrix.svg from source' },
     { cmd: 'npm run stats:check', desc: 'Fail if docs/project-stats.json or parity-matrix.svg drifted from source' },

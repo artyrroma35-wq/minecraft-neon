@@ -22,7 +22,7 @@ Editor intelligence is preconfigured without `node_modules`:
 | --- | --- |
 | `npm run mc -- help` | List all subcommands of the unified CLI (`tools/cli.mjs`) |
 | `npm run verify` | Run `doctor.mjs` + `deps.mjs` + `stats.mjs --check` + `audit.mjs` |
-| `npm test` | Execute `core.test.mjs`, `multiplayer.test.mjs`, `models.test.mjs`, and `textures.test.mjs` (`95` tests) |
+| `npm test` | Execute `core.test.mjs`, `multiplayer.test.mjs`, `models.test.mjs`, and `textures.test.mjs` (`96` tests) |
 | `npm run deps` | Verify ES module DAG, cycles, orphans & `36` pure / `12` Three.js split |
 | `npm run stats` | Regenerate [`project-stats.json`](project-stats.json) deterministically |
 | `npm run bench:md` | Run reproducible `CHUNK_HEIGHT = 256` CPU & meshing benchmark |
@@ -32,7 +32,7 @@ Editor intelligence is preconfigured without `node_modules`:
 
 1. **Preserve the pure-JS boundary:** Keep all `36` pure-JS modules (`24` core + `12` shell/audio/worker) completely free of `from 'three'` imports. Run `npm run deps` after adding imports.
 2. **Avoid circular dependencies:** `tools/deps.mjs` enforces a strict acyclic graph (`0` cycles across `48` modules).
-3. **Bump cache versions when modifying app-shell code:** When shipping player-facing edits to `index.html`, `css/style.css`, `js/*.js`, or `manifest.webmanifest`, bump `SHELL_CACHE` in `sw.js` (currently `mc-neon-shell-v35`).
+3. **Bump cache versions when modifying app-shell code:** When shipping player-facing edits to `index.html`, `css/style.css`, `js/*.js`, or `manifest.webmanifest`, bump `SHELL_CACHE` in `sw.js` (currently `mc-neon-shell-v36`).
 4. **Never commit `archives-vault/` or secrets:** Ignored by `.gitignore` and `firebase.json`. Note that `tools/audit.mjs` skips `archives-vault/` during secret scanning — keep it strictly local.
 
 ## 4. Extension Recipes

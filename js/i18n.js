@@ -2,6 +2,8 @@
  * Pure Bilingual RU / EN Localization Engine (ZERO `three` import).
  * Auto-detects browser language with live runtime switching.
  */
+import { SPAWN_EGG_SPECS } from './constants.js';
+
 const DICT = {
   en: {
     play: 'Singleplayer',
@@ -186,6 +188,67 @@ const DICT = {
     chunks_unit: '{count} chunks',
     ren_active_note: 'Active backend: {backend}',
     ren_reload_note: 'Active: {backend} • "{pref}" applies after reload',
+    auto_jump: 'Auto-Jump (Mobile)',
+    keep_inventory: 'Keep Inventory on Death',
+    bonus_chest: 'Starter Bonus Chest',
+    creative_search_ph: 'Search blocks, tools, spawn eggs…',
+    cat_all: 'All',
+    cat_blocks: 'Blocks',
+    cat_combat: 'Combat',
+    cat_nature: 'Nature',
+    cat_redstone: 'Redstone',
+    cat_eggs: 'Mobs',
+    recipe_book_tap: 'Recipe Book (tap to craft)',
+    recipe_book_3x3: 'Recipe Book (3×3)',
+    recipes_empty: 'Gather wood or stone to unlock recipes.',
+    crafting_table: 'Crafting Table',
+    crafting_2x2: 'Crafting 2×2',
+    offhand_short: 'OFF (F)',
+    furnace: 'Furnace',
+    label_input: 'INPUT',
+    label_fuel: 'FUEL',
+    label_output: 'OUTPUT',
+    label_item: 'ITEM',
+    label_lapis: 'LAPIS',
+    label_ingredient: 'INGREDIENT',
+    label_template: 'TEMPLATE',
+    label_diamond_gear: 'DIAMOND GEAR',
+    label_netherite: 'NETHERITE',
+    label_result: 'RESULT',
+    villager_trader: 'Villager Trader',
+    enchanting_table: 'Enchanting Table',
+    repair_name: 'Repair & Name',
+    rename_ph: 'Rename item…',
+    brewing_stand: 'Brewing Stand',
+    smithing_table: 'Smithing Table',
+    smithing_hint: 'Place Netherite Upgrade + Diamond Gear + Netherite Ingot. Preserves enchants & name.',
+    beacon: 'Beacon',
+    beacon_payment: 'PAYMENT (Iron/Gold/Diamond/Emerald/Netherite)',
+    beacon_activate: 'Activate',
+    command_palette: 'Command Palette (K)',
+    palette_ph: 'Search actions, mobs, presets, tools…',
+    end_victory_title: 'The End Is Free',
+    end_victory_copy: 'You defeated the Ender Dragon and claimed the Dragon Egg.',
+    end_return: 'Return to Overworld',
+    end_stay: 'Keep Exploring',
+    boss_dragon: 'Ender Dragon',
+    boss_wither: 'Wither',
+    boss_warden: 'Warden',
+    boss_crystals: '{n} Crystals',
+    boss_anger: 'Anger {n}',
+    boss_charging: 'CHARGING',
+    boss_armored: 'ARMORED',
+    tut_kicker: 'SURVIVAL GUIDE',
+    tut_step_move: 'Look around & walk (stick / WASD)',
+    tut_step_break: 'Hold on a tree or block to break it',
+    tut_step_craft: 'Open Inventory (INV / E) and tap a recipe',
+    tut_step_place: 'Tap a block or USE to place it (or build a house!)',
+    chat_world_loaded: 'Loaded "{name}" (Seed: {seed}, Mode: {mode}).',
+    chat_bonus_chest: 'Bonus Chest placed right next to spawn!',
+    chat_keep_inv_saved: 'Keep Inventory is ON — your items are safe!',
+    chat_spawned_mob: 'Spawned {mob}!',
+    chat_mob_limit: 'Too many mobs nearby — clear some first.',
+    chat_crit: 'Critical Hit!',
   },
   ru: {
     play: 'Одиночная игра',
@@ -370,8 +433,206 @@ const DICT = {
     chunks_unit: '{count} чанков',
     ren_active_note: 'Активный рендерер: {backend}',
     ren_reload_note: 'Активен: {backend} • «{pref}» применится после перезагрузки',
+    auto_jump: 'Автопрыжок (телефон)',
+    keep_inventory: 'Сохранять инвентарь при смерти',
+    bonus_chest: 'Бонусный сундук на старте',
+    creative_search_ph: 'Поиск блоков, мечей, яиц мобов…',
+    cat_all: 'Все',
+    cat_blocks: 'Блоки',
+    cat_combat: 'Бой',
+    cat_nature: 'Природа',
+    cat_redstone: 'Редстоун',
+    cat_eggs: 'Мобы',
+    recipe_book_tap: 'Книга рецептов (нажми для крафта)',
+    recipe_book_3x3: 'Книга рецептов (3×3)',
+    recipes_empty: 'Добудь дерево или камень, чтобы открыть рецепты.',
+    crafting_table: 'Верстак',
+    crafting_2x2: 'Крафт 2×2',
+    offhand_short: 'ЛЕВ. (F)',
+    furnace: 'Печь',
+    label_input: 'СЫРЬЁ',
+    label_fuel: 'ТОПЛИВО',
+    label_output: 'РЕЗУЛЬТАТ',
+    label_item: 'ПРЕДМЕТ',
+    label_lapis: 'ЛАЗУРИТ',
+    label_ingredient: 'ИНГРЕДИЕНТ',
+    label_template: 'ШАБЛОН',
+    label_diamond_gear: 'АЛМАЗ. СНАРЯЖЕНИЕ',
+    label_netherite: 'НЕЗЕРИТ',
+    label_result: 'ИТОГ',
+    villager_trader: 'Торговец-житель',
+    enchanting_table: 'Стол зачарования',
+    repair_name: 'Наковальня',
+    rename_ph: 'Переименовать предмет…',
+    brewing_stand: 'Зельеварка',
+    smithing_table: 'Стол кузнеца',
+    smithing_hint: 'Положи шаблон + алмазную вещь + незеритовый слиток. Чары и имя сохранятся.',
+    beacon: 'Маяк',
+    beacon_payment: 'ОПЛАТА (железо/золото/алмаз/изумруд/незерит)',
+    beacon_activate: 'Активировать',
+    command_palette: 'Палитра команд (K)',
+    palette_ph: 'Поиск действий, мобов, пресетов…',
+    end_victory_title: 'Край освобождён!',
+    end_victory_copy: 'Вы победили Дракона Края и получили Яйцо Дракона.',
+    end_return: 'Вернуться в Обычный мир',
+    end_stay: 'Продолжить исследование',
+    boss_dragon: 'Дракон Края',
+    boss_wither: 'Иссушитель',
+    boss_warden: 'Хранитель',
+    boss_crystals: 'Кристаллов: {n}',
+    boss_anger: 'Ярость {n}',
+    boss_charging: 'ЗАРЯЖАЕТСЯ',
+    boss_armored: 'БРОНЯ',
+    tut_kicker: 'ПОДСКАЗКА',
+    tut_step_move: 'Осмотрись и пройдись (стик / WASD)',
+    tut_step_break: 'Удерживай палец на дереве или блоке, чтобы сломать',
+    tut_step_craft: 'Открой Инвентарь (INV / E) и нажми рецепт',
+    tut_step_place: 'Коснись блока или нажми USE, чтобы поставить его',
+    chat_world_loaded: 'Мир «{name}» загружен (Сид: {seed}, Режим: {mode}).',
+    chat_bonus_chest: 'Бонусный сундук поставлен рядом со спавном!',
+    chat_keep_inv_saved: 'Сохранение инвентаря включено — вещи остались при вас!',
+    chat_spawned_mob: 'Призван: {mob}!',
+    chat_mob_limit: 'Слишком много мобов рядом.',
+    chat_crit: 'Критический удар!',
   },
 };
+
+const RU_MOB_NAMES = {
+  pig: 'Свинья', cow: 'Корова', sheep: 'Овца', chicken: 'Курица', wolf: 'Волк', fox: 'Лиса',
+  cat: 'Кошка', horse: 'Лошадь', axolotl: 'Аксолотль', villager: 'Житель', iron_golem: 'Железный голем',
+  zombie: 'Зомби', skeleton: 'Скелет', creeper: 'Крипер', spider: 'Паук', cave_spider: 'Пещерный паук',
+  enderman: 'Эндермен', slime: 'Слизень', blaze: 'Ифрит', ghast: 'Гаст', piglin: 'Пиглин',
+  piglin_brute: 'Брутальный пиглин', wither_skeleton: 'Визер-скелет', shulker: 'Шалкер',
+  drowned: 'Утопленник', squid: 'Спрут', dolphin: 'Дельфин', guardian: 'Страж',
+  elder_guardian: 'Древний страж', breeze: 'Вихрь', pillager: 'Разбойник', vindicator: 'Поборник',
+  evoker: 'Вызыватель', creaking: 'Скрипун', witch: 'Ведьма', ravager: 'Разоритель',
+  strider: 'Лавомерка', hoglin: 'Хоглин', turtle: 'Черепаха', pufferfish: 'Иглобрюх',
+  wandering_trader: 'Странствующий торговец', llama: 'Лама', phantom: 'Фантом', allay: 'Тихоня',
+  ender_dragon: 'Дракон Края', wither: 'Иссушитель', warden: 'Хранитель',
+};
+
+const RU_BIOME_NAMES = {
+  plains: 'Равнины', forest: 'Лес', birch_forest: 'Берёзовый лес', taiga: 'Тайга',
+  desert: 'Пустыня', mountains: 'Горы', swamp: 'Болото', ocean: 'Океан', beach: 'Пляж',
+  pale_garden: 'Бледный сад', jungle: 'Джунгли', savanna: 'Саванна', badlands: 'Пустоши',
+  cherry_grove: 'Вишнёвая роща', mangrove_swamp: 'Мангровое болото', ice_spikes: 'Ледяные пики',
+  nether_wastes: 'Пустоши Незера', crimson_forest: 'Багровый лес', warped_forest: 'Искажённый лес',
+  soul_sand_valley: 'Долина песка душ', basalt_deltas: 'Базальтовые дельты',
+};
+
+const RU_ITEM_EXACT = {
+  'Air': 'Воздух', 'Bedrock': 'Бедрок', 'Stone': 'Камень', 'Cobblestone': 'Булыжник',
+  'Dirt': 'Земля', 'Grass Block': 'Блок травы', 'Sand': 'Песок', 'Red Sand': 'Красный песок',
+  'Gravel': 'Гравий', 'Clay': 'Глина', 'Snow Block': 'Снег', 'Ice': 'Лёд', 'Packed Ice': 'Плотный лёд',
+  'Blue Ice': 'Синий лёд', 'Water': 'Вода', 'Lava': 'Лава', 'Obsidian': 'Обсидиан',
+  'Crying Obsidian': 'Плачущий обсидиан', 'Glass': 'Стекло', 'Glowstone': 'Светящийся камень',
+  'Sea Lantern': 'Морской фонарь', 'Lantern': 'Фонарь', 'Torch': 'Факел', 'Redstone Torch': 'Редстоун-факел',
+  'Crafting Table': 'Верстак', 'Furnace': 'Печь', 'Blast Furnace': 'Плавильня', 'Smoker': 'Коптильня',
+  'Chest': 'Сундук', 'Enchanting Table': 'Стол зачарования', 'Anvil': 'Наковальня',
+  'Brewing Stand': 'Зельеварка', 'Smithing Table': 'Стол кузнеца', 'Stonecutter': 'Камнерез',
+  'Beacon': 'Маяк', 'Bookshelf': 'Книжная полка', 'TNT': 'Динамит (TNT)', 'Sponge': 'Губка',
+  'White Bed': 'Белая кровать', 'Red Bed': 'Красная кровать', 'Bed': 'Кровать', 'Oak Door': 'Дубовая дверь',
+  'Ladder': 'Лестница', 'Oak Fence': 'Дубовый забор', 'Campfire': 'Костёр', 'Jukebox': 'Проигрыватель',
+  'Note Block': 'Нотный блок', 'Conduit': 'Морской проводник', 'Respawn Anchor': 'Якорь возрождения',
+  'Crafter': 'Сборщик', 'Hopper': 'Воронка', 'Observer': 'Наблюдатель', 'Dispenser': 'Раздатчик',
+  'Comparator': 'Компаратор', 'Piston': 'Поршень', 'Sticky Piston': 'Липкий поршень',
+  'Lever': 'Рычаг', 'Stone Button': 'Каменная кнопка', 'Pressure Plate': 'Нажимная плита',
+  'Rail': 'Рельсы', 'Powered Rail': 'Энергорельсы', 'Redstone Dust': 'Редстоун', 'Redstone Lamp': 'Редстоун-лампа',
+  'Oak Log': 'Дубовое бревно', 'Oak Planks': 'Дубовые доски', 'Oak Leaves': 'Листва дуба', 'Oak Sapling': 'Саженец дуба',
+  'Birch Log': 'Берёзовое бревно', 'Birch Planks': 'Берёзовые доски', 'Birch Leaves': 'Листва берёзы',
+  'Spruce Log': 'Еловое бревно', 'Spruce Planks': 'Еловые доски', 'Spruce Leaves': 'Хвоя ели',
+  'Cherry Log': 'Вишнёвое бревно', 'Cherry Planks': 'Вишнёвые доски', 'Cherry Leaves': 'Листва вишни',
+  'Jungle Log': 'Бревно джунглей', 'Acacia Log': 'Бревно акации', 'Mangrove Log': 'Мангровое бревно',
+  'Pale Oak Log': 'Бревно бледного дуба', 'Bamboo': 'Бамбук', 'Cactus': 'Кактус', 'Sugar Cane': 'Сахарный тростник',
+  'Coal Ore': 'Угольная руда', 'Iron Ore': 'Железная руда', 'Gold Ore': 'Золотая руда',
+  'Diamond Ore': 'Алмазная руда', 'Emerald Ore': 'Изумрудная руда', 'Redstone Ore': 'Редстоун-руда',
+  'Lapis Ore': 'Лазуритовая руда', 'Copper Ore': 'Медная руда', 'Ancient Debris': 'Древние обломки',
+  'Deepslate': 'Глубинный сланец', 'Amethyst Block': 'Блок аметиста', 'Sculk': 'Скалк',
+  'Sculk Sensor': 'Скалк-сенсор', 'Sculk Shrieker': 'Скалк-крикун', 'Trial Spawner': 'Спавнер испытаний',
+  'Vault': 'Хранилище', 'Copper Bulb': 'Медная лампа', 'Netherrack': 'Незерак', 'Nether Bricks': 'Незерские кирпичи',
+  'Soul Sand': 'Песок душ', 'Basalt': 'Базальт', 'End Stone': 'Эндерняк', 'Shulker Box': 'Ящик шалкера',
+  'Diamond Block': 'Алмазный блок', 'Gold Block': 'Золотой блок', 'Iron Block': 'Железный блок',
+  'Emerald Block': 'Изумрудный блок', 'Netherite Block': 'Незеритовый блок', 'Coal Block': 'Угольный блок',
+  'Stick': 'Палка', 'Coal': 'Уголь', 'Charcoal': 'Древесный уголь', 'Iron Ingot': 'Железный слиток',
+  'Gold Ingot': 'Золотой слиток', 'Copper Ingot': 'Медный слиток', 'Diamond': 'Алмаз', 'Emerald': 'Изумруд',
+  'Lapis Lazuli': 'Лазурит', 'Netherite Ingot': 'Незеритовый слиток', 'Netherite Scrap': 'Незеритовый лом',
+  'Nether Star': 'Звезда Незера', 'Echo Shard': 'Осколок эха', 'Amethyst Shard': 'Осколок аметиста',
+  'Flint': 'Кремень', 'Flint & Steel': 'Огниво', 'Flint and Steel': 'Огниво', 'String': 'Нить', 'Feather': 'Перо',
+  'Leather': 'Кожа', 'Bone': 'Кость', 'Bone Meal': 'Костная мука', 'Gunpowder': 'Порох', 'Slimeball': 'Сгусток слизи',
+  'Ender Pearl': 'Жемчуг Края', 'Eye of Ender': 'Око Края', 'Blaze Rod': 'Огненный стержень', 'Blaze Powder': 'Огненный порошок',
+  'Ghast Tear': 'Слеза гаста', 'Spider Eye': 'Паучий глаз', 'Rotten Flesh': 'Гнилая плоть',
+  'Apple': 'Яблоко', 'Golden Apple': 'Золотое яблоко', 'Enchanted Golden Apple': 'Зачарованное золотое яблоко',
+  'Bread': 'Хлеб', 'Carrot': 'Морковь', 'Wheat': 'Пшеница', 'Wheat Seeds': 'Семена пшеницы',
+  'Raw Porkchop': 'Сырая свинина', 'Cooked Porkchop': 'Жареная свинина', 'Raw Beef': 'Сырая говядина', 'Steak': 'Стейк',
+  'Raw Chicken': 'Сырая курица', 'Cooked Chicken': 'Жареная курица', 'Raw Mutton': 'Сырая баранина', 'Cooked Mutton': 'Жареная баранина',
+  'Raw Cod': 'Сырая треска', 'Cooked Cod': 'Жареная треска', 'Raw Salmon': 'Сырой лосось', 'Cooked Salmon': 'Жареный лосось',
+  'Pufferfish': 'Иглобрюх', 'Glow Berries': 'Светящиеся ягоды', 'Bow': 'Лук', 'Crossbow': 'Арбалет',
+  'Arrow': 'Стрела', 'Spectral Arrow': 'Спектральная стрела', 'Shield': 'Щит', 'Trident': 'Трезубец',
+  'Heavy Mace': 'Булава', 'Mace': 'Булава', 'Wind Charge': 'Заряд ветра', 'Totem of Undying': 'Тотем бессмертия',
+  'Elytra': 'Элитры', 'Firework Rocket': 'Фейерверк', 'Spyglass': 'Подзорная труба', 'Fishing Rod': 'Удочка',
+  'Shears': 'Ножницы', 'Saddle': 'Седло', 'Lead': 'Поводок', 'Name Tag': 'Бирка',
+  'Bucket': 'Ведро', 'Water Bucket': 'Ведро воды', 'Lava Bucket': 'Ведро лавы',
+  'Oak Boat': 'Дубовая лодка', 'Minecart': 'Вагонетка', 'Compass': 'Компас', 'Clock': 'Часы',
+  'Treasure Map': 'Карта сокровищ', 'Trial Key': 'Ключ испытаний', 'Book': 'Книга', 'Paper': 'Бумага',
+};
+
+const RU_MAT_PREFIX = [
+  ['Wooden ', 'Деревянн'], ['Wood ', 'Деревянн'], ['Stone ', 'Каменн'], ['Iron ', 'Железн'],
+  ['Golden ', 'Золот'], ['Gold ', 'Золот'], ['Diamond ', 'Алмазн'], ['Netherite ', 'Незеритов'],
+  ['Leather ', 'Кожан'], ['Copper ', 'Медн'], ['Deepslate ', 'Глубинн'],
+];
+const RU_TOOL_SUFFIX = [
+  ['Pickaxe', ['ая кирка', 'ая кирка']],
+  ['Axe', ['ый топор', 'ой топор']],
+  ['Shovel', ['ая лопата', 'ая лопата']],
+  ['Sword', ['ый меч', 'ой меч']],
+  ['Hoe', ['ая мотыга', 'ая мотыга']],
+  ['Helmet', ['ый шлем', 'ой шлем']],
+  ['Chestplate', ['ый нагрудник', 'ой нагрудник']],
+  ['Leggings', ['ые поножи', 'ые поножи']],
+  ['Boots', ['ые ботинки', 'ые ботинки']],
+];
+
+export function getLocalizedItemName(id, fallbackName = '') {
+  if (currentLang !== 'ru') return fallbackName;
+  const egg = SPAWN_EGG_SPECS[id];
+  if (egg?.nameRu) return egg.nameRu;
+  if (!fallbackName) return '';
+  if (RU_ITEM_EXACT[fallbackName]) return RU_ITEM_EXACT[fallbackName];
+  for (const [enPre, ruRoot] of RU_MAT_PREFIX) {
+    if (fallbackName.startsWith(enPre)) {
+      const rest = fallbackName.slice(enPre.length);
+      const isGold = ruRoot === 'Золот';
+      for (const [enSuf, [endNorm, endGold]] of RU_TOOL_SUFFIX) {
+        if (rest === enSuf) return `${ruRoot}${isGold ? endGold : endNorm}`;
+      }
+    }
+  }
+  if (fallbackName.startsWith('Potion of ')) {
+    const eff = fallbackName.slice(10);
+    const map = { Healing: 'лечения', Speed: 'стремительности', Strength: 'силы', Regeneration: 'регенерации', 'Fire Resistance': 'огнестойкости', 'Night Vision': 'ночного зрения', 'Water Breathing': 'подводного дыхания', Slowness: 'замедления', Poison: 'отравления', Invisibility: 'невидимости' };
+    return `Зелье ${map[eff] || eff}`;
+  }
+  if (fallbackName.endsWith(' Wool')) {
+    const c = fallbackName.slice(0, -5);
+    const cmap = { White: 'Белая', Red: 'Красная', Blue: 'Синяя', Green: 'Зелёная', Yellow: 'Жёлтая', Black: 'Чёрная', Orange: 'Оранжевая', Purple: 'Фиолетовая', Pink: 'Розовая', Cyan: 'Бирюзовая' };
+    return `${cmap[c] || c} шерсть`;
+  }
+  if (fallbackName.endsWith(' Slabs') || fallbackName.endsWith(' Slab')) return `Плита (${fallbackName.replace(/ Slabs?$/, '')})`;
+  if (fallbackName.endsWith(' Stairs')) return `Ступеньки (${fallbackName.replace(/ Stairs$/, '')})`;
+  return fallbackName;
+}
+
+export function getLocalizedMobName(mobType) {
+  if (!mobType) return '';
+  if (currentLang === 'ru' && RU_MOB_NAMES[mobType]) return RU_MOB_NAMES[mobType];
+  return String(mobType).replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+export function getLocalizedBiomeName(biomeKey, fallbackLabel = '') {
+  if (currentLang === 'ru' && RU_BIOME_NAMES[biomeKey]) return RU_BIOME_NAMES[biomeKey];
+  return fallbackLabel || String(biomeKey || '');
+}
 
 let currentLang = 'en';
 
